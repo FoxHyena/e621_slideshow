@@ -443,7 +443,16 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .srow6 .val { font: var(--t-foot); color: var(--muted); white-space: nowrap; }
 .srow6 > .ic.chev { color: var(--muted); margin: 0 -5px 0 -4px; }
 .srow6 .ico { width: 32px; height: 32px; border-radius: 999px; background: var(--well); box-shadow: var(--sunk); display: grid; place-items: center; color: var(--link); flex: none; }
-.srow6 .ico .ic:not(.flat), .x6 .ic { transform: translateY(.5px); }
+.srow6 .ico .ic:not(.flat), .x6 .ic { transform: translate(var(--gx, 0px), calc(.5px + var(--gy, 0px))); }
+/* A glyph whose ink leans in its 24 box is nudged, in steps of .5, so the point half-way between its outline's centre and its hull's centre sits on the well's centre (2026-11-28, after the owner's "make sure all of the icons are centered in their lil circles"). Measured; the table is in DESIGN.md. */
+.srow6 .ico .ic[data-i="rss"] { --gx: .5px; --gy: -.5px; }
+.srow6 .ico .ic[data-i="users"] { --gy: -.5px; }
+.srow6 .ico .ic[data-i="play"] { --gx: -.5px; }
+.srow6 .ico .ic[data-i="down"] { --gy: -1px; }
+.srow6 .ico .ic[data-i="heart"] { --gy: 1px; }
+.srow6 .ico .ic[data-i="key"] { --gx: .5px; }
+.srow6 .ico .ic[data-i="send"] { --gx: -.5px; --gy: .5px; }
+.srow6 .ico .ic[data-i="check"] { --gy: .5px; }
 .srow6 .ico.pink { color: var(--heart); } .srow6 .ico.green { color: var(--score); }
 .group6.who { --div: 64px; }
 .group6.who .srow6 { min-height: 60px; }
@@ -1568,6 +1577,12 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
         <div class="under" id="u-featIn" style="margin-top:0"></div>
       </section>
     </div>
+    <h2 class="pg-h2" style="margin-top:48px">The page on a computer</h2>
+    <p class="pg-p dimtxt"><span class="prop6">Locked by you: "Lock and send"</span>Nothing new: the same head and the same three groups, in the 600 column the feeds and Settings use. The sidebar keeps the tab you came from, as it does for any pushed page; here that is Settings, because a signed-in person gets here from Settings › App.</p>
+    <div class="dframes6" style="margin-top:24px">
+      <figure class="dfig6"><figcaption><h2 class="pg-h3">"What's inside" in a 1280 by 800 window</h2><p>Nine of the eleven rows fit a window 800 tall. "Install" and "e621 button" are a scroll away.</p></figcaption><div class="desk-holder" id="d-feat"></div></figure>
+      <figure class="dfig6"><figcaption><h2 class="pg-h3">The same window, scrolled to the end</h2><p>The last two rows, with 24 under the last group.</p></figcaption><div class="desk-holder" id="d-feat2"></div></figure>
+    </div>
     <h2 class="pg-h2">What each row does</h2>
     <div class="tbl"><table>
       <thead><tr><th>Row</th><th>Opens</th><th>Whose</th></tr></thead>
@@ -1577,10 +1592,11 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
         <tr><th>Pictures, Comics</th><td>Nothing. They have no screen of their own: they happen on a post. So they have no arrow and do not press.</td><td>Mine.</td></tr>
         <tr><th>Private</th><td>Settings › Account.</td><td>Mine.</td></tr>
         <tr><th>Ratings and blacklist</th><td>Settings › Content.</td><td>Mine.</td></tr>
-        <tr><th>Install, e621 button</th><td>Settings › App.</td><td>Mine. On 2026-11-27 you dropped a row that offered installing at the top of Settings. This row is on a page a person chose to open, and it only leads to Settings › App. Say if it should go too.</td></tr>
+        <tr><th>Install, e621 button</th><td>Settings › App.</td><td>Mine. On 2026-11-27 you dropped a row that offered installing at the top of Settings. This row is on a page a person chose to open, and it only leads to Settings › App. You, asked whether it should stay: "Keep it".</td></tr>
         <tr><th>The words</th><td colspan="2">Every title and line is mine, and so is the name "What's inside". You picked the list from a picture that showed them.</td></tr>
         <tr><th>Not picked</th><td colspan="2">A, the showcase (cards with a small piece of the app in each). C, the tour (one feature to a page). Both are out of this file; the showcase can be found in version 79 of this page.</td></tr>
-        <tr><th>Not drawn</th><td colspan="2">A computer: it is the same list in the 600 column. A link preview for <code>/features</code>.</td></tr>
+        <tr><th>The icons in their circles</th><td colspan="2">You: "make sure all of the icons are centered in their lil circles". Measured: by outline ten of the eleven were centred and Play sat 1.25 right. Four lean by their ink and are nudged: Following 0.5 right and 0.5 up, Artists 0.5 up, Play 0.5 left, Install 1 up. The same rule moves four more glyphs in wells on other screens: heart 1 down, key 0.5 right, send 0.5 left and 0.5 down, check 0.5 down. The rule is mine.</td></tr>
+        <tr><th>Not drawn</th><td colspan="2">A link preview for <code>/features</code>.</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -2161,7 +2177,7 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
     lock: '<rect width="16" height="11" x="4" y="11" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     drops: '<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>'
   };
-  const ic = (n, size = 20, sw = 2, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" width="${size}" height="${size}" stroke-width="${sw}" aria-hidden="true">${P[n]}</svg>`;
+  const ic = (n, size = 20, sw = 2, cls = '') => `<svg class="ic ${cls}" data-i="${n}" viewBox="0 0 24 24" width="${size}" height="${size}" stroke-width="${sw}" aria-hidden="true">${P[n]}</svg>`;
 
   /* ---------- placeholder art (same recipe as v5.3; no real e621 art) ---------- */
   const PAL = {
@@ -3832,6 +3848,11 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
       strip('On the landing', 'A quiet button 4 under the gold one, for someone who is not sure yet. It is the quiet button the states already use.', `<div class="strip p6"><div style="width:375px;max-width:100%;margin:0 auto;padding-top:16px"><div class="hello6" style="margin-bottom:16px">${mascot('wave', 104)}${wm()}<b>Follow the artists you love</b><p>See their new posts first, all in one feed.</p><button class="btn6 gold lip6 wide" type="button">Sign in with e621</button><button class="quiet6" type="button" style="margin-top:4px">See what it does</button></div></div></div>`),
       strip('In Settings › App', 'The first row under "About".', `<div class="strip p6"><div style="width:375px;max-width:100%;margin:0 auto;padding:8px 0">${glab('About')}<div class="group6 flat" style="margin-bottom:0"><button class="srow6" type="button"><span class="lbl"><b>What's inside</b></span>${chev()}</button><div class="srow6"><span class="lbl"><b>Version</b></span><span class="val">2.0</span></div><button class="srow6" type="button"><span class="lbl"><b>Source code</b></span>${ic('ext', 16, 2.2, 'chev ext')}</button></div></div></div>`),
     ].join('');
+    // On a computer (2026-11-28, owner: "Draw it"): the same list in the 600 column. The sidebar keeps the tab you came from.
+    const dfeat = desk(side('Settings') + `<div class="dmain6" style="overflow-y:auto"><div class="dcol6" style="padding-bottom:8px">${fhead}${groups.map(fgroup).join('')}</div></div>`);
+    $('d-feat').innerHTML = dfeat; $('d-feat2').innerHTML = dfeat;
+    dfit();
+    $('d-feat2').querySelector('.dmain6').scrollTop = 1e4;
   }
 
   // The viewer's hands, enough to try them: one tap hides the buttons, a double tap zooms, a sideways drag turns a comic's page.

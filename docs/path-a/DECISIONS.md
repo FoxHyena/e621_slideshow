@@ -2612,3 +2612,41 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   page the person opened, which only leads to Settings › App, is allowed. That second sentence is
   the designer's wording of the owner's answer.
 - Still mine on that page, as recorded above: the name, every line, and where each row leads.
+
+## 2026-11-28 — The features page on a computer is drawn (owner: "Draw it")
+- Asked 'Draw the features page on a computer?' (my own recommendation was to skip it), the owner:
+  "Draw it". Drawn in `mocks/screens-v6.html`, "The page on a computer": two frames, at rest and
+  scrolled to the end.
+- Nothing new was made. The phone's head and three groups stand in the 600 column. Measured in the
+  mock: the column is 600 wide, every row is 56, no line is cut. An 800 tall window shows nine of the
+  eleven rows; "Install" and "e621 button" scroll.
+- **Mine:** the sidebar shows Settings as the current tab, because a signed-in person gets here from
+  Settings › App and a pushed page keeps the tab it was pushed from. 24 under the last group.
+- The owner asked for the drawing and has not yet said anything about it. Still not drawn: a link
+  preview for `/features`.
+
+## 2026-11-28 — A glyph that leans in its round well is nudged (owner: "make sure all of the icons are centered in their lil circles")
+- The owner, on the features page drawn on a computer: "Looks pretty good but make sure all of the icons are centered in their lil circles".
+- Measured in the mock (an unscaled copy of the eleven rows, 8 device pixels to one): every glyph's
+  box sat on its well's centre, 0.5 down as the rule says, except Play, whose triangle is drawn 1.25
+  right in its 24 box. So by outline they were centred. By ink, four lean: rss sits down and left,
+  users and the download arrow sit low, and Play sits right by outline and left by weight.
+- **The rule (mine):** a glyph moves, in steps of 0.5, until the point half-way between its outline's
+  centre and its hull's centre is on the well's centre. On this page: rss 0.5 right and 0.5 up, users
+  0.5 up, play 0.5 left, the download arrow 1 up. The same measure across every row well in the mock
+  also moves heart 1 down, key 0.5 right, send 0.5 left and 0.5 down, check 0.5 down. Those four are
+  on screens the owner approved earlier and were not asked about one by one.
+- Not moved: Goo's drops glyph in Settings (it is drawn flat, outside the well rule; the measure would
+  move it 0.5 up). The same glyphs on the tab bar, in buttons and in the tools capsule.
+- Rejected: centring by outline alone (it is what the mock had, and the owner read it as off);
+  centring by weight alone (it moves the download arrow 2 and the triangle further right).
+- In the mock a glyph now carries its name (`data-i`), and the nudges are eight CSS lines after
+  `.srow6 .ico .ic`.
+
+## 2026-11-28 — The features page on a computer and the well nudges are locked (owner: "Lock and send")
+- Asked 'Lock the computer drawing and the icon nudges, then commit and send?', the owner: "Lock and
+  send".
+- What the owner had in front of them: the computer page at rest and scrolled, and the eleven wells
+  at four times size before and after, with the four moves on this page in a table.
+- What the owner had only as a list, not as a picture: the four glyphs the same rule moves on other
+  screens (heart, key, send, check), and that Goo's drops glyph and the tab bar's glyphs do not move.

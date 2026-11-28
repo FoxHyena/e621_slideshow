@@ -179,7 +179,13 @@ with the list"). Drawn in the mock, "The features page".
    slideshow. "Pictures" and "Comics" are plain rows with no arrow.
 4. **The "Install" row stays (you: "Keep it").** It touches your earlier "nothing asks you to
    install", and it only leads to Settings › App.
-5. Not drawn: a computer (the same list, in the middle column).
+5. **On a computer** (you: "Draw it"): the same list in the middle column, drawn. You: "Looks
+   pretty good but make sure all of the icons are centered in their lil circles".
+6. **The icons in their circles.** Measured: by outline all were centred but Play. Four on this page
+   lean by their ink and are nudged half a pixel or one: Following, Artists, Play, Install. The
+   same rule moves four more in other wells (heart, key, send, check). The rule is mine. You
+   locked the drawing and the nudges ("Lock and send"); you saw the four on this page in a
+   picture, the other four only as a list.
 
 ## What was made
 
