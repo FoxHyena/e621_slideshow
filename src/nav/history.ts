@@ -75,7 +75,7 @@ function readE6(state: unknown): EntryState | null {
 /** The same screen, whatever post the player is on. */
 const sameScreenUrl = (a: Route, b: Route) => routeUrl({ screen: a.screen, play: null }) === routeUrl({ screen: b.screen, play: null });
 
-export function ownState(state: unknown = history.state): Record<string, unknown> {
+function ownState(state: unknown = history.state): Record<string, unknown> {
   const rest = { ...((state ?? {}) as Record<string, unknown>) };
   delete rest.__NA;
   delete rest._N;

@@ -13,7 +13,6 @@ import { baseIndex, getNav, isOverlay, type Entry, type NavState } from "@/nav/h
 import { lockScroll, restoreOffset, saveOffset, unlockScroll } from "@/nav/scroll";
 import { runTransition, type NavDirection } from "@/nav/transition";
 import { activeTab, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
-import { LegacyHome } from "./LegacyHome";
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
@@ -28,14 +27,6 @@ import { SIGN_IN_SHEET } from "@/nav/routes";
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
 const rootOf = (e: Entry): Tab | null => tabRoot(e.route.screen) ?? (e.route.screen.kind === "root" ? "following" : null);
 
-/**
- * Settings › Account holds the legacy app until slice 7 (sign-in, and the settings not moved yet).
- * It's one screen however many entries show it, kept mounted outside <Activity>: hiding there would
- * run its effect cleanups, which dispose a running show for good.
- */
-/** The old app (`/settings/classic`) while its flows are ported: kept mounted once opened. */
-const isAccount = (e: Entry) => e.route.screen.kind === "settings" && e.route.screen.section === "classic";
-const ACCOUNT_ID = "classic";
 
 /** The entry whose screen is on show (under any player or sheet). */
 const baseOf = (s: NavState): Entry => s.stack[baseIndex(s.stack, s.index)];
@@ -70,10 +61,9 @@ export default function Shell() {
     return getNav();
   });
   const [shown, setShown] = useState(() => nav.store.get());
-  const [immersive, setImmersive] = useState(false);
 
   const screens = useRef(new Map<string, HTMLElement>());
-  const screenOf = (e: Entry) => screens.current.get(isAccount(e) ? ACCOUNT_ID : (rootOf(e) ?? e.key)) ?? null;
+  const screenOf = (e: Entry) => screens.current.get(rootOf(e) ?? e.key) ?? null;
 
   // Boot runs in a layout effect, not in render: it writes history, and Next's patched
   // pushState updates the router, which React forbids while another component renders.
@@ -143,12 +133,10 @@ export default function Shell() {
     return () => clearTimeout(t);
   }, []);
 
-  // Desktop: Esc goes back (UX §8). The legacy home handles its own keys.
+  // Desktop: Esc goes back (UX §8).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || isTyping(e.target)) return;
-      const cur = nav.current();
-      if (isAccount(cur) && !isOverlay(cur)) return;
       // An open dialog handles Esc itself (closed ones stay in the DOM, inert or hidden).
       const open = [...document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]")].some(
         (d) => !d.closest("[inert],[aria-hidden=true],[hidden]") && d.getClientRects().length > 0,
@@ -179,10 +167,7 @@ export default function Shell() {
   // Pushed screens below and at the current entry; popped ones unmount. Overlays aren't screens.
   const pushed = shown.stack
     .slice(0, shown.index + 1)
-    .filter((e, i) => !rootOf(e) && !isAccount(e) && baseIndex(shown.stack, i) === i);
-  const onAccount = isAccount(cur);
-  const [accountMounted, setAccountMounted] = useState(onAccount);
-  if (onAccount && !accountMounted) setAccountMounted(true);
+    .filter((e, i) => !rootOf(e) && baseIndex(shown.stack, i) === i);
 
   // Focus and scroll after the new screen is on screen.
   const last = useRef(shown);
@@ -208,11 +193,7 @@ export default function Shell() {
     if (wasQuiet) return;
     const el = screenOf(to);
     restoreOffset(offsetKey(to));
-    // The legacy account panel has no heading: focus its box, not a row left behind on Settings.
-    if (shown.cause === "push") {
-      if (isAccount(to)) el?.focus({ preventScroll: true });
-      else focusScreen(el);
-    }
+    if (shown.cause === "push") focusScreen(el);
     else if (shown.cause === "back" || shown.cause === "pop") restoreFocus(from.key, el);
   }, [shown]);
 
@@ -240,7 +221,7 @@ export default function Shell() {
   }, [held]);
 
   const rail = useRail();
-  const barHidden = (immersive && onAccount) || overlay?.route.play != null || !!overlay?.route.view || !!overlay?.route.read;
+  const barHidden = overlay?.route.play != null || !!overlay?.route.view || !!overlay?.route.read;
   const ctx = (e: Entry, visible: boolean) => ({
     entry: e,
     visible,
@@ -265,19 +246,6 @@ export default function Shell() {
           nav.push({ screen: { kind: "search" }, play: null }, { from: lit });
         }}
       />
-      {accountMounted && (
-        <section
-          ref={ref}
-          data-id={ACCOUNT_ID}
-          className="screen screen-legacy"
-          data-screen="classic"
-          hidden={!onAccount}
-          tabIndex={-1}
-          aria-label="Classic slideshow"
-        >
-          <LegacyHome active={onAccount} immersive={barHidden} onImmersive={setImmersive} />
-        </section>
-      )}
       {TABS.filter((t) => visited.has(t)).map((t) => (
         <Activity key={t} mode={curRoot === t ? "visible" : "hidden"}>
           <section ref={ref} data-id={t} className="screen" data-screen={t}>
@@ -364,8 +332,8 @@ function PushedScreen({ e }: { e: Entry }) {
     case "tune":
       return <TuneScreen />;
     case "settings":
-      // (the classic app is kept mounted by the shell itself; the Settings root is a tab)
-      if (screen.section && screen.section !== "classic") return <SettingsPage section={screen.section} />;
+      // (the Settings root is a tab)
+      if (screen.section) return <SettingsPage section={screen.section} />;
       return null;
     default:
       // tabs and the pre-boot root are never pushed

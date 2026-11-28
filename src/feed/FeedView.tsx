@@ -537,7 +537,7 @@ export function FeedView({
         ) : q.error ? (
           <div className="feed-more-row" role="alert" data-testid="feed-more-failed">
             <span>Couldn&rsquo;t load more posts</span>
-            <button type="button" className="btn-tonal" onClick={retryNow} data-testid="state-retry">
+            <button type="button" className="btn-tonal" data-size="compact" onClick={retryNow} data-testid="state-retry">
               Try again
             </button>
           </div>
@@ -562,7 +562,7 @@ export function FeedView({
       </div>
       {hold.held && (
         <Suspense fallback={null}>
-          <TagActionsOverlay hold={hold} recommended={recommended} onAction={onTag} targets={tagTargets(recommended)} />
+          <TagActionsOverlay hold={hold} onAction={onTag} targets={tagTargets(recommended)} />
         </Suspense>
       )}
     </>

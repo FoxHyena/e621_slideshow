@@ -5,11 +5,12 @@
  * and who has something new; and Suggested, the artists you favorite a lot and don't follow yet,
  * each as an artist card with three of their newest posts.
  */
-import { ChevronDown, ChevronRight, ExternalLink, EyeOff, Heart, CircleMinus, MoreHorizontal, Search, Share } from "lucide-react";
+import { ChevronDown, ChevronRight, EyeOff, Heart, CircleMinus, MoreHorizontal, Search, Share } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ACTION_MS } from "@/shell/toastLook";
 import Avatar, { AppMark } from "@/components/Avatar";
+import { OnE621, SheetContext } from "@/components/SheetParts";
 import { Menu, MenuRow } from "@/components/Menu";
 import { StateBlock } from "@/components/State";
 import { TryAgain } from "@/components/StatePanels";
@@ -287,26 +288,14 @@ function SortSheet({ sort, setSort }: { sort: Sort; setSort: (s: Sort) => void }
  */
 function ArtistSheet({ name, followed }: { name: string; followed: boolean }) {
   const close = () => getNav().back();
-  const onE621 = (
-    <a className="well-row" href={artistPageUrl(name)} target="_blank" rel="noopener noreferrer" onClick={() => void close()} data-testid="artist-e621">
-      <ExternalLink aria-hidden />
-      <span>Open on e621</span>
-      <small>e621.net</small>
-    </a>
-  );
+  const onE621 = <OnE621 href={artistPageUrl(name)} close={close} testId="artist-e621" />;
   return (
     <Sheet
       title={label(name)}
       testId="sheet-artist"
       pop
       head={
-        <div className="sheet-ctx">
-          <Avatar seed={name} className="post-avatar" />
-          <span className="row-text">
-            <b>{label(name)}</b>
-            <small>{name}</small>
-          </span>
-        </div>
+        <SheetContext seed={name} title={label(name)} line={name} />
       }
     >
       <div className="well-group">
@@ -442,7 +431,7 @@ function SuggestedFoot({ more, all }: { more: "idle" | "loading" | "error" | "en
       {more === "error" ? (
         <div className="feed-more-row" role="alert" data-testid="suggested-more-failed">
           <span>Couldn&rsquo;t look up more artists</span>
-          <button type="button" className="btn-tonal" onClick={() => getArtists().more()} data-testid="state-retry">
+          <button type="button" className="btn-tonal" data-size="compact" onClick={() => getArtists().more()} data-testid="state-retry">
             Try again
           </button>
         </div>

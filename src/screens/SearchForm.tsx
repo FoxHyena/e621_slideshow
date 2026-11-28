@@ -49,7 +49,6 @@ export function SearchForm({
       placeholder="Search tags"
       onSubmit={submit}
       testId="search-tags"
-      variant="field"
       autoFocus={!!onBack}
     />
   );

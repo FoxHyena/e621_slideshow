@@ -1,12 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  /* Legacy palette: the settings-panel home until slices 3–7 replace it. */
-  --color-accent: #fcb328;
-  --color-accent-strong: #ffd479;
-  --color-panel-old: #0f1a2b;
+  /* What a comic's page shows while its picture loads (from the old palette, kept for that). */
   --color-panel-2: #16243a;
-  --color-line: #263a57;
 
   /* DESIGN.md v6 tokens (Tailwind mapping section). Three materials: raised (lit + lip), panel
      (lit top, dark bottom), sunk (wells). No hairline outlines on panels. */
@@ -18,7 +14,6 @@
   --color-raised-hi: #2b4d80;
   --color-outline: rgba(180, 199, 217, 0.22);
   /* The quiet outline, kept under its old name for the screens still on token swaps. */
-  --color-hairline: rgba(180, 199, 217, 0.14);
   --color-fg: #ffffff;
   --color-link: #b4c7d9;
   --color-muted: #a0adc1;
@@ -28,9 +23,9 @@
   --color-lip-navy: #0a1b38;
   --color-fav-on: #553659;
   --color-lip-fav: #291a35;
-  --color-glass: rgba(21, 47, 86, 0.88);
-  --color-glass-base: #0b1f3e;
   --color-glass-art: rgba(2, 15, 35, 0.55);
+  --color-glass-art-disc: rgba(2, 15, 35, 0.5);
+  --color-player-black: #000;
   --color-score: #5ec06a;
   --color-heart: #ff8a95;
   --color-danger: #ed9393;
@@ -81,21 +76,16 @@
   --text-tab--line-height: 13px;
   --text-tab--font-weight: 500;
 
-  --spacing-edge: 8px;
   --spacing-inset: 16px;
   --spacing-control: 44px;
   --spacing-control-compact: 36px;
   --spacing-control-well: 28px;
-  --spacing-row: 52px;
   --spacing-list-row: 56px;
   --spacing-fab: 56px;
   --spacing-bar: 64px;
   --spacing-avatar-s: 24px;
-  --spacing-avatar-pile: 28px;
   --spacing-avatar: 36px;
-  --spacing-avatar-row: 44px;
   --spacing-avatar-l: 56px;
-  --spacing-avatar-hero: 80px;
   /* content starts right of the sidebar on a computer: 8 + 68 + 8, or 8 + 232 + 8 */
   --spacing-rail: 84px;
 
@@ -114,10 +104,14 @@
   --inset-shadow-hairline: inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --shadow-sunk: inset 0 1px 0 rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.05);
   --shadow-sunk-art: 0 0 0 1px rgba(2, 15, 35, 0.6), 0 1.5px 0 rgba(255, 255, 255, 0.06);
-  --shadow-float: 0 14px 28px rgba(0, 0, 0, 0.45);
-  --shadow-bar: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 24px rgba(0, 0, 0, 0.4);
+  /* the floating shadow (DESIGN.md: the new-posts pill's, the tag targets', a toast's, menus') */
+  --shadow-float: 0 12px 24px rgba(0, 0, 0, 0.4);
+  /* Play's, and the first run's Follow button in its place */
+  --shadow-play: 0 14px 28px rgba(0, 0, 0, 0.45);
+  /* the 1 px light ring of glass over art, brighter under the pointer */
+  --inset-shadow-art: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --inset-shadow-art-hover: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
 
-  --blur-glass: 24px;
   --blur-glass-art: 12px;
 
   --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.4);
@@ -482,21 +476,6 @@ html {
     opacity: 0.95;
     transform: translate(-50%, -50%);
   }
-}
-
-/* A post's tags: one row that scrolls sideways, fading out at the right edge. */
-.tag-strip {
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-}
-.tag-strip::-webkit-scrollbar {
-  display: none;
-}
-.tag-chip {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 /* Tag targets (DESIGN.md "Tag targets"): raised capsules that pop up over a held tag. */
@@ -1338,25 +1317,6 @@ html {
   letter-spacing: normal;
 }
 
-/* Interim home (slice 1): the legacy app in a box that keeps its fixed layers off the bar.
-   The transform makes the box the containing block for its `position: fixed` children. */
-.screen-legacy {
-  background: #000;
-}
-.legacy-home {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--bar-top) + 12px);
-  transform: translateZ(0);
-  overflow: hidden;
-  background: #000;
-}
-.legacy-home[data-immersive] {
-  bottom: 0;
-}
-
 @media (min-width: 900px) {
   /* the sidebar floats on the window, which is Ground like the screens (DESIGN.md "On a computer");
      only the player's window is black, and the player paints its own */
@@ -1406,19 +1366,6 @@ html {
   .shell:not([data-immersive]) [data-sonner-toaster][data-x-position="center"] {
     /* (% of the window less any scrollbar gutter, unlike vw) */
     left: calc(var(--spacing-rail) + (100% - var(--spacing-rail)) / 2);
-  }
-  .legacy-home {
-    left: var(--spacing-rail);
-    bottom: 0;
-  }
-  .legacy-home[data-immersive] {
-    left: 0;
-  }
-}
-
-@media (hover: hover) {
-  .settings-row:hover {
-    background: var(--color-raised);
   }
 }
 
@@ -1753,6 +1700,27 @@ html {
   color: var(--color-muted);
   letter-spacing: var(--ls-footnote);
 }
+/* Glass over art (DESIGN.md "Glass", drift audit B2): one recipe for every control that sits on a
+   picture: the player's and viewer's buttons and capsule, the count pill, the play discs, the mute,
+   the end slide's buttons, the not-signed-in banner over the player. The play discs are .5. */
+.post-play,
+.post-mute,
+.art-circle,
+.count-pill,
+.tile-video,
+.viewer-comic,
+.glass-btn,
+.nobody-banner[data-glass] {
+  background: var(--color-glass-art);
+  -webkit-backdrop-filter: blur(var(--blur-glass-art));
+  backdrop-filter: blur(var(--blur-glass-art));
+  box-shadow: var(--inset-shadow-art);
+  color: #fff;
+}
+.post-play,
+.tile-video {
+  background: var(--color-glass-art-disc);
+}
 .post-play {
   position: absolute;
   display: grid;
@@ -1760,11 +1728,6 @@ html {
   width: 56px;
   height: 56px;
   border-radius: 999px;
-  background: rgba(2, 15, 35, 0.5);
-  -webkit-backdrop-filter: blur(var(--blur-glass-art));
-  backdrop-filter: blur(var(--blur-glass-art));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  color: #fff;
   pointer-events: none;
 }
 .post-play svg {
@@ -1782,10 +1745,6 @@ html {
   width: var(--spacing-control-well);
   height: var(--spacing-control-well);
   border-radius: 999px;
-  background: var(--color-glass-art);
-  -webkit-backdrop-filter: blur(var(--blur-glass-art));
-  backdrop-filter: blur(var(--blur-glass-art));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
   color: #fff;
 }
 .post-mute::before {
@@ -2124,7 +2083,7 @@ html {
 .follow-pill-art[aria-pressed="true"],
 .follow-pill-art:active {
   background: var(--color-glass-art);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  box-shadow: var(--inset-shadow-art);
   transform: none;
   -webkit-backdrop-filter: blur(var(--blur-glass-art));
   backdrop-filter: blur(var(--blur-glass-art));
@@ -2552,10 +2511,6 @@ html {
 .nobody-banner[data-glass] {
   margin: 0 auto;
   max-width: 420px;
-  background: rgba(2, 15, 35, 0.55);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 .nobody-banner[data-glass] > svg,
 .nobody-banner[data-glass] small {
@@ -2603,7 +2558,7 @@ html {
   box-shadow:
     var(--lit),
     0 var(--lip) 0 var(--lip-c),
-    var(--shadow-float);
+    var(--shadow-play);
   transition:
     transform 100ms ease-out,
     box-shadow 100ms ease-out,
@@ -3225,7 +3180,7 @@ html {
   inset: 0;
   z-index: 55;
   overflow: hidden;
-  background: #000;
+  background: var(--color-player-black);
   color: #fff;
   outline: none;
   touch-action: none;
@@ -3296,11 +3251,6 @@ html {
   width: var(--spacing-control);
   height: var(--spacing-control);
   border-radius: 999px;
-  background: var(--color-glass-art);
-  -webkit-backdrop-filter: blur(var(--blur-glass-art));
-  backdrop-filter: blur(var(--blur-glass-art));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  color: #fff;
   transition: transform 100ms ease-out;
 }
 .art-circle:active {
@@ -3327,10 +3277,6 @@ html {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  background: var(--color-glass-art);
-  -webkit-backdrop-filter: blur(var(--blur-glass-art));
-  backdrop-filter: blur(var(--blur-glass-art));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
   font-family: var(--font-rounded);
   font-size: var(--text-footnote);
   font-weight: 500;
@@ -3515,7 +3461,7 @@ html {
   }
   .player [aria-expanded="true"].art-circle {
     box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+      var(--inset-shadow-art),
       0 0 0 2px var(--color-gold);
   }
   .sheet-layer[data-side] {
@@ -3683,7 +3629,7 @@ html {
   box-shadow:
     var(--lit),
     0 var(--lip) 0 var(--lip-c),
-    0 12px 24px rgba(0, 0, 0, 0.4);
+    var(--shadow-float);
   word-spacing: 0.08em;
   --ls-footnote: normal;
   letter-spacing: normal;
@@ -5042,11 +4988,6 @@ button.field6:focus-visible {
   width: var(--spacing-control-well);
   height: var(--spacing-control-well);
   border-radius: 999px;
-  color: #fff;
-  background: rgba(2, 15, 35, 0.5);
-  -webkit-backdrop-filter: blur(var(--blur-glass-art));
-  backdrop-filter: blur(var(--blur-glass-art));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 .tile-video svg {
   width: 12px;
@@ -5186,7 +5127,7 @@ button.field6:focus-visible {
   height: 100px;
   overflow: hidden;
   border-radius: var(--radius-art);
-  background: #000;
+  background: var(--color-player-black);
   box-shadow: var(--shadow-sunk-art);
   transition: transform 100ms ease-out;
 }
@@ -5722,9 +5663,6 @@ button.field6:focus-visible {
 }
 .feed-more-row .btn-tonal {
   flex: none;
-  height: var(--spacing-control-compact);
-  padding: 0 16px;
-  font-size: var(--text-callout);
 }
 /* The end of a feed: the caught-up moment with other words. */
 .feed-caught.feed-end-moment {
@@ -5868,7 +5806,7 @@ li[data-state="done"] .first-step-n svg,
   box-shadow:
     var(--lit),
     0 var(--lip) 0 var(--lip-c),
-    var(--shadow-float);
+    var(--shadow-play);
 }
 .first-cta .btn-gold svg {
   width: 18px;
@@ -5878,7 +5816,7 @@ li[data-state="done"] .first-step-n svg,
 .first-cta .btn-gold:disabled {
   box-shadow:
     var(--inset-shadow-lit),
-    var(--shadow-float);
+    var(--shadow-play);
 }
 @media (prefers-reduced-motion: reduce) {
   li[data-state="done"] .first-step-n svg,
@@ -6223,7 +6161,7 @@ li[data-state="done"] .first-step-n svg,
   background: var(--color-raised);
   box-shadow:
     var(--inset-shadow-lit),
-    0 12px 24px rgba(0, 0, 0, 0.4);
+    var(--shadow-float);
   pointer-events: auto;
 }
 /* on a tab: the title in headline 20 from the left end, the count in gold, the tools bare */
@@ -6385,7 +6323,7 @@ li[data-state="done"] .first-step-n svg,
   background: var(--color-panel);
   box-shadow:
     var(--inset-shadow-lit),
-    0 12px 24px rgba(0, 0, 0, 0.4);
+    var(--shadow-float);
   animation: drop-in 150ms ease-out;
   transform-origin: top left;
 }
@@ -7041,7 +6979,7 @@ li[data-state="done"] .first-step-n svg,
   padding: 8px;
   border-radius: 22px;
   background: var(--color-raised-hi);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--shadow-float);
   color: var(--color-fg);
   font-family: var(--font-sans);
   word-spacing: normal;
@@ -7078,7 +7016,7 @@ li[data-state="done"] .first-step-n svg,
   outline: none;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 12px 24px rgba(0, 0, 0, 0.4),
+    var(--shadow-float),
     0 0 0 2px var(--color-gold);
 }
 .toast6-undo:focus-visible {
@@ -7393,9 +7331,9 @@ li[data-state="done"] .first-step-n svg,
     color: var(--color-fg);
   }
 
-  /* Glass on a picture: only its rim gets brighter. */
-  .art-circle:not(:disabled):hover {
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  /* Glass on a picture: only its rim gets brighter (DESIGN.md "Under the pointer"), on every glass button. */
+  :is(.art-circle, .post-mute, .viewer-comic, .glass-btn):not(:disabled, [aria-expanded="true"]):hover {
+    box-shadow: var(--inset-shadow-art-hover);
   }
 }
 /* The row wash, "Inset" (DESIGN.md "Under the pointer", owner-approved 2026-11-26): 5% white,
@@ -7578,11 +7516,6 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   height: var(--spacing-control);
   padding: 0 12px 0 14px;
   border-radius: 999px;
-  background: var(--color-glass-art);
-  -webkit-backdrop-filter: blur(var(--blur-glass-art));
-  backdrop-filter: blur(var(--blur-glass-art));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  color: #fff;
   text-align: left;
   transition: transform 100ms ease-out;
 }
@@ -7849,7 +7782,7 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   justify-content: center;
   gap: 4px;
   padding: 0 32px 40px;
-  background: #000;
+  background: var(--color-player-black);
   text-align: center;
 }
 .comic-end b {
@@ -7879,11 +7812,6 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   height: var(--spacing-control);
   padding: 0 18px;
   border-radius: 999px;
-  background: var(--color-glass-art);
-  -webkit-backdrop-filter: blur(var(--blur-glass-art));
-  backdrop-filter: blur(var(--blur-glass-art));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  color: #fff;
   font-family: var(--font-rounded);
   font-size: var(--text-callout);
   font-weight: 600;

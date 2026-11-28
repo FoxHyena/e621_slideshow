@@ -9,12 +9,8 @@ export type Tab = "following" | "for-you" | "artists" | "settings";
 export const TABS: Tab[] = ["following", "for-you", "artists", "settings"];
 
 export const SETTINGS_SECTIONS = ["account", "content", "slideshow", "for-you", "app"] as const;
-/**
- * `classic`: the old settings-panel app, kept at `/settings/classic` (no row leads there) while its
- * e2e flows are ported; the Settings list is SETTINGS_SECTIONS.
- */
-export type SettingsSection = (typeof SETTINGS_SECTIONS)[number] | "classic";
-const ALL_SECTIONS: readonly string[] = [...SETTINGS_SECTIONS, "classic"];
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+const ALL_SECTIONS: readonly string[] = SETTINGS_SECTIONS;
 
 export type Screen =
   | { kind: "tab"; tab: Exclude<Tab, "settings"> }

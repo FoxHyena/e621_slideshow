@@ -233,7 +233,7 @@ function PostBody({ post }: { post: Post }) {
         <Links post={post} />
         <MoreFrom post={post} />
       </div>
-      <TagActionsOverlay hold={hold} recommended={false} onAction={act} targets={tagTargets(false, true)} />
+      <TagActionsOverlay hold={hold} onAction={act} targets={tagTargets(false, true)} />
     </div>
   );
 }
