@@ -57,6 +57,8 @@ export interface ArtistsState {
   /** artists you favorite often enough to suggest, followed or not (known once counted) */
   found: number | null;
   hidden: readonly string[];
+  /** when each hidden artist was hidden (ms); missing for those hidden before it was kept */
+  hiddenAt: Readonly<Record<string, number>>;
   error: string | null;
   /**
    * Suggested's foot: idle (more to look up, asked for at the bottom), loading, error (Try again),
@@ -105,6 +107,7 @@ function create(): ArtistsApi {
     favorites: 0,
     found: null,
     hidden: [],
+    hiddenAt: {},
     error: null,
     more: "idle",
   });
@@ -239,7 +242,7 @@ function create(): ArtistsApi {
       lastCut = null;
       wanted = false;
       if (store.get().user !== null || store.get().status !== "idle")
-        patch({ user: null, status: "idle", step: null, list: [], all: [], tiles: new Map(), favorites: 0, found: null, hidden: [], error: null, more: "idle" });
+        patch({ user: null, status: "idle", step: null, list: [], all: [], tiles: new Map(), favorites: 0, found: null, hidden: [], hiddenAt: {}, error: null, more: "idle" });
       return;
     }
     if (store.get().user !== a.name) {
@@ -249,7 +252,7 @@ function create(): ArtistsApi {
       moreRun = null;
       lastCut = null;
       wanted = false;
-      patch({ user: a.name, status: "idle", list: [], all: [], tiles: new Map(), found: null, hidden: storage.loadHiddenArtists(a.name), error: null, more: "idle" });
+      patch({ user: a.name, status: "idle", list: [], all: [], tiles: new Map(), found: null, hidden: storage.loadHiddenArtists(a.name), hiddenAt: storage.loadHiddenArtistsAt(a.name), error: null, more: "idle" });
     }
     if (!wanted) return;
     // A failed read waits for Try again: store ticks don't hammer a failing e621.
@@ -417,15 +420,20 @@ function create(): ArtistsApi {
       const s = store.get();
       if (!s.user || s.hidden.includes(name)) return;
       const hidden = [...s.hidden, name];
+      const hiddenAt = { ...s.hiddenAt, [name]: Date.now() };
       storage.saveHiddenArtists(s.user, hidden);
-      patch({ hidden, list: s.list.filter((x) => x.name !== name), all: s.all.filter((x) => x.name !== name) });
+      storage.saveHiddenArtistsAt(s.user, hiddenAt);
+      patch({ hidden, hiddenAt, list: s.list.filter((x) => x.name !== name), all: s.all.filter((x) => x.name !== name) });
     },
     unhide(name) {
       const s = store.get();
       if (!s.user) return;
       const hidden = s.hidden.filter((x) => x !== name);
+      const hiddenAt = { ...s.hiddenAt };
+      delete hiddenAt[name];
       storage.saveHiddenArtists(s.user, hidden);
-      patch({ hidden });
+      storage.saveHiddenArtistsAt(s.user, hiddenAt);
+      patch({ hidden, hiddenAt });
       // (the re-cut gives them their own look when the lookup left them out)
       if (looked) run();
     },

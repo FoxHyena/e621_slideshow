@@ -9,7 +9,9 @@ import { TagText, tagText } from "@/components/TagText";
 import { SORT_LABEL } from "@/lib/feed/filters";
 import type { Order } from "@/lib/settings";
 import { getNav } from "@/nav/history";
+import { getArtists } from "@/state/artists";
 import { getPrefs } from "@/state/prefs";
+import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { defaultFilters, openResults } from "./actions";
 import { SearchForm } from "./SearchForm";
@@ -39,6 +41,9 @@ export function SearchScreen() {
   const nav = getNav();
   const history = useStore(getPrefs().store, (p) => p.history);
   const saved = useStore(getPrefs().store, (p) => p.saved);
+  // known once your favorites have been read (Artists › Suggested, For You), as on Settings' account row
+  const me = useStore(getSession().store, (x) => x.user?.name ?? null);
+  const favCount = useStore(getArtists().store, (a) => (me && a.user === me ? a.favorites : 0));
   return (
     <div className="screen-frame">
       <h1 tabIndex={-1} className="sr-only">
@@ -117,6 +122,7 @@ export function SearchScreen() {
             </span>
             <span className="row-text">
               <b>Your favorites</b>
+              {favCount > 0 && <small data-testid="favorites-count">{`${favCount.toLocaleString("en-US")} post${favCount === 1 ? "" : "s"}`}</small>}
             </span>
             <ChevronRight aria-hidden className="row-chev" />
           </a>

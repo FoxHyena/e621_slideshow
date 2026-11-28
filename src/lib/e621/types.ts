@@ -118,17 +118,21 @@ export const TAG_CATEGORIES: Record<number, TagCategoryName> = {
   8: "lore",
 };
 
-/** Colors match e621's own dark theme tag colors. */
+/**
+ * e621's tag colours as the app shows them (DESIGN.md "Tag category colours"): lifted to read on the
+ * app's Well, the same values as globals.css's `--color-tag-*`. (Until the drift audit, 2026-11-28,
+ * these were e621's raw ones, so suggestions and the blacklist box differed from tag lists.)
+ */
 export const TAG_CATEGORY_COLORS: Record<TagCategoryName, string> = {
   general: "#b4c7d9",
   artist: "#f2ac08",
-  contributor: "#c0c0c0",
-  copyright: "#d0d",
-  character: "#0a0",
-  species: "#ed5d1f",
-  invalid: "#ff3d3d",
-  meta: "#fff",
-  lore: "#228822",
+  contributor: "#c8c8c8",
+  copyright: "#ee7bee",
+  character: "#00c900",
+  species: "#f3946b",
+  invalid: "#ff8f8f",
+  meta: "#ffffff",
+  lore: "#5fdb5f",
 };
 
 export function allTags(post: Post): string[] {

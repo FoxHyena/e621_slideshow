@@ -49,6 +49,9 @@ function useNarrow(): boolean {
 }
 
 const plain = (e: React.MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
+/** What Enter belongs to when it has focus: a control, not the feed (a focused title, tabindex -1, is not one). */
+const ENTER_OWNERS =
+  "button,a,summary,label,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemradio],[role=option],[role=switch],[role=checkbox],[role=radio],[role=combobox],[tabindex]:not([tabindex='-1'])";
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 const name = (n: string) => n.replaceAll("_", " ");
 const hrefOf = (t: Tab) => (t === "settings" ? "/settings" : `/${t}`);
@@ -88,16 +91,24 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
     if (user && followsUser) void getFollows().ensure();
   }, [user, followsUser]);
 
-  // "/" opens Search from anywhere but a field (DESIGN.md: the key well on the Search field).
+  // "/" opens Search from anywhere but a field (DESIGN.md: the key well on the Search field); J K, L,
+  // Enter and G are a feed's (src/shell/feedKeys.ts, loaded on the first one).
   useEffect(() => {
     if (hidden) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.repeat || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
-      // (an open dialog keeps its keys; closed ones stay in the DOM, inert or hidden)
-      const open = [...document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]")].some(
+      const k = e.key.toLowerCase();
+      const feed = /^([jklg]|enter)$/.test(k);
+      if ((k !== "/" && !feed) || e.repeat || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      // a feed's keys are bare letters (Shift-J is not J)
+      if (feed && e.shiftKey) return;
+      // Enter on a control (a button, a link, a tab, a switch…) is that control's
+      if (k === "enter" && (e.target as Element).closest?.(ENTER_OWNERS)) return;
+      // (an open dialog or panel keeps its keys; closed ones stay in the DOM, inert or hidden)
+      const open = [...document.querySelectorAll<HTMLElement>(feed ? "[role=dialog]" : "[role=dialog][aria-modal=true]")].some(
         (d) => !d.closest("[inert],[aria-hidden=true],[hidden]") && d.getClientRects().length > 0,
       );
       if (open) return;
+      if (feed) return void import("./feedKeys").then((m) => m.feedKey(k));
       e.preventDefault();
       onSearch();
     };

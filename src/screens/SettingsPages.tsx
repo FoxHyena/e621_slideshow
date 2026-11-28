@@ -503,9 +503,22 @@ function Slideshow() {
 
 // ---- For You ------------------------------------------------------------------
 
+/** "today", "yesterday", "2 days ago", "3 weeks ago", "5 months ago", "over a year ago". */
+function when(at: number, now: number): string {
+  const days = Math.floor((now - at) / 86_400_000);
+  if (days < 1) return "today";
+  if (days < 2) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 365) return `${Math.floor(days / 30)} months ago`;
+  return "over a year ago";
+}
+
 function ForYouPage() {
   const artists = getArtists();
   const hidden = useStore(artists.store, (s) => s.hidden);
+  const hiddenAt = useStore(artists.store, (s) => s.hiddenAt);
+  const [now] = useState(() => Date.now());
   const signedIn = useStore(getSession().store, (x) => !!x.user && !x.link);
   return (
     <>
@@ -540,7 +553,7 @@ function ForYouPage() {
                       <Avatar seed={name} className="row-mark" />
                       <span className="row-text">
                         <b>{label(name)}</b>
-                        <small>Hidden from suggestions</small>
+                        <small>{hiddenAt[name] ? `Hidden ${when(hiddenAt[name], now)}` : "Hidden from suggestions"}</small>
                       </span>
                     </button>
                     <button type="button" className="btn-tonal" data-size="compact" onClick={() => artists.unhide(name)} data-testid="hidden-show">
@@ -560,16 +573,14 @@ function ForYouPage() {
 
 // ---- App ----------------------------------------------------------------------
 
+/** The app's keys (DESIGN.md "Keyboard shortcuts"; drift audit A14: this listed the player's). */
 const KEYS: [string[], string][] = [
-  [["←", "→"], "Previous, next"],
-  [["Space"], "Pause, play"],
+  [["J", "K"], "Next post, previous post"],
   [["L"], "Favorite"],
-  [["I"], "Post info"],
-  [["S"], "Quick settings"],
-  [["F"], "Full screen"],
-  [["O"], "Open on e621"],
-  [["C"], "Copy share link"],
-  [["Esc"], "Close the player"],
+  [["Enter"], "Play from this post"],
+  [["G"], "Grid or feed"],
+  [["/"], "Search"],
+  [["Esc"], "Back"],
 ];
 
 /** Install the app (DESIGN.md "Install, update and the app icon"): what this browser can do, or nothing. */
@@ -704,6 +715,11 @@ function InstallSheet({ way }: { way: InstallWay }) {
   );
 }
 
+/** An app added from Safari (iPhone, iPad, a Mac's Dock), where a link you open goes to Safari, not to it (UX.md Settings › App). */
+function safariApp(way: InstallWay): boolean {
+  return way === "ios" || way === "mac" || way === "in-app" || (way === "installed" && typeof navigator !== "undefined" && "standalone" in navigator);
+}
+
 function AppPage() {
   const { sheet } = useScreen();
   const { install, updateReady } = useStore(pwa, (s) => s, shallow);
@@ -736,6 +752,9 @@ function AppPage() {
           </button>
         </li>
       </ul>
+      {safariApp(install) && (
+        <Note testId="install-note">Links you open will still go to Safari, not the installed app, and the two keep separate sign-ins.</Note>
+      )}
       <ul className="list-group">
         <li>
           <button type="button" className="list-row" onClick={() => getNav().push({ screen: { kind: "settings", section: "classic" }, play: null }, { from: "settings" })} data-testid="app-classic">
