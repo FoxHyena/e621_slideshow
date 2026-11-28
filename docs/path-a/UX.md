@@ -425,8 +425,10 @@ Account. Signed out → needs sign-in.
 ### Player (overlay `?play=<postId>`)
 
 Opens **playing** from the ▶ Play pill (from the top, or "Play from here" once scrolled: the card in the
-middle) or a card's ⋯ › Play from this post; opens **paused** from a tap on an image or a grid tile (a
-full-screen viewer; ▶ starts the show). Links open playing. It plays the screen's own post list and
+middle) or a card's ⋯ › Play from this post. Links open playing. (Until 2026-11-27 it also opened
+**paused** from a tap on an image or a grid tile. A tap on an image now opens the picture viewer,
+`?view=`, and a grid tile turns the feed to a list at that post: DESIGN.md "A post on its own".
+Corrected here 2026-11-28.) It plays the screen's own post list and
 appends to it as it goes (the feed grows too).
 
 ```

@@ -153,6 +153,19 @@ feed" and "Start paused".
    the pages four to a row. The reader is the player's window with the comic's capsule in its row of
    controls. The end slide is not drawn there.
 
+## Open now (2026-11-28, drift audit)
+
+You asked for a check on component drift. The full list is `docs/path-a/DRIFT-AUDIT.md`.
+
+1. **The mock is consistent**, and the new screens in code use shared parts.
+2. **The loading spinner on new screens is the old amber**, not gold. It comes from the old app,
+   which is still shipped behind Settings › App › "Classic slideshow".
+3. **Yours to call:** whether and when "Classic slideshow" goes.
+4. **Mine, and you have not seen it:** Results' ⋯ becomes the same dropdown Following and For You
+   have, with "Copy share link". The spec's old line had made the build invent a third menu shape.
+5. **The spec's stale sentences are corrected** (Media menu, chrome glass, Tune's list of parts, the
+   player's tap).
+
 ## What was made
 
 | Batch | Commit | What | Builder's slice |

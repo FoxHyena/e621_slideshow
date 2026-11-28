@@ -2432,3 +2432,26 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
     "2026.11.28 · 6cf53c7". Two deploys on one day differ by it.
   - package.json's `version` is no longer read. The update check still compares build ids, as before.
 - Tests: the footer must match `Version YYYY.MM.DD`, and the Version row must match `YYYY.MM.DD · <7 hex>`.
+
+## 2026-11-28 — Drift audit, and the spec's stale sentences corrected
+- Owner: "I worry a little bit we're starting to have some component drift, could you do a wholistic
+  analysis at this point to check for anything we need to fix? Both in our design and in code vs
+  design". The findings are in `docs/path-a/DRIFT-AUDIT.md`. Shown the summary and asked 'fix the
+  stale spec text and send the code list to the builder?', the owner said: "Yes, fix and send".
+- **How it was done:** the code on main (`6cf53c7`) was read against DESIGN.md and UX.md in three
+  passes (tokens, shared parts, screens); the mock was measured class by class. Nothing was run.
+- **Result:** the mock is consistent. The code's new screens are on shared classes and tokens. Drift
+  sits in the old app that is still shipped (its amber shows in new screens' loading), in a few
+  parts copied by hand, and in spec sentences that newer rules had overtaken.
+- **Corrected in DESIGN.md (all were stale, none is a new design):** chrome glass is marked unused;
+  the Media menu is a dropdown, not a titled sheet; Tune lists what is built on it; Settings' first
+  page has its signed-out row; Settings › App names the "Classic slideshow" row as the build's.
+- **Corrected in UX.md:** the player no longer opens from a tap on an image.
+- **Changed, and mine (the owner has not seen it):**
+  1. Results' ⋯ is the screen's dropdown with "Copy share link". The spec said "the same sheet" as
+     the artist's; the build made a titled sheet. The rule now written: a ⋯ about one thing opens
+     the sheet headed by it; a ⋯ about a feed drops the dropdown.
+  2. What you type in a field is 16 / 20, the build's value, because an iPhone zooms a smaller one.
+- **Open, the owner's:** whether and when "Classic slideshow" goes.
+- Not checked: the app running in a browser; the feed screens as whole screens; the builder's open
+  work on comics part two.
