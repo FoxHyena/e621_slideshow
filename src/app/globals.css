@@ -4408,6 +4408,43 @@ svg.lucide-users {
 svg.lucide-droplets {
   translate: 2% -4%;
 }
+/* In a row's round well (DESIGN.md "Sunk", 2026-11-28) a glyph sits 0.5 below its box's centre, and
+   one whose ink leans moves in steps of 0.5 (owner: "make sure all of the icons are centered in their
+   lil circles", then "Lock and send", "More" for the feed's arcs, "halve the heart"). Only here: the
+   tab bar and buttons keep the shares above. */
+.row-well svg {
+  translate: var(--gx, 0px) calc(0.5px + var(--gy, 0px));
+}
+.row-well svg.lucide-rss {
+  --gx: 1px;
+  --gy: -1px;
+}
+.row-well svg.lucide-users {
+  --gy: -0.5px;
+}
+.row-well svg.lucide-play {
+  --gx: -0.5px;
+}
+.row-well svg.lucide-download {
+  --gy: -1px;
+}
+.row-well svg.lucide-heart {
+  --gy: 0.5px;
+}
+.row-well svg.lucide-key-round {
+  --gx: 0.5px;
+}
+.row-well svg.lucide-send {
+  --gx: -0.5px;
+  --gy: 0.5px;
+}
+.row-well svg.lucide-check {
+  --gy: 0.5px;
+}
+/* (not measured for wells: the drops keep their share, under the same 0.5) */
+.row-well svg.lucide-droplets {
+  translate: 2% calc(-4% + 0.5px);
+}
 .row-well[data-tone="pink"] {
   color: var(--color-heart);
 }
@@ -5607,6 +5644,10 @@ button.field6:focus-visible {
 .state-hello .btn-gold {
   width: 100%;
   height: var(--spacing-control);
+}
+/* "See what it does": the states' quiet button, 4 under the gold one */
+.state-hello .btn-quiet {
+  margin-top: 4px;
 }
 .state-hello + .section-title {
   margin-top: 0;

@@ -2675,3 +2675,25 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - This is the rule's second exception by eye, after the heart. Both went the way the hull points,
   one by less and one by more, so the half-way point is a starting guess and the eye decides.
 - For You's glyph is not changed. It is symmetric and sits 0.5 low like every glyph in a well.
+
+## 2026-11-28 — The features page, built (builder)
+- Owner: "yes" (build the features page and the nudges in round wells, from design `75aff5a`).
+- **Built:**
+  - `/features`, "What's inside": the head, then three groups (Feeds, Watch, Yours) and eleven rows,
+    from the grouped list as it stands. Pictures and Comics are plain rows. Comics uses the comic
+    well's own glyph (a page with one behind it).
+  - Ways in: "See what it does" 4 under the landing's gold button, and "What's inside" as the first
+    row of Settings › App › About.
+  - On a computer: the 600 column. The sidebar keeps the tab you came from.
+  - A glyph in a row's round well sits 0.5 below centre, plus the nudges in DESIGN.md "Sunk". The tab
+    bar and the sidebar keep their own shares (2026-11-26).
+- **Mine:**
+  - Play goes to Following, waits for its feed's first post (up to 5 s), then opens the player on it,
+    as ▶ does. With nothing to play you are left on Following with the toast "Nothing to play yet".
+    (Opening the player before the feed was on screen left it waiting for good.)
+  - The Goo drops in a well (the jar row) keep their share, with the same 0.5 under it: the designer
+    did not measure them for wells.
+  - The page rides in Settings' code, so the first load pays nothing for it but its name.
+- **Changed by the spec:** the 0.5 drop in round wells comes back. It was removed on 2026-11-26 because
+  it read as off centre; the 2026-11-28 drawing the owner locked has it.
+- Cold load of /following: 199.9 KB.

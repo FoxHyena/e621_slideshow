@@ -32,6 +32,8 @@ import { shallow, useStore } from "@/state/store";
 import { copyText, openArtist, openSignIn } from "./actions";
 import { GooRow } from "./GooRow";
 
+export { FeaturesScreen } from "./Features";
+
 const SOURCE = "https://github.com/FoxHyena/e621_slideshow";
 /** Who made it (owner, 2026-11-27): the owner's Telegram, for bug reports and feature requests. */
 const MADE_BY = "https://t.me/hyenafox";
@@ -746,6 +748,14 @@ function AppPage() {
         <span>About</span>
       </div>
       <ul className="list-group" data-flat>
+        <li>
+          <button type="button" className="list-row" onClick={() => getNav().push({ screen: { kind: "features" }, play: null })} data-testid="app-features">
+            <span className="row-text">
+              <b>What&rsquo;s inside</b>
+            </span>
+            <ChevronRight aria-hidden className="row-chev" />
+          </button>
+        </li>
         <li className="list-row">
           <span className="row-text">
             <b>Version</b>
