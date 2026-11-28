@@ -257,7 +257,7 @@ html {
   transition: stroke-dashoffset 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .orb-arc-glow {
-  filter: drop-shadow(0 0 4px rgb(252 179 40 / 0.5));
+  filter: drop-shadow(0 0 4px rgb(232 196 70 / 0.5));
 }
 
 /* Each new phase lands with a pop of the ring. */
@@ -309,10 +309,10 @@ html {
 @keyframes step-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(252 179 40 / 0.5);
+    box-shadow: 0 0 0 0 rgb(232 196 70 / 0.5);
   }
   50% {
-    box-shadow: 0 0 0 4px rgb(252 179 40 / 0);
+    box-shadow: 0 0 0 4px rgb(232 196 70 / 0);
   }
 }
 .step-pulse {
@@ -799,7 +799,7 @@ html {
   height: 44px;
   margin-top: 12px;
   padding: 0 8px 0 14px;
-  border-radius: var(--radius-field);
+  border-radius: 999px;
   background: var(--color-well);
   box-shadow: var(--shadow-sunk);
   color: var(--color-muted);
@@ -1306,7 +1306,7 @@ html {
   font-size: var(--text-large-title);
   line-height: var(--text-large-title--line-height);
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: var(--text-large-title--letter-spacing);
   text-wrap: balance;
   overflow-wrap: anywhere;
   outline: none;
@@ -1721,7 +1721,8 @@ html {
   height: 22px;
   stroke-width: 2.4;
 }
-.post-menu:active {
+.post-menu:active,
+.row-more:active {
   background: var(--color-well);
   color: var(--color-fg);
 }
@@ -2338,9 +2339,18 @@ html {
 .btn-gold {
   gap: 8px;
 }
-.btn-gold:disabled {
-  opacity: 0.5;
+/* Disabled (DESIGN.md "Buttons"): Panel fill, Muted label, the panel's top light, no lip, no icon. It
+   says why in its own label. (Until the drift audit, 2026-11-28, a button at 50%.) */
+.btn-gold:disabled,
+.btn-tonal:disabled {
+  background: var(--color-panel);
+  color: var(--color-muted);
+  box-shadow: var(--inset-shadow-lit);
   pointer-events: none;
+}
+.btn-gold:disabled svg,
+.btn-tonal:disabled svg {
+  display: none;
 }
 
 /* Filter chips (DESIGN.md "Filter chip") */
@@ -2483,7 +2493,7 @@ html {
   min-width: 0;
 }
 .nobody-banner b {
-  font-weight: 700;
+  font-weight: 600;
   color: #fff;
 }
 .nobody-banner small {
@@ -2499,7 +2509,7 @@ html {
   background: var(--color-raised);
   box-shadow: 0 2px 0 var(--color-lip-navy);
   font-family: var(--font-rounded);
-  font-weight: 700;
+  font-weight: 600;
   color: #fff;
   word-spacing: 0.08em;
   --ls-footnote: normal;
@@ -2805,9 +2815,9 @@ html {
   gap: 14px;
   width: 100%;
   min-height: 52px;
-  /* 14, the 20 icon, 14: the label starts 64 from the panel's edge, level with the context line's
+  /* 14 each side (DESIGN.md: "14 side padding"), the 20 icon, 14: the label starts 64 from the panel's edge, level with the context line's
      name (16 + 36 + 12; DESIGN.md "Sheet (⋯ menu)", 2026-11-27: it stood at 62) */
-  padding: 0 16px 0 14px;
+  padding: 0 14px;
   font-family: var(--font-rounded);
   font-size: var(--text-callout);
   line-height: var(--text-callout--line-height);
@@ -3100,9 +3110,6 @@ html {
 .saved-open:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: -2px;
-}
-.saved-open:active {
-  background: rgba(255, 255, 255, 0.04);
 }
 /* A 44 tall link under a group (callout, Link Blue), 16 in from the panel's edge. */
 .link-row {
@@ -4157,7 +4164,7 @@ html {
   font-family: var(--font-rounded);
   font-size: 13px;
   line-height: 24px;
-  font-weight: 600;
+  font-weight: 500; /* footnote-rounded (DESIGN.md "Play"; drift audit A13) */
   text-align: center;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px var(--color-gold);
@@ -4406,7 +4413,8 @@ html {
   height: 36px;
   margin-right: -10px;
   border-radius: 999px;
-  color: var(--color-link);
+  /* muted, as the post's ⋯ (DESIGN.md: "⋯ (36, muted)"; drift audit A12: it was Link Blue) */
+  color: var(--color-muted);
 }
 .row-more::before {
   content: "";
@@ -4593,12 +4601,13 @@ button.field6:focus-visible {
   padding: 0 16px;
   cursor: pointer;
 }
+/* no divider touches a panel's edge (DESIGN.md "List row"): 16 in from each side */
 .suggest > li + li::before {
   content: "";
   position: absolute;
   top: 0;
   left: 16px;
-  right: 0;
+  right: 16px;
   border-top: 1px solid rgba(180, 199, 217, 0.1);
 }
 /* the row under the pointer or the arrow keys: the Inset wash, 4 inside, the panel's 24 less 4 */
@@ -5109,10 +5118,6 @@ button.field6:focus-visible {
 .btn-gold[data-size="compact"] svg {
   width: 16px;
   height: 16px;
-}
-.btn-tonal:disabled {
-  opacity: 0.5;
-  pointer-events: none;
 }
 /* The account row: 72 tall, a 56 mark, the name in headline. */
 .list-row[data-account] {
@@ -5869,10 +5874,8 @@ li[data-state="done"] .first-step-n svg,
   width: 18px;
   height: 18px;
 }
+/* the disabled look (with the other buttons), still floating */
 .first-cta .btn-gold:disabled {
-  opacity: 1;
-  background: var(--color-panel);
-  color: var(--color-muted);
   box-shadow:
     var(--inset-shadow-lit),
     var(--shadow-float);
@@ -5926,9 +5929,6 @@ li[data-state="done"] .first-step-n svg,
   min-height: 60px;
   padding: 8px 0 8px 16px;
   text-align: left;
-}
-.artist-row-open:active {
-  background: rgba(255, 255, 255, 0.04);
 }
 .artist-row-open:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -6707,7 +6707,7 @@ li[data-state="done"] .first-step-n svg,
   inset: -8px -8px;
 }
 .post-desc .dtext-h {
-  font-weight: 700;
+  font-weight: 600;
 }
 .post-desc ul {
   padding-left: 20px;
@@ -6773,7 +6773,7 @@ li[data-state="done"] .first-step-n svg,
   font-family: var(--font-rounded);
   font-size: 20px;
   line-height: 25px;
-  font-weight: 700;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
   word-spacing: 0.08em;
@@ -7085,9 +7085,9 @@ li[data-state="done"] .first-step-n svg,
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
 }
+/* two lines: 54 tall, still 22 round (DESIGN.md "Toast": "radius 22 either way") */
 .toast6:has(.toast6-sub) {
   min-height: 54px;
-  border-radius: 27px;
 }
 .toast6-mark,
 .toast6:not(:has(> .toast6-mark))::before {
@@ -7150,10 +7150,14 @@ li[data-state="done"] .first-step-n svg,
 .toast6:has(.toast6-undo) .toast6-text {
   padding-right: 4px;
 }
+/* the message is callout (Fredoka 600 15/20); the second line stays footnote, the system face */
 .toast6-title {
   overflow: hidden;
+  font-family: var(--font-rounded);
   font-size: var(--text-callout);
   line-height: var(--text-callout--line-height);
+  font-weight: 600;
+  word-spacing: 0.08em;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -7273,6 +7277,7 @@ li[data-state="done"] .first-step-n svg,
   .chip,
   .toolbar-circle,
   .post-menu,
+  .row-more,
   .compact-back,
   .btn-quiet,
   .field-clear,
@@ -7354,6 +7359,7 @@ li[data-state="done"] .first-step-n svg,
     padding-block: 0;
   }
   .post-menu:not(:active):hover,
+  .row-more:not(:active):hover,
   .compact-back:not(:active):hover,
   .btn-quiet:not(:disabled, :active):hover {
     background: rgba(255, 255, 255, 0.06);
@@ -7425,7 +7431,34 @@ li[data-state="done"] .first-step-n svg,
 li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-row::before {
   opacity: 0;
 }
+/* A row whose main part is a button inside it (an artist in Artists, a saved search) takes the same
+   wash over the whole row when that part is pressed or under the pointer (drift audit A5: they
+   pressed as a flat rectangle and had no hover). */
+.list-row:has(> :is(.artist-row-open, .saved-open))::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  opacity: 0;
+  transition: opacity 100ms ease-out;
+  pointer-events: none;
+}
+.list-row:has(> :is(.artist-row-open, .saved-open):active)::after {
+  opacity: 1;
+}
+.list-row:has(> :is(.artist-row-open, .saved-open):active)::before,
+.list-row:has(> :is(.artist-row-open, .saved-open):active) + .list-row::before {
+  opacity: 0;
+}
 @media (hover: hover) and (pointer: fine) {
+  .list-row:has(> :is(.artist-row-open, .saved-open):hover)::after {
+    opacity: 1;
+  }
+  .list-row:has(> :is(.artist-row-open, .saved-open):hover)::before,
+  .list-row:has(> :is(.artist-row-open, .saved-open):hover) + .list-row::before {
+    opacity: 0;
+  }
   :is(button.list-row, a.list-row, label.list-row, .well-row):not(:disabled, :has(input:disabled)):hover::after {
     opacity: 1;
   }

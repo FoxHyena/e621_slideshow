@@ -172,10 +172,20 @@ test("Slideshow: style, seconds, fit, choices in a sheet, mute, loop; all kept",
 test("For You: Tune, and hidden artists with Show", async ({ page }) => {
   await mockE621(page);
   await signIn(page);
-  await page.addInitScript(() => localStorage.setItem("e6ss:v1:hiddenArtists:tester", JSON.stringify(["dune_jackal"])));
+  await page.addInitScript(() => {
+    localStorage.setItem("e6ss:v1:hiddenArtists:tester", JSON.stringify(["dune_jackal", "old_otter"]));
+    // when each was hidden (DESIGN.md "Hidden 2 days ago"); one hidden before the date was kept
+    localStorage.setItem("e6ss:v1:hiddenArtistsAt:tester", JSON.stringify({ dune_jackal: Date.now() - 2.3 * 86_400_000 }));
+  });
   await page.goto("/settings/for-you");
-  await expect(page.getByTestId("hidden-artist")).toHaveCount(1);
-  await expect(page.getByTestId("hidden-artist")).toContainText("dune jackal");
+  const rows = page.getByTestId("hidden-artist");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("dune jackal");
+  await expect(rows.first()).toContainText("Hidden 2 days ago");
+  await expect(rows.nth(1)).toContainText("Hidden from suggestions");
+  await rows.first().getByTestId("hidden-show").click();
+  await expect(rows).toHaveCount(1);
+  expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:hiddenArtistsAt:tester"))).toBeNull();
   await page.getByTestId("hidden-show").click();
   await expect(page.getByTestId("hidden-none")).toHaveText("None");
   await page.getByTestId("for-you-tune").click();
@@ -199,7 +209,7 @@ test("App: the e621 button, keyboard shortcuts, About, Made by", async ({ page }
   await made.scrollIntoViewIfNeeded();
   await shot(page, "settings-made-by");
   await page.getByTestId("app-keys").click();
-  await expect(page.getByTestId("sheet-keys")).toContainText("Open on e621");
+  await expect(page.getByTestId("sheet-keys")).toContainText("Play from this post");
   await shot(page, "settings-keys");
 });
 

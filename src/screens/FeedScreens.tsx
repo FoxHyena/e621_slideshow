@@ -171,7 +171,7 @@ export function ResultsScreen({ params }: { params: string }) {
           <Star aria-hidden className={savedOne ? "fill-current text-gold" : undefined} />
         </button>
         <GridToggle grid={grid} setGrid={setGrid} />
-        <button data-pop-end type="button" className="toolbar-circle" aria-label="More" aria-haspopup="dialog" onClick={() => getNav().openSheet("menu")}>
+        <button data-pop-end type="button" className="toolbar-circle" aria-label="More" aria-haspopup="dialog" data-menu="menu" onClick={() => getNav().openSheet("menu")}>
           <MoreHorizontal aria-hidden />
         </button>
       </Toolbar>
@@ -262,11 +262,13 @@ function ResultsMenu() {
     void getNav().back();
   };
   return (
-    <Sheet title="Results" testId="sheet-results-menu" pop>
+    // a feed's ⋯ drops the screen's dropdown, as Following's and For You's (DESIGN.md "A screen's ⋯
+    // menu"; drift audit A6: it was a titled sheet)
+    <Dropdown anchor="menu" label="Results" width={260} testId="sheet-results-menu">
       <div className="sheet-rows" data-wells>
         <SheetAction icon={Link2} label={url?.withSignIn ? "Copy share link (with your sign-in)" : "Copy share link"} onClick={copy} data-testid="copy-share-link" />
       </div>
-    </Sheet>
+    </Dropdown>
   );
 }
 

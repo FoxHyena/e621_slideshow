@@ -134,8 +134,18 @@ test("Suggested: artist cards with their newest posts; Follow keeps the card; No
   await page.getByTestId("artist-hide").click();
   await expect(cards).toHaveCount(3);
   await expect(page.locator('[data-testid="sugg-card"][data-artist="sugg_b"]')).toHaveCount(0);
+  // when, for Settings' "Hidden 2 days ago" (DESIGN.md Hidden artists), kept beside the list
+  const at = () => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:hiddenArtistsAt:tester") ?? "{}"));
+  expect(Object.keys(await at())).toEqual(["sugg_b"]);
   await page.locator("[data-sonner-toast]").filter({ hasText: "Hidden from suggestions" }).getByRole("button", { name: "Undo" }).click();
   await expect(cards).toHaveCount(4);
+  expect(await at()).toEqual({});
+  // your favorites, read for this, are counted on Search's "Your favorites" row (DESIGN.md "1,284 posts")
+  if (!process.env.E6_MOBILE) {
+    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("/");
+    await expect(page.getByTestId("favorites-count")).toHaveText(`${mock.favPosts.length} posts`);
+  }
 });
 
 test("Suggested with too few favorites says so, with Search", async ({ page }) => {

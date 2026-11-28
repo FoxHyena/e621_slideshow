@@ -363,3 +363,43 @@ test("the sidebar floats on Ground, not black; the shrunk top bar's tools wash a
   expect(c.y + c.height - (b.y + b.height)).toBeCloseTo(4, 0);
   expect(c.x + c.width - (b.x + b.width)).toBeCloseTo(4, 0);
 });
+
+test("a feed's keys: J and K card to card, L favorites, G grid, Enter plays from the card (DESIGN.md Keyboard shortcuts)", async ({ page }) => {
+  const mock = await following(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/following");
+  const cards = page.getByTestId("post-card");
+  await expect(cards.first()).toBeVisible();
+  await page.locator("body").click({ position: { x: 1200, y: 700 } });
+  const top = (n: number) => cards.nth(n).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const first = await top(0);
+  // a bare letter only: Shift-J leaves the feed where it is
+  await page.keyboard.press("Shift+J");
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.keyboard.press("j");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  const line = await top(1);
+  expect(line).toBeLessThan(first);
+  await page.keyboard.press("j");
+  await expect.poll(() => top(2)).toBe(line);
+  await page.keyboard.press("k");
+  await expect.poll(() => top(1)).toBe(line);
+  await page.keyboard.press("k");
+  await expect.poll(() => top(0)).toBe(first);
+  await page.keyboard.press("j");
+  await expect.poll(() => top(1)).toBe(line);
+  const id = Number(await cards.nth(1).getAttribute("data-post-id"));
+  await page.keyboard.press("l");
+  await expect(cards.nth(1).getByTestId("card-fav")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => mock.favorites).toContainEqual({ method: "POST", postId: id });
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("player")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`play=${id}`));
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("player")).toBeHidden();
+  await page.keyboard.press("g");
+  await expect(page.getByTestId("grid-tile").first()).toBeVisible();
+  await page.keyboard.press("g");
+  await expect(cards.first()).toBeVisible();
+});

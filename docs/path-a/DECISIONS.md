@@ -2432,3 +2432,56 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
     "2026.11.28 · 6cf53c7". Two deploys on one day differ by it.
   - package.json's `version` is no longer read. The update check still compares build ids, as before.
 - Tests: the footer must match `Version YYYY.MM.DD`, and the Version row must match `YYYY.MM.DD · <7 hex>`.
+
+## 2026-11-28 — Drift audit, and the spec's stale sentences corrected
+- Owner: "I worry a little bit we're starting to have some component drift, could you do a wholistic
+  analysis at this point to check for anything we need to fix? Both in our design and in code vs
+  design". The findings are in `docs/path-a/DRIFT-AUDIT.md`. Shown the summary and asked 'fix the
+  stale spec text and send the code list to the builder?', the owner said: "Yes, fix and send".
+- **How it was done:** the code on main (`6cf53c7`) was read against DESIGN.md and UX.md in three
+  passes (tokens, shared parts, screens); the mock was measured class by class. Nothing was run.
+- **Result:** the mock is consistent. The code's new screens are on shared classes and tokens. Drift
+  sits in the old app that is still shipped (its amber shows in new screens' loading), in a few
+  parts copied by hand, and in spec sentences that newer rules had overtaken.
+- **Corrected in DESIGN.md (all were stale, none is a new design):** chrome glass is marked unused;
+  the Media menu is a dropdown, not a titled sheet; Tune lists what is built on it; Settings' first
+  page has its signed-out row; Settings › App names the "Classic slideshow" row as the build's.
+- **Corrected in UX.md:** the player no longer opens from a tap on an image.
+- **Changed, and mine (the owner has not seen it):**
+  1. Results' ⋯ is the screen's dropdown with "Copy share link". The spec said "the same sheet" as
+     the artist's; the build made a titled sheet. The rule now written: a ⋯ about one thing opens
+     the sheet headed by it; a ⋯ about a feed drops the dropdown.
+  2. What you type in a field is 16 / 20, the build's value, because an iPhone zooms a smaller one.
+- **Open, the owner's:** whether and when "Classic slideshow" goes.
+- Not checked: the app running in a browser; the feed screens as whole screens; the builder's open
+  work on comics part two.
+
+## 2026-11-28 — Drift audit section A, built
+- Owner: "All of section A" (`docs/path-a/DRIFT-AUDIT.md`, A1 to A18). Rows marked "reviewer" were
+  checked against the code first.
+- **Built:**
+  - A1: the loader's arc, glow, pulse and step dots are gold, not the old amber.
+  - A2: a disabled gold or tonal button is Panel fill, Muted label, the panel's top light, no lip,
+    no icon (it was the button at 50%).
+  - A3: tag colours are the spec's (character `#00C900`, species `#F3946B`, copyright `#EE7BEE`,
+    lore `#5FDB5F`, and the rest), in suggestions and the blacklist box.
+  - A4: the toast's message is callout (Fredoka 600); a two-line toast keeps 22 corners.
+  - A5: Artists and Saved-search rows get the Inset wash under the pointer and on press, and their
+    dividers fade, like every other row.
+  - A6: Results' ⋯ is the screen's dropdown with "Copy share link", not a titled sheet.
+  - A7 to A13: no faked Fredoka 700 (now 600); suggestion dividers stop 16 from the edge; the
+    sidebar's Search is a capsule; the large title's −0.005em; a ⋯ sheet row is 14 both sides; every
+    row's ⋯ is muted with the post's hover and press; the Play count is 500.
+  - A14: a feed's keys on a computer: J and K card to card (the card's top comes to rest 12 under the
+    top bar), L favorites the card, Enter plays from it, G is grid or feed. They load on the first
+    such key, as the first load is at its budget. Keyboard shortcuts lists them, with / and Esc.
+  - A15: Hidden artists say when: "Hidden today", "yesterday", "2 days ago", "3 weeks ago". The
+    times are a key of their own (`hiddenArtistsAt:<user>`), so the list keeps its shape; one hidden
+    before this says "Hidden from suggestions".
+  - A16: Search's "Your favorites" row has the count ("1,284 posts") once your favorites have been
+    read, as Settings' account row does.
+  - A17: Settings › App, on an iPhone, iPad or a Mac's Safari, and in an app added from them: "Links
+    you open will still go to Safari, not the installed app, and the two keep separate sign-ins."
+- **Not changed:** A18. The only field-shaped button is the Results header's search, and the mock
+  draws its words in the count style (Fredoka 600 15/20), as the code does.
+- Cold load of /following: 200.0 KB.

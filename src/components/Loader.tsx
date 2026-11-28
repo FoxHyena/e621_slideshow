@@ -133,7 +133,7 @@ function Ring({ frac, phase }: { frac: number | null; phase: string }) {
           strokeWidth="3"
           strokeLinecap="round"
           strokeDasharray={`${CIRC * 0.28} ${CIRC}`}
-          className="orb-spin orb-arc-glow stroke-accent"
+          className="orb-spin orb-arc-glow stroke-gold"
         />
       ) : (
         <circle
@@ -145,7 +145,7 @@ function Ring({ frac, phase }: { frac: number | null; phase: string }) {
           strokeLinecap="round"
           strokeDasharray={CIRC}
           strokeDashoffset={CIRC * (1 - Math.max(0.02, frac))}
-          className="orb-arc orb-arc-glow stroke-accent"
+          className="orb-arc orb-arc-glow stroke-gold"
         />
       )}
     </svg>
@@ -173,11 +173,11 @@ function Checklist({ rows }: { rows: ChecklistRow[] }) {
         >
           <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
             {r.state === "done" ? (
-              <span className="check-pop grid size-4 place-items-center rounded-full bg-accent/90 text-black">
+              <span className="check-pop grid size-4 place-items-center rounded-full bg-gold/90 text-on-gold">
                 <Check className="size-2.5" strokeWidth={3.5} />
               </span>
             ) : r.state === "active" ? (
-              <span className="step-pulse size-2 rounded-full bg-accent" />
+              <span className="step-pulse size-2 rounded-full bg-gold" />
             ) : (
               <span className="size-1.5 rounded-full bg-white/20" />
             )}
@@ -264,7 +264,7 @@ export function Loader({ step, size = "lg", label, detail, icons, steps, bare, d
         aria-valuemax={100}
         aria-valuenow={frac === null ? undefined : Math.round(frac * 100)}
       >
-        <span className="orb-glow absolute inset-3 rounded-full bg-accent/20 blur-md" aria-hidden />
+        <span className="orb-glow absolute inset-3 rounded-full bg-gold/20 blur-md" aria-hidden />
         <Ring frac={frac} phase={phase} />
         <IconSwap icons={icons ?? info.icons} phase={phase} size={size === "lg" ? 28 : 20} />
       </div>
@@ -305,7 +305,7 @@ export function InlineLoader({ label, size = "sm" }: { label: string; size?: "sm
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeDasharray={`${2 * Math.PI * 8 * 0.3} 100`}
-          className="orb-spin stroke-accent"
+          className="orb-spin stroke-gold"
         />
       </svg>
       {label}

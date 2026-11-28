@@ -242,6 +242,13 @@ export const storage = {
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [];
   },
   saveHiddenArtists: (username: string, names: string[]) => write(`hiddenArtists:${username}`, names.length ? names : null),
+  /** When each was hidden (ms), for "Hidden 2 days ago"; a key of its own, so the list above keeps its shape. */
+  loadHiddenArtistsAt: (username: string): Record<string, number> => {
+    const v = read<unknown>(`hiddenArtistsAt:${username}`, {});
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === "number" && Number.isFinite(e[1])));
+  },
+  saveHiddenArtistsAt: (username: string, at: Record<string, number>) => write(`hiddenArtistsAt:${username}`, Object.keys(at).length ? at : null),
   /** Following's first run was skipped ("Skip for now"): kept like the marker. */
   loadFirstRunSkipped: (username: string): boolean => readAccount<boolean>(`firstRunSkipped:${username}`) === true,
   saveFirstRunSkipped: (username: string, on: boolean, remember: boolean) => writeAccount(`firstRunSkipped:${username}`, on || null, remember),

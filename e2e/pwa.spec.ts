@@ -56,6 +56,7 @@ test.describe("Settings › App's install row", () => {
     await page.goto("/settings/app");
     await expect(page.getByTestId("userscript-install")).toBeVisible();
     await expect(page.getByTestId("install-row")).toHaveCount(0);
+    await expect(page.getByTestId("install-note")).toHaveCount(0);
   });
 
   test.describe("on an iPhone", () => {
@@ -63,6 +64,10 @@ test.describe("Settings › App's install row", () => {
     test("Safari: the row opens the three steps", async ({ page }) => {
       await mockE621(page);
       await page.goto("/settings/app");
+      // UX.md Settings › App: links you open still go to Safari, with its own sign-in
+      await expect(page.getByTestId("install-note")).toHaveText(
+        "Links you open will still go to Safari, not the installed app, and the two keep separate sign-ins.",
+      );
       await page.getByTestId("install-row").click();
       const sheet = page.getByTestId("sheet-install");
       await expect(sheet).toContainText("Tap Share");
