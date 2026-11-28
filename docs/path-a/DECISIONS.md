@@ -2485,3 +2485,31 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Not changed:** A18. The only field-shaped button is the Results header's search, and the mock
   draws its words in the count style (Fredoka 600 15/20), as the code does.
 - Cold load of /following: 200.0 KB.
+
+## 2026-11-28 — Drift audit section B, built
+- Owner: "start" (section B of `docs/path-a/DRIFT-AUDIT.md`); for B1, "You can remove it".
+- **Built:**
+  - B1: the Classic slideshow is gone: the old app at `/settings/classic`, its panels, its feed and
+    gallery, its legacy tag field and tag strip, and its CSS and colours. `/settings/classic` is now
+    Page not found. What only its tests covered moved to `e2e/links.spec.ts` (share links, `?tags=`
+    links, Copy share link with and without sign-in, the userscript) and `e2e/styles.spec.ts` (the
+    four styles, video in each, swipes, 1:1).
+  - Found by the moved swipe test: the player is a dialog itself, so its "a tap on a sheet" check
+    matched the player and swipes and double-tap never started. Fixed.
+  - B2: one glass recipe over art (play, mute, the art circles, the count pill, a tile's video and
+    comic badges, glass buttons, the nobody banner): .55 navy, blur 12, the 16% rim, 32% under the
+    pointer; play discs .5. Some of them had no rim before.
+  - B3: one switch row (`SwitchRow`) for Settings, Tune, Sign in, the Media sheet and the player's
+    quick settings.
+  - B4: one context line and one "Open on e621" row for the post, artist and artist-page ⋯ sheets.
+    Open on e621 now closes the sheet behind its tab everywhere (the post's didn't).
+  - B5: the feed's Try again row is a compact button (18 padding; it was 16).
+  - B6: the floating shadow is the spec's `0 12px 24px` at .4 (menus, sheets, tag targets and the
+    sidebar had Play's 14/28/.45); Play keeps its own. Player Black and the over-art rim are tokens.
+    The dead tokens are gone.
+  - B7: the link preview's Fredoka is the app's own copy (`assets/fonts`, OFL), not Google Fonts.
+- **Not done:** B6's type roles (footnote-rounded, tag, post id) as tokens. Each is written once or
+  twice with the right values; a token for each adds nothing a reader would see.
+- Found by the review: on a computer, an open art-circle menu's gold ring gave way to the white rim
+  under the pointer (it was so before this too). It keeps the gold now.
+- Cold load of /following: 199.2 KB (200.0 before; the old app's code is gone).
