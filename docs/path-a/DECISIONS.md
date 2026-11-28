@@ -2419,3 +2419,16 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   - The end slide on a computer is the phone's, centred in the window (not drawn).
 - **Fixed on the way:** Space in the reader kept it paused. An e2e test now presses it.
 - **Mine, after a review:** from 900 to 1179 the row has no room for the artist and a 280 capsule (it ran over Play), so there the capsule stands centred over the bar. From 1180 it is in the row as drawn.
+
+## 2026-11-28 — The version is the commit's date (owner: "Date, automatic")
+- Owner: "We should also properly start versioning this, we look to be stuck on 0.1.0". Nothing ever
+  bumped package.json, so Settings said 0.1.0 for every deploy.
+- Offered three: the commit's date, automatic; SemVer bumped by hand in each PR; SemVer plus tags and
+  GitHub Releases. Owner picked "Date, automatic".
+- **Built:** the version is the day of the deploy's commit in UTC, as `2026.11.28`, taken from git at
+  build time in next.config.ts. With no git, it is the build's day.
+  - Settings' footer shows "Version 2026.11.28".
+  - Settings › App's Version row, and its "a new version is ready" line, add the commit's short id:
+    "2026.11.28 · 6cf53c7". Two deploys on one day differ by it.
+  - package.json's `version` is no longer read. The update check still compares build ids, as before.
+- Tests: the footer must match `Version YYYY.MM.DD`, and the Version row must match `YYYY.MM.DD · <7 hex>`.
