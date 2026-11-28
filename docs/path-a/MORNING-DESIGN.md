@@ -186,6 +186,8 @@ with the list"). Drawn in the mock, "The features page".
    same rule moves four more in other wells (heart, key, send, check). The rule is mine. You
    locked the drawing and the nudges ("Lock and send"); you saw the four on this page in a
    picture, the other four only as a list.
+   Then, shown them, you changed two by eye: the heart moves half as far ("halve the heart"), and
+   Following moves twice as far, 1 right and 1 up ("More").
 
 ## What was made
 

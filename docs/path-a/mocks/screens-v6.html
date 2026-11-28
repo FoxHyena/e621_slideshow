@@ -445,11 +445,11 @@ td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .srow6 .ico { width: 32px; height: 32px; border-radius: 999px; background: var(--well); box-shadow: var(--sunk); display: grid; place-items: center; color: var(--link); flex: none; }
 .srow6 .ico .ic:not(.flat), .x6 .ic { transform: translate(var(--gx, 0px), calc(.5px + var(--gy, 0px))); }
 /* A glyph whose ink leans in its 24 box is nudged, in steps of .5, so the point half-way between its outline's centre and its hull's centre sits on the well's centre (2026-11-28, after the owner's "make sure all of the icons are centered in their lil circles"). Measured; the table is in DESIGN.md. */
-.srow6 .ico .ic[data-i="rss"] { --gx: .5px; --gy: -.5px; }
+.srow6 .ico .ic[data-i="rss"] { --gx: 1px; --gy: -1px; } /* the measure gave .5 and -.5; the owner, shown three options: "More" */
 .srow6 .ico .ic[data-i="users"] { --gy: -.5px; }
 .srow6 .ico .ic[data-i="play"] { --gx: -.5px; }
 .srow6 .ico .ic[data-i="down"] { --gy: -1px; }
-.srow6 .ico .ic[data-i="heart"] { --gy: 1px; }
+.srow6 .ico .ic[data-i="heart"] { --gy: .5px; } /* the measure gave 1; the owner, shown it: "halve the heart" */
 .srow6 .ico .ic[data-i="key"] { --gx: .5px; }
 .srow6 .ico .ic[data-i="send"] { --gx: -.5px; --gy: .5px; }
 .srow6 .ico .ic[data-i="check"] { --gy: .5px; }
@@ -1595,7 +1595,7 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
         <tr><th>Install, e621 button</th><td>Settings › App.</td><td>Mine. On 2026-11-27 you dropped a row that offered installing at the top of Settings. This row is on a page a person chose to open, and it only leads to Settings › App. You, asked whether it should stay: "Keep it".</td></tr>
         <tr><th>The words</th><td colspan="2">Every title and line is mine, and so is the name "What's inside". You picked the list from a picture that showed them.</td></tr>
         <tr><th>Not picked</th><td colspan="2">A, the showcase (cards with a small piece of the app in each). C, the tour (one feature to a page). Both are out of this file; the showcase can be found in version 79 of this page.</td></tr>
-        <tr><th>The icons in their circles</th><td colspan="2">You: "make sure all of the icons are centered in their lil circles". Measured: by outline ten of the eleven were centred and Play sat 1.25 right. Four lean by their ink and are nudged: Following 0.5 right and 0.5 up, Artists 0.5 up, Play 0.5 left, Install 1 up. The same rule moves four more glyphs in wells on other screens: heart 1 down, key 0.5 right, send 0.5 left and 0.5 down, check 0.5 down. The rule is mine.</td></tr>
+        <tr><th>The icons in their circles</th><td colspan="2">You: "make sure all of the icons are centered in their lil circles". Measured: by outline ten of the eleven were centred and Play sat 1.25 right. Four lean by their ink and are nudged: Following 1 right and 1 up (the measure gave 0.5 and 0.5; you said it still read off centre and, shown three options, picked "More"), Artists 0.5 up, Play 0.5 left, Install 1 up. The same rule moves four more glyphs in wells on other screens: heart 0.5 down (the measure gave 1; you, shown it: "halve the heart"), key 0.5 right, send 0.5 left and 0.5 down, check 0.5 down. The rule is mine.</td></tr>
         <tr><th>Not drawn</th><td colspan="2">A link preview for <code>/features</code>.</td></tr>
       </tbody>
     </table></div>

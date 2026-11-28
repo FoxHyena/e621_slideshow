@@ -2650,3 +2650,28 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   at four times size before and after, with the four moves on this page in a table.
 - What the owner had only as a list, not as a picture: the four glyphs the same rule moves on other
   screens (heart, key, send, check), and that Goo's drops glyph and the tab bar's glyphs do not move.
+
+## 2026-11-28 — The heart's nudge is halved (owner: "halve the heart")
+- Shown heart, key, send and check in their wells before and after, with my read that the heart
+  (1 down, its point 6.1 from the well's bottom edge) may sit low, the owner: "halve the heart".
+- So the heart is 0.5 down, not the 1 the measure gave. Its gaps are now 8.6 above and 6.6 below.
+- Key, send and check stay as nudged. The owner saw them and did not object; that is not the same
+  as picking them.
+- This is the rule's first exception by eye. The rule stays the starting point for a new glyph.
+- For a short while this was undone: I misread a correction ("Sorry I actually meant the for you
+  one") as moving the halving to the For You glyph. The owner: "Revert the last couple of
+  sentences, we can half the heart". The For You glyph was never changed in the docs.
+
+## 2026-11-28 — The Following glyph moves further (owner: "More")
+- The owner, of the Following glyph in its well: it "reads off center because of weight". (I first
+  took this to be about the For You glyph; the owner sent a picture of the Following well.)
+- Measured at 0.5 right and 0.5 up: the outline sat 0.5 right of the well's centre, the ink was
+  centred sideways and 0.5 low (the well rule), and the hull sat 0.5 left and 1 low. The gap to the
+  rim was 6.4 at the dot's corner and 10.7 at the empty corner opposite.
+- Shown three options (no nudge; 0.5 and 0.5; 1 right and 1 up) at six times size with centre
+  lines and at twice size without, with my pick, the owner: "More".
+- So rss is 1 right and 1 up. Corner gaps 7.2 and 9.9. The cost: the big arc is 7.2 from the right
+  edge and the dot's side is 9.4 from the left.
+- This is the rule's second exception by eye, after the heart. Both went the way the hull points,
+  one by less and one by more, so the half-way point is a starting guess and the eye decides.
+- For You's glyph is not changed. It is symmetric and sits 0.5 low like every glyph in a well.
