@@ -74,6 +74,8 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // the link preview card reads its font from disk (src/lib/e621/previewCard.tsx)
+  outputFileTracingIncludes: { "/post/[id]/card": ["./assets/fonts/Fredoka-SemiBold.ttf"] },
   // A pnpm-workspace.yaml further up the tree would otherwise be picked as the root.
   turbopack: { root: import.meta.dirname },
   // The dev badge sits on top of the slideshow corner.

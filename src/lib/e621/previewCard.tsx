@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { arcPath, bendsFor, BENDS_GEOMETRY as G } from "../bends";
 import { RATING_NAME } from "./preview";
@@ -50,23 +52,17 @@ export function drawCard({ id, artist, rating, font }: { id: number; artist: str
   );
 }
 
-/** Fredoka 600 for the card, from Google Fonts once per server (no visitor's data in the ask), else the default face. */
-let fontAsk: Promise<ArrayBuffer | null> | null = null;
+/**
+ * Fredoka 600 for the card, the app's own copy (assets/fonts, OFL), read once per server; else the
+ * default face. It used to come from Google Fonts at request time (drift audit B7).
+ */
+let fontRead: Promise<ArrayBuffer | null> | null = null;
 export function fredoka(): Promise<ArrayBuffer | null> {
-  fontAsk ??= (async () => {
-    try {
-      // without a browser's User-Agent Google answers with a TrueType file, which the renderer reads
-      const css = await (await fetch("https://fonts.googleapis.com/css2?family=Fredoka:wght@600", { signal: AbortSignal.timeout(3000) })).text();
-      const src = css.match(/src:\s*url\(([^)]+)\)\s*format\('(?:truetype|opentype)'\)/)?.[1];
-      if (!src) return null;
-      const res = await fetch(src, { signal: AbortSignal.timeout(3000) });
-      return res.ok ? await res.arrayBuffer() : null;
-    } catch {
+  fontRead ??= readFile(join(process.cwd(), "assets/fonts/Fredoka-SemiBold.ttf"))
+    .then((b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)
+    .catch(() => {
+      fontRead = null; // try again next time
       return null;
-    }
-  })().then((f) => {
-    if (!f) fontAsk = null; // try again next time
-    return f;
-  });
-  return fontAsk;
+    });
+  return fontRead;
 }
