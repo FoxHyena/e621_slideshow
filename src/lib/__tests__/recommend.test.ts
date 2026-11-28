@@ -1,8 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { addFavorites, emptyProfile, type Profile } from "../recommend/profile";
 import { cohortQuality, percentiles, rankAll, scorePost, type Ranked } from "../recommend/rank";
-import { FAV_PAGE, TAG_BATCH, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "../recommend/sync";
-import { CAT_MULT, computeWeights, isName, NO_OVERRIDES, searchPlan, SHARE_HALF, SITE_HALF, topTags } from "../recommend/weights";
+import { IMPLICATIONS_PAGE } from "../e621/types";
+import {
+  FAV_PAGE,
+  IMPLIED_LOOKUP,
+  impliedBy,
+  refreshImplied,
+  refreshTagCache,
+  syncProfile,
+  TAG_BATCH,
+  TAG_TTL_MS,
+  tagsToLookUp,
+  type RecApi,
+  type TagCache,
+} from "../recommend/sync";
+import {
+  CAT_MULT,
+  computeWeights,
+  coveredTags,
+  isName,
+  NO_OVERRIDES,
+  searchPlan,
+  SHARE_HALF,
+  SITE_HALF,
+  topTags,
+  withoutCovered,
+} from "../recommend/weights";
 import { searchTiers } from "../recommend/stream";
 import { makePost } from "./fixtures";
 
@@ -188,6 +212,7 @@ describe("syncProfile", () => {
         return ids.slice((page - 1) * limit, page * limit).map((id) => makePost({ id, tagList: ["t"] }));
       },
       tagCounts: async () => [],
+      implications: async () => [],
       newestPostId: async () => 1,
     };
     return { api, calls };
@@ -414,5 +439,171 @@ describe("rankAll", () => {
     const b = r(9, 5);
     const c = r(5, 5);
     expect(rankAll([a, b, c])).toEqual([b, c, a]);
+  });
+});
+
+describe("refreshImplied", () => {
+  it("looks up the strongest tags' implications once, keeping every tag each brings along", async () => {
+    const asked: string[][] = [];
+    const api = {
+      implications: async (names: string[]) => {
+        asked.push(names);
+        return [
+          { antecedent_name: "husky", consequent_name: "nordic_sled_dog", descendant_names: ["nordic_sled_dog", "spitz", "canine"] },
+          { antecedent_name: "hypnotic_visor", consequent_name: "hypnotic_device", descendant_names: ["hypnotic_device"] },
+          { antecedent_name: "not_asked", consequent_name: "x" },
+        ];
+      },
+    } as unknown as RecApi;
+    const tags = ["husky", "hypnotic_visor", "loner", ...Array.from({ length: IMPLIED_LOOKUP }, (_, i) => `x${i}`)];
+    const cache: TagCache = { counts: { husky: { c: 9, at: NOW } }, site: { n: 5, at: NOW } };
+    const out = await refreshImplied(cache, tags, api, NOW);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toHaveLength(IMPLIED_LOOKUP);
+    const implied = impliedBy(out);
+    expect(implied("husky")).toEqual(["canine", "nordic_sled_dog", "spitz"]);
+    expect(implied("hypnotic_visor")).toEqual(["hypnotic_device"]);
+    expect(out.implied?.loner).toEqual({ to: [], at: NOW });
+    expect(out.implied?.not_asked).toBeUndefined();
+    expect(out.counts).toBe(cache.counts);
+
+    // fresh: nothing asked; stale: asked again; and the tag counts keep them
+    expect(await refreshImplied(out, tags, api, NOW + 1)).toBe(out);
+    await refreshImplied(out, ["husky"], api, NOW + TAG_TTL_MS + 1);
+    expect(asked[1]).toEqual(["husky"]);
+    const counted = await refreshTagCache(out, [], { tagCounts: async () => [] } as unknown as RecApi, NOW + 1);
+    expect(counted.implied).toBe(out.implied);
+  });
+
+  it("reads every page of rows, and forgets tags no longer among the strongest", async () => {
+    const pages: number[] = [];
+    const api = {
+      implications: async (names: string[], page: number) => {
+        pages.push(page);
+        // a full first page of another tag's rows, then the one asked about
+        if (page === 1) return Array.from({ length: IMPLICATIONS_PAGE }, (_, i) => ({ antecedent_name: "busy", consequent_name: `p${i}` }));
+        return [{ antecedent_name: "late", consequent_name: "broad" }];
+      },
+    } as unknown as RecApi;
+    const old: TagCache = { counts: {}, site: null, implied: { gone: { to: ["x"], at: NOW } } };
+    const out = await refreshImplied(old, ["busy", "late"], api, NOW);
+    expect(pages).toEqual([1, 2]);
+    expect(impliedBy(out)("late")).toEqual(["broad"]);
+    expect(out.implied?.gone).toBeUndefined();
+  });
+
+  it("throws when e621 fails, so nothing is cached as having no implications", async () => {
+    const api = { implications: async () => Promise.reject(new Error("e621 didn't list the implications")) } as unknown as RecApi;
+    await expect(refreshImplied({ counts: {}, site: null }, ["husky"], api, NOW)).rejects.toThrow();
+  });
+});
+
+describe("coveredTags", () => {
+  const tagStats = (n: Record<string, number>): Profile => ({
+    ...emptyProfile("pup"),
+    favIds: [1],
+    tags: Object.fromEntries(Object.entries(n).map(([t, c]) => [t, { n: c, cat: "general" as const }])),
+  });
+  const IMPLIES: Record<string, string[]> = {
+    hypnotic_visor: ["hypnotic_device"],
+    husky: ["nordic_sled_dog", "spitz"],
+    wearing_chastity_cage: ["chastity_cage", "chastity_device", "wearing_chastity_device"],
+    chastity_cage: ["chastity_device"],
+  };
+  const implied = (t: string) => IMPLIES[t] ?? [];
+  const p = tagStats({
+    hypnotic_visor: 85,
+    hypnotic_device: 85,
+    husky: 661,
+    nordic_sled_dog: 734,
+    spitz: 841,
+    wearing_chastity_cage: 199,
+    wearing_chastity_device: 199,
+    chastity_cage: 468,
+    chastity_device: 491,
+  });
+  const w = new Map(Object.keys(p.tags).map((t, i) => [t, 10 - i * 0.1]));
+
+  it("covers a broader tag when at least 95% of its favorites carry a narrower tag that implies it", () => {
+    const covered = coveredTags(p, w, implied);
+    expect(Object.fromEntries(covered)).toEqual({
+      hypnotic_device: "hypnotic_visor", // 85 of 85
+      wearing_chastity_device: "wearing_chastity_cage", // 199 of 199
+      chastity_device: "chastity_cage", // 468 of 491 (95.3%)
+    });
+    // husky is on 90% of nordic_sled_dog's favorites: the rest are other sled dogs
+    expect(covered.has("nordic_sled_dog")).toBe(false);
+    expect([...withoutCovered(w, covered).keys()]).not.toContain("hypnotic_device");
+  });
+
+  it("names the narrowest tag when the covering tag is covered in turn", () => {
+    const q = tagStats({ a: 100, b: 100, c: 100 });
+    const chain = (t: string) => ({ a: ["b", "c"], b: ["c"] })[t] ?? [];
+    expect(Object.fromEntries(coveredTags(q, new Map([["a", 3], ["b", 2], ["c", 1]]), chain))).toEqual({ b: "a", c: "a" });
+    // a narrower tag on under 95% of the broadest one's favorites isn't named for it
+    const thin = tagStats({ a: 95, b: 100, c: 104 });
+    expect(Object.fromEntries(coveredTags(thin, new Map([["a", 3], ["b", 2], ["c", 1]]), chain))).toEqual({ b: "a", c: "b" });
+  });
+
+  it("never covers a pin, and a tag without a weight (muted, filtered) covers nothing", () => {
+    const pinned = { pinned: ["hypnotic_device"], muted: [] };
+    expect(coveredTags(p, w, implied, pinned).has("hypnotic_device")).toBe(false);
+    const noVisor = new Map(w);
+    noVisor.delete("hypnotic_visor");
+    expect(coveredTags(p, noVisor, implied).has("hypnotic_device")).toBe(false);
+  });
+
+  it("covers nothing without implications (a cache from before them)", () => {
+    expect(coveredTags(p, w, () => []).size).toBe(0);
+  });
+});
+
+describe("searchPlan with implications", () => {
+  // husky implies nordic_sled_dog; both strong, the narrower one first
+  const w = new Map([
+    ["husky", 9],
+    ["kink_a", 8],
+    ["nordic_sled_dog", 7],
+    ["kink_b", 6],
+    ["kink_c", 5],
+  ]);
+  const implied = (t: string) => (t === "husky" ? ["nordic_sled_dog", "spitz"] : []);
+  const tags = (breadth: number, o = NO_OVERRIDES) => searchPlan(w, o, breadth, () => false, implied).map((p) => `${p.kind}:${p.tag}`);
+
+  it("doesn't search a tag beside a broader tag it implies; the slot goes to the next tag", () => {
+    // `~husky ~nordic_sled_dog` finds what `~nordic_sled_dog` does
+    expect(tags(3)).toEqual(["signature:kink_a", "signature:nordic_sled_dog", "signature:kink_b"]);
+    // the broader tag not in reach: the narrower one is searched
+    expect(tags(2)).toEqual(["signature:husky", "signature:kink_a"]);
+  });
+
+  it("a pinned broader tag finds its narrower ones, and a pinned narrower tag stays", () => {
+    expect(tags(3, { pinned: ["nordic_sled_dog"], muted: [] })).toEqual(["pinned:nordic_sled_dog", "signature:kink_a", "signature:kink_b"]);
+    expect(tags(3, { pinned: ["husky"], muted: [] })).toEqual(["pinned:husky", "signature:kink_a", "signature:nordic_sled_dog"]);
+  });
+
+  it("keeps names to their share: a broader name in a narrower name's place frees nothing twice", () => {
+    const named = new Map([
+      ["artist_x", 9],
+      ["char_y", 8], // implies char_z
+      ["kink_a", 7],
+      ["char_z", 6],
+      ["kink_b", 5],
+      ["kink_c", 4],
+    ]);
+    const isN = (t: string) => !t.startsWith("kink_");
+    const up = (t: string) => (t === "char_y" ? ["char_z"] : []);
+    // 6 slots, 2 for names: artist_x and char_y; char_z takes char_y's place, so still two names
+    expect(searchPlan(named, NO_OVERRIDES, 6, isN, up).map((p) => p.tag)).toEqual(["artist_x", "kink_a", "char_z", "kink_b", "kink_c"]);
+  });
+
+  it("a later round doesn't search a tag an earlier round's broader tag found", () => {
+    const later = new Map([
+      ["nordic_sled_dog", 9],
+      ["kink_a", 8],
+      ["husky", 7],
+      ["kink_b", 6],
+    ]);
+    expect(searchTiers(later, NO_OVERRIDES, 2, () => false, 3, implied)).toEqual([["nordic_sled_dog", "kink_a"], ["kink_b"]]);
   });
 });

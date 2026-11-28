@@ -2513,3 +2513,64 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - Found by the review: on a computer, an open art-circle menu's gold ring gave way to the white rim
   under the pointer (it was so before this too). It keeps the gold now.
 - Cold load of /following: 199.2 KB (200.0 before; the old app's code is gone).
+
+## 2026-11-28 — For You: broader tags covered by a narrower one
+- Owner, on a friend's "some tags in the suggestion search overlap almost 100% or are aliases of one
+  another" (their Tune listed hypnotic visor and hypnotic device, 85 favorites each): look into it,
+  then "Build option 1" (e621's implications, over a statistical dedupe from the favorites alone).
+- **Why it happens:** e621 puts a tag's implications on every post that has it, so all hypnotic_visor
+  favorites carry hypnotic_device too. Aliases can't double up: posts only carry the tag an alias
+  points to. In an OR search, `~child ~parent` finds what `~parent` alone does.
+- **Change:**
+  - Each sync looks up the implications of the 200 strongest tags (one `/tag_implications.json`
+    request, more pages if the rows fill one; `descendant_names` included), kept 7 days with the tag
+    counts. Tags that leave the 200 are forgotten. A failed lookup changes nothing and caches nothing;
+    the next sync asks again. It adds one request (about half a second) to a sync.
+  - A broader tag is **covered** when at least 95% of its favorites carry a narrower tag that implies
+    it (`COVER_SHARE`). A covered tag is not searched and counts nothing when ranking by tag match; the
+    learned model is unchanged (it already splits credit between tags that come together). A pin is
+    never covered; a muted or filtered-out tag covers nothing.
+  - A tag is not searched beside a broader tag it implies (husky beside nordic_sled_dog, 90%): its
+    slot goes to the next tag. It still counts when ranking. A later round skips one an earlier
+    round's broader tag found.
+  - Tune: covered tags in a group of their own, last ("Covered by a narrower tag: not searched or
+    counted. Pin one to use it"), each saying which tag covers it; a tag a broader one finds says so.
+  - Implications between the profile's own tags are a ranking input: when they change, For You
+    offers Update ranking. Another account's tags, or a weekly lookup that finds the same, don't.
+- **Why 95%:** in the backtest account's top 150 tags, every pair at 95% or more was one thing
+  (dobermann and pinscher 100%, wearing_chastity_cage and wearing_chastity_device 100%, chastity_cage
+  and chastity_device 95.3%). husky had 90% of nordic_sled_dog's favorites, the rest other sled dogs.
+  Below 90%, unrelated tags paired up (hands-free with cum_while_penetrated, 81%), which is why the
+  rule needs an implication and not only overlap.
+- **Backtest, the friend's account** (owner's rule: never the owner's account; last 30 days hidden,
+  21 favorites; breadth 15; with 3 popular pages; learned model mix10):
+  - Covered, 15 tags: among them pastoral_dog by herding_dog, chastity_device by chastity_cage,
+    wearing_chastity_device by wearing_chastity_cage, pinscher by dobermann, werecreature by werecanid,
+    penis_jewelry by cock_ring, roleplay by petplay.
+  - Round 1 lost harness_gag (it implies halter, on 87% of halter's favorites) and gained spitroast.
+
+  | Plan | Pages | Found | Tag match top 200 | Learned top 200 (q 0.5 / 1) |
+  |---|---|---|---|---|
+  | round 1, before | 4 + 3 | 13 | 4 | 8 / 8 |
+  | round 1, covered | 5 + 3 | 13 | 5 | 8 / 8 |
+  | Search further, before | 22 + 3 | 18 | 7 | 12 / 11 |
+  | Search further, covered | 24 + 3 | 18 | 6 | 12 / 12 |
+
+  - Read: no change in what's found, and within one post on every ranking. One account and 21
+    favorites can't show a gain this small; the change frees slots and stops counting one taste twice,
+    rather than finding more.
+- A fresh code review (owner: one before every draft) found these, now fixed:
+  - A full page of rows was read as all of them, and an error reply as "no implications", cached for
+    a week. Now every page is read, and an error caches nothing.
+  - The ranking's inputs hashed every implication in the device's cache, so another account's sync
+    or a weekly re-lookup marked a saved ranking stale. Now only implications between this profile's
+    tags count.
+  - The cache kept every tag ever looked up; now only the strongest 200.
+  - Tune's "N with X" could name a tag on under 95% of the covered tag's favorites (a chain of two);
+    it now names the narrowest one that covers it on its own.
+  - Not changed: a pinned narrower tag is still searched beside a broader tag it implies (pins always
+    are), and a later round may search a broader tag of an earlier round's narrower one (its posts are
+    fetched twice, nothing is lost).
+- An existing e2e test waited 5 s for a whole sync; the sync's extra request tipped it over. It waits
+  15 s, as the file's other first-sync waits do.
+

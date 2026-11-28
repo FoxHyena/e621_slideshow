@@ -810,7 +810,10 @@ Back, large title "Tune", a muted body line ("For You learns from your favorites
 - **"Taste or popular"**, a second Panel card under Breadth, the same card: the name at the left, its value in words at the right ("Even", "Taste only", "More taste · 0.5", "More popular · 1.5"), the slider (0 to 2 in steps of 0.25; 1 is "Even"), "Taste" and "Popular" under its ends, and a muted note: "How much a post's favorites count beside how well its tags match yours. Moving it re-sorts the list." The card's order stop follows it.
 - **Two switch rows** in one group under that card: "Search further" over "When your top tags run out, go on with the next ones" (off to start), and "Filter artists" over "Ranks without artist tags".
 - **A muted note** over the "Filter tags" field: "212 tags you favorite far more than e621 at large. 15 are searched; all of them count when ranking."
-- **Headings inside the tags group**, each a muted row before its first tag: "Pinned"; "Searched: your most distinctive tags"; "Not searched. They still count when ranking; pin one to search it". They go away while the filter field has text.
+- **Headings inside the tags group**, each a muted row before its first tag: "Pinned"; "Searched: your most distinctive tags"; "Not searched. They still count when ranking; pin one to search it"; "Covered by a narrower tag: not searched or counted. Pin one to use it". They go away while the filter field has text.
+- **Covered tags** (2026-11-28): a broader tag whose favorites nearly all carry a narrower tag that implies it on e621 sits in the last heading's group. Its second line says why: "85 favorites, all with hypnotic visor" (or "491 favorites, 468 with chastity cage"). Its dots are all unlit and the row dims like one not searched. Pinning it searches it.
+- **A tag a broader one finds** (2026-11-28): a row in "Not searched" whose broader tag is searched says so: "661 favorites · found by searching nordic sled dog".
+- **The note over "Filter tags"** reads "… all but the 2 covered by a narrower tag count when ranking." when any are covered.
 - **A long list** shows its top 100 rows (the build's number), then a muted note: "Showing the top 100 of 212. Filter tags to find the rest."
 - **Muted tags** have their own group last, under the label "Muted: posts with these tags stay out of For You".
 

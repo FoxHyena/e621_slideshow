@@ -98,6 +98,10 @@ export interface E621Mock {
   tagLookups: string[][];
   /** a tag's e621 category in /tags.json (default: 1, artist, for a name some post has as its artist; else 0) */
   tagCategories: Record<string, number>;
+  /** active implications for /tag_implications.json: tag → every tag it brings along (none by default) */
+  implications: Record<string, string[]>;
+  /** names asked for in each /tag_implications.json request */
+  implicationLookups: string[][];
   /** tags e621 doesn't have: /tags.json leaves them out */
   missingTags: string[];
   /** e621's biggest artist tags (/tags.json by category and count), most posts first */
@@ -166,6 +170,8 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     tagLookups: [],
     popularArtists: [],
     tagCategories: {},
+    implications: {},
+    implicationLookups: [],
     missingTags: [],
     favoritePages: [],
     filterPositive: false,
@@ -381,6 +387,18 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
         names
           .filter((name) => !state.missingTags.includes(name))
           .map((name, i) => ({ id: i + 1, name, post_count: state.tagCounts[name] ?? 100_000, category: state.tagCategories[name] ?? (state.posts.some((p) => p.tags.artist?.includes(name)) ? 1 : 0) })),
+      );
+    }
+
+    if (url.pathname === "/tag_implications.json") {
+      const names = (url.searchParams.get("search[antecedent_name]") ?? "").split(",").filter(Boolean);
+      state.implicationLookups.push(names);
+      return json(
+        route,
+        names.flatMap((name, i) => {
+          const to = state.implications[name] ?? [];
+          return to.length ? [{ id: i + 1, antecedent_name: name, consequent_name: to[0], descendant_names: to, status: "active" }] : [];
+        }),
       );
     }
 

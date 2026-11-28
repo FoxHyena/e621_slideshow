@@ -30,7 +30,7 @@ import { Dropdown } from "@/shell/Dropdown";
 import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
-import { getRec, learnedOf, signatureOf, weightsOf, type RecState } from "@/state/rec";
+import { getRec, impliedOf, learnedOf, signatureOf, weightsOf, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
@@ -160,8 +160,8 @@ export function ForYouScreen() {
   // the tags For You picked each post for (DESIGN.md "Tag", a marked tag): one array per post while the weights hold
   const marks = useMemo(() => markerFor(weights), [weights]);
   const plan = useMemo(
-    () => (r.profile ? searchTiers(weights, r.overrides, breadth, (t) => isName(r.profile?.tags[t]?.cat), rounds) : []),
-    [weights, r.profile, r.overrides, breadth, rounds],
+    () => (r.profile ? searchTiers(weights, r.overrides, breadth, (t) => isName(r.profile?.tags[t]?.cat), rounds, impliedOf(r)) : []),
+    [weights, r.profile, r.cache, r.overrides, breadth, rounds], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const filterKey = JSON.stringify([name, applied.media, applied.date, applied.minScore, ratings]);
   // (off reads as before the switch, so a ranking saved then isn't offered as stale)

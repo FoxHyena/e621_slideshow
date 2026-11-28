@@ -10,12 +10,12 @@ import { InlineLoader, stepText } from "@/components/Loader";
 import { Field, Slider, SwitchRow } from "@/components/v6";
 import { buildRecommendedQuery, DEFAULT_TAG_LIMIT } from "@/lib/query/build";
 import { SEARCH_TIERS, searchTiers } from "@/lib/recommend/stream";
-import { isName, searchPlan, topTags, type SearchKind } from "@/lib/recommend/weights";
+import { isName, searchPlan, topTags, withoutCovered, type SearchKind } from "@/lib/recommend/weights";
 import { QUALITY_WEIGHT } from "@/lib/recommend/rank";
 import { BREADTH_MAX, BREADTH_MIN, DEFAULT_SEARCH, QUALITY_WEIGHT_MAX } from "@/lib/settings";
 import { getNav } from "@/nav/history";
 import { blacklistOf, getPrefs } from "@/state/prefs";
-import { getRec, weightsOf } from "@/state/rec";
+import { allWeightsOf, coveredOf, getRec, impliedOf } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { countsOf } from "@/lib/recommend/sync";
@@ -42,15 +42,25 @@ export function TuneScreen() {
   const blacklist = useStore(prefs.store, blacklistOf);
   const [filter, setFilter] = useState("");
 
-  const weights = useMemo(() => weightsOf(r), [r.profile, r.cache, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Covered tags (weights.ts `coveredTags`) are left out of the weights, and listed in a group of their own.
+  const { weights, covered, coveredList, implied } = useMemo(() => {
+    const all = allWeightsOf(r);
+    const covered = coveredOf(r, all);
+    return {
+      weights: withoutCovered(all, covered),
+      covered,
+      coveredList: topTags(all, all.size).filter((t) => covered.has(t)),
+      implied: impliedOf(r),
+    };
+  }, [r.profile, r.cache, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
   const tags = useMemo(() => topTags(weights, weights.size), [weights]);
   // What For You actually searches: the plan (and with Search further, its next rounds), each cut to
   // what e621's tag limit leaves room for.
   const { searched, capped, firstRound } = useMemo(() => {
     const named = (t: string) => isName(r.profile?.tags[t]?.cat);
     const rounds = search.moreTags ? SEARCH_TIERS : 1;
-    const plan = r.profile ? searchPlan(weights, r.overrides, search.breadth * rounds, named) : [];
-    const tiers = r.profile ? searchTiers(weights, r.overrides, search.breadth, named, rounds) : [];
+    const plan = r.profile ? searchPlan(weights, r.overrides, search.breadth * rounds, named, implied) : [];
+    const tiers = r.profile ? searchTiers(weights, r.overrides, search.breadth, named, rounds, implied) : [];
     const s = { ...DEFAULT_SEARCH, ratings: search.ratings, media: forYou.media, date: forYou.date, minScore: forYou.minScore, breadth: search.breadth };
     const limit = session.user?.tag_query_limit ?? DEFAULT_TAG_LIMIT;
     const built = tiers.map((t) => buildRecommendedQuery(s, t, limit));
@@ -61,7 +71,7 @@ export function TuneScreen() {
       // one search's tags (the first round), for the card: Breadth, or fewer when the tag limit cuts it
       firstRound: built[0]?.candidates.length ?? 0,
     };
-  }, [weights, r.profile, r.overrides, search.breadth, search.moreTags, search.ratings, forYou, session.user]);
+  }, [weights, implied, r.profile, r.overrides, search.breadth, search.moreTags, search.ratings, forYou, session.user]);
 
   // Dots on each row (DESIGN.md "Tune"): weight against the strongest tag's, in fifths. A pin sets its tag
   // to at least 1 (weights.ts), so the strongest is measured without pins unless only pins are left.
@@ -71,7 +81,7 @@ export function TuneScreen() {
     if (max === 0) for (const w of weights.values()) max = Math.max(max, w);
     return max;
   }, [weights, r.overrides.pinned]);
-  const pipsFor = (tag: string) => (r.overrides.muted.includes(tag) ? 0 : pipsOf(weights.get(tag) ?? 0, strongest, r.overrides.pinned.includes(tag)));
+  const pipsFor = (tag: string) => (r.overrides.muted.includes(tag) || covered.has(tag) ? 0 : pipsOf(weights.get(tag) ?? 0, strongest, r.overrides.pinned.includes(tag)));
   // The card's two tags: the strongest one not pinned, and the one on the most favorites among those with one dot
   const pictured = useMemo((): TagShare[] => {
     const p = r.profile;
@@ -105,6 +115,7 @@ export function TuneScreen() {
     { kind: "pinned", label: "Pinned", tags: group("pinned") },
     { kind: "signature", label: "Searched: your most distinctive tags", tags: group("signature") },
     { kind: null, label: "Not searched. They still count when ranking; pin one to search it", tags: group(null) },
+    { kind: "covered", label: "Covered by a narrower tag: not searched or counted. Pin one to use it", tags: coveredList },
   ].filter((g) => g.tags.length > 0);
   const ordered = groups.flatMap((g) => g.tags);
   const matched = needle ? ordered.filter((t) => t.includes(needle)) : ordered;
@@ -116,6 +127,12 @@ export function TuneScreen() {
     const pinned = overrides.pinned.includes(tag);
     const muted = overrides.muted.includes(tag);
     const dim = !muted && !searched.has(tag);
+    const n = profile?.tags[tag]?.n ?? 0;
+    const favs = `${n.toLocaleString("en")} ${n === 1 ? "favorite" : "favorites"}`;
+    const by = covered.get(tag);
+    const nBy = by ? (profile?.tags[by]?.n ?? 0) : 0;
+    // a tag left out of the search because a broader tag it implies is searched
+    const foundBy = !muted && !by && dim ? implied(tag).find((b) => searched.has(b)) : undefined;
     return (
       <li
         key={tag}
@@ -124,6 +141,7 @@ export function TuneScreen() {
         data-searched={!dim && !muted}
         data-dim={dim || undefined}
         data-muted={muted || undefined}
+        data-covered={by ? true : undefined}
       >
         <span className="row-text">
           <span className="tune-tag-name" style={{ color: `var(--color-tag-${cat})` }}>
@@ -131,7 +149,11 @@ export function TuneScreen() {
           </span>
           {!muted && profile?.tags[tag] && (
             <small className="tune-tag-count">
-              {profile.tags[tag].n.toLocaleString("en")} {profile.tags[tag].n === 1 ? "favorite" : "favorites"}
+              {by
+                ? `${favs}, ${nBy === n ? "all" : nBy.toLocaleString("en")} with ${label(by)}`
+                : foundBy
+                  ? `${favs} · found by searching ${label(foundBy)}`
+                  : favs}
             </small>
           )}
         </span>
@@ -275,8 +297,11 @@ export function TuneScreen() {
           {tags.length > 0 ? (
             <section className="tune-tags" aria-labelledby="tune-profile">
               <p className="tune-note">
-                {tags.length.toLocaleString()} {tags.length === 1 ? "tag" : "tags"} you favorite far more than e621 at large. {searched.size}{" "}
-                {searched.size === 1 ? "is" : "are"} searched; all of them count when ranking.
+                {ordered.length.toLocaleString()} {ordered.length === 1 ? "tag" : "tags"} you favorite far more than e621 at large. {searched.size}{" "}
+                {searched.size === 1 ? "is" : "are"} searched;{" "}
+                {covered.size > 0
+                  ? `all but the ${covered.size.toLocaleString()} covered by a narrower tag count when ranking.`
+                  : "all of them count when ranking."}
               </p>
               <Field
                 className="tune-find"
@@ -289,7 +314,7 @@ export function TuneScreen() {
                 data-testid="rec-filter"
                 after={
                   <span className="field-value">
-                    {matched.length.toLocaleString()} of {tags.length.toLocaleString()}
+                    {matched.length.toLocaleString()} of {ordered.length.toLocaleString()}
                   </span>
                 }
               />

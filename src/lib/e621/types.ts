@@ -106,6 +106,17 @@ export interface TagInfo {
   category: number;
 }
 
+/** Rows per /tag_implications.json page (e621's most). */
+export const IMPLICATIONS_PAGE = 320;
+
+/** `/tag_implications.json` row, the fields used. */
+export interface TagImplication {
+  antecedent_name: string;
+  consequent_name: string;
+  /** the consequent and every tag it implies in turn */
+  descendant_names?: string[];
+}
+
 export const TAG_CATEGORIES: Record<number, TagCategoryName> = {
   0: "general",
   1: "artist",

@@ -1,4 +1,5 @@
-import type { AutocompleteTag, CurrentUser, Pool, Post, SavedSearchRow, SubscribeResult, TagInfo, TagSubscription, UserProfile } from "./types";
+import type { AutocompleteTag, CurrentUser, Pool, Post, SavedSearchRow, SubscribeResult, TagImplication, TagInfo, TagSubscription, UserProfile } from "./types";
+import { IMPLICATIONS_PAGE } from "./types";
 
 export const E621_BASE = "https://e621.net";
 
@@ -299,6 +300,23 @@ export async function getTags(names: string[], creds: Credentials | null, lane: 
     lane,
   });
   return Array.isArray(res) ? res : [];
+}
+
+/**
+ * One page (320 rows) of e621's active implications from these tags, one row per direct implication.
+ * `descendant_names` is every tag the antecedent brings along through that one, its consequent included
+ * (husky → nordic_sled_dog → spitz → … → mammal). Throws on a reply that isn't a list, so a refusal
+ * isn't taken for "no implications".
+ */
+export async function getImplications(names: string[], page: number, creds: Credentials | null, lane: Lane = "user"): Promise<TagImplication[]> {
+  if (names.length === 0) return [];
+  const res = await request<TagImplication[] | Record<string, unknown>>("/tag_implications.json", {
+    params: { "search[antecedent_name]": names.join(","), "search[status]": "active", limit: IMPLICATIONS_PAGE, page },
+    creds,
+    lane,
+  });
+  if (!Array.isArray(res)) throw new Error("e621 didn't list the implications");
+  return res;
 }
 
 /** e621's artist tags with the most posts, most first (Popular artists). */
