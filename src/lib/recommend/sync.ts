@@ -1,4 +1,4 @@
-import type { Post } from "../e621/types";
+import { IMPLICATIONS_PAGE, type Post, type TagImplication } from "../e621/types";
 import type { ProgressFn } from "../progress";
 import { MAX_PAGE } from "../query/build";
 import { addFavorites, emptyProfile, type Profile } from "./profile";
@@ -10,6 +10,8 @@ export interface RecApi {
   /** newest-favorited first */
   favorites(page: number, limit: number): Promise<Post[]>;
   tagCounts(names: string[]): Promise<{ name: string; post_count: number }[]>;
+  /** a page of e621's active implications from these tags (up to IMPLIED_BATCH names, IMPLICATIONS_PAGE rows) */
+  implications(names: string[], page: number): Promise<TagImplication[]>;
   newestPostId(): Promise<number>;
 }
 
@@ -87,6 +89,11 @@ export async function syncProfile(
 export interface TagCache {
   counts: Record<string, { c: number; at: number }>;
   site: { n: number; at: number } | null;
+  /**
+   * Every tag each looked-up tag brings along on e621 (its implications, followed all the way), empty
+   * when none. Missing in caches from before 2026-11-28, and for tags never looked up.
+   */
+  implied?: Record<string, { to: string[]; at: number }>;
 }
 
 export const EMPTY_TAG_CACHE: TagCache = { counts: {}, site: null };
@@ -120,8 +127,56 @@ export async function refreshTagCache(
   // No weighted tags means no weights to compute, so the site size isn't needed yet.
   const fresh = cache.site && now - cache.site.at <= SITE_TTL_MS;
   const site = fresh || tags.length === 0 ? cache.site : { n: await api.newestPostId(), at: now };
-  return { counts, site };
+  return { ...cache, counts, site };
 }
+
+/** Names per /tag_implications.json request; keeps the URL a few KB, as TAG_BATCH does. */
+export const IMPLIED_BATCH = 200;
+/**
+ * How many of the strongest tags have their implications looked up: one request's names. The search
+ * uses at most 90 (Breadth 30, three rounds) plus pins. A tag covers another (weights.ts `coveredTags`)
+ * only when it was looked up, and one that covers a tag usually weighs about as much as it or more.
+ */
+export const IMPLIED_LOOKUP = IMPLIED_BATCH;
+/** Pages of rows read per request's names before giving up on the rest (several rows per tag). */
+const IMPLIED_PAGES = 5;
+
+/**
+ * Fill in missing or stale implications for `tags` (the strongest first; only the first IMPLIED_LOOKUP
+ * are looked up), and forget tags no longer among them. Returns the cache itself when nothing changed.
+ * Throws when e621 fails, leaving the cache as it was.
+ */
+export async function refreshImplied(cache: TagCache, tags: string[], api: RecApi, now: number): Promise<TagCache> {
+  const wanted = tags.slice(0, IMPLIED_LOOKUP);
+  const old = cache.implied ?? {};
+  const implied: NonNullable<TagCache["implied"]> = {};
+  for (const t of wanted) if (old[t]) implied[t] = old[t];
+  const stale = wanted.filter((t) => !implied[t] || now - implied[t].at > TAG_TTL_MS);
+  if (stale.length === 0 && Object.keys(implied).length === Object.keys(old).length) return cache;
+  for (let i = 0; i < stale.length; i += IMPLIED_BATCH) {
+    const names = stale.slice(i, i + IMPLIED_BATCH);
+    const to = new Map<string, Set<string>>(names.map((n) => [n, new Set()]));
+    for (let page = 1; page <= IMPLIED_PAGES; page++) {
+      const rows = await api.implications(names, page);
+      for (const row of rows) {
+        const set = to.get(row.antecedent_name);
+        if (!set) continue;
+        set.add(row.consequent_name);
+        for (const d of row.descendant_names ?? []) set.add(d);
+      }
+      if (rows.length < IMPLICATIONS_PAGE) break;
+    }
+    for (const [name, set] of to) implied[name] = { to: [...set].sort(), at: now };
+  }
+  return { ...cache, implied };
+}
+
+/** What a tag brings along on e621, as far as the cache knows (nothing for tags not looked up). */
+export function impliedBy(cache: TagCache): (tag: string) => readonly string[] {
+  const implied = cache.implied ?? {};
+  return (tag) => implied[tag]?.to ?? NONE;
+}
+const NONE: readonly string[] = [];
 
 export function countsOf(cache: TagCache): Record<string, number> {
   return Object.fromEntries(Object.entries(cache.counts).map(([k, v]) => [k, v.c]));

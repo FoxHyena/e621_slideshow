@@ -123,7 +123,7 @@ test("Tune changes offer Update ranking; nothing re-ranks on its own", async ({ 
   await firstRanked(page);
   await page.getByTestId("open-tune").click();
   await expect(page).toHaveURL(/\/for-you\/tune$/);
-  await expect(page.getByTestId("rec-status")).toContainText("10 favorites");
+  await expect(page.getByTestId("rec-status")).toContainText("10 favorites", { timeout: 15_000 });
   await expect(page.getByTestId("rec-tags")).toContainText("pawpads");
   await shot(page, "tune");
   await page.getByRole("button", { name: "Pin pawpads" }).click();
@@ -329,6 +329,54 @@ test("Search further: off by default, only the top tags are searched; on, the ne
 });
 
 /**
+ * Covered tags (owner, 2026-11-28, on a friend's "some tags overlap almost 100%"): e621 puts
+ * hypnotic_device on every hypnotic_visor post, so when all its favorites have the visor it is left out
+ * of the search and the ranking, and Tune says why. A tag beside a broader one it implies isn't searched.
+ */
+test("Tune: a broader tag the favorites only have with a narrower one is covered; an implied tag's search finds its narrower one", async ({ page }) => {
+  const mock = await mockE621(
+    page,
+    defaultSpecs().map((s) => (s.id === 1100 ? { ...s, tags: ["hypnotic_visor", "hypnotic_device", "solo"] } : s.id === 1050 ? { ...s, tags: ["nordic_sled_dog", "solo"] } : s)),
+  );
+  mock.setFavorites(
+    Array.from({ length: 10 }, (_, i) => ({
+      id: 2000 + i,
+      tags: ["hypnotic_visor", "hypnotic_device", "nordic_sled_dog", ...(i < 8 ? ["husky"] : [])],
+    })),
+  );
+  mock.tagCounts = { hypnotic_visor: 5, hypnotic_device: 8, nordic_sled_dog: 6, husky: 5 };
+  mock.implications = { hypnotic_visor: ["hypnotic_device"], husky: ["nordic_sled_dog"] };
+  await signIn(page);
+
+  await page.goto("/for-you/tune");
+  const row = (tag: string) => page.getByTestId("rec-tag").filter({ has: page.locator(".tune-tag-name", { hasText: new RegExp(`^${tag}$`) }) });
+  await expect(page.getByTestId("rec-group-covered")).toBeVisible({ timeout: 15_000 });
+  await expect(row("hypnotic device")).toHaveAttribute("data-covered", "true");
+  await expect(row("hypnotic device")).toContainText("10 favorites, all with hypnotic visor");
+  await expect(row("hypnotic device").getByRole("img", { name: /Weight 0 of 5/ })).toBeVisible();
+  // husky is on 8 of nordic_sled_dog's 10: not covered, but the broader tag's search finds it
+  await expect(row("husky")).toHaveAttribute("data-searched", "false");
+  await expect(row("husky")).toContainText("8 favorites · found by searching nordic sled dog");
+  await expect(page.locator("[data-testid=rec-tag][data-searched=true]")).toHaveCount(2);
+  expect(mock.implicationLookups.flat()).toContain("hypnotic_visor");
+
+  // pinning the covered tag searches it after all
+  await page.getByRole("button", { name: "Pin hypnotic device" }).click();
+  await expect(row("hypnotic device")).not.toHaveAttribute("data-covered", "true");
+  await expect(row("hypnotic device")).toHaveAttribute("data-searched", "true");
+  // and the visor, now narrower than a searched tag, is found by its search
+  await expect(row("hypnotic visor")).toContainText("found by searching hypnotic device");
+  await page.getByRole("button", { name: "Unpin hypnotic device" }).click();
+
+  await page.goto("/for-you");
+  await firstRanked(page);
+  const tagQuery = mock.searches.map((s) => s.tags).find((t) => t.startsWith("~"));
+  expect(tagQuery).toMatch(/~hypnotic_visor/);
+  expect(tagQuery).toMatch(/~nordic_sled_dog/);
+  expect(tagQuery).not.toMatch(/hypnotic_device|husky/);
+});
+
+/**
  * Tune's Taste or popular (a friend's ask, via the owner: "tag vs favcount weight"): a finished
  * ranking re-sorts with no new searches; a restored one (ids only) offers Update ranking instead.
  */
@@ -393,7 +441,7 @@ test("Tune: How For You picks draws the way from favorites to feed, follows Tast
   const mock = await withFavorites(page);
   mock.tagCounts = { pawpads: 5, toebeans: 50, solo: 3_000_000 };
   await page.goto("/for-you/tune");
-  await expect(page.getByTestId("rec-status")).toContainText("10 favorites");
+  await expect(page.getByTestId("rec-status")).toContainText("10 favorites", { timeout: 15_000 });
   const card = page.getByTestId("tune-picture");
   await expect(card).toBeVisible();
   // under the first line, before the sync row

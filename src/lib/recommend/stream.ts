@@ -4,7 +4,7 @@ import { buildRecommendedQuery } from "../query/build";
 import type { SearchSettings } from "../settings";
 import { acceptPost, type PostFilter, type QueueStats, type SearchProgress, type SlideQueue } from "../slideshow/queue";
 import { learnedScore } from "./learn";
-import { searchPlan, type Overrides } from "./weights";
+import { searchPlan, type Implied, type Overrides } from "./weights";
 import { QUALITY_WEIGHT, rankAll, scorePost, type Ranked } from "./rank";
 
 /** Most pages of candidates to fetch (8,000 posts). The search usually ends sooner, on a short page. */
@@ -52,13 +52,16 @@ export function searchTiers(
   breadth: number,
   isName: (tag: string) => boolean = () => false,
   tiers = SEARCH_TIERS,
+  /** what each tag implies on e621, so a tag isn't searched beside a broader one (searchPlan) */
+  implied?: Implied,
 ): string[][] {
   const out: string[][] = [];
   const taken = new Set<string>();
   for (let k = 1; k <= tiers; k++) {
-    const next = searchPlan(weights, overrides, breadth * k, isName)
+    const next = searchPlan(weights, overrides, breadth * k, isName, implied)
       .map((p) => p.tag)
-      .filter((t) => !taken.has(t))
+      // nor one a past round's broader tag found already
+      .filter((t) => !taken.has(t) && !implied?.(t).some((b) => taken.has(b)))
       .slice(0, breadth);
     if (!next.length) break;
     next.forEach((t) => taken.add(t));

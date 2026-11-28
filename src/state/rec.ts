@@ -6,7 +6,7 @@
  * A borrowed sign-in (a share link's) never reads or stores the sharer's profile.
  */
 import { bigStorage } from "@/lib/bigStorage";
-import { getFavorites, getTags, getUser, newestPostId, searchPosts, type Credentials } from "@/lib/e621/client";
+import { getFavorites, getImplications, getTags, getUser, newestPostId, searchPosts, type Credentials } from "@/lib/e621/client";
 import type { CurrentUser, Post } from "@/lib/e621/types";
 import { stamp, type Step } from "@/lib/progress";
 import {
@@ -21,8 +21,8 @@ import {
   type Negatives,
 } from "@/lib/recommend/model";
 import type { Profile } from "@/lib/recommend/profile";
-import { countsOf, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
-import { computeWeights, NO_OVERRIDES, type Overrides } from "@/lib/recommend/weights";
+import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
+import { computeWeights, coveredTags, NO_OVERRIDES, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
 import { storage } from "@/lib/storage";
 import { toast } from "sonner";
 import { getSession } from "./session";
@@ -61,6 +61,7 @@ function recApi(userId: number, creds: Credentials): RecApi {
     favoriteCount: async () => (await getUser(userId, creds, "bg")).favorite_count ?? 0,
     favorites: (page, limit) => getFavorites(userId, page, limit, creds, "bg"),
     tagCounts: (names) => getTags(names, creds, "bg"),
+    implications: (names, page) => getImplications(names, page, creds, "bg"),
     newestPostId: () => newestPostId(creds, "bg"),
   };
 }
@@ -72,9 +73,25 @@ const NEG_KEY = "negatives";
 const FIT_WAIT_MS = 3000;
 const without = (list: string[], tag: string) => list.filter((t) => t !== tag);
 
-/** Tag weights for ranking and the candidate search (weights.ts). */
-export function weightsOf(s: RecState): Map<string, number> {
+/** Every profile tag's weight, covered ones included (Tune lists those apart). */
+export function allWeightsOf(s: RecState): Map<string, number> {
   return s.profile ? computeWeights(s.profile, countsOf(s.cache), s.cache.site?.n ?? 0, s.overrides) : new Map();
+}
+
+/** What each tag implies on e621, as far as the cache knows. */
+export function impliedOf(s: RecState): Implied {
+  return impliedBy(s.cache);
+}
+
+/** Broader tags covered by a narrower one, each with that tag (weights.ts `coveredTags`). */
+export function coveredOf(s: RecState, all: Map<string, number> = allWeightsOf(s)): Map<string, string> {
+  return s.profile ? coveredTags(s.profile, all, impliedOf(s), s.overrides) : new Map();
+}
+
+/** Tag weights for ranking and the candidate search (weights.ts), without the covered tags. */
+export function weightsOf(s: RecState): Map<string, number> {
+  const all = allWeightsOf(s);
+  return withoutCovered(all, coveredOf(s, all));
 }
 
 /** The learned weights with pins and mutes applied, when the fit matches this exact profile. */
@@ -86,7 +103,35 @@ export function learnedOf(s: RecState): Map<string, number> | null {
 /** Changes whenever ranking inputs do, so a ranked list knows it's stale. */
 export function signatureOf(s: RecState): string {
   const fit = s.profile && s.fit?.favKey === favKey(s.profile) ? s.fit : null;
-  return JSON.stringify([s.profile?.favIds.length ?? 0, s.profile?.favIds[0] ?? null, s.overrides, fit?.negAt ?? null]);
+  const sig: unknown[] = [s.profile?.favIds.length ?? 0, s.profile?.favIds[0] ?? null, s.overrides, fit?.negAt ?? null];
+  // implications between this profile's tags change what's covered and searched; with none, the signature reads as it did
+  const implied = impliedKey(s);
+  if (implied) sig.push(implied);
+  return JSON.stringify(sig);
+}
+
+const impliedKeys = new WeakMap<RecState, string>();
+/**
+ * A short key for the implications between this profile's weighted tags, "" for none. Only those change
+ * what's covered and searched: another account's tags, or a weekly lookup that finds the same, don't.
+ */
+function impliedKey(s: RecState): string {
+  let key = impliedKeys.get(s);
+  if (key === undefined) {
+    const all = allWeightsOf(s);
+    const implied = impliedOf(s);
+    let h = 0;
+    let n = 0;
+    for (const tag of [...all.keys()].sort()) {
+      const to = implied(tag).filter((b) => all.has(b));
+      if (!to.length) continue;
+      n++;
+      for (const ch of `${tag}>${to.join(",")};`) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+    }
+    key = n ? `${n}:${(h >>> 0).toString(36)}` : "";
+    impliedKeys.set(s, key);
+  }
+  return key;
 }
 
 export function createRec(warn: (msg: string) => void, now: () => number = Date.now): Rec {
@@ -136,7 +181,15 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         if (cancelled) return;
         patch({ profile: p });
         if (keep && !storage.saveProfile(p)) warn("Favorites profile is too big to save on this device; it will be rebuilt next visit");
-        const c = await refreshTagCache(storage.loadTagCache(), tagsToLookUp(p), api, now(), onProgress);
+        let c = await refreshTagCache(storage.loadTagCache(), tagsToLookUp(p), api, now(), onProgress);
+        if (cancelled) return;
+        try {
+          // the strongest tags' implications, for covered tags (weights.ts); without them nothing is covered
+          const strongest = topTags(computeWeights(p, countsOf(c), c.site?.n ?? 0, store.get().overrides), Infinity);
+          c = await refreshImplied(c, strongest, api, now());
+        } catch {
+          // e621 refused or is down: the tags count as before, and the next sync asks again
+        }
         if (cancelled) return;
         patch({ cache: c });
         storage.saveTagCache(c);

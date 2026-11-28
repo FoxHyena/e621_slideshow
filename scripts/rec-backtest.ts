@@ -47,6 +47,9 @@
 //                  runs out, for up to N rounds within the same page budget (searchTiers)
 //                  (the log lines say how many artists and characters, and how many tags on over 1%
 //                  of e621, each plan searches)
+//   mix-3-covered, mix-3-tiers3-covered
+//                  mix-3 and mix-3-tiers3 without covered tags (weights.ts coveredTags), and with no
+//                  tag searched beside a broader tag it implies; lift ranks without the covered tags too
 //
 // Caveat: people can only favorite what they saw, and popular posts are seen more, so the
 // rankings lean toward rewarding popularity.
@@ -56,6 +59,7 @@ import { join } from "node:path";
 import {
   getCurrentUser,
   getFavorites,
+  getImplications,
   getTags,
   newestPostId,
   searchPosts,
@@ -70,8 +74,8 @@ import { artistRecall } from "../src/lib/recommend/artistBacktest";
 import { addFavorites, emptyProfile } from "../src/lib/recommend/profile";
 import { byRank, rankAll, scorePost, type Ranked } from "../src/lib/recommend/rank";
 import { REC_PAGE_BUDGET, REC_PAGE_SIZE, searchTiers } from "../src/lib/recommend/stream";
-import { countsOf, EMPTY_TAG_CACHE, FAV_PAGE, refreshTagCache, tagsToLookUp, type RecApi, type TagCache } from "../src/lib/recommend/sync";
-import { CAT_MULT, computeWeights, isName, searchPlan, NO_OVERRIDES, SHARE_HALF } from "../src/lib/recommend/weights";
+import { countsOf, EMPTY_TAG_CACHE, FAV_PAGE, impliedBy, refreshImplied, refreshTagCache, tagsToLookUp, type RecApi, type TagCache } from "../src/lib/recommend/sync";
+import { CAT_MULT, computeWeights, coveredTags, isName, searchPlan, NO_OVERRIDES, SHARE_HALF, topTags, withoutCovered } from "../src/lib/recommend/weights";
 import { DEFAULT_SEARCH } from "../src/lib/settings";
 import { acceptPost } from "../src/lib/slideshow/queue";
 
@@ -109,6 +113,8 @@ const PLANS = [
   "mix-3-tiers2",
   "mix-3-tiers3",
   "mix-3-tiers5",
+  "mix-3-covered",
+  "mix-3-tiers3-covered",
 ] as const;
 type Plan = (typeof PLANS)[number];
 const DEFAULT_PLANS = PLANS.filter((p) => p !== "cover-max"); // cover-max: 25 uncacheable pages per account
@@ -229,12 +235,18 @@ async function runUser(name: string, share: number): Promise<Row[]> {
     favoriteCount: async () => train.length,
     favorites: async () => [],
     tagCounts: (names) => getTags(names, creds),
+    implications: (names, page) => getImplications(names, page, creds),
     newestPostId: () => newestPostId(creds),
   };
   tagCache = await refreshTagCache(tagCache, tagsToLookUp(profile), api, Date.now());
-  writeFileSync(tagCacheFile, JSON.stringify(tagCache));
   const counts = countsOf(tagCache);
   const weights = computeWeights(profile, counts, tagCache.site?.n ?? 0);
+  tagCache = await refreshImplied(tagCache, topTags(weights, Infinity), api, Date.now());
+  writeFileSync(tagCacheFile, JSON.stringify(tagCache));
+  const implied = impliedBy(tagCache);
+  const covered = coveredTags(profile, weights, implied);
+  const coveredWeights = withoutCovered(weights, covered);
+  log(`  covered: ${[...covered].map(([b, n]) => `${b} (${profile.tags[b].n}) by ${n} (${profile.tags[n].n})`).join(", ") || "none"}`);
   const favTags = train.map(allTags);
   // Negatives for the learner, all uploaded before the window, minus the training favorites.
   const trainIds = new Set(train.map((p) => p.id));
@@ -299,10 +311,14 @@ async function runUser(name: string, share: number): Promise<Row[]> {
   const popular = query([]);
   const sig = await fetchQuery(signature.query, REC_PAGE_BUDGET);
   const same = sig.pages;
-  const tiered = (n: number) => {
-    const [first, ...rest] = searchTiers(weights, NO_OVERRIDES, breadth, named, n).map((t) => query(t).query);
+  const tiered = (n: number, cover = false) => {
+    const tiers = cover ? searchTiers(coveredWeights, NO_OVERRIDES, breadth, named, n, implied) : searchTiers(weights, NO_OVERRIDES, breadth, named, n);
+    if (cover) log(`  tiers${n} without covered: ${tiers.map((t) => t.join(" ")).join(" | ")}`);
+    const [first, ...rest] = tiers.map((t) => query(t).query);
     return [{ query: first, pages: REC_PAGE_BUDGET, more: rest }, { query: popular.query, pages: 3 }];
   };
+  const coveredSig = searchPlan(coveredWeights, NO_OVERRIDES, breadth, named, implied).map((p) => p.tag);
+  log(`  searched without covered: ${coveredSig.filter((t) => !sigTags.includes(t)).join(" ") || "the same"} in, ${sigTags.filter((t) => !coveredSig.includes(t)).join(" ") || "nothing"} out`);
   const specs: Record<Plan, () => { query: string; pages: number; more?: string[] }[]> = {
     signature: () => [{ query: signature.query, pages: REC_PAGE_BUDGET }],
     "popular-same": () => [{ query: popular.query, pages: same }],
@@ -321,6 +337,8 @@ async function runUser(name: string, share: number): Promise<Row[]> {
     "mix-3-tiers2": () => tiered(2),
     "mix-3-tiers3": () => tiered(3),
     "mix-3-tiers5": () => tiered(5),
+    "mix-3-covered": () => [{ query: query(coveredSig).query, pages: REC_PAGE_BUDGET }, { query: popular.query, pages: 3 }],
+    "mix-3-tiers3-covered": () => tiered(3, true),
   };
 
   const rows: Row[] = [];
@@ -344,7 +362,7 @@ async function runUser(name: string, share: number): Promise<Row[]> {
       }
       for (const post of posts) {
         if (!acceptPost(post, filter)) continue;
-        const r = scorePost(post, weights);
+        const r = scorePost(post, plan.endsWith("-covered") ? coveredWeights : weights);
         const lrMatch = plan === "mix-3-lr" && !!main && learnedScore(post, main) > 0;
         if (r.score <= 0 && !lrMatch) continue;
         // Take the account's own favorite out of the count, so it doesn't help.
@@ -388,6 +406,7 @@ if (artistsMode) {
         favoriteCount: async () => favs.length,
         favorites: async () => [],
         tagCounts: (names) => getTags(names, creds),
+        implications: (names, page) => getImplications(names, page, creds),
         newestPostId: () => newestPostId(creds),
       };
       tagCache = await refreshTagCache(tagCache, tagsToLookUp(profile), api, Date.now());
