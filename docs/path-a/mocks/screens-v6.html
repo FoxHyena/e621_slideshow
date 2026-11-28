@@ -1351,6 +1351,7 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
 .dplayer6.dread6 .stage .cpg6 i { height: auto; aspect-ratio: auto; }
 .dwho6 { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .dwho6 .vcomic6 { width: 280px; flex: none; }
+/* The features page (2026-11-28, picked by the owner: the list) adds no rules. It is the grouped list as it stands. */
 </style>
 
 <div class="wrap" id="root">
@@ -1549,6 +1550,37 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
         <tr><th>The comic's page on a computer (you: "Lock them")</th><td></td><td>The post page's two columns, 968 wide in all. Left, 600: the pages, four to a row, each tile 141 wide. Right, 344: the artist, the description, "Open on e621". The name and its line stand over both, under Back and the tools. Play is at the bottom left, where a feed has it.</td><td>The pages are the comic, so they get the wide column. Not picked: one 600 column with everything stacked, as on a phone; the pages then start below the fold.</td></tr>
         <tr><th>The reader on a computer (you: "Lock them")</th><td></td><td>The player's window, the page at full height. One row of controls: the artist and the capsule at the left, Previous, Play and Next in the middle, the four buttons at the right. The time bar is over the row. Keys: ← → turn the page, Space starts and stops, Esc closes.</td><td>The viewer on a computer puts the capsule in this row too. Not picked: two glass arrows at the page's sides, as the viewer has; the transport already does that job here.</td></tr>
         <tr><th>Not drawn</th><td></td><td>The end slide and the slideshow's capsule on a computer: both are the phone's, in the player's window. The comic page's link preview.</td><td>The link preview needs the builder's answer on what the server can fetch first.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="features" aria-label="The features page">
+    <h2 class="pg-h2" style="margin-top:40px">The features page: "What's inside"</h2>
+    <p class="pg-p dimtxt"><span class="prop6">Picked by you: the list</span>You said: "I'd love to design a features overview page". I drew three ways: a showcase of cards, this list, and a swiped tour. You first leaned to the showcase ("Down to go with A but it doesn't mention the slideshow functionality"), then said: "Actually let's go with the list". It is the app's own grouped list, with no new parts. A pushed screen at <code>/features</code> that works signed out, so one page serves a stranger on the landing and a friend in Settings.</p>
+    <div class="cols" style="margin-top:24px">
+      <section class="col" aria-label="The features page">
+        <div class="col-head"><h2 class="pg-h3">The page</h2><p>Three groups, eleven rows. A row with an arrow opens that part of the app. "Play" is the slideshow.</p></div>
+        <div class="phone-holder" id="s-featB"></div>
+        <div class="under" id="u-featB"></div>
+      </section>
+      <section class="col" aria-label="Where you get to it">
+        <div class="col-head"><h2 class="pg-h3">Where you get to it</h2><p>Two ways in: one for a stranger, one for someone already inside.</p></div>
+        <div class="under" id="u-featIn" style="margin-top:0"></div>
+      </section>
+    </div>
+    <h2 class="pg-h2">What each row does</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Row</th><th>Opens</th><th>Whose</th></tr></thead>
+      <tbody>
+        <tr><th>Following, For You, Artists, Search</th><td>That screen.</td><td>Mine.</td></tr>
+        <tr><th>Play</th><td>The slideshow, playing: your Following feed, or Popular today while you are signed out. Closing it leaves you on that feed.</td><td>Mine. The builder may know a reason it should open Settings › Slideshow instead.</td></tr>
+        <tr><th>Pictures, Comics</th><td>Nothing. They have no screen of their own: they happen on a post. So they have no arrow and do not press.</td><td>Mine.</td></tr>
+        <tr><th>Private</th><td>Settings › Account.</td><td>Mine.</td></tr>
+        <tr><th>Ratings and blacklist</th><td>Settings › Content.</td><td>Mine.</td></tr>
+        <tr><th>Install, e621 button</th><td>Settings › App.</td><td>Mine. On 2026-11-27 you dropped a row that offered installing at the top of Settings. This row is on a page a person chose to open, and it only leads to Settings › App. Say if it should go too.</td></tr>
+        <tr><th>The words</th><td colspan="2">Every title and line is mine, and so is the name "What's inside". You picked the list from a picture that showed them.</td></tr>
+        <tr><th>Not picked</th><td colspan="2">A, the showcase (cards with a small piece of the app in each). C, the tour (one feature to a page). Both are out of this file; the showcase can be found in version 79 of this page.</td></tr>
+        <tr><th>Not drawn</th><td colspan="2">A computer: it is the same list in the 600 column. A link preview for <code>/features</code>.</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -3779,6 +3811,27 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
           <div class="acts"><button class="gl6 pfav" type="button" aria-pressed="false" aria-label="Favorite">${ic('heart', 22, 2.4)}</button><button class="gl6" type="button" aria-label="Post info">${ic('info', 22, 2.2)}</button><button class="gl6" type="button" aria-label="Slideshow settings">${ic('sliders', 20, 2.2)}</button><button class="gl6" type="button" aria-label="Share">${ic('share', 20, 2.2)}</button></div></div></div>`, 'dplayer6 dread6');
     $('d-cread').innerHTML = `<div><div class="cs-paused">${dread(false)}</div><div class="cs-playing">${dread(true)}</div></div>`;
     dfit();
+  }
+
+  // The features page (2026-11-28, picked by the owner: the list). The grouped list as it stands: no rules of its own.
+  {
+    const fhead = `<div class="head6 pph6"><div class="titlerow">${back()}</div><h3 class="title6">What's inside</h3><p class="sub6">An unofficial browser for e621. This is what it does.</p></div>`;
+    // a row with an arrow opens that part of the app; "still" rows have no screen of their own
+    const frow = (i, t, sub, still) => still
+      ? `<div class="srow6"><span class="ico">${ic(i, 20, 2)}</span><span class="lbl"><b>${t}</b><small>${sub}</small></span></div>`
+      : srow(i, t, sub);
+    const groups = [
+      ['Feeds', [['rss', 'Following', 'New posts from the artists you follow'], ['spark', 'For You', 'Picked from your favorites, in your browser'], ['users', 'Artists', 'Finds artists you favorite but do not follow'], ['search', 'Search', 'Tags, saved searches and filters']]],
+      ['Watch', [['play', 'Play', 'Any feed as a slideshow, in five styles'], ['full', 'Pictures', 'Full screen, with zoom and save', true], ['frames', 'Comics', 'e621 pools, read page by page', true]]],
+      ['Yours', [['shield', 'Private', 'Your key and data stay in this browser'], ['ban', 'Ratings and blacklist', 'You decide what shows'], ['down', 'Install', 'Add it to your home screen'], ['ext', 'e621 button', 'Adds an eLicks21 button to e621']]],
+    ];
+    const fgroup = ([l, rows]) => `${glab(l)}<div class="group6">${rows.map(r => frow(...r)).join('')}</div>`;
+    $('s-featB').innerHTML = phone(`<div class="scroll6">${fhead}${groups.map(fgroup).join('')}</div>` + bottom('Following'));
+    $('u-featB').innerHTML = strip('The rest of the list', 'The third group, which the phone above cuts off.', `<div class="strip p6"><div style="width:375px;max-width:100%;margin:0 auto;padding:16px 0 8px">${fgroup(groups[2])}</div></div>`);
+    $('u-featIn').innerHTML = [
+      strip('On the landing', 'A quiet button 4 under the gold one, for someone who is not sure yet. It is the quiet button the states already use.', `<div class="strip p6"><div style="width:375px;max-width:100%;margin:0 auto;padding-top:16px"><div class="hello6" style="margin-bottom:16px">${mascot('wave', 104)}${wm()}<b>Follow the artists you love</b><p>See their new posts first, all in one feed.</p><button class="btn6 gold lip6 wide" type="button">Sign in with e621</button><button class="quiet6" type="button" style="margin-top:4px">See what it does</button></div></div></div>`),
+      strip('In Settings › App', 'The first row under "About".', `<div class="strip p6"><div style="width:375px;max-width:100%;margin:0 auto;padding:8px 0">${glab('About')}<div class="group6 flat" style="margin-bottom:0"><button class="srow6" type="button"><span class="lbl"><b>What's inside</b></span>${chev()}</button><div class="srow6"><span class="lbl"><b>Version</b></span><span class="val">2.0</span></div><button class="srow6" type="button"><span class="lbl"><b>Source code</b></span>${ic('ext', 16, 2.2, 'chev ext')}</button></div></div></div>`),
+    ].join('');
   }
 
   // The viewer's hands, enough to try them: one tap hides the buttons, a double tap zooms, a sideways drag turns a comic's page.

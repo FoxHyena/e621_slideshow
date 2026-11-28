@@ -2574,3 +2574,33 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - An existing e2e test waited 5 s for a whole sync; the sync's extra request tipped it over. It waits
   15 s, as the file's other first-sync waits do.
 
+## 2026-11-28 — "Classic slideshow" is retired once its tests are moved over (owner: "Yes")
+- After the drift audit I asked: 'Should the "Classic slideshow" be retired once its tests are moved over: "Yes, retire it" or "Keep it for now"?' Owner: "Yes".
+- So: when the old app's tests have been moved to the new app, the Settings › App row, the
+  `/settings/classic` route, the old app's files and the legacy palette are removed together.
+- **Mine:** that the shared loading spinner turns gold now and does not wait (audit, A1). It is used
+  by new screens and only its colour is old.
+- Not decided: a date, and whether anything the old app does has no place yet in the new one. The
+  builder knows the old app's tests and should say if something would be lost.
+
+## 2026-11-28 — The features page is a list (owner: "Actually let's go with the list")
+- Owner: "Also I'd love to design a features overview page". I drew three ways in the mock: A, a
+  showcase (a card for each feature with a small piece of the app in it); B, the app's grouped list;
+  C, a swiped tour. I recommended A.
+- Owner: "Down to go with A but it doesn't mention the slideshow functionality". It did: the Play
+  card was third and the phone picture hid it under the tab bar, and the strip under it began at
+  the fourth card. The drawing was at fault, not the page.
+- Before a corrected picture went out, the owner: "Actually let's go with the list". So B is picked.
+  A and C are out of the mock (A is in version 79 of the artifact).
+- **What B is:** a pushed screen at `/features`, signed out too. Groups Feeds, Watch, Yours; eleven
+  rows. No new part and no new CSS: the grouped list as it stands. "Play" is the slideshow's row.
+- **Mine, the owner has not ruled on each:** the name "What's inside"; every title and line; where
+  each row leads ("Play" opens the player, playing; "Pictures" and "Comics" are plain rows); the two
+  ways in (a quiet button on the landing card, the first row of Settings › App › About); the rule
+  that the page lists only what is built.
+- **Touches an older ruling:** on 2026-11-27 the owner dropped the row that offered installing at
+  the top of Settings ("Nothing asks you to install"). This page has an "Install" row. I read it as
+  allowed, because the person opened the page and the row only leads to Settings › App. The owner
+  saw the row in the picture and has not been asked about it in words.
+- Not drawn: a computer (the same list in the 600 column); a link preview for `/features`.
+- Not checked against the build: that each row's claim is true today (the e621 button, Install).
