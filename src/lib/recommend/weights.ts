@@ -127,7 +127,7 @@ export function topTags(weights: Map<string, number>, k: number): string[] {
 
 export type SearchKind = "pinned" | "signature";
 
-export interface PlannedSearch {
+interface PlannedSearch {
   tag: string;
   kind: SearchKind;
 }

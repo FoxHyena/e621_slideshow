@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TAG_CATEGORY_COLORS, type TagCategoryName } from "@/lib/e621/types";
+import type { TagCategoryName } from "@/lib/e621/types";
 
 /** What a held tag offers (DESIGN.md "Tag targets"): never more than three at once. */
 export type TagAction = "open" | "search" | "pin" | "blacklist";
@@ -140,36 +140,6 @@ export function useTagHold(onAction: (tag: string, action: TagAction) => void): 
   };
 
   return { held, close: () => setHeld(null), onPointerDown, onClick, targets };
-}
-
-/** A post's tags as one sideways-scrolling row of chips. */
-export function TagStrip({ tags, hold }: { tags: (readonly [TagCategoryName, string])[]; hold: TagHold }) {
-  if (tags.length === 0) return null;
-  return (
-    <div className="tag-strip flex gap-1.5 overflow-x-auto px-3 pb-3 pt-1" data-testid="feed-tags">
-      {tags.map(([c, t]) => {
-        const picked = hold.held?.tag === t;
-        return (
-          <button
-            key={`${c}:${t}`}
-            type="button"
-            className={`tag-chip shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs transition-[transform,background-color] duration-150 ${
-              picked ? "scale-105 bg-white/15" : "bg-white/5 hover:bg-white/10"
-            }`}
-            style={{ color: TAG_CATEGORY_COLORS[c] }}
-            onPointerDown={(e) => hold.onPointerDown(e, t, c)}
-            onClick={(e) => hold.onClick(e, t, c)}
-            onContextMenu={(e) => e.preventDefault()}
-            aria-haspopup="dialog"
-            data-testid="feed-tag"
-            data-tag={t}
-          >
-            {t.replaceAll("_", " ")}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 

@@ -10,21 +10,16 @@ interface Props {
   value: string;
   onChange: (v: string) => void;
   creds: Credentials | null;
-  multiline?: boolean;
   placeholder?: string;
   label: string;
   onSubmit?: () => void;
-  rows?: number;
   testId?: string;
-  /** "field": the v6 sunk capsule with a search icon, a clear button and a flat list of
-   * suggestions (DESIGN.md "Search"); the default is the legacy panel's box */
-  variant?: "legacy" | "field";
   autoFocus?: boolean;
-  /** "field" only: what leads the capsule (the search icon unless given; null for none) */
+  /** what leads the capsule (the search icon unless given; null for none) */
   icon?: ReactNode;
-  /** "field" only: the clear button's name (default "Clear search") */
+  /** the clear button's name (default "Clear search") */
   clearLabel?: string;
-  /** "field" only: a search box (the default), or a plain text box (the blacklist's) */
+  /** a search box (the default), or a plain text box (the blacklist's) */
   kind?: "search" | "text";
   enterKeyHint?: "search" | "done";
 }
@@ -60,13 +55,10 @@ export default function TagInput({
   value,
   onChange,
   creds,
-  multiline,
   placeholder,
   label,
   onSubmit,
-  rows = 4,
   testId,
-  variant = "legacy",
   autoFocus,
   icon,
   clearLabel = "Clear search",
@@ -159,7 +151,7 @@ export default function TagInput({
         return;
       }
     }
-    if (e.key === "Enter" && !multiline && onSubmit) {
+    if (e.key === "Enter" && onSubmit) {
       e.preventDefault();
       onSubmit();
     }
@@ -183,82 +175,28 @@ export default function TagInput({
     },
     onClick: (e: React.MouseEvent<HTMLInputElement | HTMLTextAreaElement>) => updateToken(e.currentTarget),
     onBlur: () => setTimeout(() => setOpen(false), 150),
-    className:
-      variant === "field"
-        ? undefined
-        : "w-full rounded-md border border-line bg-black/40 px-3 py-2 font-mono text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-accent focus:outline-none",
     autoFocus,
   };
 
-  if (variant === "field")
-    return (
-      <div className="field6" data-has={value ? "" : undefined}>
-        {icon === undefined ? <Search aria-hidden /> : icon}
-        <input type={kind} enterKeyHint={enterKeyHint} role="combobox" aria-controls={listId} aria-expanded={showList} {...common} />
-        {value && (
-          <button
-            type="button"
-            className="field-clear"
-            aria-label={clearLabel}
-            onClick={() => {
-              onChange("");
-              ref.current?.focus();
-            }}
-          >
-            <X aria-hidden strokeWidth={2.6} />
-          </button>
-        )}
-        {showList && (
-          <ul id={listId} role="listbox" data-testid="autocomplete" className="suggest">
-            {results.map((tag, i) => {
-              const cat = TAG_CATEGORIES[tag.category] ?? "general";
-              return (
-                <li
-                  key={tag.id}
-                  role="option"
-                  aria-selected={i === active}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    choose(tag);
-                  }}
-                  onMouseEnter={() => setActive(i)}
-                >
-                  {/* an artist is a 24 mark and the name in callout; any other tag is in its kind's colour */}
-                  {cat === "artist" ? (
-                    <span className="suggest-artist">
-                      <Avatar seed={tag.name} className="suggest-mark" />
-                      <span className="suggest-tag">
-                        {tag.antecedent_name && <span className="suggest-was">{tag.antecedent_name.replaceAll("_", " ")} → </span>}
-                        {tag.name.replaceAll("_", " ")}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="suggest-tag" style={{ color: TAG_CATEGORY_COLORS[cat] }}>
-                      {tag.antecedent_name && <span className="suggest-was">{tag.antecedent_name.replaceAll("_", " ")} → </span>}
-                      {tag.name.replaceAll("_", " ")}
-                    </span>
-                  )}
-                  <span className="row-value">{cat === "artist" ? "artist" : formatCount(tag.post_count)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    );
-
   return (
-    <div className="relative">
-      {multiline ? (
-        <textarea rows={rows} role="combobox" aria-controls={listId} aria-expanded={showList} {...common} />
-      ) : <input type="text" role="combobox" aria-controls={listId} aria-expanded={showList} {...common} />}
-      {showList && (
-        <ul
-          id={listId}
-          role="listbox"
-          data-testid="autocomplete"
-          className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border border-line bg-panel-2 py-1 shadow-xl"
+    <div className="field6" data-has={value ? "" : undefined}>
+      {icon === undefined ? <Search aria-hidden /> : icon}
+      <input type={kind} enterKeyHint={enterKeyHint} role="combobox" aria-controls={listId} aria-expanded={showList} {...common} />
+      {value && (
+        <button
+          type="button"
+          className="field-clear"
+          aria-label={clearLabel}
+          onClick={() => {
+            onChange("");
+            ref.current?.focus();
+          }}
         >
+          <X aria-hidden strokeWidth={2.6} />
+        </button>
+      )}
+      {showList && (
+        <ul id={listId} role="listbox" data-testid="autocomplete" className="suggest">
           {results.map((tag, i) => {
             const cat = TAG_CATEGORIES[tag.category] ?? "general";
             return (
@@ -271,17 +209,23 @@ export default function TagInput({
                   choose(tag);
                 }}
                 onMouseEnter={() => setActive(i)}
-                className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5 text-sm ${
-                  i === active ? "bg-white/10" : ""
-                }`}
               >
-                <span className="truncate font-mono" style={{ color: TAG_CATEGORY_COLORS[cat] }}>
-                  {tag.antecedent_name && (
-                    <span className="text-neutral-400">{tag.antecedent_name} → </span>
-                  )}
-                  {tag.name}
-                </span>
-                <span className="shrink-0 text-xs text-neutral-400">{formatCount(tag.post_count)}</span>
+                {/* an artist is a 24 mark and the name in callout; any other tag is in its kind's colour */}
+                {cat === "artist" ? (
+                  <span className="suggest-artist">
+                    <Avatar seed={tag.name} className="suggest-mark" />
+                    <span className="suggest-tag">
+                      {tag.antecedent_name && <span className="suggest-was">{tag.antecedent_name.replaceAll("_", " ")} → </span>}
+                      {tag.name.replaceAll("_", " ")}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="suggest-tag" style={{ color: TAG_CATEGORY_COLORS[cat] }}>
+                    {tag.antecedent_name && <span className="suggest-was">{tag.antecedent_name.replaceAll("_", " ")} → </span>}
+                    {tag.name.replaceAll("_", " ")}
+                  </span>
+                )}
+                <span className="row-value">{cat === "artist" ? "artist" : formatCount(tag.post_count)}</span>
               </li>
             );
           })}

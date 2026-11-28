@@ -25,7 +25,7 @@ export function countTags(tokens: string[]): number {
   return tokens.filter((t) => !/^[-~]?\($/.test(t) && t !== ")").length;
 }
 
-export function tokenize(tags: string): string[] {
+function tokenize(tags: string): string[] {
   return tags.trim().split(/\s+/).filter(Boolean);
 }
 
@@ -98,7 +98,7 @@ export function favoritesTags(username: string): string {
 }
 
 /** Recommended's window when the user hasn't set a usable date filter. */
-export const REC_DEFAULT_WINDOW: DateFilter = {
+const REC_DEFAULT_WINDOW: DateFilter = {
   ...DEFAULT_DATE_FILTER,
   enabled: true,
   mode: "within",
@@ -111,7 +111,7 @@ export function recommendedWindow(date: DateFilter): DateFilter {
   return dateMetatag(date) ? date : REC_DEFAULT_WINDOW;
 }
 
-export interface RecommendedQuery extends BuiltQuery {
+interface RecommendedQuery extends BuiltQuery {
   /** profile tags actually OR'd in, after capping breadth to the tag budget */
   candidates: string[];
   /** breadth asked for more tags than e621's tag limit leaves room for */

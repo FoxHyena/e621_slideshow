@@ -1,12 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  /* Legacy palette: the settings-panel home until slices 3–7 replace it. */
-  --color-accent: #fcb328;
-  --color-accent-strong: #ffd479;
-  --color-panel-old: #0f1a2b;
+  /* What a comic's page shows while its picture loads (from the old palette, kept for that). */
   --color-panel-2: #16243a;
-  --color-line: #263a57;
 
   /* DESIGN.md v6 tokens (Tailwind mapping section). Three materials: raised (lit + lip), panel
      (lit top, dark bottom), sunk (wells). No hairline outlines on panels. */
@@ -482,21 +478,6 @@ html {
     opacity: 0.95;
     transform: translate(-50%, -50%);
   }
-}
-
-/* A post's tags: one row that scrolls sideways, fading out at the right edge. */
-.tag-strip {
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-}
-.tag-strip::-webkit-scrollbar {
-  display: none;
-}
-.tag-chip {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 /* Tag targets (DESIGN.md "Tag targets"): raised capsules that pop up over a held tag. */
@@ -1338,25 +1319,6 @@ html {
   letter-spacing: normal;
 }
 
-/* Interim home (slice 1): the legacy app in a box that keeps its fixed layers off the bar.
-   The transform makes the box the containing block for its `position: fixed` children. */
-.screen-legacy {
-  background: #000;
-}
-.legacy-home {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--bar-top) + 12px);
-  transform: translateZ(0);
-  overflow: hidden;
-  background: #000;
-}
-.legacy-home[data-immersive] {
-  bottom: 0;
-}
-
 @media (min-width: 900px) {
   /* the sidebar floats on the window, which is Ground like the screens (DESIGN.md "On a computer");
      only the player's window is black, and the player paints its own */
@@ -1406,19 +1368,6 @@ html {
   .shell:not([data-immersive]) [data-sonner-toaster][data-x-position="center"] {
     /* (% of the window less any scrollbar gutter, unlike vw) */
     left: calc(var(--spacing-rail) + (100% - var(--spacing-rail)) / 2);
-  }
-  .legacy-home {
-    left: var(--spacing-rail);
-    bottom: 0;
-  }
-  .legacy-home[data-immersive] {
-    left: 0;
-  }
-}
-
-@media (hover: hover) {
-  .settings-row:hover {
-    background: var(--color-raised);
   }
 }
 

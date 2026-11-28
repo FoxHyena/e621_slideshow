@@ -300,7 +300,9 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const swipeable = !(playback.style === "classic" && playback.fit === "original");
   const onPointerDown = (e: React.PointerEvent) => {
     drag.current = null;
-    if ((e.target as Element).closest("button, a, input, [role=dialog]")) return;
+    // (a control, or a sheet open over the picture; the player is a dialog itself, so not that one)
+    const hit = (e.target as Element).closest("button, a, input, [role=dialog]");
+    if (hit && hit !== e.currentTarget) return;
     if (e.pointerType === "touch" && e.clientX < EDGE_PX) return;
     drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: null };
   };

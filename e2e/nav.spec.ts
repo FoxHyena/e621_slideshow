@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockE621, type E621Mock } from "./mock";
+import { mockE621 } from "./mock";
 
 /**
  * The shell's navigation over Next 16's patched History API (ENGINEERING.md §1 spike):
@@ -26,15 +26,15 @@ const entry = (page: Page) =>
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name, exact: true });
 
-let mock: E621Mock;
 test.beforeEach(async ({ page }) => {
-  mock = await mockE621(page);
+  await mockE621(page);
 });
 
 test("every route serves the shell and opens its screen", async ({ page }) => {
   const cases: [string, string | null][] = [
     ["/following", "Following"],
-    ["/settings/classic", null],
+    // the classic slideshow was removed (owner, 2026-11-28)
+    ["/settings/classic", "Page not found"],
     ["/settings/account", "Account"],
     ["/for-you", "For You"],
     ["/for-you/tune", "Tune"],
@@ -50,7 +50,6 @@ test("every route serves the shell and opens its screen", async ({ page }) => {
   for (const [url, h1] of cases) {
     await page.goto(url);
     if (h1) await expect(heading(page, h1)).toBeVisible();
-    else await expect(page.getByTestId("settings-panel")).toHaveAttribute("data-open", "true");
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(url);
     const e = await entry(page);
     expect(e.na, url).toBe(true);
@@ -176,11 +175,10 @@ test("a share link's sign-in fragment is gone before the app starts, and is kept
   expect(await page.evaluate(() => window.__e6link)).toContain("u=tester");
 });
 
-test("Esc goes back on every screen, even after the legacy home has mounted", async ({ page }) => {
+test("Esc goes back on every screen", async ({ page }) => {
   // (Settings › a row is a pushed page on a phone; on a computer Settings is one page)
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/settings/classic");
-  await expect(page.getByTestId("settings-panel")).toHaveAttribute("data-open", "true");
+  await page.goto("/following");
   await tab(page, "Settings").click();
   await page.getByRole("link", { name: "Content" }).click();
   await expect(heading(page, "Content")).toBeVisible();
@@ -189,9 +187,6 @@ test("Esc goes back on every screen, even after the legacy home has mounted", as
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/following$/);
   await expect(heading(page, "Following")).toBeVisible();
-  // The hidden legacy home ignored both presses (its Esc would have started a search). Following,
-  // signed out, only asks for what's popular.
-  expect(mock.searches.filter((s) => !s.tags.includes("order:rank"))).toHaveLength(0);
 });
 
 test("Back with nothing of ours underneath goes to the parent", async ({ page }) => {
@@ -209,17 +204,19 @@ test("an old profile keeps its settings and is stamped with the schema version",
     localStorage.setItem("e6ss:seeded", "1");
     localStorage.setItem("e6ss:v1:search", JSON.stringify({ tags: "old_profile_tag" }));
   });
-  await page.goto("/settings/classic");
-  await expect(page.getByTestId("search-input")).toHaveValue(/old_profile_tag/);
-  expect(await page.evaluate(() => localStorage.getItem("e6ss:schema"))).toBe("1");
+  await page.goto("/following");
+  await expect(heading(page, "Following")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("e6ss:schema"))).toBe("1");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:search")!))).toEqual({ tags: "old_profile_tag" });
 });
 
 test("the tab bar steps aside while the show plays", async ({ page }) => {
-  await page.goto("/settings/classic");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/search?tags=wolf");
   const bar = page.getByRole("navigation", { name: "Tabs" });
   await expect(bar).toBeVisible();
-  await page.getByTestId("play-button").click();
-  await expect(page.getByTestId("settings-panel")).toHaveAttribute("data-open", "false");
+  await page.getByTestId("play-fab").click();
+  await expect(page.getByTestId("player")).toBeVisible();
   await expect(bar).toHaveAttribute("data-hidden", "true");
 });
 
@@ -230,23 +227,4 @@ test("a pasted Settings page goes back to Settings, then home", async ({ page })
   await expect(heading(page, "Settings")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/following$/);
-});
-
-test("the legacy show keeps its place across a tab round-trip", async ({ page }) => {
-  await page.goto("/settings/classic");
-  await page.getByTestId("play-button").click();
-  const slide = page.locator("[data-testid=slide-image],[data-testid=slide-video]");
-  await expect(slide).toBeVisible();
-  await page.keyboard.press("ArrowRight");
-  const id = await slide.getAttribute("data-post-id");
-  await page.mouse.move(600, 400);
-  await page.getByTestId("settings-button").click();
-  await tab(page, "Artists").click();
-  await expect(heading(page, "Artists")).toBeVisible();
-  await tab(page, "Settings").click();
-  // (on a computer Settings is one page: App's rows are on it)
-  await page.getByTestId("app-classic").click();
-  await expect(page.getByTestId("play-button")).toHaveText(/Resume/);
-  await page.getByTestId("play-button").click();
-  await expect(slide).toHaveAttribute("data-post-id", id!);
 });

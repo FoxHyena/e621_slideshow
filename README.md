@@ -165,6 +165,10 @@ grids at full width; sheets as dialogs; Post info as a panel beside the picture.
 |---|---|---|
 | / | Anywhere on a computer | Search |
 | Esc | Anywhere | Back (closes a sheet, the player, or a pushed screen) |
+| J / K | A feed on a computer | Next / previous post |
+| L | A feed on a computer | Favorite the post |
+| Enter | A feed on a computer | Play from this post |
+| G | A feed on a computer | Grid or feed |
 | ← → | Player | Previous / next |
 | Space | Player | Pause / play |
 | F | Player | Fullscreen |
@@ -174,9 +178,6 @@ grids at full width; sheets as dialogs; Post info as a panel beside the picture.
 | O | Player | Open the post on e621 |
 | S | Player | Quick settings |
 | G / T | Player | Close the player (back to the feed) |
-
-The previous one-page app is still there for now: **Settings › App › Classic slideshow** (its gallery,
-scroll view and settings drawer, with their own keys).
 
 ## Share links and launch links
 

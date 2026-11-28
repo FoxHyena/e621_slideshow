@@ -390,7 +390,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
           Open on e621 <ExternalLink aria-hidden />
         </a>
       </div>
-      <TagActionsOverlay hold={hold} recommended={false} onAction={(t, a) => void act(t, a)} targets={tagTargets(forYou, true)} />
+      <TagActionsOverlay hold={hold} onAction={(t, a) => void act(t, a)} targets={tagTargets(forYou, true)} />
     </Sheet>
   );
 }

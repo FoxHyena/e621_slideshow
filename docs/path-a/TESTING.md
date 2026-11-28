@@ -21,7 +21,7 @@ Result key: **pass**, **fixed** (found, fixed, retested), **mock** (covered by t
 | 8 | Favorite from a card, a tile, the player | mock | mock | Writes: mock only |
 | 9 | Hold a tag: targets, blacklist with Undo | mock | mock | Writes: mock only |
 | 10 | Play from a feed and back to the post | pass | pass | Play from here on the artist page; Esc returns to that post |
-| 11 | Every slideshow style | mock | mock | slideshow.spec styles |
+| 11 | Every slideshow style | mock | mock | styles.spec |
 | 12 | Share link (chip, sheet, banner) | pass | pass | `/?v=1&tags=fox+solo&r=s&int=7&style=kenburns` plays, Back to Results with the chip; banner via link-visit.spec |
 | 13 | Launch link | pass | pass | `/?tags=wolf+solo` → `/search?l=1…&play=…`, Esc twice lands on Following |
 | 14 | Old URLs | mock | mock | nav.spec |

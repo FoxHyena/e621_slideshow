@@ -121,7 +121,3 @@ export const DEFAULT_PLAYBACK: PlaybackSettings = {
   loop: true,
   comicPageSec: 20,
 };
-
-export function randomSeed(): number {
-  return Math.floor(Math.random() * 1_000_000) + 1;
-}

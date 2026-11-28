@@ -11,19 +11,16 @@ const ICON: Record<TagAction, typeof Ban> = { open: UserRound, search: Search, p
 
 /**
  * The targets over a held tag: raised capsules 8 above it (below when there's no room), centred on
- * it and kept 8 inside the screen. `targets` picks them for the tag's kind; without it (the legacy
- * app), Search and Blacklist, with Search labelled Pin on a recommended feed.
+ * it and kept 8 inside the screen. `targets` picks them for the tag's kind.
  */
 export default function TagActionsOverlay({
   hold,
-  recommended,
   onAction,
   targets,
 }: {
   hold: TagHold;
-  recommended: boolean;
   onAction: (tag: string, action: TagAction) => void;
-  targets?: (category: TagCategoryName) => TagAction[];
+  targets: (category: TagCategoryName) => TagAction[];
 }) {
   const { held } = hold;
   const box = useRef<HTMLDivElement>(null);
@@ -48,8 +45,7 @@ export default function TagActionsOverlay({
   }, [held]);
   if (!held) return null;
 
-  const list = targets ? targets(held.category) : (["search", "blacklist"] as TagAction[]);
-  const legacyPin = !targets && recommended;
+  const list = targets(held.category);
   const above = held.top - GAP_PX - TARGET_H >= GAP_PX;
   const pick = (a: TagAction) => {
     hold.close();
@@ -69,7 +65,7 @@ export default function TagActionsOverlay({
         data-testid="tag-actions"
       >
         {list.map((a) => {
-          const Icon = legacyPin && a === "search" ? Pin : ICON[a];
+          const Icon = ICON[a];
           return (
             <button
               key={a}
@@ -84,7 +80,7 @@ export default function TagActionsOverlay({
               data-hot={held.hover === a}
             >
               <Icon aria-hidden strokeWidth={2.2} />
-              {legacyPin && a === "search" ? "Pin" : LABEL[a]}
+              {LABEL[a]}
             </button>
           );
         })}

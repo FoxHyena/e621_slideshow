@@ -4,7 +4,7 @@
  * Settings' sub-pages (UX.md "Settings", DESIGN.md "Settings" and "Settings: Account, Content, For
  * You, App"): each a pushed screen with Back, the large title, then groups. Their own chunk.
  */
-import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Heart, History, Keyboard, KeyRound, Link2, LogOut, Minus, Plus, RefreshCw, Send, Share, SlidersHorizontal, SquarePlus, Smartphone } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Heart, Keyboard, KeyRound, Link2, LogOut, Minus, Plus, RefreshCw, Send, Share, SlidersHorizontal, SquarePlus, Smartphone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
@@ -37,7 +37,7 @@ const SOURCE = "https://github.com/FoxHyena/e621_slideshow";
 const MADE_BY = "https://t.me/hyenafox";
 const label = (n: string) => n.replaceAll("_", " ");
 
-export function SettingsPage({ section }: { section: Exclude<SettingsSection, "classic"> }) {
+export function SettingsPage({ section }: { section: SettingsSection }) {
   return (
     <div className="screen-frame settings-page" data-testid={`settings-page-${section}`}>
       <div className="screen-toolbar">
@@ -53,7 +53,7 @@ export function SettingsPage({ section }: { section: Exclude<SettingsSection, "c
   );
 }
 
-const ONE_PAGE: Exclude<SettingsSection, "classic">[] = ["account", "content", "slideshow", "for-you", "app"];
+const ONE_PAGE: SettingsSection[] = ["account", "content", "slideshow", "for-you", "app"];
 
 /** Settings on a computer (DESIGN.md "On a computer", proposed): every sub-page's groups on one page. */
 export function SettingsAll() {
@@ -317,8 +317,7 @@ function Content() {
       >
         {/* e621's tags suggested as you type, as in Search (owner, 2026-11-27); Enter with none open adds the line */}
         <TagInput
-          variant="field"
-          kind="text"
+              kind="text"
           icon={null}
           value={draft}
           onChange={setDraft}
@@ -755,20 +754,6 @@ function AppPage() {
       {safariApp(install) && (
         <Note testId="install-note">Links you open will still go to Safari, not the installed app, and the two keep separate sign-ins.</Note>
       )}
-      <ul className="list-group">
-        <li>
-          <button type="button" className="list-row" onClick={() => getNav().push({ screen: { kind: "settings", section: "classic" }, play: null }, { from: "settings" })} data-testid="app-classic">
-            <span className="row-well" aria-hidden>
-              <History />
-            </span>
-            <span className="row-text">
-              <b>Classic slideshow</b>
-              <small>The old one-page app, until all of it has moved here</small>
-            </span>
-            <ChevronRight aria-hidden className="row-chev" />
-          </button>
-        </li>
-      </ul>
       <Note>The e621 button needs a userscript manager (Tampermonkey or Violentmonkey); opening the link offers to install it.</Note>
       <div className="list-label">
         <span>About</span>

@@ -562,7 +562,7 @@ export function FeedView({
       </div>
       {hold.held && (
         <Suspense fallback={null}>
-          <TagActionsOverlay hold={hold} recommended={recommended} onAction={onTag} targets={tagTargets(recommended)} />
+          <TagActionsOverlay hold={hold} onAction={onTag} targets={tagTargets(recommended)} />
         </Suspense>
       )}
     </>
