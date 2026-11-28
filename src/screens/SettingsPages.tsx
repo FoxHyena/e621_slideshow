@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import Avatar from "@/components/Avatar";
 import { Menu, MenuRow } from "@/components/Menu";
 import { StateBlock } from "@/components/State";
-import { Seg, Stepper } from "@/components/v6";
+import { Seg, Stepper, SwitchRow } from "@/components/v6";
 import TagInput from "@/components/TagInput";
 import { StyleRow } from "@/player/styles";
 import { DEFAULT_BLACKLIST, mergeBlacklists } from "@/lib/query/blacklist";
@@ -83,19 +83,6 @@ const Note = ({ children, warn, testId }: { children: ReactNode; warn?: boolean;
     <span>{children}</span>
   </p>
 );
-
-function SwitchRow({ title, line, on, set, disabled, testId, icon }: { title: string; line?: string; on: boolean; set: (on: boolean) => void; disabled?: boolean; testId: string; icon?: ReactNode }) {
-  return (
-    <label className="list-row">
-      {icon}
-      <span className="row-text">
-        <b>{title}</b>
-        {line && <small>{line}</small>}
-      </span>
-      <input type="checkbox" role="switch" className="switch" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} data-testid={testId} />
-    </label>
-  );
-}
 
 // ---- Account ------------------------------------------------------------------
 

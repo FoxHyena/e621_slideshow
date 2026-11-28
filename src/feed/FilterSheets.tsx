@@ -9,7 +9,7 @@
 import { ArrowUp, CalendarDays, Clapperboard, Film, Image as ImageIcon, Shuffle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Menu, MenuRow, MenuSep } from "@/components/Menu";
-import { Seg } from "@/components/v6";
+import { Seg, SwitchRow } from "@/components/v6";
 import { SCORE_STEPS, SORT_LABEL, SORT_MAIN, SORT_MORE, type Filters } from "@/lib/feed/filters";
 import { dateMetatag, DEFAULT_DATE_FILTER, type DateFilter, type DateMode, type DatePreset, type DateUnit } from "@/lib/query/date";
 import { getNav, openSheetName } from "@/nav/history";
@@ -118,24 +118,20 @@ function MediaSheet({ filters, apply }: { filters: Filters; apply: (f: Filters) 
     >
       <div className="sheet-rows" data-wells>
         {KINDS.map(({ key, label, icon: Icon }) => (
-          <label key={key} className="list-row">
-            <span className="row-well" aria-hidden>
-              <Icon />
-            </span>
-            <span className="row-text">
-              <b>{label}</b>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              checked={m[key]}
-              disabled={m[key] && ons === 1}
-              aria-describedby={m[key] && ons === 1 ? "media-last" : undefined}
-              onChange={(e) => setM({ ...m, [key]: e.target.checked })}
-              data-testid={`media-${key}`}
-            />
-          </label>
+          <SwitchRow
+            key={key}
+            icon={
+              <span className="row-well" aria-hidden>
+                <Icon />
+              </span>
+            }
+            title={label}
+            on={m[key]}
+            disabled={m[key] && ons === 1}
+            describedBy={m[key] && ons === 1 ? "media-last" : undefined}
+            set={(on) => setM({ ...m, [key]: on })}
+            testId={`media-${key}`}
+          />
         ))}
       </div>
       <p id="media-last" className="sr-only">

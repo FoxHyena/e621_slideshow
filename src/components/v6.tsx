@@ -178,3 +178,49 @@ export function Field({
     </div>
   );
 }
+
+/**
+ * A row with a switch (DESIGN.md "Switch"): the whole row is the label, so a tap anywhere on it
+ * flips the switch. An icon well leads it when given; `line` is the footnote under the title.
+ */
+export function SwitchRow({
+  title,
+  line,
+  on,
+  set,
+  disabled,
+  testId,
+  icon,
+  className,
+  describedBy,
+}: {
+  title: string;
+  line?: string;
+  on: boolean;
+  set: (on: boolean) => void;
+  disabled?: boolean;
+  testId: string;
+  icon?: ReactNode;
+  className?: string;
+  describedBy?: string;
+}) {
+  return (
+    <label className={className ? `list-row ${className}` : "list-row"}>
+      {icon}
+      <span className="row-text">
+        <b>{title}</b>
+        {line && <small>{line}</small>}
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={on}
+        disabled={disabled}
+        aria-describedby={describedBy}
+        onChange={(e) => set(e.target.checked)}
+        data-testid={testId}
+      />
+    </label>
+  );
+}

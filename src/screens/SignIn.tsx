@@ -11,6 +11,7 @@ import { ExternalLink, ShieldCheck } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { getNav } from "@/nav/history";
 import { SIGN_IN_SHEET } from "@/nav/routes";
+import { SwitchRow } from "@/components/v6";
 import { Sheet } from "@/shell/Sheet";
 import { getFollows } from "@/state/follows";
 import { getSession } from "@/state/session";
@@ -174,12 +175,7 @@ export function SignInSheet() {
           <ShieldCheck aria-hidden />
           <span>Your key stays on this device and is only ever sent to e621.</span>
         </p>
-        <label className="list-row signin-remember">
-          <span className="row-text">
-            <b>Remember on this device</b>
-          </span>
-          <input type="checkbox" role="switch" className="switch" checked={remember} onChange={(e) => setRemember(e.target.checked)} data-testid="sign-in-remember" />
-        </label>
+        <SwitchRow className="signin-remember" title="Remember on this device" on={remember} set={setRemember} testId="sign-in-remember" />
         <button type="submit" className="btn-gold signin-go" disabled={!ready} aria-busy={busy || undefined} data-testid="sign-in-submit">
           {busy ? "Signing in…" : "Sign in"}
         </button>

@@ -7,7 +7,7 @@
 import { ChevronLeft, Pin, RefreshCw, Search, VolumeX } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { InlineLoader, stepText } from "@/components/Loader";
-import { Field, Slider } from "@/components/v6";
+import { Field, Slider, SwitchRow } from "@/components/v6";
 import { buildRecommendedQuery, DEFAULT_TAG_LIMIT } from "@/lib/query/build";
 import { SEARCH_TIERS, searchTiers } from "@/lib/recommend/stream";
 import { isName, searchPlan, topTags, type SearchKind } from "@/lib/recommend/weights";
@@ -261,35 +261,15 @@ export function TuneScreen() {
 
           <div className="list-group tune-switches">
             {/* the owner's ask (2026-11-27): the wider search made the feed less tuned; off by default */}
-            <label className="list-row">
-              <span className="row-text">
-                <b>Search further</b>
-                <small>When your top tags run out, go on with the next ones</small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                className="switch"
-                checked={!!search.moreTags}
-                onChange={(e) => prefs.setSearch({ ...prefs.store.get().search, moreTags: e.target.checked })}
-                data-testid="rec-more-tags"
-              />
-            </label>
+            <SwitchRow
+              title="Search further"
+              line="When your top tags run out, go on with the next ones"
+              on={!!search.moreTags}
+              set={(moreTags) => prefs.setSearch({ ...prefs.store.get().search, moreTags })}
+              testId="rec-more-tags"
+            />
             {/* the owner's ask (2026-11-26): taste without who drew it; a pinned artist still counts */}
-            <label className="list-row">
-              <span className="row-text">
-                <b>Filter artists</b>
-                <small>Ranks without artist tags</small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                className="switch"
-                checked={!!overrides.noArtists}
-                onChange={(e) => rec.setNoArtists(e.target.checked)}
-                data-testid="rec-no-artists"
-              />
-            </label>
+            <SwitchRow title="Filter artists" line="Ranks without artist tags" on={!!overrides.noArtists} set={(on) => rec.setNoArtists(on)} testId="rec-no-artists" />
           </div>
 
           {tags.length > 0 ? (

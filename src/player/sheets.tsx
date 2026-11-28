@@ -11,7 +11,7 @@ import Avatar from "@/components/Avatar";
 import { Menu, MenuRow } from "@/components/Menu";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import TagActionsOverlay from "@/components/TagTargets";
-import { Seg, Stepper } from "@/components/v6";
+import { Seg, Stepper, SwitchRow } from "@/components/v6";
 import { postPageUrl } from "@/lib/e621/client";
 import { DText } from "@/lib/e621/dtext";
 import { TAG_CATEGORY_COLORS, type Post, type Rating, type TagCategoryName } from "@/lib/e621/types";
@@ -128,19 +128,7 @@ export function QuickSettingsSheet({
             <Seg label="Fit" className="quick-fit" options={FITS} value={p.fit} onChange={(fit) => set({ fit })} testId="quick-fit" />
           </div>
         )}
-        <label className="list-row">
-          <span className="row-text">
-            <b>Mute videos</b>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            className="switch"
-            checked={p.videoMuted}
-            onChange={(e) => set({ videoMuted: e.target.checked })}
-            data-testid="quick-mute"
-          />
-        </label>
+        <SwitchRow title="Mute videos" on={p.videoMuted} set={(videoMuted) => set({ videoMuted })} testId="quick-mute" />
         <button
           type="button"
           className="list-row"
