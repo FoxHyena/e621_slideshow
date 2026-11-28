@@ -5,8 +5,8 @@
  * e621, Blacklist this artist) or a held grid tile's (Favorite, Open artist, Play from here, Open on
  * e621). Moved out of feedParts.tsx so it loads after the first load, in the filter sheets' chunk.
  */
-import { ExternalLink, Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
-import Avatar from "@/components/Avatar";
+import { Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
+import { OnE621, SheetContext } from "@/components/SheetParts";
 import { postPageUrl } from "@/lib/e621/client";
 import { artists } from "@/lib/feed/format";
 import { getNav } from "@/nav/history";
@@ -38,13 +38,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
       testId="sheet-post"
       pop
       head={
-        <div className="sheet-ctx">
-          <Avatar seed={artist ?? `post:${post.id}`} className="post-avatar" />
-          <span className="row-text">
-            <b>{name ?? "unknown artist"}</b>
-            <small>#{post.id}</small>
-          </span>
-        </div>
+        <SheetContext seed={artist ?? `post:${post.id}`} title={name ?? "unknown artist"} line={`#${post.id}`} />
       }
     >
       {tile ? (
@@ -89,11 +83,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             <Play aria-hidden />
             <span>Play from here</span>
           </button>
-          <a className="well-row" href={postPageUrl(post.id)} target="_blank" rel="noopener">
-            <ExternalLink aria-hidden />
-            <span>Open on e621</span>
-            <small>e621.net</small>
-          </a>
+          <OnE621 href={postPageUrl(post.id)} close={close} />
         </div>
       ) : (
       <div className="well-group">
@@ -114,11 +104,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           <Share aria-hidden />
           <span>Share post</span>
         </button>
-        <a className="well-row" href={postPageUrl(post.id)} target="_blank" rel="noopener">
-          <ExternalLink aria-hidden />
-          <span>Open on e621</span>
-          <small>e621.net</small>
-        </a>
+        <OnE621 href={postPageUrl(post.id)} close={close} />
         {artist && (
           <button
             type="button"

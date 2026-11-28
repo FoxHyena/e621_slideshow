@@ -67,7 +67,7 @@ export function SlowDownRow({ waitMs, onNow }: { waitMs: number; onNow: () => vo
       <span>
         e621 asked us to slow down. <span aria-live="off">Trying again in {left} s.</span>
       </span>
-      <button type="button" className="btn-tonal" onClick={onNow} data-testid="state-retry">
+      <button type="button" className="btn-tonal" data-size="compact" onClick={onNow} data-testid="state-retry">
         Try now
       </button>
     </div>

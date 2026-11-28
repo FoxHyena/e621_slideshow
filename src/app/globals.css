@@ -5663,9 +5663,6 @@ button.field6:focus-visible {
 }
 .feed-more-row .btn-tonal {
   flex: none;
-  height: var(--spacing-control-compact);
-  padding: 0 16px;
-  font-size: var(--text-callout);
 }
 /* The end of a feed: the caught-up moment with other words. */
 .feed-caught.feed-end-moment {

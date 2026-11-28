@@ -9,9 +9,10 @@
  */
 import { PostScreen } from "./PostPage";
 import { ComicScreen } from "./ComicPage";
-import { ChevronLeft, Clock, ExternalLink, Heart, Image as ImageIcon, Link2, MoreHorizontal, Search, Share, Tag } from "lucide-react";
+import { ChevronLeft, Clock, Heart, Image as ImageIcon, Link2, MoreHorizontal, Search, Share, Tag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { OnE621, SheetContext } from "@/components/SheetParts";
 import { noMatchSentence, StateBlock } from "@/components/State";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { FollowButton, FollowPill } from "@/feed/FollowPill";
@@ -363,13 +364,7 @@ function ArtistMenu({ name }: { name: string }) {
       testId="sheet-artist-menu"
       pop
       head={
-        <div className="sheet-ctx">
-          <Avatar seed={name} className="post-avatar" />
-          <span className="row-text">
-            <b>{label(name)}</b>
-            <small>{name}</small>
-          </span>
-        </div>
+        <SheetContext seed={name} title={label(name)} line={name} />
       }
     >
       <div className="well-group">
@@ -386,11 +381,7 @@ function ArtistMenu({ name }: { name: string }) {
           <Link2 aria-hidden />
           <span>Copy link</span>
         </button>
-        <a className="well-row" href={artistPageUrl(name)} target="_blank" rel="noopener noreferrer" onClick={() => void close()} data-testid="artist-e621">
-          <ExternalLink aria-hidden />
-          <span>Open on e621</span>
-          <small>e621.net</small>
-        </a>
+        <OnE621 href={artistPageUrl(name)} close={close} testId="artist-e621" />
       </div>
     </Sheet>
   );
