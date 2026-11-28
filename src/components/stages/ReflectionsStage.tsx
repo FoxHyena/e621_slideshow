@@ -12,7 +12,7 @@ export default function ReflectionsStage(props: StageProps) {
   // forward: in from the right, out to the left; back (←) the other way
   const side = back ? -110 : 110;
   return (
-    <div className="absolute inset-0 overflow-hidden bg-black" data-testid="reflections-stage">
+    <div className="absolute inset-0 overflow-hidden bg-player-black" data-testid="reflections-stage">
       <div className="reflections-floor pointer-events-none absolute inset-x-0 bottom-0 h-[38%]" />
       {previous && previous.id !== post.id && (
         <Plate

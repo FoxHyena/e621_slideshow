@@ -56,7 +56,7 @@ export default function PrintsStage(props: StageProps) {
   }
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-black" data-testid="prints-stage">
+    <div className="absolute inset-0 overflow-hidden bg-player-black" data-testid="prints-stage">
       {view.prev && <SceneLayer key={`scene-${view.prev.n}`} scene={view.prev} vp={vp} props={props} outgoing />}
       <SceneLayer key={`scene-${view.cur.n}`} scene={view.cur} vp={vp} props={props} afterDip={!!view.prev} />
     </div>

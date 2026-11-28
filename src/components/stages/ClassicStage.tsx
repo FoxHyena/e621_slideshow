@@ -13,7 +13,7 @@ export default function ClassicStage(props: StageProps) {
       ? "absolute inset-0 flex overflow-auto"
       : "absolute inset-0 flex items-center justify-center overflow-hidden";
   return (
-    <div className="absolute inset-0 bg-black">
+    <div className="absolute inset-0 bg-player-black">
       {previous && previous.id !== post.id && playback.transition === "fade" && (
         // Keyed so each outgoing post mounts fully opaque, then fades out once the
         // new one is ready. Left visible, it would show around a narrower image.

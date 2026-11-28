@@ -20,7 +20,7 @@ export default function KenBurnsStage(props: StageProps) {
   const vars = { "--kb-from": pose(kb.from), "--kb-to": pose(kb.to) } as CSSProperties;
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-black" data-testid="kenburns-stage">
+    <div className="absolute inset-0 overflow-hidden bg-player-black" data-testid="kenburns-stage">
       {previous && previous.id !== post.id && (
         // Frozen where its pan ended, fading out over the new slide's start.
         <div
