@@ -7332,7 +7332,7 @@ li[data-state="done"] .first-step-n svg,
   }
 
   /* Glass on a picture: only its rim gets brighter (DESIGN.md "Under the pointer"), on every glass button. */
-  :is(.art-circle, .post-mute, .viewer-comic, .glass-btn):not(:disabled):hover {
+  :is(.art-circle, .post-mute, .viewer-comic, .glass-btn):not(:disabled, [aria-expanded="true"]):hover {
     box-shadow: var(--inset-shadow-art-hover);
   }
 }
