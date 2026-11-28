@@ -2604,3 +2604,11 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   saw the row in the picture and has not been asked about it in words.
 - Not drawn: a computer (the same list in the 600 column); a link preview for `/features`.
 - Not checked against the build: that each row's claim is true today (the e621 button, Install).
+
+## 2026-11-28 — The features page keeps its "Install" row (owner: "Keep it")
+- Asked: 'Should the features page keep its "Install" row?', with the reason it was in doubt: the
+  2026-11-27 ruling "Nothing asks you to install". The owner: "Keep it".
+- So the ruling now reads: no pop-up, row, banner or toast offers installing unasked. A row on a
+  page the person opened, which only leads to Settings › App, is allowed. That second sentence is
+  the designer's wording of the owner's answer.
+- Still mine on that page, as recorded above: the name, every line, and where each row leads.

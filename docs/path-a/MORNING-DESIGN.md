@@ -177,8 +177,8 @@ with the list"). Drawn in the mock, "The features page".
    About in Settings › App.
 3. **Mine, not asked in words:** the name, every line, and where each row leads. "Play" starts the
    slideshow. "Pictures" and "Comics" are plain rows with no arrow.
-4. **One row touches your earlier "nothing asks you to install":** the "Install" row. It only leads
-   to Settings › App. Say if it should go.
+4. **The "Install" row stays (you: "Keep it").** It touches your earlier "nothing asks you to
+   install", and it only leads to Settings › App.
 5. Not drawn: a computer (the same list, in the middle column).
 
 ## What was made
