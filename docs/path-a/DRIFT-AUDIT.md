@@ -63,7 +63,8 @@ of three review passes reported it with line numbers and I did not re-read it.
 
 C1 to C7 were corrected in DESIGN.md and UX.md on 2026-11-28 (owner: "Yes, fix and send"). C2 and C7
 changed a rule and are the designer's; the owner has not seen them. C6's "Classic slideshow" is
-written down as the build's and is the owner's call.
+written down as the build's. The owner has since ruled on it: asked whether it should be retired once
+its tests are moved over, "Yes" (2026-11-28). That settles B1; A1 does not wait for it.
 
 | # | What | Where |
 |---|---|---|

@@ -469,6 +469,10 @@ function Landing({ grid }: { grid: boolean }) {
         <button type="button" className="btn-gold" onClick={openSignIn} data-testid="following-sign-in">
           Sign in with e621
         </button>
+        {/* the states' lesser way out, for someone not sure yet (DESIGN.md "The landing") */}
+        <button type="button" className="btn-quiet" onClick={() => getNav().push({ screen: { kind: "features" }, play: null })} data-testid="following-features">
+          See what it does
+        </button>
       </div>
       <Popular grid={grid} gate={card} />
     </>

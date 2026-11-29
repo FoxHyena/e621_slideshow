@@ -16,6 +16,8 @@ export type Screen =
   | { kind: "tab"; tab: Exclude<Tab, "settings"> }
   | { kind: "settings"; section: SettingsSection | null }
   | { kind: "tune" }
+  /** `/features`: "What's inside", the app's features as a list (UX.md "Features") */
+  | { kind: "features" }
   | { kind: "search" }
   | { kind: "results"; params: string }
   | { kind: "favorites"; params: string }
@@ -81,6 +83,8 @@ function parseScreen(path: string, parts: string[], params: string): Screen {
       const section = parts[1] as SettingsSection;
       return parts.length === 2 && ALL_SECTIONS.includes(section) ? { kind: "settings", section } : notFound(path);
     }
+    case "features":
+      return parts.length === 1 ? { kind: "features" } : notFound(path);
     case "search":
       if (parts.length !== 1) return notFound(path);
       return new URLSearchParams(params).get("tags") !== null ? { kind: "results", params } : { kind: "search" };
@@ -115,6 +119,8 @@ export function screenPath(s: Screen): string {
       return s.section ? `/settings/${s.section}` : "/settings";
     case "tune":
       return "/for-you/tune";
+    case "features":
+      return "/features";
     case "search":
       return "/search";
     case "results":
@@ -169,7 +175,7 @@ export function parentOf(r: Route, openedFrom: Tab | null): Route | null {
       return s.section ? { screen: { kind: "settings", section: null }, play: null } : tab("following");
     case "tune":
       return tab("for-you");
-    // search, results, favorites, artist, post, comic, notFound, root
+    // search, results, favorites, artist, post, comic, features, notFound, root
     default:
       return tab(openedFrom ?? "following");
   }

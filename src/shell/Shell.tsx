@@ -21,7 +21,7 @@ import { TOAST_CLASSES, TOAST_ICONS } from "./toastLook";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
-import { ArtistScreen, ArtistsScreen, FavoritesScreen, ForYouScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { ArtistScreen, ArtistsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { SIGN_IN_SHEET } from "@/nav/routes";
 
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
@@ -331,6 +331,8 @@ function PushedScreen({ e }: { e: Entry }) {
       return <PostScreen id={screen.id} comic={screen.kind === "comic"} />;
     case "tune":
       return <TuneScreen />;
+    case "features":
+      return <FeaturesScreen />;
     case "settings":
       // (the Settings root is a tab)
       if (screen.section) return <SettingsPage section={screen.section} />;

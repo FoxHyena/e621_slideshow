@@ -12,6 +12,9 @@ describe("routes", () => {
     expect(p("/following").screen).toEqual({ kind: "tab", tab: "following" });
     expect(p("/for-you").screen).toEqual({ kind: "tab", tab: "for-you" });
     expect(p("/for-you/tune").screen).toEqual({ kind: "tune" });
+    expect(p("/features").screen).toEqual({ kind: "features" });
+    expect(p("/features/x").screen.kind).toBe("notFound");
+    expect(routeUrl({ screen: { kind: "features" }, play: null })).toBe("/features");
     expect(p("/artists").screen).toEqual({ kind: "tab", tab: "artists" });
     expect(p("/settings").screen).toEqual({ kind: "settings", section: null });
     expect(p("/settings/content").screen).toEqual({ kind: "settings", section: "content" });
