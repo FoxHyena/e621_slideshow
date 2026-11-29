@@ -160,11 +160,34 @@ You asked for a check on component drift. The full list is `docs/path-a/DRIFT-AU
 1. **The mock is consistent**, and the new screens in code use shared parts.
 2. **The loading spinner on new screens is the old amber**, not gold. It comes from the old app,
    which is still shipped behind Settings › App › "Classic slideshow".
-3. **Yours to call:** whether and when "Classic slideshow" goes.
+3. **"Classic slideshow" goes** once its tests are moved over (you: "Yes").
 4. **Mine, and you have not seen it:** Results' ⋯ becomes the same dropdown Following and For You
    have, with "Copy share link". The spec's old line had made the build invent a third menu shape.
 5. **The spec's stale sentences are corrected** (Media menu, chrome glass, Tune's list of parts, the
    player's tap).
+
+## Picked (2026-11-28, the features page)
+
+You asked for a features overview page. Of three drawn ways you picked the list ("Actually let's go
+with the list"). Drawn in the mock, "The features page".
+
+1. **A page called "What's inside"** at `/features`, signed out too: Feeds, Watch, Yours; eleven
+   rows; a row opens that part of the app. "Play" is the slideshow's row.
+2. **Two ways in:** "See what it does" under the gold button on the landing, and the first row under
+   About in Settings › App.
+3. **Mine, not asked in words:** the name, every line, and where each row leads. "Play" starts the
+   slideshow. "Pictures" and "Comics" are plain rows with no arrow.
+4. **The "Install" row stays (you: "Keep it").** It touches your earlier "nothing asks you to
+   install", and it only leads to Settings › App.
+5. **On a computer** (you: "Draw it"): the same list in the middle column, drawn. You: "Looks
+   pretty good but make sure all of the icons are centered in their lil circles".
+6. **The icons in their circles.** Measured: by outline all were centred but Play. Four on this page
+   lean by their ink and are nudged half a pixel or one: Following, Artists, Play, Install. The
+   same rule moves four more in other wells (heart, key, send, check). The rule is mine. You
+   locked the drawing and the nudges ("Lock and send"); you saw the four on this page in a
+   picture, the other four only as a list.
+   Then, shown them, you changed two by eye: the heart moves half as far ("halve the heart"), and
+   Following moves twice as far, 1 right and 1 up ("More").
 
 ## What was made
 

@@ -2574,6 +2574,130 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - An existing e2e test waited 5 s for a whole sync; the sync's extra request tipped it over. It waits
   15 s, as the file's other first-sync waits do.
 
+## 2026-11-28 — "Classic slideshow" is retired once its tests are moved over (owner: "Yes")
+- After the drift audit I asked: 'Should the "Classic slideshow" be retired once its tests are moved over: "Yes, retire it" or "Keep it for now"?' Owner: "Yes".
+- So: when the old app's tests have been moved to the new app, the Settings › App row, the
+  `/settings/classic` route, the old app's files and the legacy palette are removed together.
+- **Mine:** that the shared loading spinner turns gold now and does not wait (audit, A1). It is used
+  by new screens and only its colour is old.
+- Not decided: a date, and whether anything the old app does has no place yet in the new one. The
+  builder knows the old app's tests and should say if something would be lost.
+
+## 2026-11-28 — The features page is a list (owner: "Actually let's go with the list")
+- Owner: "Also I'd love to design a features overview page". I drew three ways in the mock: A, a
+  showcase (a card for each feature with a small piece of the app in it); B, the app's grouped list;
+  C, a swiped tour. I recommended A.
+- Owner: "Down to go with A but it doesn't mention the slideshow functionality". It did: the Play
+  card was third and the phone picture hid it under the tab bar, and the strip under it began at
+  the fourth card. The drawing was at fault, not the page.
+- Before a corrected picture went out, the owner: "Actually let's go with the list". So B is picked.
+  A and C are out of the mock (A is in version 79 of the artifact).
+- **What B is:** a pushed screen at `/features`, signed out too. Groups Feeds, Watch, Yours; eleven
+  rows. No new part and no new CSS: the grouped list as it stands. "Play" is the slideshow's row.
+- **Mine, the owner has not ruled on each:** the name "What's inside"; every title and line; where
+  each row leads ("Play" opens the player, playing; "Pictures" and "Comics" are plain rows); the two
+  ways in (a quiet button on the landing card, the first row of Settings › App › About); the rule
+  that the page lists only what is built.
+- **Touches an older ruling:** on 2026-11-27 the owner dropped the row that offered installing at
+  the top of Settings ("Nothing asks you to install"). This page has an "Install" row. I read it as
+  allowed, because the person opened the page and the row only leads to Settings › App. The owner
+  saw the row in the picture and has not been asked about it in words.
+- Not drawn: a computer (the same list in the 600 column); a link preview for `/features`.
+- Not checked against the build: that each row's claim is true today (the e621 button, Install).
+
+## 2026-11-28 — The features page keeps its "Install" row (owner: "Keep it")
+- Asked: 'Should the features page keep its "Install" row?', with the reason it was in doubt: the
+  2026-11-27 ruling "Nothing asks you to install". The owner: "Keep it".
+- So the ruling now reads: no pop-up, row, banner or toast offers installing unasked. A row on a
+  page the person opened, which only leads to Settings › App, is allowed. That second sentence is
+  the designer's wording of the owner's answer.
+- Still mine on that page, as recorded above: the name, every line, and where each row leads.
+
+## 2026-11-28 — The features page on a computer is drawn (owner: "Draw it")
+- Asked 'Draw the features page on a computer?' (my own recommendation was to skip it), the owner:
+  "Draw it". Drawn in `mocks/screens-v6.html`, "The page on a computer": two frames, at rest and
+  scrolled to the end.
+- Nothing new was made. The phone's head and three groups stand in the 600 column. Measured in the
+  mock: the column is 600 wide, every row is 56, no line is cut. An 800 tall window shows nine of the
+  eleven rows; "Install" and "e621 button" scroll.
+- **Mine:** the sidebar shows Settings as the current tab, because a signed-in person gets here from
+  Settings › App and a pushed page keeps the tab it was pushed from. 24 under the last group.
+- The owner asked for the drawing and has not yet said anything about it. Still not drawn: a link
+  preview for `/features`.
+
+## 2026-11-28 — A glyph that leans in its round well is nudged (owner: "make sure all of the icons are centered in their lil circles")
+- The owner, on the features page drawn on a computer: "Looks pretty good but make sure all of the icons are centered in their lil circles".
+- Measured in the mock (an unscaled copy of the eleven rows, 8 device pixels to one): every glyph's
+  box sat on its well's centre, 0.5 down as the rule says, except Play, whose triangle is drawn 1.25
+  right in its 24 box. So by outline they were centred. By ink, four lean: rss sits down and left,
+  users and the download arrow sit low, and Play sits right by outline and left by weight.
+- **The rule (mine):** a glyph moves, in steps of 0.5, until the point half-way between its outline's
+  centre and its hull's centre is on the well's centre. On this page: rss 0.5 right and 0.5 up, users
+  0.5 up, play 0.5 left, the download arrow 1 up. The same measure across every row well in the mock
+  also moves heart 1 down, key 0.5 right, send 0.5 left and 0.5 down, check 0.5 down. Those four are
+  on screens the owner approved earlier and were not asked about one by one.
+- Not moved: Goo's drops glyph in Settings (it is drawn flat, outside the well rule; the measure would
+  move it 0.5 up). The same glyphs on the tab bar, in buttons and in the tools capsule.
+- Rejected: centring by outline alone (it is what the mock had, and the owner read it as off);
+  centring by weight alone (it moves the download arrow 2 and the triangle further right).
+- In the mock a glyph now carries its name (`data-i`), and the nudges are eight CSS lines after
+  `.srow6 .ico .ic`.
+
+## 2026-11-28 — The features page on a computer and the well nudges are locked (owner: "Lock and send")
+- Asked 'Lock the computer drawing and the icon nudges, then commit and send?', the owner: "Lock and
+  send".
+- What the owner had in front of them: the computer page at rest and scrolled, and the eleven wells
+  at four times size before and after, with the four moves on this page in a table.
+- What the owner had only as a list, not as a picture: the four glyphs the same rule moves on other
+  screens (heart, key, send, check), and that Goo's drops glyph and the tab bar's glyphs do not move.
+
+## 2026-11-28 — The heart's nudge is halved (owner: "halve the heart")
+- Shown heart, key, send and check in their wells before and after, with my read that the heart
+  (1 down, its point 6.1 from the well's bottom edge) may sit low, the owner: "halve the heart".
+- So the heart is 0.5 down, not the 1 the measure gave. Its gaps are now 8.6 above and 6.6 below.
+- Key, send and check stay as nudged. The owner saw them and did not object; that is not the same
+  as picking them.
+- This is the rule's first exception by eye. The rule stays the starting point for a new glyph.
+- For a short while this was undone: I misread a correction ("Sorry I actually meant the for you
+  one") as moving the halving to the For You glyph. The owner: "Revert the last couple of
+  sentences, we can half the heart". The For You glyph was never changed in the docs.
+
+## 2026-11-28 — The Following glyph moves further (owner: "More")
+- The owner, of the Following glyph in its well: it "reads off center because of weight". (I first
+  took this to be about the For You glyph; the owner sent a picture of the Following well.)
+- Measured at 0.5 right and 0.5 up: the outline sat 0.5 right of the well's centre, the ink was
+  centred sideways and 0.5 low (the well rule), and the hull sat 0.5 left and 1 low. The gap to the
+  rim was 6.4 at the dot's corner and 10.7 at the empty corner opposite.
+- Shown three options (no nudge; 0.5 and 0.5; 1 right and 1 up) at six times size with centre
+  lines and at twice size without, with my pick, the owner: "More".
+- So rss is 1 right and 1 up. Corner gaps 7.2 and 9.9. The cost: the big arc is 7.2 from the right
+  edge and the dot's side is 9.4 from the left.
+- This is the rule's second exception by eye, after the heart. Both went the way the hull points,
+  one by less and one by more, so the half-way point is a starting guess and the eye decides.
+- For You's glyph is not changed. It is symmetric and sits 0.5 low like every glyph in a well.
+
+## 2026-11-28 — The features page, built (builder)
+- Owner: "yes" (build the features page and the nudges in round wells, from design `75aff5a`).
+- **Built:**
+  - `/features`, "What's inside": the head, then three groups (Feeds, Watch, Yours) and eleven rows,
+    from the grouped list as it stands. Pictures and Comics are plain rows. Comics uses the comic
+    well's own glyph (a page with one behind it).
+  - Ways in: "See what it does" 4 under the landing's gold button, and "What's inside" as the first
+    row of Settings › App › About.
+  - On a computer: the 600 column. The sidebar keeps the tab you came from.
+  - A glyph in a row's round well sits 0.5 below centre, plus the nudges in DESIGN.md "Sunk". The tab
+    bar and the sidebar keep their own shares (2026-11-26).
+- **Mine:**
+  - Play goes to Following, waits for its feed's first post (up to 5 s), then opens the player on it,
+    as ▶ does. With nothing to play you are left on Following with the toast "Nothing to play yet".
+    (Opening the player before the feed was on screen left it waiting for good.)
+  - The Goo drops in a well (the jar row) keep their share, with the same 0.5 under it: the designer
+    did not measure them for wells.
+  - The page rides in Settings' code, so the first load pays nothing for it but its name.
+- **Changed by the spec:** the 0.5 drop in round wells comes back. It was removed on 2026-11-26 because
+  it read as off centre; the 2026-11-28 drawing the owner locked has it.
+- Cold load of /following: 199.9 KB.
+
 ## 2026-11-28 — For You: marks name what ranked the post; a tag another implies adds nothing to tag match
 - Owner, on a card marked both "chastity cage" and "chastity device": extend the implication lookup?
   Checked (the owner's ask, from the cached copy of their favorites): both tags were looked up (weight

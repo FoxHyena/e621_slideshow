@@ -38,6 +38,7 @@ test("every route serves the shell and opens its screen", async ({ page }) => {
     ["/settings/account", "Account"],
     ["/for-you", "For You"],
     ["/for-you/tune", "Tune"],
+    ["/features", "What’s inside"],
     ["/artists", "Artists"],
     ["/artist/some%20one", "some one"],
     ["/search", "Search"],

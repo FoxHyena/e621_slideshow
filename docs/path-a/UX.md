@@ -33,7 +33,8 @@ Pushed screens (open over any tab; Back returns)
 ├── Results     /search?tags=…&<filters>      a feed of one search
 ├── Favorites   /favorites                    your favorites as a feed
 ├── Artist      /artist/<name>                profile + their feed
-└── Tune        /for-you/tune                 For You's profile: breadth, pins, mutes, rebuild
+├── Tune        /for-you/tune                 For You's profile: breadth, pins, mutes, rebuild
+└── Features    /features                     what the app does, as a list; works signed out
 
 Overlay (URL state on the screen it opens from)
 └── Player      …?play=<postId>               full-screen slideshow of that screen's feed
@@ -291,7 +292,7 @@ Header: **Following** · search · grid · ⋯ (Refresh, Mark all as seen). Subt
 
 | State | Content |
 |---|---|
-| Signed out (landing) | Card: mascot waving, "Follow the artists you love and see their new posts first.", **Sign in with e621**. Below it a real feed, **Popular today** (`order:rank`), so the app is useful before signing in. As drawn: the card's headline is "Follow the artists you love" and its sentence "See their new posts first, all in one feed."; **Sign in with e621** is the screen's one gold fill, so Play is hidden until the card has scrolled away. |
+| Signed out (landing) | Card: mascot waving, "Follow the artists you love and see their new posts first.", **Sign in with e621**. Under the button, the quiet button "See what it does" opens `/features` (2026-11-28). Below it a real feed, **Popular today** (`order:rank`), so the app is useful before signing in. As drawn: the card's headline is "Follow the artists you love" and its sentence "See their new posts first, all in one feed."; **Sign in with e621** is the screen's one gold fill, so Play is hidden until the card has scrolled away. |
 | First read of favorites | Progress loader with checklist: "Finding artists you love". "Skip for now" → the banner state below. The read is shared with For You and Artists › Suggested (one read, cached). |
 | Follows no one | The **Follow from favorites** list inline as the screen. "Skip for now" (the only skip) folds it into a banner "Follow artists from your favorites ›" above **Popular today**. |
 | Follows no one, no favorites | "Find artists to follow": Search + "Popular artists" (e621 artists by post count) |
@@ -496,6 +497,21 @@ The rest is the designer's. Sizes are in DESIGN.md, "A post on its own".
   e621" beside them. The reader is the player's window with the capsule in its row of controls. Keys:
   ← → turn the page, Space starts and stops, Esc closes.
 
+### Features `/features` (2026-11-28)
+
+Owner: "I'd love to design a features overview page"; of three drawn ways, "Actually let's go with
+the list". DESIGN.md, "The features page", has the rows and their words.
+
+- A pushed screen, signed out or in. Reached from the landing card ("See what it does") and from
+  Settings › App › About ("What's inside"). Back returns to where you came from.
+- Three groups: Feeds, Watch, Yours. Eleven rows. Nine open a screen; "Pictures" and "Comics" are
+  plain rows.
+- "Play" opens the player, playing, on Following's feed (signed out: Popular today). The player's URL
+  state is the feed's, so closing it leaves you on that feed, not on `/features`.
+- A row that leads to a screen which needs an account goes there; that screen's signed-out state
+  answers.
+- Nothing is remembered. The page has no state, no loading and no error of its own.
+
 ### Settings `/settings`
 
 A grouped list; on phone each group is a sub-page, on desktop all on one page.
@@ -508,7 +524,7 @@ A grouped list; on phone each group is a sub-page, on desktop all on one page.
 4. **For You** (`/settings/for-you`): Tune ›, Hidden artists.
 5. **App** (`/settings/app`): Install app (per-platform steps; "Installed ✓" in standalone; note that
    links open in Safari, not the app, and that the two keep separate sign-ins), e621 button
-   (userscript), Keyboard shortcuts (desktop), About, Made by (owner, 2026-11-27: "Oreo", a link to
+   (userscript), Keyboard shortcuts (desktop), About (its first row, "What's inside", opens `/features`), Made by (owner, 2026-11-27: "Oreo", a link to
    `t.me/hyenafox`, and one sentence asking for bug reports and feature requests).
 
 ### Sign-in sheet
