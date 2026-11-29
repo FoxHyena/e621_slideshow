@@ -151,13 +151,15 @@ export function coveredTags(
   weights: ReadonlyMap<string, number>,
   implied: Implied,
   overrides: Overrides = NO_OVERRIDES,
+  /** COVER_SHARE; the backtest tries others */
+  share = COVER_SHARE,
 ): Map<string, string> {
   const direct = new Map<string, string>();
   for (const narrow of weights.keys()) {
     const n = profile.tags[narrow]?.n ?? 0;
     for (const broad of implied(narrow)) {
       const nb = profile.tags[broad]?.n ?? 0;
-      if (!weights.has(broad) || overrides.pinned.includes(broad) || nb === 0 || n / nb < COVER_SHARE) continue;
+      if (!weights.has(broad) || overrides.pinned.includes(broad) || nb === 0 || n / nb < share) continue;
       // the narrower tag on the most of its favorites, then the stronger one
       const prev = direct.get(broad);
       const pn = prev ? (profile.tags[prev]?.n ?? 0) : -1;
@@ -172,7 +174,7 @@ export function coveredTags(
     for (const seen = new Set([broad]); ; ) {
       seen.add(by);
       const next = direct.get(by);
-      if (!next || seen.has(next) || !implied(next).includes(broad) || nb(next) / nb(broad) < COVER_SHARE) break;
+      if (!next || seen.has(next) || !implied(next).includes(broad) || nb(next) / nb(broad) < share) break;
       by = next;
     }
     out.set(broad, by);
@@ -243,13 +245,35 @@ export function searchPlan(
 }
 
 /**
+ * The tags of a post that another of its weighted tags implies (`implied`): it has them because it has
+ * that narrower tag ("chastity device" on a "chastity cage" post), so when ranking by tag match they
+ * add nothing of their own (`scorePost`). Owner, 2026-11-28: two tags of one idea shouldn't both count.
+ */
+export function impliedWithin(tags: readonly string[], weights: ReadonlyMap<string, number>, implied: Implied): Set<string> {
+  const out = new Set<string>();
+  for (const t of tags) if ((weights.get(t) ?? 0) > 0) for (const b of implied(t)) if (b !== t) out.add(b);
+  return out;
+}
+
+/** `implied` without the pinned tags: a pin counts on every post that has it (as coveredTags never covers one). */
+export function exceptPinned(implied: Implied, pinned: readonly string[]): Implied {
+  if (pinned.length === 0) return implied;
+  return (t) => implied(t).filter((b) => !pinned.includes(b));
+}
+
+/**
  * Why For You picked a post: its tags with the strongest positive weights, strongest first (Post
  * info's "For you because you fav otter and cozy a lot", and the marked tags on a For You card).
+ * The weights are the ones that ranked it: the learned ones when there are, else tag match, where a
+ * tag another one implies counts for nothing (`impliedWithin`) and so isn't a reason either.
  */
-export function pickedFor(post: Pick<Post, "tags">, weights: ReadonlyMap<string, number>, n = 2): string[] {
-  return Object.values(post.tags)
+export function pickedFor(post: Pick<Post, "tags">, weights: ReadonlyMap<string, number>, n = 2, implied: Implied = NO_IMPLIED): string[] {
+  const tags = Object.values(post.tags)
     .flat()
-    .filter((t): t is string => !!t && (weights.get(t) ?? 0) > 0)
+    .filter((t): t is string => !!t);
+  const held = impliedWithin(tags, weights, implied);
+  return tags
+    .filter((t) => (weights.get(t) ?? 0) > 0 && !held.has(t))
     .sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0))
     .slice(0, n);
 }

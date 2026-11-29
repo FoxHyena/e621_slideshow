@@ -1,4 +1,5 @@
 import { allTags, type Post } from "../e621/types";
+import { impliedWithin, type Implied } from "./weights";
 
 export interface Ranked {
   post: Post;
@@ -21,9 +22,12 @@ export const TOP_MATCHES = 5;
  * top 50's score; with the top 5 only, 0%. It also makes tag count irrelevant,
  * so a post with 80 tags gets no credit for matching more of them by chance.
  */
-export function scorePost(post: Post, weights: Map<string, number>): Omit<Ranked, "post"> {
-  const hits = allTags(post)
-    .map((tag) => [tag, weights.get(tag) ?? 0] as const)
+export function scorePost(post: Post, weights: Map<string, number>, implied?: Implied): Omit<Ranked, "post"> {
+  const tags = allTags(post);
+  // a tag the post has because of a narrower one it has adds nothing of its own (weights.ts impliedWithin)
+  const held = implied ? impliedWithin(tags, weights, implied) : null;
+  const hits = tags
+    .map((tag) => [tag, held?.has(tag) ? 0 : (weights.get(tag) ?? 0)] as const)
     .filter(([, w]) => w > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, TOP_MATCHES);

@@ -24,8 +24,8 @@ import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
 import { getPrefs } from "@/state/prefs";
-import { pickedFor } from "@/lib/recommend/weights";
-import { getRec, weightsOf } from "@/state/rec";
+import { exceptPinned, pickedFor } from "@/lib/recommend/weights";
+import { getRec, impliedOf, learnedOf, weightsOf } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { StyleRow } from "./styles";
@@ -219,11 +219,16 @@ export const KINDS: [TagCategoryName, string][] = [
 ];
 export const RATING: Record<Rating, string> = { s: "Safe", q: "Questionable", e: "Explicit" };
 
-/** "For you because you fav otter and cozy a lot": the post's two strongest profile tags. */
+/**
+ * "For you because you fav otter and cozy a lot": the post's two tags that counted most in its ranking,
+ * by the learned weights when fit, else by tag match (weights.ts `pickedFor`).
+ */
 function useWhy(post: Post, forYou: boolean): string[] {
   const rec = useStore(getRec().store, (r) => r);
-  const weights = useMemo(() => (forYou ? weightsOf(rec) : null), [forYou, rec]);
-  return weights ? pickedFor(post, weights) : [];
+  const learned = useMemo(() => (forYou ? learnedOf(rec) : null), [forYou, rec]);
+  const weights = useMemo(() => (forYou && !learned ? weightsOf(rec) : null), [forYou, rec, learned]);
+  if (learned) return pickedFor(post, learned);
+  return weights ? pickedFor(post, weights, 2, exceptPinned(impliedOf(rec), rec.overrides.pinned)) : [];
 }
 
 export const fileSize = (bytes: number) => (bytes >= 1 << 20 ? `${(bytes / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);

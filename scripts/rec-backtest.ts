@@ -47,6 +47,11 @@
 //                  runs out, for up to N rounds within the same page budget (searchTiers)
 //                  (the log lines say how many artists and characters, and how many tags on over 1%
 //                  of e621, each plan searches)
+//   BACKTEST_COVER_SHARES      comma-separated cover cutoffs to sweep (weights.ts COVER_SHARE): adds
+//                              plans cover@S (round 1) and cover@S+tiers3 for each, and logs which
+//                              pairs each cutoff covers and the learned weights of each pair
+//   Every plan also ranks by tag match where a tag the post has because of a narrower one adds
+//   nothing (taste+impl, app+impl), and logs how many of the top 200 had a mark naming both.
 //   mix-3-covered, mix-3-tiers3-covered
 //                  mix-3 and mix-3-tiers3 without covered tags (weights.ts coveredTags), and with no
 //                  tag searched beside a broader tag it implies; lift ranks without the covered tags too
@@ -75,7 +80,7 @@ import { addFavorites, emptyProfile } from "../src/lib/recommend/profile";
 import { byRank, rankAll, scorePost, type Ranked } from "../src/lib/recommend/rank";
 import { REC_PAGE_BUDGET, REC_PAGE_SIZE, searchTiers } from "../src/lib/recommend/stream";
 import { countsOf, EMPTY_TAG_CACHE, FAV_PAGE, impliedBy, refreshImplied, refreshTagCache, tagsToLookUp, type RecApi, type TagCache } from "../src/lib/recommend/sync";
-import { CAT_MULT, computeWeights, coveredTags, isName, searchPlan, NO_OVERRIDES, SHARE_HALF, topTags, withoutCovered } from "../src/lib/recommend/weights";
+import { CAT_MULT, computeWeights, coveredTags, isName, pickedFor, searchPlan, NO_OVERRIDES, SHARE_HALF, topTags, withoutCovered } from "../src/lib/recommend/weights";
 import { DEFAULT_SEARCH } from "../src/lib/settings";
 import { acceptPost } from "../src/lib/slideshow/queue";
 
@@ -119,6 +124,9 @@ const PLANS = [
 type Plan = (typeof PLANS)[number];
 const DEFAULT_PLANS = PLANS.filter((p) => p !== "cover-max"); // cover-max: 25 uncacheable pages per account
 const plans = ["signature", ...((process.env.BACKTEST_PLANS?.split(",") ?? DEFAULT_PLANS) as Plan[]).filter((p) => p !== "signature")] as Plan[];
+const coverShares = (process.env.BACKTEST_COVER_SHARES ?? "").split(",").filter(Boolean).map(Number);
+const sweepPlans = coverShares.flatMap((s) => [`cover@${s}`, `cover@${s}+tiers3`]);
+const allPlans: string[] = [...plans, ...sweepPlans];
 const MODELS = ["random10", "random25", "popular10", "mix10"] as const;
 type Model = (typeof MODELS)[number];
 const models = (process.env.BACKTEST_MODELS?.split(",") ?? MODELS) as Model[];
@@ -203,7 +211,7 @@ interface Scores {
 }
 interface Row {
   user: string;
-  plan: Plan;
+  plan: string;
   hidden: number;
   candidates: number;
   pages: number;
@@ -319,7 +327,43 @@ async function runUser(name: string, share: number): Promise<Row[]> {
   };
   const coveredSig = searchPlan(coveredWeights, NO_OVERRIDES, breadth, named, implied).map((p) => p.tag);
   log(`  searched without covered: ${coveredSig.filter((t) => !sigTags.includes(t)).join(" ") || "the same"} in, ${sigTags.filter((t) => !coveredSig.includes(t)).join(" ") || "nothing"} out`);
-  const specs: Record<Plan, () => { query: string; pages: number; more?: string[] }[]> = {
+  // the cover cutoff sweep: which pairs each cutoff covers, and the search it makes
+  const sweepWeights = new Map<string, Map<string, number>>();
+  const specsSweep: Record<string, () => { query: string; pages: number; more?: string[] }[]> = {};
+  let before = new Set<string>();
+  for (const s of [...coverShares].sort((a, b) => b - a)) {
+    const cov = coveredTags(profile, weights, implied, NO_OVERRIDES, s);
+    const w = withoutCovered(weights, cov);
+    const pct = (b: string, n: string) => `${((profile.tags[n].n / profile.tags[b].n) * 100).toFixed(1)}%`;
+    const added = [...cov].filter(([b]) => !before.has(b)).map(([b, n]) => `${b} (${profile.tags[b].n}) by ${n} ${pct(b, n)}`);
+    before = new Set(cov.keys());
+    const sig = searchPlan(w, NO_OVERRIDES, breadth, named, implied).map((p) => p.tag);
+    const tiers = searchTiers(w, NO_OVERRIDES, breadth, named, 3, implied);
+    const flat = tiers.flat();
+    log(`  cover@${s}: ${cov.size} covered; new at this cutoff: ${added.join(", ") || "none"}`);
+    log(`    round 1 vs none covered: ${sig.filter((t) => !sigTags.includes(t)).join(" ") || "-"} in, ${sigTags.filter((t) => !sig.includes(t)).join(" ") || "-"} out; 3 rounds search ${flat.length} tags`);
+    sweepWeights.set(`cover@${s}`, w);
+    sweepWeights.set(`cover@${s}+tiers3`, w);
+    specsSweep[`cover@${s}`] = () => [{ query: query(sig).query, pages: REC_PAGE_BUDGET }, { query: popular.query, pages: 3 }];
+    specsSweep[`cover@${s}+tiers3`] = () => {
+      const [first, ...rest] = tiers.map((t) => query(t).query);
+      return [{ query: first, pages: REC_PAGE_BUDGET, more: rest }, { query: popular.query, pages: 3 }];
+    };
+  }
+  // how the learned model weighs each implied pair both in the profile (it fits them together)
+  if (coverShares.length && main) {
+    const pairs: string[] = [];
+    for (const n of topTags(weights, 200)) {
+      for (const b of implied(n)) {
+        if (!weights.has(b)) continue;
+        const f = (m: Map<string, number>, t: string) => (m.get(t) ?? 0).toFixed(2);
+        pairs.push(`${n} ${profile.tags[n].n}/${b} ${profile.tags[b].n} (${((profile.tags[n].n / profile.tags[b].n) * 100).toFixed(0)}%): lift ${f(weights, n)} + ${f(weights, b)}, learned ${f(main, n)} + ${f(main, b)}`);
+      }
+    }
+    log(`  implied pairs in the top 200, narrower/broader favorites (overlap): lift weights, learned weights\n    ${pairs.join("\n    ")}`);
+  }
+  const specs: Record<string, () => { query: string; pages: number; more?: string[] }[]> = {
+    ...specsSweep,
     signature: () => [{ query: signature.query, pages: REC_PAGE_BUDGET }],
     "popular-same": () => [{ query: popular.query, pages: same }],
     "cover-same": () => [{ query: query(cover(same)).query, pages: same }],
@@ -342,12 +386,14 @@ async function runUser(name: string, share: number): Promise<Row[]> {
   };
 
   const rows: Row[] = [];
-  for (const plan of plans) {
+  for (const plan of allPlans) {
     // The candidate search as RecommendedQueue runs it, minus the favorites filter
     // (the hidden favorites are what we're looking for). Several queries share one
     // `seen` set, so a post found by both counts once.
     const filter = { seen: new Set<number>(), media: settings.media, rules: signature.rules, ctx: { username: name }, stats: { hidden: 0, blacklisted: 0 } };
     const ranked: Ranked[] = [];
+    // the same posts by tag match where a tag the post has because of a narrower one adds nothing
+    const rankedImpl: Ranked[] = [];
     let pages = 0;
     for (const q of specs[plan]()) {
       // a query that runs out goes on with its `more`, within the same budget (RecommendedQueue)
@@ -362,14 +408,24 @@ async function runUser(name: string, share: number): Promise<Row[]> {
       }
       for (const post of posts) {
         if (!acceptPost(post, filter)) continue;
-        const r = scorePost(post, plan.endsWith("-covered") ? coveredWeights : weights);
+        const pw = sweepWeights.get(plan) ?? (plan.endsWith("-covered") ? coveredWeights : weights);
+        const r = scorePost(post, pw);
         const lrMatch = plan === "mix-3-lr" && !!main && learnedScore(post, main) > 0;
         if (r.score <= 0 && !lrMatch) continue;
         // Take the account's own favorite out of the count, so it doesn't help.
         const own = hidden.has(post.id) ? 1 : 0;
-        ranked.push({ post: { ...post, stats: { ...post.stats, fav_count: post.stats.fav_count - own } }, ...r });
+        const counted = { ...post, stats: { ...post.stats, fav_count: post.stats.fav_count - own } };
+        ranked.push({ post: counted, ...r });
+        rankedImpl.push({ post: counted, ...scorePost(post, pw, implied) });
       }
     }
+    // marks on the tag-match top 200 that name two tags where one implies the other, before and after
+    const doubled = (order: Ranked[], impl: boolean) =>
+      order.slice(0, 200).filter((x) => {
+        const why = pickedFor(x.post, sweepWeights.get(plan) ?? (plan.endsWith("-covered") ? coveredWeights : weights), 2, impl ? implied : undefined);
+        return why.some((a) => why.some((b) => implied(a).includes(b)));
+      }).length;
+    log(`  ${plan}: tag-match top 200 with a doubled mark: ${doubled(rankAll(ranked), false)} before, ${doubled(rankAll(rankedImpl), true)} after`);
     const row: Row = {
       user: name,
       plan,
@@ -380,6 +436,8 @@ async function runUser(name: string, share: number): Promise<Row[]> {
       ranks: {
         taste: scores([...ranked].sort(byRank), hidden),
         app: scores(rankAll(ranked), hidden),
+        "taste+impl": scores([...rankedImpl].sort(byRank), hidden),
+        "app+impl": scores(rankAll(rankedImpl), hidden),
       },
     };
     for (const [m, w] of learned) {
@@ -428,7 +486,7 @@ if (artistsMode) {
 }
 
 const share = await windowShare();
-log(`window: last ${days} days ≈ ${(share * 100).toFixed(2)}% of all posts; breadth ${breadth}; plans ${plans.join(", ")}`);
+log(`window: last ${days} days ≈ ${(share * 100).toFixed(2)}% of all posts; breadth ${breadth}; plans ${allPlans.join(", ")}`);
 const rows: Row[] = [];
 for (const name of users) {
   try {
@@ -452,7 +510,7 @@ console.table(
     ...Object.fromEntries(rankings.map((k) => [k, r.ranks[k]?.top200 ?? "-"])),
   })),
 );
-for (const plan of plans) {
+for (const plan of allPlans) {
   const rs = rows.filter((r) => r.plan === plan);
   const hidden = rs.reduce((s, r) => s + r.hidden, 0);
   const found = rs.reduce((s, r) => s + r.found, 0);
