@@ -140,6 +140,8 @@ export class RecommendedQueue implements SlideQueue {
     private keepArtists: ReadonlySet<string> | null = null,
     /** Tune's Taste ↔ Popular (rankAll's quality weight) */
     private qualityWeight = QUALITY_WEIGHT,
+    /** what each tag implies on e621: a tag the post has because of a narrower one adds nothing to its tag match */
+    private implied?: Implied,
   ) {
     this.filter = { ...filter, seen: new Set(), stats: this.stats };
     void this.run();
@@ -259,7 +261,7 @@ export class RecommendedQueue implements SlideQueue {
       // Already a favorite: seen, and it's part of the profile that ranks everything else.
       if (post.stats.is_favorited) continue;
       if (this.muted.size && allTags(post).some((t) => this.muted.has(t))) continue;
-      const r = scorePost(this.taste(post), this.weights);
+      const r = scorePost(this.taste(post), this.weights, this.implied);
       if (r.score <= 0) continue;
       this.ranked.push({ post, ...r });
       this.matches.set(post.id, r);

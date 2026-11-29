@@ -2697,3 +2697,43 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Changed by the spec:** the 0.5 drop in round wells comes back. It was removed on 2026-11-26 because
   it read as off centre; the 2026-11-28 drawing the owner locked has it.
 - Cold load of /following: 199.9 KB.
+
+## 2026-11-28 — For You: marks name what ranked the post; a tag another implies adds nothing to tag match
+- Owner, on a card marked both "chastity cage" and "chastity device": extend the implication lookup?
+  Checked (the owner's ask, from the cached copy of their favorites): both tags were looked up (weight
+  #51 and #65); device stays uncovered because 139 of its 149 favorites have the cage (93%, under
+  COVER_SHARE). So the lookup wasn't the cause.
+- First idea, hiding the broader tag from the marks: the owner stopped it: "if we're seeing it
+  recommended for both reasons, doesn't that mean that those two tags are contributing to that post
+  having a higher score? I worry what we're doing wouldn't be entirely honest, just hiding what's goin
+  on". Right: by tag match both added their full weight (1.00 + 0.92 on the friend's account), and the
+  marks came from tag match even when the learned model ranked the list (there the pair is 0.30 + 0.25,
+  fit together). Owner: "1 and then 2".
+- **Change:**
+  1. The marks and Post info's "For you because" name the post's two tags that counted most in the
+     ranking it got: by the learned weights once they're fit, else by tag match. If both tags of a pair
+     show, both counted.
+  2. Tag match: a tag a post has only because of a narrower tag it has, one with a weight, adds nothing
+     (`impliedWithin`; "chastity device" on a "chastity cage" post). It still counts on posts without
+     the narrower tag, at any overlap in the favorites. The learned ranking is unchanged.
+- **Backtest, the friend's account** (last 30 days hidden, 21 favorites, breadth 15; the 7-day window
+  had 1 hidden favorite, too few):
+  - Tag-match top 200 with a mark naming two tags where one implies the other: 42–64 of 200 before,
+    0 after (every plan).
+  - Hidden favorites in the top 200, before → after: tag match with quality 5 → 4 (round 1) and 6 → 7
+    (Search further); tag match alone 3 → 3 and 2 → 3. Found and the learned ranking unchanged. Within
+    one post: no measurable change in ranking; the change is about counting each idea once.
+- **Cutoff sweep** (`BACKTEST_COVER_SHARES`, the owner's ask: what other COVER_SHARE values would do),
+  the friend's account: no cutoff from 80% to 100% moved what's found or ranked by more than one post,
+  so the choice is which pairs are one thing. 100%: 2 covered; 98%: 5; 95%: 10 (chastity
+  device/cage 95.3%); 93%: the same 10; 90%: 12 (nordic sled dog/husky 90%, the rest real sled-dog
+  favorites); 85%: 17 (halter/harness gag); 80%: 21 (bdsm/bondage 83%, bound/bondage 82%: different
+  tastes). COVER_SHARE stays 95%. 93% would cover the owner's chastity pair, but choosing it for that
+  would tune on the owner's account.
+- A fresh code review (owner: one before every draft) found these, now fixed:
+  - A pinned broader tag added nothing on posts with its narrower tag. Pins count on every post that
+    has them (as no pin is covered).
+  - A tag listed as implying itself would have counted for nothing; it can't now.
+  - Not changed: a list restored from a saved ranking, or ranked before the learned fit arrived, takes
+    its marks from today's weights until Update ranking (as it did before).
+

@@ -23,6 +23,8 @@ import {
   NO_OVERRIDES,
   searchPlan,
   SHARE_HALF,
+  exceptPinned,
+  pickedFor,
   SITE_HALF,
   topTags,
   withoutCovered,
@@ -553,6 +555,11 @@ describe("coveredTags", () => {
     expect(coveredTags(p, noVisor, implied).has("hypnotic_device")).toBe(false);
   });
 
+  it("takes another cutoff (the backtest's sweep)", () => {
+    expect(coveredTags(p, w, implied, NO_OVERRIDES, 0.9).get("nordic_sled_dog")).toBe("husky");
+    expect(coveredTags(p, w, implied, NO_OVERRIDES, 1).has("chastity_device")).toBe(false);
+  });
+
   it("covers nothing without implications (a cache from before them)", () => {
     expect(coveredTags(p, w, () => []).size).toBe(0);
   });
@@ -605,5 +612,41 @@ describe("searchPlan with implications", () => {
       ["kink_b", 6],
     ]);
     expect(searchTiers(later, NO_OVERRIDES, 2, () => false, 3, implied)).toEqual([["nordic_sled_dog", "kink_a"], ["kink_b"]]);
+  });
+});
+
+describe("pickedFor and scorePost with implications", () => {
+  const w = new Map([
+    ["chastity_device", 5],
+    ["chastity_cage", 4],
+    ["fox", 3],
+    ["leash", 2],
+  ]);
+  const implied = (t: string) => (t === "chastity_cage" ? ["chastity_device"] : []);
+  const post = makePost({ tags: { general: ["chastity_cage", "chastity_device", "leash"], species: ["fox"] } });
+
+  it("gives the post's strongest weighted tags, strongest first", () => {
+    // the learned weights: both tags count, so both are reasons
+    expect(pickedFor(post, w)).toEqual(["chastity_device", "chastity_cage"]);
+  });
+
+  it("by tag match, a tag the post has because of a narrower one adds nothing, so it isn't a reason", () => {
+    expect(pickedFor(post, w, 2, implied)).toEqual(["chastity_cage", "fox"]);
+    expect(scorePost(post, w, implied)).toEqual({ score: 4 + 3 + 2, reasons: ["chastity_cage", "fox", "leash"] });
+    expect(scorePost(post, w).score).toBe(5 + 4 + 3 + 2);
+  });
+
+  it("a pinned broader tag still counts beside its narrower one, and a tag never holds itself", () => {
+    expect(scorePost(post, w, exceptPinned(implied, ["chastity_device"])).score).toBe(5 + 4 + 3 + 2);
+    const self = (t: string) => (t === "fox" ? ["fox"] : []);
+    expect(scorePost(makePost({ tags: { species: ["fox"] } }), w, self).score).toBe(3);
+  });
+
+  it("the broader tag still counts when the narrower one has no weight, or isn't on the post", () => {
+    const noCage = new Map(w);
+    noCage.delete("chastity_cage");
+    expect(scorePost(post, noCage, implied).score).toBe(5 + 3 + 2);
+    const deviceOnly = makePost({ tags: { general: ["chastity_device", "leash"] } });
+    expect(pickedFor(deviceOnly, w, 2, implied)).toEqual(["chastity_device", "leash"]);
   });
 });

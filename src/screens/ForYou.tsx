@@ -39,7 +39,7 @@ import { toast } from "sonner";
 import { onFeedTag } from "./actions";
 import { FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, useFeed, useShownFeed } from "./feedParts";
 import { ErrorPanel, quietEmpty, StateBlock } from "@/components/State";
-import { MIN_SUPPORT, pickedFor } from "@/lib/recommend/weights";
+import { exceptPinned, MIN_SUPPORT, pickedFor, type Implied } from "@/lib/recommend/weights";
 
 /** How long a saved ranking is shown again instead of ranking afresh (UX §3). */
 export const RANKED_TTL = 30 * 60_000;
@@ -72,12 +72,15 @@ export const rankedAtOf = (q: SlideQueue): number | null =>
 
 const POPULAR: FeedSpec = { kind: "search", tags: "order:rank", filters: DEFAULT_FILTERS };
 
-/** A card's marked tags, one array per post while `weights` holds, so a memoized card doesn't redraw. */
-function markerFor(weights: ReadonlyMap<string, number>): (post: Post) => string[] {
+/**
+ * A card's marked tags, one array per post while `weights` holds, so a memoized card doesn't redraw.
+ * `weights` are the ones that ranked the list: the learned ones when fit, else tag match with `implied`.
+ */
+function markerFor(weights: ReadonlyMap<string, number>, implied?: Implied): (post: Post) => string[] {
   const seen = new WeakMap<Post, string[]>();
   return (post) => {
     let m = seen.get(post);
-    if (!m) seen.set(post, (m = pickedFor(post, weights)));
+    if (!m) seen.set(post, (m = pickedFor(post, weights, 2, implied)));
     return m;
   };
 }
@@ -158,7 +161,11 @@ export function ForYouScreen() {
 
   const weights = useMemo(() => weightsOf(r), [r.profile, r.cache, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
   // the tags For You picked each post for (DESIGN.md "Tag", a marked tag): one array per post while the weights hold
-  const marks = useMemo(() => markerFor(weights), [weights]);
+  // the tags that ranked each post (owner, 2026-11-28: marks shouldn't hide what counted): learned when fit
+  const learnedNow = useMemo(() => learnedOf(r), [r.profile, r.fit, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  const learnedMarks = useMemo(() => learnedNow && markerFor(learnedNow), [learnedNow]);
+  const matchMarks = useMemo(() => markerFor(weights, exceptPinned(impliedOf(r), r.overrides.pinned)), [weights, r.cache, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marks = learnedMarks || matchMarks;
   const plan = useMemo(
     () => (r.profile ? searchTiers(weights, r.overrides, breadth, (t) => isName(r.profile?.tags[t]?.cat), rounds, impliedOf(r)) : []),
     [weights, r.profile, r.cache, r.overrides, breadth, rounds], // eslint-disable-line react-hooks/exhaustive-deps
@@ -225,6 +232,7 @@ export function ForYouScreen() {
           learnedOf(r),
           r.overrides.noArtists ? new Set(r.overrides.pinned) : null,
           qw,
+          exceptPinned(impliedOf(r), r.overrides.pinned),
         );
         holder.q = q;
         return q;
