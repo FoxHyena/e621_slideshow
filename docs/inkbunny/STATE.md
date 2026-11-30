@@ -5,7 +5,7 @@ PR: none
 Worker: https://elicks21-ib.oreothehyena.workers.dev (deployed 2026-11-29, version 2669b52f; fix for the live findings pending a deploy yes)                    Owner checks pending: deploy yes for the live-check fix (after its review round)
 
 ## Next step
-Gate 0, live: the Worker is deployed. Live checks found two Worker bugs (empty 200s from Inkbunny through Cloudflare; full files 302 to `tx1.ib.metapix.net`). Fix rounds 1–4 done; round 4 clean (no material; minors deferred to the next Worker change, REVIEWS); 136 tests at 322782a; next: the owner's deploy yes, then ask the owner for a deploy yes, redeploy, re-run G1–G3, G6, G10, G11, G16, then the owner's dev-page sign-in (O1–O7).
+Gate 0, live: the Worker is deployed. Live checks found two Worker bugs (empty 200s from Inkbunny through Cloudflare; full files 302 to `tx1.ib.metapix.net`). Fix rounds 1–4 done; round 4 clean (no material; minors deferred to the next Worker change, REVIEWS); 136 tests at 322782a; next: the owner's deploy yes, then redeploy and re-run G1–G3, G6, G10, G11, G16, then the owner's dev-page sign-in (O1–O7).
 
 ## Checklist
 - [x] Phase 1: read PLAN, code, e6-sync, CF docs; re-grep P6 (ENGINEERING.md); OBLIGATIONS.md. Gate met 2026-11-29: no new questions.
