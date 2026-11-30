@@ -595,3 +595,17 @@ layering; all Inkbunny values against the table (21 pairs ≥ 4.5:1); hook order
 | 4 | only `--color-tag-general` per site: an Inkbunny artist tag would be e621's orange | fixed: `--color-tag-artist` in both blocks (Inkbunny: fg, UX §14) |
 | 5 | the derived-token test is partly vacuous today | accepted: the e2e reads `--shadow-sunk-art` on both sites; a new derived token gets the same e2e pair |
 
+### Round 3 (fresh reviewer, `git diff 943922c~1..a0c7fec`): clean
+
+0 material. Checked and fine: `html[data-site]` changes no e621 value (the e6 block equals `@theme`; no
+other rule reads a bare `[data-site]`); the two layout effects under StrictMode never leave the attribute
+deleted; `html[data-site]` is set inside the `flushSync` commit, before the new snapshot; every §14 value.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | nothing tests `data-site-was` | fixed: ib-theme-css.test.ts checks both flip pairs and `runTransition`'s set and clears |
+| 2 | two transitions in one task share the first's old site; at worst a flip cross-fades | accepted (cosmetic, rare); noted in `transition.ts` |
+| 3 | the no-literal test reads only CSS, not TSX | accepted: the TSX literals left are Goo (its own colours, §14), the OG card, and the Bends palette (deferred to S1e) |
+
+S1c is done: three rounds, the last clean.
+

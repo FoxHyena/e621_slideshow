@@ -105,4 +105,12 @@ describe("the site theme blocks", () => {
     const layout = readFileSync(join(__dirname, "../../app/layout.tsx"), "utf8");
     expect(layout).toContain(`themeColor: "${THEME_COLOR.e6}"`);
   });
+
+  it("a site flip shows the tab bar's new colours at once, both ways (S1c round 3, #1)", () => {
+    for (const [was, now] of [["e6", "ib"], ["ib", "e6"]])
+      for (const part of ["old", "new"]) expect(css).toContain(`:root[data-site-was="${was}"][data-site="${now}"]::view-transition-${part}(tabbar)`);
+    const t = readFileSync(join(__dirname, "../../nav/transition.ts"), "utf8");
+    expect(t).toContain("root.dataset.siteWas = root.dataset.site");
+    expect(t.match(/delete root\.dataset\.siteWas/g)).toHaveLength(2);
+  });
 });
