@@ -16,6 +16,12 @@ export interface IbMockSub {
   rating?: 0 | 1 | 2;
   pages?: number;
   mime?: string;
+  /** in the artist's Scraps rather than their Gallery */
+  scraps?: boolean;
+  favs?: number;
+  /** how long ago it was posted, for Popular's `dayslimit` (default: today) */
+  ageDays?: number;
+  keywords?: string[];
 }
 
 export interface IbMock {
@@ -23,7 +29,16 @@ export interface IbMock {
   calls: { script: string; fields: Record<string, string> }[];
   /** what the next calls answer instead (a status and body), until cleared */
   override: ((script: string) => { status: number; body: unknown } | null) | null;
+  /** the users `username_autosuggest` knows (null: every name exists, with the id 77) */
+  users: { id: string; value: string; icon?: string }[] | null;
+  /** the keywords `search_autosuggest` offers, with their counts */
+  keywords: { value: string; count: number }[];
+  /** what a user favorited: `favs_user_id` -> submission ids */
+  favorites: Record<string, number[]>;
 }
+
+/** Inkbunny's time format, `ageDays` ago. */
+const when = (ageDays: number) => new Date(Date.now() - ageDays * 86_400_000 - 60_000).toISOString().replace("T", " ").replace("Z", "+00");
 
 function submission(s: IbMockSub) {
   const files = Array.from({ length: s.pages ?? 1 }, (_, n) => ({
@@ -44,16 +59,16 @@ function submission(s: IbMockSub) {
     submission_id: String(s.id),
     username: s.artist ?? "Some_Artist",
     title: `Made-up ${s.id}`,
-    create_datetime: "2026-11-29 22:51:15.375861+00",
-    last_file_update_datetime: "2026-11-29 22:51:15.375861+00",
+    create_datetime: when(s.ageDays ?? 0),
+    last_file_update_datetime: when(s.ageDays ?? 0),
     rating_id: String(s.rating ?? 0),
     favorite: "f",
-    favorites_count: "3",
+    favorites_count: String(s.favs ?? 3),
     hidden: "f",
     friends_only: "f",
     guest_block: "f",
     pagecount: String(files.length),
-    keywords: [{ keyword_name: "red fox" }],
+    keywords: (s.keywords ?? ["red fox"]).map((keyword_name) => ({ keyword_name })),
     files,
     user_icon_url_large: `${M}/usericons/large/1/someone.png`,
   };
@@ -62,7 +77,7 @@ function submission(s: IbMockSub) {
 export const ibSubs = (n: number, from = 9000): IbMockSub[] => Array.from({ length: n }, (_, i) => ({ id: from - i }));
 
 export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): Promise<IbMock> {
-  const mock: IbMock = { calls: [], override: null };
+  const mock: IbMock = { calls: [], override: null, users: null, keywords: [], favorites: {} };
   const png = readFileSync(join(__dirname, "fixtures/img.png"));
   const webm = readFileSync(join(__dirname, "fixtures/clip.webm"));
   const fields = (r: Request) => Object.fromEntries(new URLSearchParams(r.postData() ?? ""));
@@ -72,16 +87,39 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     const f = fields(route.request());
     mock.calls.push({ script, fields: f });
     const o = mock.override?.(script);
-    if (o) return route.fulfill({ status: o.status, contentType: "application/json", body: JSON.stringify(o.body) });
+    // an undefined body is an empty reply: the app's own server refusing (ENGINEERING §7)
+    if (o) return route.fulfill({ status: o.status, contentType: "application/json", body: o.body === undefined ? "" : JSON.stringify(o.body) });
     const reply = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     if (script === "login") return reply({ sid: "guest-sid", user_id: "0" });
     if (script === "userrating") return reply({ sid: f.sid });
-    if (script === "username_autosuggest") return reply({ results: [{ id: "77", value: f.username }] });
+    if (script === "username_autosuggest") {
+      const t = (f.username ?? "").toLowerCase();
+      const users = mock.users ?? [{ id: "77", value: f.username }];
+      return reply({ results: users.filter((u) => u.value.toLowerCase().startsWith(t)).map((u) => ({ id: u.id, value: u.value, icon: u.icon ?? "", info: "", singleword: u.value, searchterm: u.value })) });
+    }
+    if (script === "search_autosuggest") {
+      const t = (f.keyword ?? "").toLowerCase();
+      return reply({ results: mock.keywords.filter((k) => k.value.toLowerCase().includes(t)).map((k) => ({ id: "0", value: k.value, info: `${k.count} submissions`, singleword: k.value, searchterm: k.value })) });
+    }
     if (script === "search") {
       const page = Number(f.page ?? 1);
-      const list = f.username ? subs.filter((s) => (s.artist ?? "Some_Artist").toLowerCase() === f.username.toLowerCase()) : subs;
+      let list = subs;
+      if (f.username) list = list.filter((s) => (s.artist ?? "Some_Artist").toLowerCase() === f.username.toLowerCase());
+      if (f.scraps === "only") list = list.filter((s) => s.scraps);
+      else if (f.scraps === "no") list = list.filter((s) => !s.scraps);
+      if (f.favs_user_id) list = (mock.favorites[f.favs_user_id] ?? []).flatMap((id) => list.filter((s) => s.id === id));
+      if (f.dayslimit) list = list.filter((s) => (s.ageDays ?? 0) <= Number(f.dayslimit));
+      if (f.text) list = list.filter((s) => (s.keywords ?? ["red fox"]).some((k) => k.toLowerCase().includes(f.text.toLowerCase())));
+      if (f.orderby === "favs") list = [...list].sort((a, b) => (b.favs ?? 3) - (a.favs ?? 3));
       const slice = list.slice((page - 1) * 100, page * 100);
-      return reply({ sid: f.sid, rid: "rid1", page: String(page), pages_count: String(Math.max(1, Math.ceil(list.length / 100))), submissions: slice.map((s) => ({ submission_id: String(s.id) })) });
+      return reply({
+        sid: f.sid,
+        rid: "rid1",
+        page: String(page),
+        pages_count: String(Math.max(1, Math.ceil(list.length / 100))),
+        results_count_all: String(list.length),
+        submissions: slice.map((s) => ({ submission_id: String(s.id) })),
+      });
     }
     if (script === "submissions") {
       const want = new Set((f.submission_ids ?? "").split(","));
@@ -100,4 +138,20 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
 /** Turn Inkbunny on for this profile before the app loads (the Sources switch, ENGINEERING §6). */
 export async function ibOn(page: Page) {
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true })));
+}
+
+/** Hosts the mocks own: this app, the fake Worker and e621's (e2e/mock.ts). Anything else is a stray request. */
+const OWNED = /^(localhost(:\d+)?|ib-worker\.test|(static1\.)?e621\.net)$/;
+
+/**
+ * Watch every request the page makes (O1.1, P1): the hosts it reaches, so a test can say that nothing
+ * left for Inkbunny itself (inkbunny.net, *.metapix.net) or any host the mocks don't own.
+ */
+export function watchHosts(page: Page): { hosts: Set<string>; strangers: () => string[] } {
+  const hosts = new Set<string>();
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.protocol === "http:" || u.protocol === "https:") hosts.add(u.host);
+  });
+  return { hosts, strangers: () => [...hosts].filter((h) => !OWNED.test(h)) };
 }

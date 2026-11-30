@@ -25,7 +25,7 @@ import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
-import { ArtistScreen, ArtistsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbResultsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { SIGN_IN_SHEET } from "@/nav/routes";
 
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
@@ -360,8 +360,7 @@ function PushedScreen({ e }: { e: Entry }) {
     case "search":
       return <SearchScreen />;
     case "results":
-      // Inkbunny's results arrive with its chunk (S1c); until then, not found
-      if (isIbResults(screen.params)) return <NotFoundScreen path={screenPath(screen)} onHome={() => void nav.goTab("following")} />;
+      if (isIbResults(screen.params)) return <IbResultsScreen params={screen.params} />;
       return <ResultsScreen params={screen.params} />;
     case "favorites":
       return <FavoritesScreen params={screen.params} />;
@@ -376,9 +375,10 @@ function PushedScreen({ e }: { e: Entry }) {
     case "features":
       return <FeaturesScreen />;
     case "ibArtist":
+      return <IbArtistScreen name={screen.name} params={screen.params ?? ""} />;
     case "ibPost":
     case "ibComic":
-      // the Inkbunny screens arrive with its chunk (S1c); until then, not found
+      // the post page and the reader arrive with S1g; until then, not found
       return <NotFoundScreen path={screenPath(screen)} onHome={() => void nav.goTab("following")} />;
     case "settings":
       // (the Settings root is a tab)

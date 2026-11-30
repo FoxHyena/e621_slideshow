@@ -61,6 +61,8 @@ export const normTags = (s: string): string => s.trim().split(/\s+/).filter(Bool
 
 export function decodeResults(query: string): ResultsParams {
   const params = new URLSearchParams(query);
+  // Inkbunny's results (`site=ib&text=…`) are not e621 tags and carry no link's settings (isIbResults, routes.ts)
+  if (params.get("site") === "ib" && params.get("text") !== null && params.get("tags") === null) return { tags: "", filters: DEFAULT_FILTERS, link: null };
   const tags = normTags(params.get("tags") ?? "");
   const link: LinkOrigin | null =
     params.get("v") === "1"

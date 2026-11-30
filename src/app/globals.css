@@ -8038,3 +8038,39 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 .pages-foot .link-row {
   margin-left: auto;
 }
+
+/* Inkbunny's guest screens (docs/inkbunny/UX.md §3, §5): its artist's own 72 avatar, the muted count line,
+   the segments, and Search's footnote and site switch. Colours come from the tokens, so the site theme applies. */
+.artist-hero .hero-mark-72 {
+  width: 72px;
+  height: 72px;
+}
+.hero-handle.ib-hero-line {
+  margin-top: 2px;
+  font-family: inherit;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  letter-spacing: var(--ls-footnote);
+  color: var(--color-muted);
+}
+.ib-segs {
+  margin-top: 16px;
+}
+.ib-note {
+  margin: 8px 0 12px;
+  padding: 0 16px;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  letter-spacing: var(--ls-footnote);
+  color: var(--color-muted);
+}
+.search-site {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+.suggest-heart {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-heart);
+}

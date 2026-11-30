@@ -1,5 +1,6 @@
 import type { QueueCause } from "@/lib/slideshow/queue";
 import { IB_API } from "./api";
+import { IB_BACKOFF_MS } from "./worker";
 
 /**
  * The Inkbunny lane (docs/inkbunny/ENGINEERING.md §4): every API call goes through this one chain to the
@@ -16,8 +17,7 @@ export type IbScript = "search" | "submissions" | "username_autosuggest" | "sear
 const RANK: Record<IbLane, number> = { user: 0, page: 1, bg: 2 };
 export const IB_GAP_MS = 1000;
 export const IB_AGE_MS = 3000;
-/** Every Inkbunny feed waits this long after "slow down" (O12.1, ENGINEERING §4). */
-export const IB_BACKOFF_MS = 30_000;
+export { IB_BACKOFF_MS };
 /**
  * Longer than the app's route takes to give up on its own (three tries of up to 10 s for headers and 10 s
  * for the first chunk, `src/server/ib/env.ts`), so a slow Inkbunny reaches the screen as the route's

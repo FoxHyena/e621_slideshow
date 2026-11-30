@@ -171,6 +171,15 @@ export const storage = {
   saveSaved: (s: SavedSearch[]) => write("saved", s),
   loadHistory: (): HistoryEntry[] => read<HistoryEntry[]>("history", []),
   saveHistory: (h: HistoryEntry[]) => write("history", h),
+  /** Recent searches on Inkbunny (UX §5: per site, so e621's list never holds a keyword); validated, capped like e621's. */
+  loadIbHistory: (): HistoryEntry[] => {
+    const v = read<unknown>("ib-history", []);
+    if (!Array.isArray(v)) return [];
+    const ok = (e: unknown): e is HistoryEntry =>
+      !!e && typeof e === "object" && typeof (e as HistoryEntry).tags === "string" && (e as HistoryEntry).tags.trim() !== "" && (e as HistoryEntry).tags.length <= 256 && Number.isFinite((e as HistoryEntry).at);
+    return v.filter(ok).slice(0, HISTORY_MAX);
+  },
+  saveIbHistory: (h: HistoryEntry[]) => write("ib-history", h.length ? h : null),
   /** The account blacklist as of the last sync, so the next sync can tell its lines from local ones. */
   loadAccountBlacklist: (): string => read("accountBlacklist", ""),
   saveAccountBlacklist: (t: string) => write("accountBlacklist", t),

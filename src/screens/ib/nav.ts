@@ -1,0 +1,35 @@
+import { resultsScreen } from "@/nav/postLinks";
+import { getNav, openSheetName } from "@/nav/history";
+import { isLocked, setLockedY } from "@/nav/scroll";
+import type { Route } from "@/nav/routes";
+import { getPrefs } from "@/state/prefs";
+import { encodeArtist, type Segment } from "./params";
+
+/**
+ * Close the open sheet (if any), then put this screen's new URL in place of the current one: a chip
+ * change starts the feed from the top (as e621's Results do, UX §5).
+ */
+export async function replaceScreen(route: Route, sheetOpen: boolean) {
+  const nav = getNav();
+  if (sheetOpen && openSheetName()) {
+    setLockedY(0);
+    await nav.back();
+  }
+  nav.replace(route);
+  if (isLocked()) setLockedY(0);
+  else window.scrollTo(0, 0);
+}
+
+/** Open an Inkbunny artist's page (their Gallery, or Favorites for "Favorites of <name>"). */
+export function openIbArtist(name: string, segment: Segment = "gallery"): void {
+  const params = encodeArtist({ segment, media: { image: true, gif: true, video: true }, order: "new" });
+  getNav().push({ screen: { kind: "ibArtist", name, ...(params ? { params } : {}) }, play: null });
+}
+
+/** Search Inkbunny for a keyword, and remember it as a recent one. */
+export function openIbResults(text: string): void {
+  const t = text.trim().replace(/\s+/g, " ");
+  if (!t) return;
+  getPrefs().addIbHistory(t);
+  getNav().push({ screen: resultsScreen("ib", t), play: null });
+}

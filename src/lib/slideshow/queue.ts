@@ -3,7 +3,7 @@ import { mediaKind, type Post } from "../e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "../query/blacklist";
 import { MAX_PAGE, type BuiltQuery } from "../query/build";
 import type { SearchSettings } from "../settings";
-import { e6Number, type PostId } from "@/lib/ib/ids";
+import { e6Number, siteOf, type PostId, type Site } from "@/lib/ib/ids";
 
 export type PageFetcher = (tags: string, page: string | number, limit: number, opts?: { signal?: AbortSignal; lane?: Lane }) => Promise<Post[]>;
 
@@ -45,6 +45,8 @@ export interface SlideQueue {
   remove(id: PostId): void;
   patch(id: PostId, patch: Partial<Post>): void;
   retry(): void;
+  /** "Try now": lift the site's own back-off, then retry (a site with one; e621's is lifted by its lane) */
+  retryNow?(): void;
   /** Swap the blacklist mid-show: drops loaded posts it now hides and filters later pages. */
   setRules(rules: BlacklistRule[]): void;
   /** ranked sources: how well a post matched the profile, and the tags that drove it */
@@ -70,6 +72,8 @@ export interface SlideQueue {
 export type QueueCause = "busy" | "off" | "unreachable" | "signed-out" | "cap" | "bug";
 
 export interface PostFilter {
+  /** only this site's posts pass: For You is e621-only, so a post of another site never reaches it (O6.9) */
+  only?: Site;
   seen: Set<PostId>;
   media: SearchSettings["media"];
   rules: BlacklistRule[];
@@ -79,6 +83,7 @@ export interface PostFilter {
 
 /** Whether a fetched post can be shown; counts hidden and blacklisted posts in `f.stats`. */
 export function acceptPost(post: Post, f: PostFilter): boolean {
+  if (f.only && siteOf(post.id) !== f.only) return false;
   if (f.seen.has(post.id)) return false;
   f.seen.add(post.id);
   if (!post.files.original.url) {

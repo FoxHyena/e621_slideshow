@@ -1,0 +1,78 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { QueueCause } from "@/lib/slideshow/queue";
+
+/**
+ * What an Inkbunny feed says for each cause, and that e621's panels still say what they did (UX §12,
+ * ENGINEERING §7: `cause` and `site` on the queue pick the words; "Try now" and the cap).
+ */
+const CAUSES: QueueCause[] = ["busy", "unreachable", "off", "cap", "bug", "signed-out"];
+
+describe("the words by cause", () => {
+  it("each cause has its own headline and way out (UX §12)", async () => {
+    const { ibStateWords } = await import("@/components/StatePanels");
+    expect(ibStateWords("busy")).toMatchObject({ head: "Inkbunny asked us to slow down", text: null, action: "now" });
+    expect(ibStateWords("unreachable")).toMatchObject({ head: "Couldn't reach Inkbunny", action: "again" });
+    expect(ibStateWords("off")).toMatchObject({ head: "Inkbunny is turned off for now", action: null });
+    expect(ibStateWords("cap")).toMatchObject({ head: "You've seen a lot from Inkbunny this visit", text: "More next time.", action: null });
+    expect(ibStateWords("bug")).toMatchObject({ head: "Something went wrong", action: "again" });
+    // a guest is never signed out; S2's own words come with sign-in
+    expect(ibStateWords("signed-out").head).toBe("Something went wrong");
+    for (const c of CAUSES) expect(ibStateWords(c).head, c).not.toMatch(/e621/);
+  });
+
+  const panel = async (cause: QueueCause, row = false) => {
+    const { SitePanel } = await import("@/components/StatePanels");
+    return renderToStaticMarkup(createElement(SitePanel, { cause, waitMs: 30_000, onNow: () => {}, onRetry: () => {}, row }));
+  };
+
+  it("busy counts down from 30 s with Try now", async () => {
+    const html = await panel("busy");
+    expect(html).toContain("Inkbunny asked us to slow down");
+    expect(html).toContain("Trying again in 30 s.");
+    expect(html).toMatch(/Try now/);
+    expect(html).toContain('data-testid="ib-state-busy"');
+    expect(html).not.toContain("e621");
+  });
+
+  it("unreachable and a bug have Try again; off and the cap have no button at all", async () => {
+    expect(await panel("unreachable")).toMatch(/Try again/);
+    expect(await panel("bug")).toMatch(/Try again/);
+    for (const c of ["off", "cap"] as const) expect(await panel(c), c).not.toContain("<button");
+  });
+
+  it("the same words as a row under the posts shown; the cap's is the end of the feed", async () => {
+    const cap = await panel("cap", true);
+    expect(cap).toContain("You&#x27;ve seen a lot from Inkbunny this visit. More next time.");
+    expect(cap).toContain("feed-more-row");
+    expect(cap).not.toContain("<button");
+    const busy = await panel("busy", true);
+    expect(busy.replace(/<[^>]+>/g, "")).toContain("Inkbunny asked us to slow down. Trying again in 30 s.");
+    expect(busy).toContain("Try now");
+    expect(await panel("off", true)).toContain("Inkbunny is turned off for now");
+  });
+});
+
+describe("e621's panels are exactly what they were", () => {
+  it("the slow-down panel and row, and the error panel", async () => {
+    const { SlowDownPanel, SlowDownRow, ErrorPanel } = await import("@/components/StatePanels");
+    const slow = renderToStaticMarkup(createElement(SlowDownPanel, { waitMs: 5000, onNow: () => {} }));
+    expect(slow).toContain('data-testid="state-slow"');
+    expect(slow).toContain("e621 asked us to slow down");
+    expect(slow).toContain("Trying again in 5 s.");
+    const row = renderToStaticMarkup(createElement(SlowDownRow, { waitMs: 5000, onNow: () => {} }));
+    expect(row).toContain('data-testid="feed-more-failed"');
+    expect(row).toContain("e621 asked us to slow down.");
+    const err = renderToStaticMarkup(createElement(ErrorPanel, { error: "HTTP 500", onRetry: () => {}, testId: "feed-error" }));
+    expect(err).toContain("e621 didn&#x27;t answer");
+    expect(err).toContain('data-testid="feed-error"');
+  });
+});
+
+describe("Try now reaches Inkbunny's lane, not e621's (UX §12)", () => {
+  it("the queue offers retryNow; e621's queues don't, so FeedView falls back to e621's own back-off", async () => {
+    const { PostQueue } = await import("@/lib/slideshow/queue");
+    expect((PostQueue.prototype as { retryNow?: unknown }).retryNow).toBeUndefined();
+  });
+});

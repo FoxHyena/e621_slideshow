@@ -10,10 +10,16 @@ import { IbQueue, type IbCall, type IbSearchFields } from "./queue";
  * keys that start `ib:` and name everything that changes the posts.
  */
 export type IbFeedSpec =
-  | { kind: "artist"; name: string; scraps?: boolean }
+  | { kind: "artist"; name: string; scraps?: boolean; order?: IbOrder }
   | { kind: "favs"; name: string }
   | { kind: "popular"; days: number }
-  | { kind: "search"; text: string };
+  | { kind: "search"; text: string; order?: IbOrder };
+
+/** The order chip (UX §3, §5): Inkbunny's own newest (`create_datetime`, its default), or by favorites. */
+export type IbOrder = "new" | "pop";
+
+/** Popular's spans (UX §5: Today · Week · Month), as `dayslimit`. */
+export const POPULAR_DAYS = [1, 7, 30] as const;
 
 export interface IbFeedEnv {
   ratings: Record<Rating, boolean>;
@@ -24,8 +30,24 @@ export interface IbFeedEnv {
 
 const NAME = /^[\w-]{1,64}$/;
 
+/** A spec in one spelling, so the same posts never sit under two keys (an unset order is Newest). */
+function canon(spec: IbFeedSpec): IbFeedSpec {
+  switch (spec.kind) {
+    case "artist":
+      return { kind: "artist", name: spec.name, ...(spec.scraps ? { scraps: true } : {}), ...(spec.order === "pop" ? { order: "pop" } : {}) };
+    case "favs":
+      return { kind: "favs", name: spec.name };
+    case "popular":
+      return { kind: "popular", days: dayslimit(spec.days) };
+    case "search":
+      return { kind: "search", text: spec.text.trim().slice(0, 256), ...(spec.order === "pop" ? { order: "pop" } : {}) };
+  }
+}
+
+const dayslimit = (days: number) => (Number.isFinite(days) ? Math.min(Math.max(Math.round(days), 1), 365) : 7);
+
 export function ibFeedKey(spec: IbFeedSpec, env: IbFeedEnv): string {
-  return `ib:${JSON.stringify([spec, env.ratings, env.media, env.user ?? "guest"])}`;
+  return `ib:${JSON.stringify([canon(spec), env.ratings, env.media, env.user ?? "guest"])}`;
 }
 
 /** What the feed's queue reports as its query (and what a screen may print). */
@@ -36,7 +58,7 @@ function describe(spec: IbFeedSpec): string {
     case "favs":
       return `favs:${spec.name}`;
     case "popular":
-      return `popular:${spec.days}`;
+      return `popular:${dayslimit(spec.days)}`;
     case "search":
       return spec.text;
   }
@@ -55,17 +77,20 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
   return async (opts): Promise<Record<string, string> | null> => {
     switch (spec.kind) {
       case "artist":
-        return NAME.test(spec.name) ? { username: spec.name, scraps: spec.scraps ? "only" : "no" } : null;
+        return NAME.test(spec.name)
+          ? { username: spec.name, scraps: spec.scraps ? "only" : "no", ...(spec.order === "pop" ? { orderby: "favs" } : {}) }
+          : null;
       case "favs": {
         if (!NAME.test(spec.name)) return null;
         const id = await userId(spec.name, call, opts);
-        return id ? { favs_user_id: id } : null;
+        // in the order they were favorited (UX §4)
+        return id ? { favs_user_id: id, orderby: "fav_datetime" } : null;
       }
       case "popular":
-        return { orderby: "favs", dayslimit: String(Math.min(Math.max(Math.round(spec.days), 1), 365)) };
+        return { orderby: "favs", dayslimit: String(dayslimit(spec.days)) };
       case "search": {
         const text = spec.text.trim().slice(0, 256);
-        return text ? { text, keywords: "yes", title: "yes", description: "no", md5: "no" } : null;
+        return text ? { text, keywords: "yes", title: "yes", description: "no", md5: "no", ...(spec.order === "pop" ? { orderby: "favs" } : {}) } : null;
       }
     }
   };

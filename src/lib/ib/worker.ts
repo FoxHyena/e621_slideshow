@@ -36,3 +36,6 @@ export function workerOrigin(value: string | undefined): string | null {
 
 /** This build's Worker origin (inlined at build time). */
 export const IB_WORKER = workerOrigin(process.env.NEXT_PUBLIC_IB_WORKER);
+
+/** Every Inkbunny feed waits this long after "slow down" (O12.1, ENGINEERING §4); the busy panel counts it. First load, so the panel needn't import the lane. */
+export const IB_BACKOFF_MS = 30_000;

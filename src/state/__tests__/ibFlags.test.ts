@@ -105,13 +105,13 @@ describe("ibFlags: what the first load knows about Inkbunny (ENGINEERING §2)", 
 describe("prefs: the chips and Search's site (UX §16, ENGINEERING §6)", () => {
   it("saved chips and the search site come back on a cold load; junk reads as unset", async () => {
     const { prefs } = await load("https://ib-worker.test");
-    expect(prefs.store.get().ib).toEqual({ on: false, chips: { following: null, favorites: null }, searchSite: "e6" });
+    expect(prefs.store.get().ib).toEqual({ on: false, chips: { following: null, favorites: null }, searchSite: "e6", history: [] });
     prefs.setFeedChip("favorites", "both");
     prefs.setSearchSite("ib");
     vi.resetModules();
     ls.set("e6ss:v1:feed-chip:following", JSON.stringify("nope"));
     const again = (await load("https://ib-worker.test")).prefs.store.get().ib;
-    expect(again).toEqual({ on: false, chips: { following: null, favorites: "both" }, searchSite: "ib" });
+    expect(again).toEqual({ on: false, chips: { following: null, favorites: "both" }, searchSite: "ib", history: [] });
     // back to e621 removes the key
     (await import("../prefs")).getPrefs().setSearchSite("e6");
     expect(ls.has("e6ss:v1:search-site")).toBe(false);

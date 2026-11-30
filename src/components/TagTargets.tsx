@@ -19,7 +19,7 @@ export default function TagActionsOverlay({
   targets,
 }: {
   hold: TagHold;
-  onAction: (tag: string, action: TagAction) => void;
+  onAction: (tag: string, action: TagAction, category?: TagCategoryName) => void;
   targets: (category: TagCategoryName) => TagAction[];
 }) {
   const { held } = hold;
@@ -49,7 +49,7 @@ export default function TagActionsOverlay({
   const above = held.top - GAP_PX - TARGET_H >= GAP_PX;
   const pick = (a: TagAction) => {
     hold.close();
-    onAction(held.tag, a);
+    onAction(held.tag, a, held.category);
   };
 
   return (

@@ -5,6 +5,10 @@
  * your favorites. Submitting opens Results.
  */
 import { ChevronRight, ExternalLink, Heart, Star, Trash2 } from "lucide-react";
+import { Suspense } from "react";
+import { Seg } from "@/components/v6";
+import { IbSearchPane } from "@/shell/lazy";
+import { getIbFlags } from "@/state/ibFlags";
 import { TagText, tagText } from "@/components/TagText";
 import { SORT_LABEL } from "@/lib/feed/filters";
 import type { Order } from "@/lib/settings";
@@ -44,11 +48,41 @@ export function SearchScreen() {
   // known once your favorites have been read (Artists › Suggested, For You), as on Settings' account row
   const me = useStore(getSession().store, (x) => x.user?.name ?? null);
   const favCount = useStore(getArtists().store, (a) => (me && a.user === me ? a.favorites : 0));
+  // the site switch shows only while Inkbunny is on; a saved Inkbunny falls back to e621 when it's off (UX §1, §5)
+  const ibOn = useStore(getIbFlags().store, (f) => f.on);
+  const savedSite = useStore(getPrefs().store, (p) => p.ib.searchSite);
+  const site = ibOn && savedSite === "ib" ? "ib" : "e6";
+  const switcher = ibOn && (
+    <Seg<"e6" | "ib">
+      label="Site"
+      testId="search-site"
+      className="search-site"
+      value={site}
+      options={[
+        { value: "e6", label: "e621" },
+        { value: "ib", label: "Inkbunny" },
+      ]}
+      onChange={(v) => getPrefs().setSearchSite(v)}
+    />
+  );
+  if (site === "ib")
+    return (
+      <div className="screen-frame">
+        <h1 tabIndex={-1} className="sr-only">
+          Search
+        </h1>
+        {switcher}
+        <Suspense fallback={null}>
+          <IbSearchPane />
+        </Suspense>
+      </div>
+    );
   return (
     <div className="screen-frame">
       <h1 tabIndex={-1} className="sr-only">
         Search
       </h1>
+      {switcher}
       <SearchForm initial="" onSubmit={(t) => openResults(t)} onBack={() => void nav.back()} />
 
       {history.length > 0 && (

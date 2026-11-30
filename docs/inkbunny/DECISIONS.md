@@ -239,3 +239,63 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   Bends mark when it fails; avatars don't count toward the picture-trouble probe (cards and slides do).
 - **An Inkbunny keyword in Post info searches Inkbunny** with spaces (`resultsScreen("ib", …)`); the
   Results screen for it is S1f's. The card's tag hold stays e621's until S1f gives it per-site targets.
+
+## 2026-11-30 — S1f: the guest screens
+
+- **The screens ride in the core's chunk**: `src/screens/ib/*`, re-exported by `src/lib/ib/index.ts`;
+  `lazy.ts` gets `IbArtistScreen`, `IbResultsScreen`, `IbSearchPane` over `ibCore()`. A chunk of their own
+  would cost the first load its name; the ESLint rule's `ignores` gains `src/screens/ib/**`.
+- **Chips and segment live in the URL, in e621's spelling where there is one**: `s=scraps|favs` (the
+  gallery writes nothing), `m=` the media letters (`i g v`, left out when all), `o=pop`. A stray value is the
+  default, so a hand-edited link still opens. Media defaults to all, not `prefs.search.media`.
+- **Favorites have no order chip**: UX §4 orders them by when they were favorited. The favs feed now sends
+  `orderby=fav_datetime` (PLAN P-list had it; S1d left it out), so that is true.
+- **A feed key is canonical**: an unset order and "Newest", `scraps: false` and no `scraps`, and padded
+  text are one key, so the same posts never sit in the registry twice.
+- **The count line follows the segment** ("24 submissions", "2 scraps", "2 favorites"): the total is
+  Inkbunny's `results_count_all` of the feed's first search, before our ratings, media and blacklist; the line
+  is just "Inkbunny" until it is known. `IbQueue.total` is `null` until then.
+- **The avatar is the artist's own, from their own posts** (Gallery or Scraps); a Favorites feed holds other
+  people's. What a visit has learned of a name (spelling, icon) is kept per name, so the Favorites segment
+  keeps the avatar; a deep link straight to Favorites shows the Bends mark. No compact bar on this page and
+  no Share button (⋯ has Copy link): neither was in the brief.
+- **"No such artist" is one `username_autosuggest` exact-match check, asked once per name per visit and
+  only when a feed came back empty** (the gallery, as the brief says, and also Scraps and Favorites, which
+  can be empty for an artist who exists). A quiet artist then says "Nothing here yet" in the segment's words.
+- **The guest-blocked artist state (UX §3) waits for S2**: it needs Sign in. Until then those posts are
+  counted in the feed's "need you signed in" note, as everywhere.
+- **State panels by cause live in `StatePanels` (`SitePanel`, `ibStateWords`)**; `FeedView` only decides
+  "this queue has a `cause` and a `site`" and passes it on, so e621's panels, text and test ids are
+  untouched (a test renders both). A busy row or panel counts 30 s (`IB_BACKOFF_MS` moved to the first-load
+  `worker.ts`, re-exported by `client.ts`, so `FeedView` needn't import the lane). `signed-out` reads as
+  "Something went wrong" until S2 brings its own words.
+- **Try now is the queue's**: `SlideQueue.retryNow?()`; `IbQueue` lifts Inkbunny's back-off and retries;
+  `FeedView` calls it when there is one, else e621's `skipBackOff` as before.
+- **The cap ends a feed with its own words, not "That's everything"**, as a row under the posts shown, or a
+  panel when none came; no button either way.
+- **A held tag passes its category** (`onAction(tag, action, category)`, an optional third argument), so
+  an Inkbunny screen can tell the artist's chip (`ib:<name>`, "<name> (Inkbunny)") from a keyword without
+  guessing from the feed's posts. e621's handlers ignore it.
+- **Inkbunny results share their own address** (`/search?site=ib&text=…`, chips included, no sign-in), and
+  `decodeResults` reads such params as nothing (no tags, no link's settings), so a hand-written `v=1` can't
+  apply a playback to an Inkbunny page.
+- **Search's site switch**: shown only while Inkbunny is on; a saved Inkbunny shows e621 when it is off
+  (as the theme already does). The pane replaces the whole body: field, footnote, Recent, Popular.
+- **Autocomplete**: the keyword call first, then (for one word that can be a name) the artist call; each
+  at `user` priority through the lane, so two calls are a second apart, and a change of text aborts both.
+  Enter takes the row you moved to, else searches what you typed (e621's field picks the first row). "Favorites
+  of <name>" follows the artist rows, for the first artist only. Avatars in rows are used only when the icon is a
+  metapix URL the Worker serves.
+- **Recent on Inkbunny** is `prefs.ib.history` (key `ib-history`): validated, capped at 20 like e621's.
+  Saved searches on Inkbunny are not built (UX §5 says per site; no star on Inkbunny's Results yet).
+- **Popular is a list of cards under the Search pane's field when it is empty**, "Popular this week" with the
+  span as a dropdown chip (default Week; held in the pane, not the URL). The empty state says "Nothing popular
+  today yet" and offers the next wider span.
+- **For You's guard is `PostFilter.only: "e6"`**, set by `RecommendedQueue` and `IdListQueue`, which now skip
+  a post of another site before it reaches `e6Number`; a source scan keeps `ForYou.tsx`, `Tune.tsx` and
+  `lib/recommend/*` from naming any Inkbunny module but `ids`.
+- **`loadFeedHead` is left as it is**: no Inkbunny feed saves a first page in S1f (that is Following's inbox,
+  S2), so there is nothing for it to keep. O6.5 stays open for S2.
+- **The e2e host check is `watchHosts(page)`** (`e2e/ib-mock.ts`): it records every host a page reaches and the
+  artist-page and Search flows assert that none is `inkbunny.net`, `*.metapix.net` or any host the mocks
+  don't own. The cap's e2e is the real 600 (about 20 s of lane time), since the cap is a constant.

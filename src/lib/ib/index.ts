@@ -8,5 +8,9 @@ export const IB_CHUNK = "ib-chunk-v1";
 
 export { adaptSubmission, ibImage, isoTime, type IbSubmissionRaw } from "./adapt";
 export { ibCall, ibEpoch, IbError, isIbAbort, resetIbLane, setIbAccount, skipIbBackOff, type IbErrorKind } from "./client";
-export { ibFeed, ibFeedKey, searchFields, type IbFeedEnv, type IbFeedSpec } from "./feeds";
+export { ibFeed, ibFeedKey, POPULAR_DAYS, searchFields, type IbFeedEnv, type IbFeedSpec, type IbOrder } from "./feeds";
 export { IB_CAP, IbQueue, resetIbCap } from "./queue";
+
+// The guest screens ride in the core's chunk: a chunk of their own would cost the first load its name (S1f).
+export { IbArtistScreen, IbResultsScreen, IbSearchPane } from "@/screens/ib";
+export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN } from "./suggest";

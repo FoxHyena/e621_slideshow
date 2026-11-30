@@ -3,7 +3,7 @@ import { blacklistedBy, type BlacklistRule, type MatchContext } from "@/lib/quer
 import type { SearchSettings } from "@/lib/settings";
 import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
-import { ibCall, ibEpoch, IbError, isIbAbort, type IbCallOpts, type IbLane } from "./client";
+import { ibCall, ibEpoch, IbError, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
 import { ibKey, submissionOf, type PostId } from "./ids";
 
 /** Most submissions one visit shows across every Inkbunny feed (O12.4, UX §12). */
@@ -37,6 +37,8 @@ export interface IbQueueOpts {
 interface SearchReply {
   rid?: string;
   pages_count?: string | number;
+  /** how many submissions the whole search matches (the artist page's "1.2k submissions") */
+  results_count_all?: string | number;
   submissions?: { submission_id: string }[];
 }
 
@@ -53,6 +55,8 @@ export class IbQueue implements SlideQueue {
   loading = false;
   error: string | null = null;
   cause: QueueCause | null = null;
+  /** `results_count_all` of the first search: what the whole feed holds before our filters, or null until known */
+  total: number | null = null;
   stats: QueueStats = { hidden: 0, blacklisted: 0 };
   readonly site = "ib" as const;
 
@@ -114,6 +118,12 @@ export class IbQueue implements SlideQueue {
     this.error = null;
     this.cause = null;
     this.onChange();
+  }
+
+  /** "Try now" (UX §12): lift Inkbunny's back-off, then try again. */
+  retryNow() {
+    skipIbBackOff();
+    this.retry();
   }
 
   cancel() {
@@ -215,6 +225,8 @@ export class IbQueue implements SlideQueue {
     if (!fields) return { submissions: [] };
     const r = await this.call<SearchReply & Record<string, unknown>>("search", { ...fields, get_rid: "yes", page: String(this.page), submissions_per_page: String(PAGE_SIZE) }, call);
     this.rid = typeof r.rid === "string" && /^\w{1,64}$/.test(r.rid) ? r.rid : null;
+    const all = Number(r.results_count_all);
+    if (r.results_count_all !== undefined && Number.isInteger(all) && all >= 0) this.total = all;
     return r;
   }
 

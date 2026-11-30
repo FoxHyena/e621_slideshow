@@ -8,13 +8,13 @@
  */
 import { ArrowUp, ChevronDown, Heart, Play } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { mediaKind, type Post } from "@/lib/e621/types";
+import { mediaKind, type Post, type TagCategoryName } from "@/lib/e621/types";
 import { GRID, gridRange, indexAt, layoutGrid, layoutRows, mediaHeight, plainRows, tallCap, tileAt, visibleRange, type FeedRow } from "@/lib/feed/layout";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import { tagTargetsChunk } from "@/shell/lazy";
 import type { Feed } from "@/state/feeds";
 import type { QueueStats } from "@/lib/slideshow/queue";
-import { ErrorPanel, SlowDownPanel, SlowDownRow } from "@/components/State";
+import { ErrorPanel, SitePanel, SlowDownPanel, SlowDownRow } from "@/components/State";
 import { skipBackOff } from "@/lib/e621/client";
 import { useStore } from "@/state/store";
 import { favCountOf, favedOf, getFavs } from "@/state/favs";
@@ -30,6 +30,7 @@ import { ANCHOR_PREFIX } from "@/lib/storage";
 const TagActionsOverlay = lazy(tagTargetsChunk);
 import { getSession } from "@/state/session";
 import { siteOf, type PostId } from "@/lib/ib/ids";
+import { IB_BACKOFF_MS } from "@/lib/ib/worker";
 import { nearestOlder } from "@/lib/feed/order";
 import { postRef } from "@/nav/postLinks";
 import { pictureLoaded } from "@/state/ibFlags";
@@ -140,7 +141,7 @@ export interface FeedViewProps {
   onList?: () => void;
   /** a card's ⋯, or a held or right-clicked tile (`tile`) */
   onMenu: (post: Post, tile?: boolean) => void;
-  onTag: (tag: string, action: TagAction) => void;
+  onTag: (tag: string, action: TagAction, category?: TagCategoryName) => void;
 }
 
 export function FeedView({
@@ -249,22 +250,25 @@ export function FeedView({
     if (posts.length === 0 || view.top + view.height > total - PREFETCH_PX) void q.ensure(posts.length - 1);
   }, [q, posts.length, view, total, q.error, q.exhausted]);
 
-  // e621 asked us to slow down: try again in a moment.
-  const limited = q.error !== null && /rate limited/i.test(q.error);
+  // a site asked us to slow down: try again in a moment (Inkbunny's by its own cause and 30 s, UX §12)
+  const ib = q.site === "ib";
+  const limited = q.error !== null && (ib ? q.cause === "busy" : /rate limited/i.test(q.error));
+  const waitMs = ib ? IB_BACKOFF_MS : RETRY_MS;
   const retry = useCallback(() => {
     q.retry();
     void q.ensure(q.posts.length - 1);
   }, [q]);
   /** a tap: Try now really is now, past the lane's back-off */
   const retryNow = useCallback(() => {
-    skipBackOff();
+    if (q.retryNow) q.retryNow();
+    else skipBackOff();
     retry();
-  }, [retry]);
+  }, [q, retry]);
   useEffect(() => {
     if (!limited) return;
-    const t = setTimeout(retry, RETRY_MS);
+    const t = setTimeout(retry, waitMs);
     return () => clearTimeout(t);
-  }, [limited, retry]);
+  }, [limited, retry, waitMs]);
 
   // After a reload: the saved place, until we've gone back to it (or given up).
   const [saved] = useState(() => readAnchor(anchorKey));
@@ -529,14 +533,17 @@ export function FeedView({
             })}
       </div>
       <div className="feed-foot" data-testid="feed-state">
-        {q.error && posts.length === 0 ? (
+        {ib && q.cause && (q.error || (q.exhausted && q.cause === "cap")) ? (
+          // Inkbunny's words, by cause (UX §12); the cap's, too, ends a feed that still shows posts
+          <SitePanel cause={q.cause} waitMs={waitMs} onNow={retryNow} onRetry={retryNow} row={posts.length > 0} />
+        ) : q.error && posts.length === 0 ? (
           limited ? (
-            <SlowDownPanel waitMs={RETRY_MS} onNow={retryNow} />
+            <SlowDownPanel waitMs={waitMs} onNow={retryNow} />
           ) : (
             <ErrorPanel error={q.error} onRetry={retryNow} testId="feed-error" />
           )
         ) : limited ? (
-          <SlowDownRow waitMs={RETRY_MS} onNow={retryNow} />
+          <SlowDownRow waitMs={waitMs} onNow={retryNow} />
         ) : q.error ? (
           <div className="feed-more-row" role="alert" data-testid="feed-more-failed">
             <span>Couldn&rsquo;t load more posts</span>

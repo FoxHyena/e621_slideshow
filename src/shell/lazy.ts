@@ -33,6 +33,11 @@ const shellScreens = () => import("@/shell/screens");
  */
 export const ibCore = () => import("@/lib/ib");
 
+/** The Inkbunny screens ride in the core's chunk (src/screens/ib, re-exported by `@/lib/ib`). */
+export const IbArtistScreen = lazy(() => ibCore().then((m) => ({ default: m.IbArtistScreen })));
+export const IbResultsScreen = lazy(() => ibCore().then((m) => ({ default: m.IbResultsScreen })));
+export const IbSearchPane = lazy(() => ibCore().then((m) => ({ default: m.IbSearchPane })));
+
 export const ResultsScreen = lazy(() => feedScreens().then((m) => ({ default: m.ResultsScreen })));
 export const FavoritesScreen = lazy(() => feedScreens().then((m) => ({ default: m.FavoritesScreen })));
 export const ArtistScreen = lazy(() => artistPage().then((m) => ({ default: m.ArtistScreen })));

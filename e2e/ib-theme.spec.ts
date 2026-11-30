@@ -22,8 +22,8 @@ test("an Inkbunny address wears Inkbunny's colours, the status bar too; e621's i
   expect(await token(page, "--shadow-sunk-art")).toContain("#1b1f20");
   expect(await token(page, "--color-blade")).toBe("#eeeeec");
 
-  // Home goes to Following: e621 again, at once
-  await page.getByRole("button", { name: /home|following/i }).first().click();
+  // Following: e621 again, at once (the artist page has no Not found screen's Home button since S1f)
+  await page.getByRole("link", { name: "Following" }).first().click();
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
   expect(await token(page, "--color-panel")).toBe("#152f56");
   expect(await themeColor(page)).toBe("#020F23");

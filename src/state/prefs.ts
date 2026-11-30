@@ -35,6 +35,8 @@ export interface IbPrefs {
   chips: Record<ChipFeed, FeedSite | null>;
   /** Search home's site */
   searchSite: "e6" | "ib";
+  /** Recent searches on Inkbunny: keywords, apart from e621's tags (UX §5) */
+  history: HistoryEntry[];
 }
 
 export interface PrefsApi {
@@ -50,6 +52,8 @@ export interface PrefsApi {
   setSaved(list: SavedSearch[]): void;
   addHistory(tags: string): void;
   clearHistory(): void;
+  addIbHistory(text: string): void;
+  clearIbHistory(): void;
   /**
    * Replace the previous account lines with the account's current blacklist. A link's sign-in
    * applies it for this visit without saving. Returns the account's rule count.
@@ -108,6 +112,7 @@ export function createPrefs(): PrefsApi {
       on: storage.loadIbOn(),
       chips: { following: storage.loadFeedChip("following"), favorites: storage.loadFeedChip("favorites") },
       searchSite: storage.loadSearchSite(),
+      history: storage.loadIbHistory(),
     },
   });
   const setIb = (edit: (ib: IbPrefs) => IbPrefs) => store.set((p) => ({ ...p, ib: edit(p.ib) }));
@@ -140,6 +145,16 @@ export function createPrefs(): PrefsApi {
     clearHistory() {
       storage.saveHistory([]);
       store.set((p) => ({ ...p, history: [] }));
+    },
+    addIbHistory(text) {
+      const h = pushHistory(store.get().ib.history, text, Date.now());
+      if (h === store.get().ib.history) return;
+      storage.saveIbHistory(h);
+      setIb((ib) => ({ ...ib, history: h }));
+    },
+    clearIbHistory() {
+      storage.saveIbHistory([]);
+      setIb((ib) => ({ ...ib, history: [] }));
     },
     syncAccount(account, visit) {
       const p = store.get();

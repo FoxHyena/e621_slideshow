@@ -46,7 +46,7 @@ function anchor(el: HTMLElement, tag: string, category: TagCategoryName, draggin
  * Hold a tag, then drag it onto one of two targets that pop up over it and let go.
  * Letting go without dragging (or a plain tap) leaves the targets open to tap.
  */
-export function useTagHold(onAction: (tag: string, action: TagAction) => void): TagHold {
+export function useTagHold(onAction: (tag: string, action: TagAction, category?: TagCategoryName) => void): TagHold {
   const [held, setHeld] = useState<Held | null>(null);
   const targets = useRef<Record<TagAction, HTMLElement | null>>({ open: null, search: null, pin: null, blacklist: null });
   /** a hold just ended: the click the browser sends after it must not reopen the targets */
@@ -103,7 +103,7 @@ export function useTagHold(onAction: (tag: string, action: TagAction) => void): 
       const hit = targetAt(ev.clientX, ev.clientY);
       if (hit) {
         setHeld(null);
-        act.current(tag, hit);
+        act.current(tag, hit, category);
       } else if (!moved) setHeld((h) => h && { ...h, dragging: false, hover: null });
       else setHeld(null);
     };
