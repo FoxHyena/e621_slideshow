@@ -66,6 +66,24 @@ export function feedRows(posts: Slim[], threshold: number | null, divider: numbe
   return rows;
 }
 
+/** Where nothing is new, the suggestions come after this many posts (UX.md). */
+export const SUGGEST_AFTER = 10;
+
+/**
+ * "Artists you might like" goes in once (UX.md, Following): right after the divider, else after
+ * the 10th post, else (a short list that's all there is) at the end. Nowhere while neither is
+ * reached yet. `dividerAhead`: everything loaded is new and more is coming, so the divider is on a
+ * later page and the row waits for it (placed after the 10th post now, it would move there later).
+ */
+export function withSuggestions(rows: FeedRow[], exhausted: boolean, dividerAhead = false): FeedRow[] {
+  if (dividerAhead) return rows;
+  let at = rows.findIndex((r) => r.kind === "divider") + 1;
+  if (at === 0) at = rows.findIndex((r) => r.kind === "post" && r.index >= SUGGEST_AFTER);
+  if (at < 0 && exhausted && rows.length) at = rows.length;
+  if (at <= 0) return rows;
+  return [...rows.slice(0, at), { kind: "suggest" }, ...rows.slice(at)];
+}
+
 /**
  * The subtitle: "12 new", "40+ new" while more new posts may still be on the next pages,
  * "All caught up" when nothing is new. Empty while the first new posts are still loading.

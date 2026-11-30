@@ -2763,3 +2763,26 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   `src/screens/feedParts.tsx`, now exported): while you scroll down it fades and drops away, out of the
   tab order too, and it comes back when you scroll up or rest for a second. No new CSS or tokens.
 - **Test:** `e2e/comics.spec.ts` "Play steps aside while you scroll down…"; it fails without the change.
+
+## 2026-11-30 — Following: "Artists you might like" (builder)
+
+- **Owner:** "we should also do 4, 5" (4: the Following suggestion card, MORNING Decide 3; 5: request
+  lanes, already built in slice 3b, no change).
+- **What:** the feed-v6 mock's row, not UX.md's older "one artist at a time, Next artist": the header
+  "Artists you might like" with See all (→ Artists › Suggested, its tab picked), over a row of
+  Suggested's own cards (296 wide, snap, swipe sideways) for the top 8 with tiles. No ⋯ on the feed's
+  cards (MORNING-DESIGN 4). Follow from a card keeps it up as ✓ Following; when everyone is followed or
+  hidden, the line "You've followed everyone here. Find more in Suggested." takes the cards' place.
+- **Where:** right after the divider; with nothing new, before the 11th post; on a short list that's run
+  out, at its end. While every post loaded is new and more are coming, it waits for the divider's page
+  (placed after the 10th post, it would have to move). Under "No posts yet" too. Not in grid mode.
+- **When:** the favorites read starts once the feed has shown something and the browser is idle; the row
+  joins only when it is ready (the 8 are fixed for the account, so it doesn't reshuffle). It never pushes
+  what you're looking at: it joins while its place is out of view (above the view, the cards keep their
+  place on screen), at the list's end (it pushes nothing), or on the list's first paint. A fixed row height, 217 (`ROW.suggest`, measured in
+  `e2e/artists.spec.ts`), keeps the layout exact.
+- **Costs:** the code rides in the Artists chunk (cold load of /following 190.7 → 191.2 KB, CLS 0). Following now starts
+  the favorites read For You and Suggested share, so a Following-only visit asks e621 for it too.
+- **Not built:** tapping a tile opens the artist page, not at that post.
+- **Tests:** `withSuggestions` and `ROW.suggest` units in `src/lib/following/__tests__/following.test.ts`;
+  `e2e/artists.spec.ts` "Following: Artists you might like…", "…a short list…" and "…No posts yet…".

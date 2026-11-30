@@ -12,12 +12,13 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Wordmark } from "@/components/Wordmark";
 import { DEFAULT_FILTERS, filtersOn, isDefaultFilters, type Filters } from "@/lib/feed/filters";
 import type { Post } from "@/lib/e621/types";
-import { dividerIndex, feedRows, isNew, newCountLabel } from "@/lib/following/feed";
+import { dividerIndex, feedRows, isNew, newCountLabel, withSuggestions } from "@/lib/following/feed";
 import { scrolledPast, SEEN_IDLE_MS, shouldMarkSeen } from "@/lib/following/marker";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { useScreen } from "@/shell/context";
+import { FeedSuggestions, watchFeedSuggestions } from "@/shell/lazy";
 import { TitleRow } from "@/shell/TitleRow";
 import { getFeeds, feedQuery, type Feed, type FeedSpec } from "@/state/feeds";
 import { getFollowing, newOnFollowing, RETRY_FAILED_MS, type FollowingState } from "@/state/following";
@@ -275,9 +276,42 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   useEffect(() => newOnFollowing.set({ user: me, count: unseen, more: more && !seen }), [me, unseen, more, seen]);
   const filtered = !isDefaultFilters(filters);
 
+  // ---- "Artists you might like" (UX §5): got ready once the first page is up and the page is idle ----
+  const [sugg, setSugg] = useState(false);
+  const started = !!q && (q.posts.length > 0 || q.exhausted);
+  useEffect(() => {
+    if (!started || sugg) return;
+    let off: (() => void) | null = null;
+    let gone = false;
+    const go = () =>
+      void watchFeedSuggestions(() => setSugg(true)).then(
+        (o) => (gone ? o() : (off = o)),
+        () => {},
+      );
+    const idle = typeof requestIdleCallback === "function";
+    const id = idle ? requestIdleCallback(go, { timeout: 3000 }) : window.setTimeout(go, 1500);
+    return () => {
+      gone = true;
+      if (idle) cancelIdleCallback(id);
+      else clearTimeout(id);
+      off?.();
+    };
+  }, [started, sugg]);
+  const suggest = sugg ? (
+    <Suspense fallback={null}>
+      <FeedSuggestions />
+    </Suspense>
+  ) : undefined;
+
   const rowsFor = useCallback(
-    (list: Post[], exhausted: boolean) => feedRows(list, threshold, dividerIndex(list, threshold, exhausted), expanded),
-    [threshold, expanded],
+    (list: Post[], exhausted: boolean) => {
+      const divider = dividerIndex(list, threshold, exhausted);
+      const rows = feedRows(list, threshold, divider, expanded);
+      // every post so far is new and more are coming: the divider (and the row) are on a later page
+      const dividerAhead = divider === null && !exhausted && list.length > 0 && isNew(list[0], threshold);
+      return sugg ? withSuggestions(rows, exhausted, dividerAhead) : rows;
+    },
+    [threshold, expanded, sugg],
   );
   const fresh = useCallback((p: Post) => isNew(p, threshold), [threshold]);
 
@@ -406,26 +440,30 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
               }
             />
           ) : (
-            <StateBlock
-              mood="snooze"
-              screen
-              head="No posts yet"
-              text={
-                followCount === 1
-                  ? "The artist you follow hasn't posted since you joined."
-                  : `None of the ${followCount ? `${followCount} ` : ""}artists you follow has posted since you joined.`
-              }
-              testId="following-empty"
-              actions={
-                <button type="button" className="btn-tonal" onClick={() => getNav().push({ screen: { kind: "search" }, play: null })}>
-                  Find more artists
-                </button>
-              }
-            />
+            <>
+              <StateBlock
+                mood="snooze"
+                screen
+                head="No posts yet"
+                text={
+                  followCount === 1
+                    ? "The artist you follow hasn't posted since you joined."
+                    : `None of the ${followCount ? `${followCount} ` : ""}artists you follow has posted since you joined.`
+                }
+                testId="following-empty"
+                actions={
+                  <button type="button" className="btn-tonal" onClick={() => getNav().push({ screen: { kind: "search" }, play: null })}>
+                    Find more artists
+                  </button>
+                }
+              />
+              {suggest && <div className="feed-sugg feed-sugg-empty">{suggest}</div>}
+            </>
           )
         }
         onTag={onTag}
         rowsFor={rowsFor}
+        suggest={suggest}
         fresh={fresh}
         caughtNote={caughtNote}
         onExpand={(run) => setExpanded(expandRun(run))}

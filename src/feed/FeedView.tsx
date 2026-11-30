@@ -128,6 +128,8 @@ export interface FeedViewProps {
   caughtNote?: string;
   /** Following: a folded run's "+N more" was tapped (`run` is its first post's id) */
   onExpand?: (run: number) => void;
+  /** Following: what a "suggest" row shows ("Artists you might like") */
+  suggest?: ReactNode;
   /** Following: where the view is, and the divider's top (list coordinates), as the page scrolls */
   onView?: (v: { top: number; height: number; dividerTop: number | null; total: number }) => void;
   onOpen: (post: Post, index: number) => void;
@@ -157,6 +159,7 @@ export function FeedView({
   caughtNote,
   onExpand,
   onView,
+  suggest,
 }: FeedViewProps) {
   useStore(feed.version, (v) => v);
   const q = feed.queue;
@@ -189,9 +192,24 @@ export function FeedView({
   }, []);
 
   // Cheap (one pass over the loaded posts), so it's simply recomputed with each render.
-  const rows = rowsFor ? rowsFor(posts, q.exhausted) : plainRows(posts.length);
   const cap = useTallCap();
-  const layout = layoutRows(rows, posts, width, cap);
+  const offered = rowsFor ? rowsFor(posts, q.exhausted) : plainRows(posts.length);
+  let rows = suggest ? offered : offered.filter((r) => r.kind !== "suggest");
+  let layout = layoutRows(rows, posts, width, cap);
+  // The suggestions come in late (after the first page, once idle): never where you're reading. They
+  // wait while their place is in view, and go in once it's below the view or above it (where `keep`
+  // holds the cards still), or when nothing comes after them (a short list that has run out: they
+  // push nothing); on a list's first paint they go in at once. Once in, they stay.
+  const [held, setHeld] = useState({ in: false, painted: false });
+  const s = rows.findIndex((r) => r.kind === "suggest");
+  const outOfView = s >= 0 && (layout.tops[s] >= view.top + view.height || layout.tops[s] + layout.heights[s] <= view.top);
+  if (s >= 0 && !grid && !held.in && !outOfView && held.painted && s < rows.length - 1) {
+    rows = rows.filter((r) => r.kind !== "suggest");
+    layout = layoutRows(rows, posts, width, cap);
+  }
+  // the grid shows no rows: going back to the list, the row still has to wait its turn
+  const suggestIn = !grid && rows.some((r) => r.kind === "suggest");
+  if ((suggestIn && !held.in) || (!held.painted && rows.length > 0)) setHeld({ in: held.in || suggestIn, painted: held.painted || rows.length > 0 });
   /** The post a row stands for: itself, else the nearest shown post above it (then below). */
   const postAt = (r: number): number => {
     for (let k = r; k >= 0; k--) if (rows[k]?.kind === "post") return (rows[k] as { index: number }).index;
@@ -491,6 +509,12 @@ export function FeedView({
                     <AppMark className="feed-caught-mark" popInView={entryKey} />
                     <b>You&rsquo;re caught up</b>
                     {caughtNote && <small data-testid="caught-note">{caughtNote}</small>}
+                  </div>
+                );
+              if (r.kind === "suggest")
+                return (
+                  <div key="suggest" className="feed-slot feed-sugg" style={at} data-testid="feed-suggest">
+                    {suggest}
                   </div>
                 );
               if (r.kind === "more")

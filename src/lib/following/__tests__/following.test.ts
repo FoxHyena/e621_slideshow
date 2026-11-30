@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dividerIndex, feedRows, isNew, newCountLabel, type FeedRow } from "../feed";
+import { dividerIndex, feedRows, isNew, newCountLabel, SUGGEST_AFTER, withSuggestions, type FeedRow } from "../feed";
 import { scrolledPast, shouldMarkSeen, type MarkState } from "../marker";
 
 /** Posts newest first: [id, artist] */
@@ -7,7 +7,7 @@ const posts = (...specs: [number, string?][]) =>
   specs.map(([id, artist]) => ({ id, tags: { artist: artist ? [artist] : [] } }) as never as { id: number; tags: { artist: string[] } });
 
 const show = (rows: FeedRow[], list: { id: number }[]) =>
-  rows.map((r) => (r.kind === "post" ? list[r.index].id : r.kind === "divider" ? "—" : `+${r.count} ${r.artist}`));
+  rows.map((r) => (r.kind === "post" ? list[r.index].id : r.kind === "divider" ? "—" : r.kind === "suggest" ? "S" : `+${r.count} ${r.artist}`));
 
 describe("isNew", () => {
   it("is above the threshold, and never without one", () => {
@@ -78,6 +78,37 @@ describe("feedRows", () => {
   });
 });
 
+describe("withSuggestions", () => {
+  const plain = (n: number): FeedRow[] => Array.from({ length: n }, (_, index) => ({ kind: "post", index }));
+  const kinds = (rows: FeedRow[]) => rows.map((r) => (r.kind === "post" ? r.index : r.kind));
+  it("goes right after the divider", () => {
+    const rows: FeedRow[] = [...plain(3), { kind: "divider" }, { kind: "post", index: 3 }];
+    expect(kinds(withSuggestions(rows, false))).toEqual([0, 1, 2, "divider", "suggest", 3]);
+  });
+  it("goes after a divider at the end (everything new, all loaded)", () => {
+    const rows: FeedRow[] = [...plain(2), { kind: "divider" }];
+    expect(kinds(withSuggestions(rows, true))).toEqual([0, 1, "divider", "suggest"]);
+  });
+  it("without a divider, goes before the 11th post (after the 10th)", () => {
+    const k = kinds(withSuggestions(plain(14), false));
+    expect(k.indexOf("suggest")).toBe(SUGGEST_AFTER);
+    expect(k[SUGGEST_AFTER - 1]).toBe(SUGGEST_AFTER - 1);
+    expect(k.length).toBe(15);
+  });
+  it("counts posts, not rows, past a folded run", () => {
+    const rows: FeedRow[] = [...plain(3), { kind: "more", run: 1, artist: "a", count: 8 }, { kind: "post", index: 11 }, { kind: "post", index: 12 }];
+    expect(kinds(withSuggestions(rows, false))).toEqual([0, 1, 2, "more", "suggest", 11, 12]);
+  });
+  it("a short list that's all there takes it at the end; one still loading waits", () => {
+    expect(kinds(withSuggestions(plain(4), true))).toEqual([0, 1, 2, 3, "suggest"]);
+    expect(withSuggestions(plain(4), false)).toEqual(plain(4));
+    expect(withSuggestions([], true)).toEqual([]);
+  });
+  it("waits for a divider still on a later page, past the 10th post too (it would move there)", () => {
+    expect(withSuggestions(plain(14), false, true)).toEqual(plain(14));
+  });
+});
+
 describe("newCountLabel", () => {
   it("counts, adds + while more may come, and says when there's nothing", () => {
     expect(newCountLabel(12, false)).toBe("12 new");
@@ -142,5 +173,11 @@ describe("layoutRows", () => {
     expect(l.tops[3]).toBe(3 * (card + CARD.gap));
     expect(l.rowOf).toEqual([0, 1, 2, 3, 3, 5]);
     expect(l.total).toBe(4 * card + ROW.more + ROW.divider + 5 * CARD.gap);
+  });
+  it("gives the suggestions row its fixed height", async () => {
+    const { layoutRows, ROW } = await import("../../feed/layout");
+    const l = layoutRows([{ kind: "divider" }, { kind: "suggest" }], [], 343);
+    expect(l.heights).toEqual([ROW.divider, ROW.suggest]);
+    expect(ROW.suggest).toBe(217);
   });
 });
