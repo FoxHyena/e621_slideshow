@@ -352,3 +352,25 @@ ENGINEERING §8b aligned.
 | 9 | "Marked as seen here", Mark all in Both, zero watches, nag rows, chip memory | **Fixed**: "on this device"; one Both toast; a zero-watches state; "Not now" for 30 days; chip per screen |
 | 10 | No way to watch; the bridge and favorites feeding For You undisclosed | **Fixed**: "Watch on Inkbunny ↗" in the menu; §17 |
 | 11 | Avatar fallback, deleted post, single-page comic, cap counts, "Four causes", "Hide this artist", Content labels, plum contrast | **Fixed**: §3, §11, §6, §12, §15; fav-on `#432049` (heart 6.0, on/off 1.33), danger `#f3a5a5` (5.2) |
+
+## Phase 3, round 2: Plan (fresh Plan agent, ENGINEERING.md v3 against the code at 41d2957)
+
+12 findings (7 material, 5 minor). Spot-checked (`history.ts:21-30`, `Shell.tsx:255-319`,
+`PostMenu.tsx:115`, `routes.ts:11,47-50`, `PostCard.tsx:151,161`, `layout.tsx:24,30`, no `createPortal`):
+all hold. Round-1 fixes confirmed: blacklist sync only pulls, the theme override and lips, CSP and the
+service worker, negative fav keys, the e2e env. All taken; ENGINEERING.md v4.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | `data-site` on the content region misses the Player, Viewer, sign-in sheet, scrim and store toasts; the opener's theme isn't in history | **Fixed** §8b: set on `.shell` from the top entry; the opener case is gone since UX v4 takes the theme from the URL and chip (`themeFor`); the Player takes its feed's theme; no portals, so "portalled" dropped |
+| 2 | UX §16's matrix has no home: Following, Favorites, Artists and the badge gate on e621; `ibFlags` is written by the chunk, so a cold load paints navy then flips | **Fixed**: `sourcesMode` and `themeFor` (first load, unit-tested), `ibFlags` hydrated at module init, `IbFollowing`/`IbFavorites`/`IbWatches`, `ibWatches` apart from `follows`, `newOnFollowing` per site |
+| 3 | `ib:` blacklist lines never match; PostMenu blacklists the bare name; case; more e621-only metatags (`filesize` hides everything) | **Fixed** P6: `ib:<artist>` added at match time only, lower-cased keywords, a full per-site never-match table, PostMenu branched |
+| 4 | Tag holds carry no site; unlisted call sites | **Fixed**: `onTag(tag, action, post)`, `tagTargets(site, category)`, P6 row with every site |
+| 5 | Stepping through pages conflicts with the shared queue; the reader is pool-shaped | **Fixed** §5 "Pages": `ib.pages`, the player flattens with an index map, `Read` site-tagged, tests |
+| 6 | The picture probe never sees feed cards | **Fixed** §4: `ibFlags.picture(ok)` from every Inkbunny media element; §8 decided: the Worker joins `connect-src` |
+| 7 | An Inkbunny-on cold `/following` isn't measured | **Fixed** §3: a core chunk and a screens chunk; a second budget case; QUESTIONS if it can't fit |
+| 8 | Three more e621 heart gates; one shared heart epoch; goo per page | **Fixed** P6: per-site gates, epochs, `changed`; goo by `favKey` |
+| 9 | Epoch stamped at send lets guest tasks go out with the member sid; ignored replies leave `inflight` set | **Fixed** §4: stamped at enqueue, `AbortError` at send and on old replies |
+| 10 | iOS status bar shows the ground; 12 literal link blues missing | **Fixed** §8b: accepted (UX "whole screen"); the literals added to S1's list |
+| 11 | No keys for chips and the search site; history has no site; `/settings/sources` not a section | **Fixed** §6 keys, §2 `SETTINGS_SECTIONS` |
+| 12 | The chunk marker only catches index imports; no home for inkbunny.net links | **Fixed** §3: an ESLint `no-restricted-imports` rule; `ibPageUrl`/`ibArtistUrl` in `ids.ts` |

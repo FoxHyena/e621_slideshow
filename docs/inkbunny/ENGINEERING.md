@@ -1,6 +1,6 @@
 # Inkbunny: engineering
 
-Draft v3, 2026-11-30 (Phase 3: after Gate 0, and after review round 1; REVIEWS "Phase 3, round 1").
+Draft v4, 2026-11-30 (Phase 3: after Gate 0, and after review rounds 1 and 2; REVIEWS "Phase 3").
 Builds on
 `docs/path-a/ENGINEERING.md` (the app's architecture: §2 stores, §3 lane/feeds/paging, §5 budgets,
 §7 PWA) and `PLAN.md` (proofs P1–P12). Section numbers here are referenced from UX.md and the slices.
@@ -31,7 +31,7 @@ Everything under `src/lib/ib/` and `src/state/ib*.ts` is reachable only through 
 
 | Module | Job | Notes |
 |---|---|---|
-| `src/lib/ib/ids.ts` (first load, < 0.5 KB) | `type E6Id`, `type IbKey`, `type PostId = E6Id \| IbKey`; `ibKey(sub, page)` = `−(sub·10,000 + page)`; `siteOf(post \| id)`; `submissionOf`, `pageOf`; `e6Number(id)` (the only way an e621 call gets a number; throws on an IbKey) | P6 brand. `Post.id: PostId`. |
+| `src/lib/ib/ids.ts` (first load, < 0.5 KB; also `ibPageUrl(sub)`, `ibArtistUrl(name)`, the inkbunny.net link builders the P6 "Links" rows use) | `type E6Id`, `type IbKey`, `type PostId = E6Id \| IbKey`; `ibKey(sub, page)` = `−(sub·10,000 + page)`; `siteOf(post \| id)`; `submissionOf`, `pageOf`; `e6Number(id)` (the only way an e621 call gets a number; throws on an IbKey) | P6 brand. `Post.id: PostId`. |
 | `src/lib/ib/client.ts` | `ibCall(script, fields, { lane, signal })` → JSON; the Inkbunny lane; error map (§7); guest session bootstrap (`login` guest + `userrating` Adult on) and silent renewal on error 2 (O3.1) | POSTs `URLSearchParams` to `IB_API` (`/ib`, `src/lib/ib/api.ts`) + `/api/<script>.php`, same-origin; never builds an inkbunny.net URL (O1.1) |
 | `src/lib/ib/adapt.ts` | `adaptSubmission(sub, page) → Post` (PLAN P5); `ibImage(url)` rewrites `https://<any>.ib.metapix.net/<path>` → `${W}/img/<path>`, anything else → null | Inkbunny names a regional mirror (`va.` from Vercel, `sf.` from home; full files redirect to `tx1.`): keep the path only. The Worker fetches `sf.` and follows redirects within `*.ib.metapix.net`. Screen file in `files.original` and `files.sample`, full in `ib.full` (P12) |
 | `src/lib/ib/queue.ts` | `IbQueue implements SlideQueue`: search → `api_submissions` for the page's ids (≤ 100) → adapt → `acceptPost` (blacklist, media) | one `rid` per feed; error 4 → re-search and skip shown ids (O7.4) |
@@ -41,8 +41,12 @@ Everything under `src/lib/ib/` and `src/state/ib*.ts` is reachable only through 
 | `src/state/ib.ts` | session store: `{ sid, user, member, session (sealed), remember, robot }`; sign-in, sign-out (calls `/web/logout` and `api_logout`, then forgets both whatever they answer), "Inkbunny signed you out" | sid + blob saved only with Remember, like e621's key (`e6ss:v1:ib-creds`) |
 | `src/state/ibFollowing.ts` | marker M per account (`ib-seen:<user>`), threshold T (12 h), first sign-in T = now − 7 days | O7.* |
 | `src/state/favs.ts` (changed) | one `favKey(post)`: e621 → its id, Inkbunny → `ibKey(sub, 0)` (negative, so the shared `Map<number>`s never collide); `favedOf` and every direct reader (`Following.tsx:239`) go through it; `toggle` branches on `siteOf(post)`; the "Sign in to favorite" gate (`favs.ts:53-55`) goes by the post's site; the Inkbunny call goes through `lazy.ts`'s `ib()` | O6.3; `reset()` clears both (OR.2) |
-| `src/state/ibFlags.ts` (first load, tiny) | `{ on, signedIn, hearts: "ok" \| "open" }`, a plain store the heart buttons, gates (`Player.tsx:287`, `Viewer.tsx:608`) and the theme read without loading the chunk | written by `src/state/ib.ts` |
-| `src/nav/routes.ts` (changed) | `postParam(post)`, `matchesParam(post, param)`, `postRoute(post)`, `artistRoute(post, name)`, `searchRoute(site, q)` | every route writer goes through these (P6 table "Route writers") |
+| `src/state/ibFlags.ts` (first load, tiny) | `{ on, signedIn, hearts: "ok" \| "open" }`, a plain store the heart buttons, gates (P6 "Hearts") and the theme read without loading the chunk; `picture(ok)`, the sink every Inkbunny `<img>`/`<video>` reports to (§4) | **hydrated synchronously at module init** from `prefs.sources.ib` and the presence of `ib-creds` (a cold load knows "signed in" before first paint); then written by `src/state/ib.ts` |
+| `src/state/sources.ts` (first load, pure) | `sourcesMode({ e6, ibOn, ibSignedIn })` → UX §16's row 1–6, and `chipSites(mode)` | Following, Favorites, the sidebar badge and `themeFor` read it; a unit test walks UX §16 row by row |
+| `src/state/ibWatches.ts` (chunk) | the Inkbunny watchlist (`api_watchlist`, by user id), for Artists › Following | kept apart from `follows` (a set of lower-cased e621 names, `follows.ts:69`): one list per site, merged only for display |
+| `src/nav/routes.ts` (changed) | `postParam(post)`, `matchesParam(post, param)`, `postRoute(post)`, `artistRoute(post, name)`, `searchRoute(site, q)`; `Read` becomes `{ site: "e6", pool, page } \| { site: "ib", sub, page }`; `SETTINGS_SECTIONS` gains `"sources"` (today `/settings/sources` parses as not found, `:11`, `:84`) | every route writer goes through these (P6 table "Route writers") |
+| `src/nav/theme.ts` (first load, pure) | `themeFor(route, chips)` → `"e6" \| "ib"`, UX §14's table | a unit test walks the table |
+| `src/screens/tagTargets.ts` (changed from `TagActions.tsx:146-152`) | `tagTargets(site, category)`: e621 as today; an Inkbunny keyword → search, blacklist; an Inkbunny artist → open (`/ib-artist`), search, blacklist (`ib:<name>`); no pin for Inkbunny | `onTag(tag, action, post)` carries the post, so a Both feed knows each card's site |
 | `src/lib/ib/webQueue.ts` | one serial queue for all `/ib/web/*` calls, apart from the read lane; reads the newest sealed blob when a call is sent; each call carries the account epoch and a reply from an older epoch is dropped | a heart never waits on paging, two hearts never race one blob, a late reply never restores a signed-out session |
 
 ## 3. The lazy-chunk boundary
@@ -51,20 +55,29 @@ Everything under `src/lib/ib/` and `src/state/ib*.ts` is reachable only through 
   Inkbunny UI, no Sources row, CSP unchanged. Production has it unset until launch; at launch the owner
   sets it together with the server's `IB_ON=1` (PLAN §3b). A build with the UI but the routes off answers
   `{result:"off"}` (§7).
-- **One door**: `src/shell/lazy.ts` gains `const ib = () => import("@/lib/ib")` (an index that
-  re-exports client, adapt, queue, feeds, web, webQueue and the `ib*` stores) and `IbScreens` (artist
-  page, search side, sign-in sheet) as `lazy()` components in the same chunk. Every caller, `favs.ts`
-  included, goes through `ib()`; no second `import()` (each lazy chunk adds its file list to the first
-  load, `lazy.ts:33,58`). Nothing else imports `src/lib/ib/*` statically except `ids.ts`, and
-  `src/state/ibFlags.ts`.
+- **Two parts, one door each**: `src/shell/lazy.ts` gains `const ib = () => import("@/lib/ib")`, the
+  **core** (client, adapt, queue, feeds, following, web, webQueue and the `ib*` stores: what an
+  Inkbunny-on Following needs), and `IbScreens`, `lazy()` components in a second chunk: `IbFollowing`
+  (the inbox side and the chip), `IbFavorites`, `IbWatches` (Artists › Following's Inkbunny half),
+  the artist page, the search side and the sign-in sheet. Every caller, `favs.ts` included, goes
+  through these; no other `import()` (each lazy chunk adds its file list to the first load,
+  `lazy.ts:33,58`).
+- **Static imports**: only `ids.ts`, `worker.ts`, `ibFlags`, `sources.ts` and `theme.ts` are imported
+  outside `src/lib/ib`, `src/state/ib*` and `lazy.ts`. An ESLint `no-restricted-imports` rule enforces
+  it (a static `import "@/lib/ib/adapt"` from `PostMenu` would ship it in e621 chunks without the
+  marker below).
 - **When it loads**: only when Inkbunny is on (`prefs.sources.ib`, or a remembered Inkbunny session) or
   an Inkbunny route/param is opened (`/ib-post`, `/ib-comic`, `/ib-artist`, `play=ib…`). It is **not**
   in `prefetchScreens()`'s idle list unless Inkbunny is on, so the idle-prefetch budget is unchanged for
   everyone else (OR.1).
 - **First-load parts** (budget 200 KB, now 190.7): `ids.ts`, `lib/ib/worker.ts` (the gate), `ibFlags`,
-  the route helpers, the `siteOf` guards at the P6 call sites, `favs`' branch, the Sources row, the
-  theme's CSS. Target < 2 KB gzip. **Measured on a production build with `NEXT_PUBLIC_IB_WORKER` set**
-  (the bigger case), in S1 before anything else.
+  `sources.ts`, `theme.ts`, `tagTargets`, the route helpers, the `siteOf` guards at the P6 call sites,
+  `favs`' branch, the Sources row, the theme's CSS. Target < 2 KB gzip. **Measured on a production
+  build with `NEXT_PUBLIC_IB_WORKER` set** (the bigger case), in S1 before anything else.
+- **Two budget cases**: `budgets.spec.ts` (`:24-33`, a fresh profile today) gains a second case with
+  Inkbunny on and `ib-creds` seeded, against the mock: a cold `/following` loads the core and
+  `IbFollowing` and must stay ≤ 200 KB too. If it can't, S2 stops and QUESTIONS.md asks the owner
+  whether the budget covers Inkbunny-on users, before any trimming of e621 code.
 - OR.1 check: the chunk carries a string literal marker (`"ib-chunk-v1"`, kept by minifiers); with
   Inkbunny off, a production build's cold load and idle prefetch fetch no chunk containing it.
 
@@ -78,17 +91,22 @@ second line: PLAN §3b), a copy of the e621 lane's rules: priorities `user > pag
 - **One renewal at a time**: an error 2 on a guest sid starts one shared renewal (`api_login` guest +
   `userrating`); every task that meets error 2 meanwhile waits for it, then retries once. So a burst
   of stale tasks costs one sign-in, not one each (the server allows 10 a minute per client).
-- **Account epoch**: sign-in and sign-out bump it; a task carries the epoch it was sent in, and an
-  error 2 (or any reply) from an older epoch is ignored. No false "Inkbunny signed you out" after a
-  sign-out, no member results landing after one.
+- **Account epoch**: sign-in and sign-out bump it; a task is **stamped with the epoch when it's
+  queued**. At send, a task from an older epoch is rejected with an `AbortError` (so a guest feed's
+  page never goes out with the member sid); a reply from an older epoch settles its request with an
+  `AbortError` too (so `inflight` clears). No false "Inkbunny signed you out" after a sign-out, no
+  member results in a guest-keyed feed. Dropped feeds' queues are cancelled (§6), so a hidden screen
+  can't page them.
 - **Back-off**: 30 s on busy (§7) for every Inkbunny feed (O12.1). Never on `off`.
 - `/ib/web/*` doesn't use this lane: `webQueue` (§2).
 - Pictures don't use the lane (the browser fetches `<img>`/`<video>` from the Worker's `/img/`). The
   **per-visit cap** (600 pictures, O12.4) counts adapted posts shown.
-- **Picture failures**: `<img>` errors carry no status, and the player drops a slide whose media fails
-  (`Player.tsx:464`). So `IbQueue` counts picture failures in a row; at 3 it pauses Inkbunny paging and
-  probes one `/img/` URL with `fetch` (the Worker in `connect-src`, §8) to learn the status: busy →
-  UX §12 "asked us to slow down"; else "Couldn't reach Inkbunny". Paging resumes on Try again.
+- **Picture failures**: `<img>` errors carry no status; feed cards fail locally (`PostCard.tsx:151,
+  161` `setFailed`) and the player drops a failing slide (`Player.tsx:464`). So every Inkbunny post's
+  `Media`/`PostCard` `onLoad`/`onError` (and the player's) calls `ibFlags.picture(ok)`; any success
+  resets the count. At 3 failures in a row the core pauses Inkbunny paging and probes one `/img/` URL
+  with `fetch` (the Worker in `connect-src`, §8) to learn the status: busy → UX §12 "asked us to slow
+  down"; else "Couldn't reach Inkbunny". Paging resumes on Try again.
 
 ## 5. Routes and URLs
 
@@ -102,6 +120,15 @@ second line: PLAN §3b), a copy of the e621 lane's rules: priorities `user > pag
 
 Share links: `/ib-post/<sub>/<page>`. No `/ib-post/[id]/card` link preview (UX.md says so).
 
+**Pages of one submission (UX §6)**: `IbQueue` holds one post per submission (the feed shows one card),
+carrying `ib.pages: Post[]`, adapted from the same `api_submissions` `files[]` (no extra request). The
+player's slides are `posts.flatMap(p => p.ib?.pages ?? [p])`, memoised on the queue version
+(`Player.tsx:85-97` reads `feed.queue.posts` today), with an index map back to the queue for `ensure`,
+upcoming and preload; the per-visit cap counts submissions. `play=ib<sub>.<page>` finds page 2+ through
+that map. The reader takes `Read`'s `ib` form: an Inkbunny comic source (the post's `ib.pages`) in place
+of `useComic`/`usePool` (`Viewer.tsx:187-200`, `:196`, `:295` `Number(id)`). Tests: play through a
+3-page submission; reload on page 2; the reader on an `ib` `Read`.
+
 ## 6. Storage keys (all under `e6ss:v1:`)
 
 | Key | Holds | Kept |
@@ -111,6 +138,10 @@ Share links: `/ib-post/<sub>/<page>`. No `/ib-post/[id]/card` link preview (UX.m
 | `ib-seen:<user>` | marker M (µs string) | **localStorage always** (not a secret): without it every visit would be a first sign-in (T = now − 7 days), and Inkbunny keeps no read marker to fall back on |
 | `ib-threshold:<user>` | T + set-at | 12 h |
 | `sources` (in prefs) | `{ e6: true, ib: false }` | always (no secret) |
+| `feed-chip:following`, `feed-chip:favorites` (in prefs) | `"e6" \| "ib" \| "both"` | always; read at first paint by `themeFor` |
+| `search-site` (in prefs) | `"e6" \| "ib"` | always |
+| Recent and Saved searches (`storage.ts:46-58`, `prefs.ts:113`) | entries gain `site`; old entries read as `"e6"` | as today |
+| `newOnFollowing` (`state/following.ts:225,242`) | becomes `{ site, user, count, more }` per site; the title count and the sidebar badge (`Sidebar.tsx:68`) sum the sites `sourcesMode` shows | as today |
 | `ib-artist-bridge:<name>` (bigStorage) | `{ at, data }`: e621 artist match | a week, checked on read; `bigStorage` has no TTL, prefix or sweep, so S3 adds the envelope, the `e6ss:v1:` prefix and a cap of 500 keys (oldest out) |
 
 Nothing Inkbunny-related is written for a user who never turns it on.
@@ -157,10 +188,9 @@ How a reply is read: the server's own replies are either empty (a status only) o
   `NEXT_PUBLIC_IB_WORKER` is set; `connect-src` stays `'self'` + e621, since API calls are same-origin.
   `/ib/*` replies carry `sandbox; default-src 'none'` and `nosniff`. `form-action 'self'` stays.
 - Save and zoom fetch the full file with `fetch()`, which `connect-src` doesn't allow for the Worker. So
-  a cross-origin `download` link doesn't work either. **S1 decides** between adding the
-  Worker origin to `connect-src` (pictures only; the Worker serves nothing else once stripped) and
-  showing the full file in an `<img>` for zoom with Save opening it in a new tab. Recommendation: add it,
-  after the Worker is stripped to pictures only.
+  a cross-origin `download` link doesn't work either. **Decided: add the Worker
+  origin to `connect-src`** when `NEXT_PUBLIC_IB_WORKER` is set, once the Worker is stripped to
+  pictures only (it then serves nothing else). Save, zoom and the picture probe (§4) all need it.
 - `public/sw.js` already ignores cross-origin requests (`:96`); a unit/e2e check keeps it so (O4.4).
 - The Worker echoes `Access-Control-Allow-Origin` for our origins on `/img/`, so a `fetch()` works once
   `connect-src` allows it; not the e621 `/media` rewrite.
@@ -174,7 +204,9 @@ How a reply is read: the server's own replies are either empty (a status only) o
   overridden too (keywords use `link`).
 - **Hard-coded colours first** (S1, before the theme): about 15 literal navies (`rgba(2,15,35,…)`) and
   the gold glows in `globals.css` (`.bottom-scrim` `:1191`, `.compact-bar` `:6190`, the desktop bar
-  `:6326`, shadows at `:1145, 1456, 2606, 4048, 4152, 4702, 4760, 4860-4875`, glows `:254, 306-309`)
+  `:6326`, shadows at `:1145, 1456, 2606, 4048, 4152, 4702, 4760, 4860-4875`, glows `:254, 306-309`,
+  and about 12 literal link blues `rgba(180,199,217,…)` at `:1848, 1852, 2225, 2732, 2814, 2929,
+  4061-4062, 4288, 4594, 6408, 7360`)
   become token mixes, e.g. `color-mix(in srgb, var(--color-ground) 86%, transparent)`. e621 renders
   the same (a screenshot diff at 375 and 1280 proves it).
 - **Where it's set**: the Shell sets `data-site` on its root (content and tab bar alike) synchronously
@@ -184,8 +216,16 @@ How a reply is read: the server's own replies are either empty (a status only) o
   the wrong colours and a reload shows the same ones. A pure function `themeFor(route, chip)` decides;
   a unit test walks UX §14's table. The app mark keeps a literal gold (not `--color-gold`).
   `themeColor` (`layout.tsx:29`) stays e621's in the static metadata; the Shell updates the `<meta
-  name="theme-color">` content at the same moment it sets `data-site`. Sign-in sheets set their own
-  site's `data-site`; other sheets and toasts portalled outside take it from the screen that opens them.
+  name="theme-color">` content at the same moment it sets `data-site`.
+- **Set on `.shell` itself** (`Shell.tsx:255`), from the top entry (the overlay if any, else `cur`):
+  the screen sections, the tab bar, `.bottom-scrim` (`:256`), the Player, the Viewer and `Toasts`
+  (`:304-319`) are all its children, so all follow. The Player takes its feed's theme (`themeFor` of
+  the base screen; a Both feed → e621). Sheets render inline (there's no `createPortal` in `src`), so
+  they inherit; the sign-in sheet sets its own site's `data-site` on its root. Toasts raised by stores
+  (`favs.ts:102`) inherit the shell's, i.e. the screen in front.
+- **The status bar**: `statusBarStyle: "black-translucent"` with `viewportFit: "cover"`
+  (`layout.tsx:24,30`) puts the screen's ground under the iOS status bar, so an installed iPhone app
+  shows Inkbunny grey there. That's what UX §14 asks ("the whole screen follows"); no e621 band.
 - **No colour animation**: unregistered custom properties don't animate, and registering them (plus a
   document-wide transition) restyles every frame. A chip tap recolours with the content swap's own
   transition; UX §14 says so.
@@ -198,7 +238,9 @@ How a reply is read: the server's own replies are either empty (a status only) o
 
 - Unit: `src/lib/__tests__/ib-*.test.ts` (adapter per field with a synthetic fixture, ids/brand, the
   route helpers, following/marker, queue paging + rid expiry, the error map, the lane's renewal and
-  epoch, `webQueue`); `workerOrigin` and the CSP builder for the unset case.
+  epoch at enqueue, `webQueue`, `sourcesMode` against UX §16, `themeFor` against UX §14, `tagTargets`,
+  the blacklist's `ib:` and per-site metatags, per-site heart epochs); `workerOrigin` and the CSP
+  builder for the unset case.
 - e2e: `e2e/ib-mock.ts` intercepts the app's own `/ib/**` (`page.route`) with synthetic JSON and
   `{result}` replies, and `https://ib-worker.test/img/**` with `e2e/fixtures/img.png` / `clip.webm`.
   - `playwright.config.ts`'s `webServer.env` sets `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test` and
@@ -224,7 +266,10 @@ Every place an id, a post URL or an e621-only assumption decides behaviour. **Ne
 | Storage | `src/lib/storage.ts:203` `loadRanked` ids `> 0` | For You | stays e621-only |
 | Storage | `storage.ts:220-224` `loadFeedHead` (`p.id > 0 && p.files?.original`) | drops non-e621 posts | accept site-tagged ids where Inkbunny posts appear |
 | Storage | `storage.ts:209-218` `loadMarker`/`loadLocalSeen` (`seen:<user>`) | e621 marker | Inkbunny marker is its own key `ib-seen:<user>` |
-| Blacklist | `src/lib/query/blacklist.ts:122-125` `id:`, `score:` | e621 metatags | don't apply to Inkbunny posts |
+| Blacklist | `src/lib/query/blacklist.ts:122-125` `termMatches` metatags | e621 metatags | a per-site table of metatags that never match an Inkbunny post: `id`, `score`, `filesize` (Inkbunny `size` is 0, so `filesize:<…` would hide everything), `width`, `height`, `status`, `userid`, `pool`, `user`, every other e621-only one; `id:<N` today matches every negative id |
+| Blacklist **new** | `blacklist.ts:151-161` literal lookup via `allTags(post)` (`types.ts:149`) | e621 tags | `blacklistedBy` adds `ib:${artist.toLowerCase()}` to an Inkbunny post's tag set **at match time only** (never in `post.tags`, so it can't leak into tag lists, holds or For You), never for e621 posts; `parseBlacklist` lower-cases lines (`:27`) and the lookup is case-sensitive, so `adapt` lower-cases keywords (and spaces → `_`) |
+| Blacklist **new** | `PostMenu.tsx:108-118` `blacklistLine(artist)` | the bare artist name | an Inkbunny post's "Blacklist this artist" → `ib:<name>` (the bare name would also hide an e621 artist of that name) |
+| Tag holds **new** | `TagActions.tsx:35-41` `Held {tag, category}`, `:146-152` targets; `onTag(tag, action)` at `FeedView.tsx:139,169,565`, `actions.ts:59-63`; `FeedScreens.tsx:96-99` (Results appends to e621 `r.tags`); `PostPage.tsx:180-188`, `:400` ("see all by"); `sheets.tsx:246-256` | e621 targets by category | `onTag(tag, action, post)` and `tagTargets(site, category)` (§2); every target through `searchRoute`/`artistRoute` |
 | Links | `postPageUrl`: `PostMenu.tsx:86,107`, `Player.tsx:388`, `sheets.tsx:382`, `PostPage.tsx:341` | e621 URL | Inkbunny `s/<sub>` URL by site |
 | Links **new** | `artistPageUrl`: `ArtistsScreen.tsx:291`, `ArtistPage.tsx:384` | "Open on e621" for an artist | Inkbunny artist pages say "Open on Inkbunny" |
 | Share | `screens/actions.ts:104` `sharePost`; **new** `PostCard.tsx:359` copy link | `/post/<id>` | `/ib-post/<sub>/<page>` |
@@ -235,7 +280,9 @@ Every place an id, a post URL or an e621-only assumption decides behaviour. **Ne
 | Following | `screens/Following.tsx:203` (`rawMax`), `:293-300` (mark seen), `:325-330` (`Number(play)`, `id > threshold`) | e621 ids | per site |
 | Scroll restore | `feed/FeedView.tsx:412-414` "newest first ⇔ ids go down" | id order | dates, or per-site keys |
 | For You | `recommend/rank.ts:42` `byRank` id tiebreak; `ForYou.tsx:274` `saveRanked`; `recommend/restore.ts:86` | e621 | prove it never receives an Inkbunny post |
-| Comics | `feed/comics.tsx:122-136` `useComic` (pools); `:250` `id:` batches | e621 pools | multi-page submission is its own source |
+| Comics | `feed/comics.tsx:122-136` `useComic` (pools); `:250` `id:` batches; `Viewer.tsx:187-200,196,295` | e621 pools | multi-page submission is its own source (§5 "Pages") |
+| Screens **new** | `Following.tsx:103,167` (→ `Landing` unless e621 signed in), `FeedScreens.tsx:283` (Favorites), `ArtistsScreen.tsx:153-162` + `artistList.ts:64-72` (`p.id > had.id`) | e621 sign-in only | branch on `sourcesMode` (§2); Inkbunny halves in `IbFollowing`, `IbFavorites`, `IbWatches` (§3) |
+| Pictures **new** | `PostCard.tsx:151,161` `setFailed`; `Player.tsx:464` | local only | also `ibFlags.picture(ok)` for Inkbunny posts (§4) |
 | SW | `public/sw.js:96` `url.origin !== self.location.origin → return` | ignores cross-origin | already leaves the Worker origin alone; test it (O4.4) |
 | Query | `query/build.ts:33` `newest: null`; `:96` `favoritesTags` | e621 | stay e621-only |
 | CSP | `next.config.ts:64-66` connect/img/media-src | e621 hosts | add `NEXT_PUBLIC_IB_WORKER` origin only when set |
@@ -243,6 +290,7 @@ Every place an id, a post URL or an e621-only assumption decides behaviour. **Ne
 | Route writers **new** | `play: String(p.id)`: `Player.tsx:130,140,150,162`, `feedParts.tsx:178`, `PostMenu.tsx:80,97`, `Features.tsx:94`; `view:`: `feedParts.tsx:237`, `PostPage.tsx:225`, `ComicPage.tsx:233`, `Viewer.tsx:237`; `read:` `Player.tsx:429`; slide match `Player.tsx:97` | e621 numbers | `postParam` / `matchesParam` |
 | Route writers **new** | `{kind:"post", id}`: `PostCard.tsx:204`, `PostMenu.tsx:136`, `PostPage.tsx:225,413`, `Viewer.tsx:281`, `comics.tsx:351`, `sheets.tsx:263` | `/post/<id>` | `postRoute(post)` |
 | Route writers **new** | e621 artist screen: `PostCard.tsx:199`, `actions.ts:55` (tag hold: artist and results), `Viewer.tsx:891` | e621 artist / results | `artistRoute(post, name)`, `searchRoute(site, q)` |
+| Hearts **new** | `PostCard.tsx:63` (`celebrate`), `PostMenu.tsx:53`, `Viewer.tsx:568`; goo `goo.ts:40`, `PostCard.tsx:71`; `favs.ts:89-94` `reset()`, `:74` `changed` (read by `FeedScreens.tsx:292`) | gate on e621 creds; goo counts per page id; one shared epoch, so an e621 sign-in drops in-flight Inkbunny heart results and an Inkbunny sign-out wipes the e621 overlay; `changed` drops Favorites on either site's heart | gates by the post's site; goo by `favKey`; **a per-site epoch and `reset(site)`**; `changed` per site |
 | Hearts **new** | `Following.tsx:239` `favState.overlay.has(p.id)`; `Player.tsx:287`, `Viewer.tsx:608` gate on e621 creds; `favs.ts:53-55` "Sign in to favorite" | e621 | `favKey`, `ibFlags` |
 | Descriptions **new** | `PostPage.tsx:280`, `sheets.tsx:344` render via `lib/e621/dtext.tsx` (links "post #N" to e621) | DText | Inkbunny: plain text |
 | Cache **new** | `src/feed/postCache.ts:43,49` keyed by the e621 user | e621 | §6 |
