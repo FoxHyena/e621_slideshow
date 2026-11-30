@@ -42,6 +42,15 @@ const INERT = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": 
 type Route = "api" | "img" | "web";
 const routeOf = (path: string): Route | null =>
   path.startsWith("/api/") ? "api" : path.startsWith("/img/") ? "img" : ["/web/login", "/web/fav", "/web/logout"].includes(path) ? "web" : null;
+/** Inkbunny's file hosts: `sf` answers, and redirects full files to a storage node such as `tx1`. */
+const FILE_HOST = /^[a-z0-9-]+\.ib\.metapix\.net$/;
+/** Redirects followed on the image route, file hosts only. */
+const IMG_HOPS = 2;
+/**
+ * Tries per API call. Through Cloudflare, Inkbunny sometimes answers 200 with an empty body (Gate 0,
+ * live: about 4 in 10 calls; never from a home connection); a fresh try usually goes through.
+ */
+export const API_TRIES = 3;
 /** A redirect to refuse (304 Not Modified is an answer, not a redirect). */
 const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status);
 
@@ -205,18 +214,28 @@ export function makeHandler(up: Upstream) {
         const m = /^\/api\/([a-z_]+)\.php$/.exec(path);
         if (!m || !SCRIPTS.has(m[1])) return reply(404);
         // The sign-in goes up exactly as it was keyed; other scripts' bodies go up untouched.
-        const r = await up(`${IB}/api_${m[1]}.php`, {
+        const init: RequestInit = {
           method: "POST",
           headers: { "Content-Type": creds ? "application/x-www-form-urlencoded" : type || "application/x-www-form-urlencoded", "User-Agent": UA, Accept: "application/json" },
           body: creds ? new URLSearchParams(creds).toString() : body,
           redirect: "manual",
-        });
-        if (isRedirect(r.status)) {
-          await r.body?.cancel();
-          return json(502, { result: "upstream" });
+        };
+        // API replies are small JSON, read whole so an empty 200 can be told apart and tried again.
+        for (let attempt = 1; ; attempt++) {
+          const r = await up(`${IB}/api_${m[1]}.php`, init);
+          if (isRedirect(r.status)) {
+            await r.body?.cancel();
+            return json(502, { result: "upstream" });
+          }
+          const text = NULL_BODY.has(r.status) ? null : await r.arrayBuffer();
+          if (r.status === 200 && text?.byteLength === 0) {
+            if (attempt < API_TRIES) continue;
+            // still empty: the app shows "Inkbunny is resting"
+            return json(503, { result: "busy" });
+          }
+          const out = headersFor({ "Content-Type": r.headers.get("Content-Type") ?? "application/json", ...INERT });
+          return new Response(text, { status: r.status, headers: out });
         }
-        const out = headersFor({ "Content-Type": r.headers.get("Content-Type") ?? "application/json", ...INERT });
-        return new Response(NULL_BODY.has(r.status) ? null : r.body, { status: r.status, headers: out });
       }
 
       // The website routes: form fields in, a small JSON result out. No Set-Cookie ever reaches the
@@ -255,10 +274,22 @@ export function makeHandler(up: Upstream) {
       const v = req.headers.get(k);
       if (v) headers[k] = v;
     }
-    const r = await up(`${FILES}/${rest}`, { method: req.method, headers, redirect: "manual" });
-    if (isRedirect(r.status)) {
+    // Full files redirect to a storage node: followed, with the same headers, only to another https
+    // file host (`*.ib.metapix.net`), at most IMG_HOPS times. Anything else is refused.
+    let url = `${FILES}/${rest}`;
+    let r = await up(url, { method: req.method, headers, redirect: "manual" });
+    for (let hop = 0; isRedirect(r.status); hop++) {
       await r.body?.cancel();
-      return new Response(JSON.stringify({ result: "upstream" }), { status: 502, headers: headersFor({ "Content-Type": "application/json" }) });
+      let next: URL | null = null;
+      try {
+        next = new URL(r.headers.get("Location") ?? "", url);
+      } catch {
+        next = null;
+      }
+      if (!next || next.protocol !== "https:" || !FILE_HOST.test(next.hostname) || next.port || next.username || next.password || hop >= IMG_HOPS)
+        return new Response(JSON.stringify({ result: "upstream" }), { status: 502, headers: headersFor({ "Content-Type": "application/json" }) });
+      url = next.href;
+      r = await up(url, { method: req.method, headers, redirect: "manual" });
     }
     const out = headersFor(INERT);
     out.delete("Cache-Control");

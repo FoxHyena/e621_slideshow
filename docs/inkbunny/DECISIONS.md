@@ -50,3 +50,9 @@ the heart favorites on Inkbunny) are in PLAN.md §7.
 - **Sign-in limits**: per client (IPv4, or IPv6 /64) 10/min, per member username 10/min, all members
   60/min; guests per client only. Hearts 30/min per client, everything 600/min per client.
 - **Not lowered: the all-routes limit**, and no limit on 403/404/preflight (REVIEWS round 1 #18).
+
+## 2026-11-29 — Gate 0 review gate closed by the owner (Q7)
+
+- **The Worker's review closes after round 4** with round 4's two material findings fixed and tested
+  (REVIEWS round 4). Owner's words: "Yes to both" (close the review, and deploy). The same message is
+  the yes for exactly one `wrangler deploy` (GOAL §4: one yes covers one deploy).

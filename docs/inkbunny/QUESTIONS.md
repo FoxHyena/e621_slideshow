@@ -9,17 +9,13 @@
 | Q3 | Where Inkbunny sign-in lives | **Its own row in Settings** (not under e621 in Account). |
 | Q4 | Allowed origins | **Production, localhost 3630/3640, Vercel previews of this project, and the LAN.** The phone opens the Mac's server, so the LAN origin is the Mac's (192.168.1.21 on 2026-11-29). It can change with DHCP, so allow any private IPv4 origin on port 3640 (`LAN_ORIGIN_RE`, e.g. `^http://(192\.168|10|172\.(1[6-9]|2\d|3[01]))\.[\d.]+:3640$`). Check it with `ipconfig getifaddr en0` at Phase 6. |
 
-## Open
+## Q7 — answered 2026-11-29
 
-- **Q7 (blocking Gate 0's review gate): close the Worker review after round 4?** GOAL §4 allows four
-  rounds. Round 4 found two material problems, both now fixed with tests (REVIEWS round 4):
-  1. `NEXT_PUBLIC_IB_WORKER` could carry `;`, `,`, `'` or `*` into the CSP (owner-set at build time,
-     so a typo, not an attack); now only a plain DNS name passes.
-  2. Round 3's username skeleton also called `guest_` or `G.u.e.s.t` the guest, letting such a member
-     skip the per-name limit; now only the exact guest does.
-  Options: (a) **accept the fixes and close the gate** (recommended: both fixes are small, each has
-  tests, and the other two round-4 reviewers found nothing material); (b) run a fifth round on just the
-  round-4 diff first. Either way the deploy itself still needs your separate yes.
+| id | Question | Answer |
+|---|---|---|
+| Q7 | Round 4 (the last GOAL allows) found two material problems, both fixed with tests: close the Worker review, or run a fifth round? | **Close it** (owner, in chat: "Yes to both", which also approved the first deploy). |
+
+## Open
 
 - Q5 (follow-up, not blocking): move the Worker to a subdomain of the owner's domain. It would also allow
   a Cloudflare WAF rate rule in front of the Worker, which `workers.dev` can't have (REVIEWS round 1 #18).

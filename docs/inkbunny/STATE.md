@@ -2,14 +2,14 @@
 Phase: 2 — Gate 0 (Worker)       Updated: 2026-11-29
 Branch: claude/pensive-williams-51e2d7 (holds the analysis commits 50eab61, c2fad4e + origin/main merged). Push target: the same name on origin.
 PR: none
-Worker: none                    Owner checks pending: Q7; deploy yes
+Worker: https://elicks21-ib.oreothehyena.workers.dev (deployed 2026-11-29, version 2669b52f; fix for the live findings pending a deploy yes)                    Owner checks pending: deploy yes for the live-check fix (after its review round)
 
 ## Next step
-**Blocked on the owner (QUESTIONS Q7):** round 4 found two material problems (fixed, tested); close the Worker review or run a fifth round? Then the owner steps (wrangler login, JAR_KEY secret, deploy yes), then G1–G17 live and O1–O7 on the dev page `/dev/ib-check` (built). Unblocked meanwhile: Phase 3 reviews of ENGINEERING.md and UX.md v1.
+Gate 0, live: the Worker is deployed. Live checks found two Worker bugs (empty 200s from Inkbunny through Cloudflare; full files 302 to `tx1.ib.metapix.net`). Fix + tests are committed; next: a code + security review round on that diff (GOAL §4, Worker changes after Gate 0), then ask the owner for a deploy yes, redeploy, re-run G1–G3, G6, G10, G11, G16, then the owner's dev-page sign-in (O1–O7).
 
 ## Checklist
 - [x] Phase 1: read PLAN, code, e6-sync, CF docs; re-grep P6 (ENGINEERING.md); OBLIGATIONS.md. Gate met 2026-11-29: no new questions.
-- [ ] Gate 0: [x] Worker written + 60 tests (0e1ac0c); [x] round 1 (20 findings, REVIEWS.md); [x] round 2 (9 findings, 1 material, fixed; 78 tests); [x] dev page; [x] round 3 (12 findings, 2 material status bugs, fixed; 91 tests); [x] round 4 (8 findings, 2 material, fixed; 99 tests) — gate **blocked** on Q7; [x] owner `wrangler login` + `JAR_KEY` secret; [ ] deploy yes; live guest checks (P2, P4, P5); owner sign-in + fav/unfav on dev page; P7 field settled
+- [ ] Gate 0: [x] Worker written + 60 tests (0e1ac0c); [x] round 1 (20 findings, REVIEWS.md); [x] round 2 (9 findings, 1 material, fixed; 78 tests); [x] dev page; [x] round 3 (12 findings, 2 material status bugs, fixed; 91 tests); [x] round 4 (8 findings, 2 material, fixed; 99 tests) — gate **blocked** on Q7; [x] owner `wrangler login` + `JAR_KEY` secret; [x] first deploy (Q7 closed, owner yes); [x] live checks G1–G17 run: G4, G7–G9 (screen), G12–G15, G17 pass; G1–G3 flaky (empty 200s), G6 full file 302 → fix written + tests (106), review round, then a second deploy yes; live guest checks (P2, P4, P5); owner sign-in + fav/unfav on dev page; P7 field settled
 - [ ] Phase 3: ENGINEERING.md + UX.md reviewed; owner OK on UX artifact
 - [ ] S1 Guest (obligations: P1, P4, P5, P6, P12)
 - [ ] S2 Signed in (P3, P7, decisions 3–5)
@@ -19,7 +19,7 @@ Worker: none                    Owner checks pending: Q7; deploy yes
 - [ ] Phase 6: draft PR, local URL handed over
 
 ## Blocked on
-Gate 0 review gate: QUESTIONS Q7 (owner). Owner steps: deploy yes. (Done 2026-11-29: `wrangler login`; `JAR_KEY` secret uploaded, which also created an empty Worker `elicks21-ib`, none of our code on it yet.)
+The second deploy needs the owner's yes after the review round. Owner steps: deploy yes. (Done 2026-11-29: `wrangler login`; `JAR_KEY` secret uploaded, which also created an empty Worker `elicks21-ib`, none of our code on it yet.)
 
 ## Notes for a fresh session
 - Worker: `pnpm -C worker install --ignore-workspace` (the root pnpm-workspace.yaml would claim it), then

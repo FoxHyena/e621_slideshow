@@ -45,6 +45,8 @@ export function unwrapSecure(text: string): { success?: string } | null {
 /** A redirect off https://inkbunny.net, or more than HOPS of them. */
 export class RedirectRefused extends Error {}
 const HOPS = 3;
+/** Extra tries for a page that came back as an empty 200. */
+const EMPTY_RETRIES = 2;
 
 /**
  * One request to inkbunny.net with the jar, following up to three redirects itself, and only while
@@ -53,6 +55,7 @@ const HOPS = 3;
 export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSearchParams, accept = "text/html"): Promise<Page> {
   let url = `${IB}${path}`;
   let body: URLSearchParams | undefined = form;
+  let emptyTries = 0;
   for (let hop = 0; ; hop++) {
     const headers: Record<string, string> = { "User-Agent": UA, Accept: accept };
     if (jar.size) headers.Cookie = serializeJar(jar);
@@ -69,7 +72,15 @@ export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSear
       if (r.status !== 307 && r.status !== 308) body = undefined;
       continue;
     }
-    return { status: r.status, text: await r.text(), challenge: r.headers.get("cf-mitigated")?.toLowerCase() === "challenge" };
+    const text = await r.text();
+    // Inkbunny sometimes answers a request from Cloudflare with an empty 200 (see API_TRIES in
+    // index.ts). A page fetch (GET) is tried again; a form post never is.
+    if (r.status === 200 && text === "" && !body && emptyTries < EMPTY_RETRIES) {
+      emptyTries++;
+      hop--;
+      continue;
+    }
+    return { status: r.status, text, challenge: r.headers.get("cf-mitigated")?.toLowerCase() === "challenge" };
   }
 }
 
