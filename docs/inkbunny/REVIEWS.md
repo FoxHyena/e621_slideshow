@@ -186,3 +186,22 @@ agent (3 material), an attacker agent (1 material, 4 minor). Merged where they o
 
 Tests: 124 → 136, all passing. Round 3 still found material bugs, so a fourth round follows (GOAL §4:
 at most four; still material after round 4 → QUESTIONS and the owner).
+
+## 2026-11-29 — Gate 0 live fix, round 4 (commit 322782a; clean)
+
+Fresh reviewers on 46a358d..322782a: the `security-review` skill (no findings), a `code-review` high
+agent (5 minor, none material), an attacker agent (nothing material, 5 minor). **No material finding:
+the live fix's review is closed** (GOAL §4). The minors change no result a user relies on and open no
+path past a limit; they are left for the next Worker change, which gets its own rounds, so the code
+deployed is the code reviewed.
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | A heart post that redirects and whose landing page is empty retries the GET, not the post; the comment "a post's hops count as the post" is wrong for the heart (code-review) | **Deferred**: result is `busy` either way; fix the comment, or stop retries after a hop |
+| 2 | A Busy (timeout or a spent limit before the post) mid-heart or mid-sign-in drops a rotated cookie or orphans a fresh session (both) | **Deferred**: self-healing (the next heart asks for a sign-in; sessions expire); fix by returning the jar with `busy` |
+| 3 | The image path takes any `%XX`, control characters included (`%00`, `%0d%0a`), to the fixed file host (code-review) | **Deferred**: host fixed, no header or host reach; reject decoded control characters next time |
+| 4 | After a web post, the follow-ups (up to ~5 per heart, ~20 per sign-in) run on a spent ALL_LIMIT (both) | **Accepted for now**: bounded by HOPS and EMPTY_RETRIES and gated per request by FAV_LIMIT / the sign-in limits |
+| 5 | A retried add that took and then says "no" shows `busy`; a second tap may toggle (code-review) | **Deferred**: read the heart's state from `/s/<id>` after a retried post |
+| 6 | `webLogout` says ok for a 2xx page without a sign-out link after following it (attacker) | **Deferred**: `/s/1` is checked first; re-check `/s/1` next time |
+| 7 | ALL_LIMIT and FAV_LIMIT fail open if their binding goes missing (attacker) | **Deferred**: both bound in wrangler.jsonc; fail closed next time |
+| 8 | `..` inside a file name (`a..b.png`) and `( ) ' ~ + ,` are refused (attacker) | **Watch**: only if a picture fails live |
