@@ -192,6 +192,14 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   const session = useStore(getSession().store, (s) => s);
 
   const q = feed?.queue ?? null;
+  // New ends at what's been marked seen this session (UX §5 Following): the counts and the dots. The
+  // divider and the folded runs are the feed's shape, so they keep the threshold the feed started
+  // with; a feed started after a mark (the pill, a refresh, a filter change) starts from the mark.
+  const seenTo = threshold === null ? null : Math.max(threshold, fs.seenTo ?? 0);
+  const [shapeOf, setShapeOf] = useState<{ q: object | null; user: string | null; t: number | null }>({ q, user: fs.user, t: seenTo });
+  // (the threshold itself can arrive after the feed: a first follow, a slow anchor; and it's per account)
+  if (shapeOf.q !== q || shapeOf.user !== fs.user || (shapeOf.t === null && seenTo !== null)) setShapeOf({ q, user: fs.user, t: seenTo });
+  const shape = shapeOf.q === q && shapeOf.user === fs.user && shapeOf.t !== null ? shapeOf.t : seenTo;
 
   // ---- the new-posts pill: checked on coming back to the screen (UX §4), never inserted unasked ----
   // Kept with the queue it counted for: a new feed starts without a pill.
@@ -263,17 +271,16 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
     if (fs.newer) void checkNewer.current(true);
   }, [fs.newer]);
   const posts = q?.posts ?? NO_POSTS;
-  const newCount = useMemo(() => posts.filter((p) => isNew(p, threshold)).length, [posts, posts.length, threshold]); // eslint-disable-line react-hooks/exhaustive-deps -- the queue grows in place
+  const newCount = useMemo(() => posts.filter((p) => isNew(p, seenTo)).length, [posts, posts.length, seenTo]); // eslint-disable-line react-hooks/exhaustive-deps -- the queue grows in place
   const last = posts[posts.length - 1];
   // A failed page doesn't end the list: more new posts may still be past it.
-  const more = !!q && !q.exhausted && (!last || isNew(last, threshold));
-  // Once marked seen this session, nothing here is unseen: the counts (subtitle, badge, Play) clear,
-  // while the dots and the divider stay put on the session's threshold (UX §5 Following).
-  const seen = fs.marked !== null;
-  const unseen = seen ? 0 : newCount;
-  const label = newCountLabel(unseen, more && !seen);
+  const more = !!q && !q.exhausted && (!last || isNew(last, seenTo));
+  // Marked seen: what it covered isn't new any more, so the counts (subtitle, badge, Play) and the
+  // dots clear; posts that came in since stay new.
+  const unseen = newCount;
+  const label = newCountLabel(unseen, more);
   const me = useStore(getSession().store, (s) => s.user?.name ?? null);
-  useEffect(() => newOnFollowing.set({ user: me, count: unseen, more: more && !seen }), [me, unseen, more, seen]);
+  useEffect(() => newOnFollowing.set({ user: me, count: unseen, more }), [me, unseen, more]);
   const filtered = !isDefaultFilters(filters);
 
   // ---- "Artists you might like" (UX §5): got ready once the first page is up and the page is idle ----
@@ -305,15 +312,15 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
 
   const rowsFor = useCallback(
     (list: Post[], exhausted: boolean) => {
-      const divider = dividerIndex(list, threshold, exhausted);
-      const rows = feedRows(list, threshold, divider, expanded);
+      const divider = dividerIndex(list, shape, exhausted);
+      const rows = feedRows(list, shape, divider, expanded);
       // every post so far is new and more are coming: the divider (and the row) are on a later page
-      const dividerAhead = divider === null && !exhausted && list.length > 0 && isNew(list[0], threshold);
+      const dividerAhead = divider === null && !exhausted && list.length > 0 && isNew(list[0], shape);
       return sugg ? withSuggestions(rows, exhausted, dividerAhead) : rows;
     },
-    [threshold, expanded, sugg],
+    [shape, expanded, sugg],
   );
-  const fresh = useCallback((p: Post) => isNew(p, threshold), [threshold]);
+  const fresh = useCallback((p: Post) => isNew(p, seenTo), [seenTo]);
 
   // ---- marking seen ----
   const attempt = useRef<(force: boolean) => void>(() => {});
@@ -325,7 +332,8 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
     // A mark just failed (offline, rate limit): wait a minute before trying again on our own.
     if (!force && s.failedAt !== null && Date.now() - s.failedAt < RETRY_FAILED_MS) return;
     const rawMax = q.rawMax ?? 0;
-    const step = shouldMarkSeen({ threshold: s.threshold, rawMax, seenPast: true, filtered, force, newer: null, done: s.marked !== null || s.marking });
+    const covered = s.seenTo !== null && rawMax <= s.seenTo;
+    const step = shouldMarkSeen({ threshold: s.threshold, rawMax, seenPast: true, filtered, force, newer: null, done: covered || s.marking });
     if (step !== "check") return;
     const session = getSession().store.get();
     const env = { ratings: getPrefs().store.get().search.ratings, creds: session.creds, user: session.user };
@@ -357,16 +365,16 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   const playedNew = useRef(false);
   useEffect(() => {
     const id = Number(play);
-    if (!play || !Number.isInteger(id) || threshold === null) {
+    if (!play || !Number.isInteger(id) || seenTo === null) {
       playedNew.current = false;
       return;
     }
-    if (id > threshold) {
+    if (id > seenTo) {
       playedNew.current = true;
       return;
     }
     if (playedNew.current && posts.some((p) => p.id === id)) attempt.current(false);
-  }, [play, threshold, posts]);
+  }, [play, seenTo, posts]);
 
   const change = (f: Filters) => {
     getPrefs().setFollowing(f);
@@ -483,7 +491,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
           <FollowingSheets
             sheet={sheet}
             count={{ n: newCount, more }}
-            canMark={newCount > 0 && fs.marked === null && !fs.marking}
+            canMark={newCount > 0 && !fs.marking}
             onRefresh={refresh}
             onMark={() => attempt.current(true)}
           />

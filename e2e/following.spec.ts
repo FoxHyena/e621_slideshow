@@ -137,7 +137,7 @@ test("a grid tile of a post folded into \"+N more\" opens the run and lands on i
   expect((await card.boundingBox())!.y).toBeLessThan(40);
 });
 
-test("a screen past the divider, at rest, marks seen on e621; the counts clear, the dots stay for the session", async ({ page }) => {
+test("a screen past the divider, at rest, marks seen on e621; the counts and the dots clear", async ({ page }) => {
   const mock = await followingSignedIn(page);
   await page.goto("/following");
   await expect(status(page)).toHaveText("10 new since your last visit");
@@ -148,11 +148,13 @@ test("a screen past the divider, at rest, marks seen on e621; the counts clear, 
   // The check for anything newer came first, with the feed's own search.
   expect(mock.searches.some((s) => s.tags === "search:subscriptions id:>1150")).toBe(true);
   expect(mock.lastSeen).toBe(1150);
-  // Seen: the counts clear (owner, 2026-11-27: they didn't), while the dots stay where they were
+  // Seen: the counts clear (owner, 2026-11-27: they didn't), and so do the dots (owner, 2026-11-30),
+  // while the divider keeps its place in the list
   await expect(status(page)).toHaveText("All caught up");
   await expect(page.getByTestId("play-count")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(page.getByTestId("card-new").first()).toBeVisible();
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  await expect(page.getByTestId("card-new")).toHaveCount(0);
   // A later session starts from the new marker.
   await page.reload();
   await expect(status(page)).toHaveText("All caught up");
@@ -178,12 +180,16 @@ test("with a filter on, scrolling past doesn't mark seen", async ({ page }) => {
   expect(mock.visits).toBe(0);
 });
 
-test("newer posts on e621 hold the mark and offer the new-posts pill", async ({ page }) => {
+test("newer posts on e621: what was shown is marked seen on this device, and the pill offers the rest", async ({ page }) => {
   const mock = await followingSignedIn(page);
   await page.goto("/following");
   await expect(status(page)).toHaveText("10 new since your last visit");
   mock.setPosts([{ id: 1151, artist: "fox_artist" }, ...specs()]);
   await scrollPast(page);
+  // e621 can only move its marker to its newest post (1151, unseen): it stays put, the mark is kept here
+  await expect(page.getByText("Marked as seen on this device. Newer posts are waiting.")).toBeVisible();
+  await expect(status(page)).toHaveText("All caught up");
+  await expect(page.getByTestId("play-count")).toHaveCount(0);
   const pill = page.getByTestId("new-posts-pill");
   await expect(pill).toBeVisible();
   // scrolled down, it rides 12 under the floating title capsule, not behind it (owner, 2026-11-27)
@@ -191,9 +197,35 @@ test("newer posts on e621 hold the mark and offer the new-posts pill", async ({ 
   await expect.poll(async () => Math.round((await pill.boundingBox())!.y - (cap.y + cap.height))).toBe(12);
   expect(await pill.evaluate((p) => { const r = p.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === p || p.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
   expect(mock.visits).toBe(0);
+  expect(mock.lastSeen).toBe(1140);
   await page.getByTestId("new-posts-pill").click();
-  await expect(status(page)).toHaveText("11 new since your last visit");
+  // only the one that came in is new now, with its dot, the divider right under it
+  await expect(status(page)).toHaveText("1 new since your last visit");
   await expect.poll(() => ids(page)).toContain(1151);
+  await expect(page.getByTestId("card-new")).toHaveCount(1);
+  await expect(page.locator('[data-post-id="1151"]').getByTestId("card-new")).toHaveCount(1);
+  // scrolled past again with nothing newer waiting: now e621's marker moves
+  await scrollPast(page);
+  await expect.poll(() => mock.visits).toBe(1);
+  await expect(status(page)).toHaveText("All caught up");
+});
+
+test("a mark kept on this device because newer posts were waiting holds over a reload", async ({ page }) => {
+  const mock = await followingSignedIn(page);
+  await page.goto("/following");
+  await expect(status(page)).toHaveText("10 new since your last visit");
+  mock.setPosts([{ id: 1151, artist: "fox_artist" }, ...specs()]);
+  await scrollPast(page);
+  await expect(page.getByText("Marked as seen on this device. Newer posts are waiting.")).toBeVisible();
+  await page.reload();
+  // what you scrolled past stays seen (the reload paints the first posts saved before 1151 came)
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  await expect(status(page)).toHaveText("All caught up");
+  await expect(page.getByTestId("card-new")).toHaveCount(0);
+  // the post that came in is offered, and it alone is new
+  await page.getByTestId("new-posts-pill").click();
+  await expect(status(page)).toHaveText("1 new since your last visit");
+  await expect(page.getByTestId("card-new")).toHaveCount(1);
 });
 
 test("⋯ › Mark all as seen asks first, then marks with a filter on", async ({ page }) => {
