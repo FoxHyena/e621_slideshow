@@ -1,3 +1,5 @@
+Folded into OBLIGATIONS, ENGINEERING §6, DECISIONS, REVIEWS and STATE on 2026-11-30; kept as the build log.
+
 # S3 Bridge: library layer notes
 
 Library and unit tests only; no UI wiring. Nothing here is exported from `src/lib/ib/index.ts` and no

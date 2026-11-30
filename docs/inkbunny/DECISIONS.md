@@ -314,3 +314,15 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   that. Friends-only and hidden submissions are `IbQueue.unavailable`; only guest-blocked ones are `hidden`.
 - **The busy countdown counts to the lane's own end of pause** (`ibPausedUntil` through `SlideQueue.resumeAt`),
   and the retry timer fires then, not 30 s after the screen showed.
+
+## 2026-11-30 — S3 bridge library layer
+
+- **S3 is split**: the library layer (`hashes.ts`, `bridge.ts`, `twins.ts`, `artistBridge.ts`, `bigStorage.getChecked`, `ib.md5`, `ib.e6Id`) was built in parallel with S1f in its own worktree, merged at 6375ac1 and 30ad658; the UI wiring (the "Also on e621" row, the e621 heart, the blacklist, For You, the confirm prompt) comes later, and S4 wires the twin drop.
+- **`large`/`small` hashes are off by default** (`withLargeSmall`): whether they ever add a match on real e621 is not measured, and each adds requests.
+- **Page-0 hashes only for a multi-page submission**: a 51-page comic would swamp a 100-post page; `e621Copies` reads every page's hashes against the shown set, which costs nothing.
+- **The stricter rating wins** on a bridged post: a post must not look milder than either site rates it.
+- **`ib.e6Id` on the post and on each matched page**: the bridged post keeps Inkbunny's `id` (so e621-only metatags such as `id:` still don't match it), and the e621 heart needs the e621 id.
+- **An ambiguous artist is cached as candidates** (`{hit: null, candidates}`, a week) and always needs confirmation: it isn't re-asked, and a guess is never believed. A row with no live link never matches (fail closed).
+- **The artist search is anonymous and in the bg lane**: `getArtistsByUrl` with no key, `lane: "bg"`, so a bridge lookup never queues ahead of what the user is looking at.
+- **The cache index is under a Web Lock, with a fallback in the tab**: two tabs share one index; if the lock can't be had in 5 s the write runs in this tab (accepted: a race can orphan an entry past the 500 cap).
+- **Disk calls have timeouts** (`DISK_WAIT_MS` 2 s): a blocked IndexedDB counts as a miss or a failed write rather than leaving a lookup in flight. `bigStorage.open` itself still has none (STATE follow-up).

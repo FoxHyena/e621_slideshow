@@ -163,7 +163,8 @@ step pages; the player's skip-forward and Shift+→ go to the next post (UX §6)
 | `ib-nag-until` (in prefs) | the "Sign in to Inkbunny" rows' "Not now", 30 days (UX §10, §16) | always |
 | Recent and Saved searches (`storage.ts:46-58`, `prefs.ts:113`) | entries gain `site`; old entries read as `"e6"` | as today |
 | `newOnFollowing` (`state/following.ts:225,242`) | becomes `{ site, user, count, more }` per site; the title count and the sidebar badge (`Sidebar.tsx:68`) sum the sites `sourcesMode` shows | as today |
-| `ib-artist-bridge:<name>` (bigStorage) | `{ at, data }`: e621 artist match | a week, checked on read; `bigStorage` has no TTL, prefix or sweep, so S3 adds the envelope, the `e6ss:v1:` prefix and a cap of 500 keys (oldest out) |
+| `ib-artist-bridge:<name>` (bigStorage) | `{ at, data }`; `data` is `{ hit: {id, name} \| null, candidates?: {id, name}[] }`: the e621 artist match, or a same-name guess with candidates (needs confirm) | a week, checked on read; `bigStorage` has no TTL, prefix or sweep, so S3 adds the envelope, the `e6ss:v1:` prefix and a cap of 500 keys (oldest out); an expired or ill-shaped entry is deleted when seen |
+| `ib-artist-bridge-index` (bigStorage) | the list of `ib-artist-bridge:<name>` keys, oldest first, at most 500 | updated under the Web Lock `e6ss:ib-artist-bridge` (else one tab's queue); only keys with the bridge's own prefix are evicted |
 
 Nothing Inkbunny-related is written for a user who never turns it on.
 

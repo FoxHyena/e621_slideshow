@@ -19,6 +19,8 @@ Before production (Phase 6, not now): the owner answers **Q9** (where the rate l
 `IB_ON=1` for Production along with the merge. `IB_JAR_KEY` is set (Preview and Production). The
 Origin check holds on previews; on a LAN address it is still unchecked.
 
+Open follow-ups (S3 library): `request()` in `src/lib/e621/client.ts` throws a raw SyntaxError on a non-JSON 200 (a Cloudflare page); `bigStorage.open` has no timeout (pre-existing); measure whether `large`/`small` hashes add matches on real e621 (needs the owner's OK to make real e621 requests).
+
 Follow-ups: strip the Worker to pictures only (review + the owner's deploy yes); a longer sign-in
 timeout; the Worker's test exports so `wrangler dev` works; G6 on a `va.` picture path through the
 Worker; the deferred minors in REVIEWS.
@@ -30,7 +32,7 @@ Worker; the deferred minors in REVIEWS.
 - [ ] S1 Guest (obligations: P1, P4, P5, P6, P12)
   - [x] Worker strip written (d0f1c35); [x] round 1 (0 material; 07e13fc); [x] round 2 (0 material; b5a2ded); [x] owner deploy yes + deploy (6d3e1003) + `JAR_KEY` deleted; [x] live picture checks (TESTING "Third deploy"); [x] `connect-src` (9ba0456); [x] budget measured with the Worker set: 190.7 KB, no trimming; [x] S1a written: `PostId` brand across the app, `ids.ts`, `sources.ts` (ccbc0ad; first load 191.1 KB); [x] S1a round 1 (0 material; 33fedaa); [x] S1a round 2 (clean); [x] S1b written: `ibFlags` + prefs fields, `theme.ts`, `/ib-*` routes + `postParam`, the import rule (first load 192.1 KB); [x] S1b round 1 (2 material, fixed); [x] S1b round 2 (1 material, fixed); [x] S1b round 3 (clean); [x] S1c written: the theme (tokens, site blocks, Shell `data-site` + `theme-color`; pixel diff clean); [x] S1c round 1 (1 material, fixed); [x] S1c round 2 (1 material, fixed); [x] S1c round 3 (clean): S1c done; [x] S1d written: `adapt`, `client` (lane, guest, epoch, error map), `IbQueue`, `feeds`, the `ibCore` door with its marker, e621-only blacklist metatags, `e2e/ib-mock.ts`, OR.1 e2e (first load 193.1 KB); [x] S1d round 1 (1 material, fixed); [x] S1d round 2 (1 material, fixed); [x] S1d round 3 (clean; 4 minors fixed or recorded): S1d done; S1e split in three (DECISIONS); [x] S1e written: an Inkbunny post in every module (`postLinks.ts`, labels, share, Open on Inkbunny, avatars, no score or Follow pill, `ib:` blacklist, heart guard, picture reports, sheets, seeds, scroll restore, SW test, O6.12 test); [x] S1e round 1 (2 material, fixed); [x] S1e round 2 (1 material, fixed); [x] S1e round 3 (clean): S1e done; [x] S1f written: artist page (avatar, count, Gallery · Scraps · Favorites, chips), favorites by name, Results, Search switch + autocomplete + Recent + Popular, state panels by cause, tag holds by site, Inkbunny share links, For You guard, e2e host check; [ ] S1f round 1; [ ] the e621 sign-in sheet's colours over an Inkbunny screen (e2e); [ ] S1g: player, comics, post page, Zoom/Save, kill switch, S1 UX/design rounds; [ ] the lazy chunk and the guest screens
 - [ ] S2 Signed in (P3, P7, decisions 3–5)
-- [ ] S3 Bridge (P9 linking, P10, P11)
+- [ ] S3 Bridge (P9 linking, P10, P11): [x] library layer done and reviewed (4 rounds, the last clean), merged at 30ad658 with the default artist search wired (`getArtistsByUrl`, bg lane); [ ] UI wiring (the "Also on e621" row, the e621 heart, the blacklist, For You, the confirm prompt)
 - [ ] S4 Both (P8, P9 dropping)
 - [ ] Phase 5: manual pass
 - [ ] Phase 6: draft PR, local URL handed over

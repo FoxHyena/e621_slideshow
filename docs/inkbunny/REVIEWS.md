@@ -757,3 +757,20 @@ Environment-only e2e failures on this machine (a scrollbar's width, also at 0dae
 Round 1 results: unit 686; `tsc` and `eslint` clean; full e2e 307 passed, 6 skipped, 8 failed: the 7 environment-only
 ones, and `following.spec.ts:283` (a 30 s timeout under 4 workers; passes alone, the whole file passes on a rerun).
 Budget: first load 195.2 KB (394.3 KB with idle prefetch).
+
+## Phase 4, S3 library layer
+
+Each round was a fresh subagent. Merged at 6375ac1, then the rest at 30ad658. Unit tests: 633 at 08bdafb, 800 now.
+
+| Round | Findings | Outcome |
+|---|---|---|
+| 1 | two reviewers (bugs; spec and safety): 20 findings, 15 after merging duplicates, 8 important: a link-less row treated as confirmed; a short-name prefix flood; no in-flight dedupe; the rating blacklist skipped; the cache didn't follow ENGINEERING §6; e621 names unvalidated; the e6Id lost; first-wins on several rows | all fixed (186ee77) |
+| 2 | 3 important (abort from the first caller; ambiguous rows cached as misses; the index orphaned on a failed read), 7 nits | fixed (94530dc) |
+| 3 | 2 important (a Web Lock failure meant nothing was saved; a disk read that hangs), 7 nits | fixed (bc65d4a) |
+| 4 | clean: no important findings; 7 nits | cleaned up (30ad658) |
+
+Accepted: with the Web Lock unavailable past 5 s, two tabs can race on the index and orphan an entry beyond the cap.
+
+### `getArtistsByUrl` review (3f3c1ce, 0dae98f)
+
+2 important findings (a blank or all-`*` pattern matched every artist; an `http(s)://` pattern takes e621's directory walk) and 5 nits; fixed in 0dae98f. Follow-up, pre-existing and not done: `request()` in `src/lib/e621/client.ts` throws a raw SyntaxError on a non-JSON 200, such as a Cloudflare page.
