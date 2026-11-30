@@ -100,9 +100,9 @@ On a Vercel preview of this branch (so the requests leave from Vercel, as in pro
 | # | Check | Expect | Result |
 |---|---|---|---|
 | O1 | API sid obtained | yes | **pass** (2026-11-30, preview mzt2980o1) |
-| O2 | Website session obtained | yes (or robot check → DECISIONS fallback) | first try `off`: `IB_JAR_KEY` wasn't set on Vercel yet (as designed: fails closed before the password leaves). Second try (preview j12x6vpch, key set): **`changed`**. The sign-in form from home matches the code (one token, username, password, no robot widget), so the post-sign-in page failed `signedIn`. Suspect: `signedIn` and `logoutLink` need an `href` to `logout_process.php` (REVIEWS Gate 0 round 3 #3), never checked on a real signed-in page; e6-sync matches the bare name and signs out by POSTing the token, which suggests a form, not a link. To settle: look at a signed-in page's sign-out control |
-| O3 | Robot check | no | no (first try; recheck with O2) |
-| O4 | Fav a submission the owner picks | ok | |
-| O5 | Unfav it | ok; owner confirms on inkbunny.net | |
+| O2 | Website session obtained | yes (or robot check → DECISIONS fallback) | first try `off`: `IB_JAR_KEY` wasn't set on Vercel yet (as designed: fails closed before the password leaves). Second try (preview j12x6vpch, key set): **`changed`**. The sign-in form from home matches the code (one token, username, password, no robot widget), so the post-sign-in page failed `signedIn`. Suspect: `signedIn` and `logoutLink` need an `href` to `logout_process.php` (REVIEWS Gate 0 round 3 #3), never checked on a real signed-in page; e6-sync matches the bare name and signs out by POSTing the token, which suggests a form, not a link. To settle: look at a signed-in page's sign-out control Third try (preview 5rjxp8ji4, after the marker fix fda80b5/eb402ac): **pass** |
+| O3 | Robot check | no | **pass**: none on any of the three tries |
+| O4 | Fav a submission the owner picks | ok | **pass** (owner, 2026-11-30) |
+| O5 | Unfav it | ok; owner confirms on inkbunny.net | **pass**: ok, and the owner saw the heart come and go on inkbunny.net |
 | O6 | Inbox: first 5 items' field names and time format (P7) | an inbox time field, or the P7 fallback | **pass**: `api_search` with `unread_submissions=yes` gives `unread_datetime` (`YYYY-MM-DD hh:mm:ss.ffffff+00`, fraction 4–6 digits) and `unread_datetime_usertime` (`DD Mon YYYY hh:mm CET`, the account's zone) on every item; `updated` is null. `api_submissions` has no unread time. 5 of 5 items |
-| O7 | Sign out | website sign-out `ok`, API sign-out `yes`; on inkbunny.net the session is gone | |
+| O7 | Sign out | website sign-out `ok`, API sign-out `yes`; on inkbunny.net the session is gone | **pass**: website `ok` (the token post, then a page whose marker says no), API `success`, nothing held |
