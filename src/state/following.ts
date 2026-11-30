@@ -4,9 +4,13 @@
  *
  * - The threshold is the anchor's `last_seen_post_id` as read on the first load of the session,
  *   kept 12 h (with Remember on; this tab only otherwise) so a reload shows the same dots. It
- *   doesn't move when you mark seen: the next session starts from the new marker.
+ *   doesn't move when you mark seen; `seenTo` does (New ends there), and the next session starts
+ *   from the new marker.
  * - Marking seen moves e621's marker (shared with e621.net) to its newest post, then reads it
  *   back. If it didn't move, the app keeps its own marker for the account instead, and says so.
+ *   When newer posts than the feed's are already on e621, e621 would move past them too (it can
+ *   only go to its newest post), so the mark is kept on this device, up to what was shown; e621's
+ *   own moves at a later mark, once nothing newer is waiting.
  * - Only your own sign-in: a share link's borrowed sign-in never reads or moves anyone's marker.
  */
 import { anyPost, getAnchor, visitAnchor, type Credentials } from "@/lib/e621/client";
@@ -31,8 +35,10 @@ export interface FollowingState {
   anchor: SavedSearchRow | null;
   /** New is above this, for the whole session; null while loading or following nothing */
   threshold: number | null;
-  /** marked seen this session: on e621, or (when e621 didn't take it) on this device */
+  /** how the last mark this session was kept: on e621, or on this device (e621 didn't take it, or newer posts were waiting) */
   marked: "e621" | "local" | null;
+  /** the newest post marked seen this session: New ends here (the threshold stays for the session) */
+  seenTo: number | null;
   marking: boolean;
   /** the last "anything newer?" check found posts above the loaded ones */
   newer: boolean;
@@ -42,7 +48,7 @@ export interface FollowingState {
   stale: boolean;
 }
 
-const EMPTY: FollowingState = { user: null, status: "idle", error: null, anchor: null, threshold: null, marked: null, marking: false, newer: false, failedAt: null, stale: false };
+const EMPTY: FollowingState = { user: null, status: "idle", error: null, anchor: null, threshold: null, marked: null, seenTo: null, marking: false, newer: false, failedAt: null, stale: false };
 
 export type MarkResult = "marked" | "local" | "newer" | "failed" | "skipped";
 
@@ -51,10 +57,10 @@ export interface Following {
   /** Read the anchor (once per account per session). */
   load(): Promise<void>;
   /**
-   * Mark seen: unless `query(rawMax)` finds newer posts, move e621's marker and read it back.
-   * `query` is the feed's own search with `id:>N` in its tag box.
+   * Mark seen up to `rawMax`: move e621's marker and read it back, unless `query(rawMax)` finds newer
+   * posts (then keep the mark on this device, "newer"). `query` is the feed's own search with `id:>N`
+   * in its tag box. `force`: Mark all as seen.
    */
-  /** `force`: Mark all as seen, which says why when it can't. */
   markSeen(rawMax: number, query: (above: number) => string, force?: boolean): Promise<MarkResult>;
   /** Read e621's anchor row again (pull to refresh): what you follow may have changed. The threshold stays. */
   reread(): Promise<void>;
@@ -124,8 +130,8 @@ export function createFollowing(
     const user = s.user;
     try {
       const anchor = await api.getAnchor(creds, undefined, "bg");
-      // A mark under way reads its own row back.
-      if (mine !== epoch || store.get().marking || store.get().marked) return;
+      // A mark under way reads its own row back; once e621 took one, its read-back is the row.
+      if (mine !== epoch || store.get().marking || store.get().marked === "e621") return;
       const before = store.get().anchor;
       // What you follow changed (on e621.net, say): the saved first posts are of the old list.
       if (!anchor || anchor.tag_count !== before?.tag_count) storage.saveFeedHead(user, null, remember);
@@ -142,9 +148,17 @@ export function createFollowing(
     }
   };
 
+  /** The mark kept on this device: the next session's New starts past it (and past e621's, whichever is further). */
+  const keepHere = (user: string, rawMax: number) => {
+    const saved = storage.loadMarker(user);
+    if (saved) storage.saveMarker(user, { ...saved, marked: true }, remember);
+    storage.saveLocalSeen(user, Math.max(rawMax, storage.loadLocalSeen(user)), remember);
+  };
+
   const markSeen = async (rawMax: number, query: (above: number) => string, force = false): Promise<MarkResult> => {
     const s = store.get();
-    if (!creds || !s.user || !s.anchor || s.marking || s.marked) return "skipped";
+    // once per post: what's marked stays marked; newer posts loaded since can be marked again
+    if (!creds || !s.user || !s.anchor || s.marking || (s.seenTo !== null && rawMax <= s.seenTo)) return "skipped";
     const mine = epoch;
     const c = creds;
     const user = s.user;
@@ -155,8 +169,12 @@ export function createFollowing(
     };
     try {
       if (await api.anyPost(query(rawMax), c)) {
-        done({ newer: true, failedAt: null });
-        if (force && mine === epoch) notify("New posts came in, so nothing was marked. Refresh to see them.");
+        if (mine !== epoch) return "skipped";
+        // e621 would move its marker past those too: keep it here, up to what was shown
+        keepHere(user, rawMax);
+        done({ marked: "local", seenTo: rawMax, newer: true, failedAt: null });
+        // said once a session, or when asked: with busy follows this comes after every pill
+        if (force || s.seenTo === null) notify("Marked as seen on this device. Newer posts are waiting.");
         return "newer";
       }
       if (mine !== epoch) return "skipped";
@@ -168,23 +186,24 @@ export function createFollowing(
         visited = true;
         // Read it back; once more if that read fails (a 429 right after the visit, say).
         const after = await api.getAnchor(c, undefined, "bg").catch(() => api.getAnchor(c, undefined, "bg"));
-        moved = !!after && (after.last_seen_post_id ?? 0) > (anchor.last_seen_post_id ?? 0);
+        // it moved, or it already stood past what was shown (an earlier mark this session, e621.net)
+        moved = !!after && ((after.last_seen_post_id ?? 0) > (anchor.last_seen_post_id ?? 0) || (after.last_seen_post_id ?? 0) >= rawMax);
         if (!moved) why = "e621's marker didn't move";
         else if (mine === epoch) store.set((x) => ({ ...x, anchor: after }));
       } catch (e) {
         why = `${visited ? "couldn't read the marker back: " : ""}${e instanceof Error ? e.message : String(e)}`;
       }
       if (mine !== epoch) return "skipped";
-      const saved = storage.loadMarker(user);
-      if (saved) storage.saveMarker(user, { ...saved, marked: true }, remember);
       if (moved) {
-        done({ marked: "e621", newer: false, failedAt: null });
+        const saved = storage.loadMarker(user);
+        if (saved) storage.saveMarker(user, { ...saved, marked: true }, remember);
+        done({ marked: "e621", seenTo: rawMax, newer: false, failedAt: null });
         notify("Marked as seen on e621");
         return "marked";
       }
       console.warn(`Following: kept the seen marker on this device (${why})`);
-      storage.saveLocalSeen(user, Math.max(rawMax, storage.loadLocalSeen(user)), remember);
-      done({ marked: "local", newer: false, failedAt: null });
+      keepHere(user, rawMax);
+      done({ marked: "local", seenTo: rawMax, newer: false, failedAt: null });
       // The visit went through but the read-back didn't: e621 most likely took it, we just can't tell.
       notify(visited && !why.startsWith("e621") ? "Marked as seen. Couldn't confirm it with e621." : "Marked as seen on this device. e621 didn't take it.");
       return "local";

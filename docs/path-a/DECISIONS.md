@@ -2804,3 +2804,29 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - The header keeps the post header's 12 between the name and Follow (it had 8).
 - **Tests:** `e2e/artists.spec.ts` measures the card (228), the collage (164, the left picture twice as
   wide and full height), the header (36) and the slot (292).
+
+## 2026-11-30 — Following: a mark sticks when newer posts are waiting, and the dots clear (builder)
+
+- **Owner's report:** on a computer, scrolling past didn't clear Following's new posts; on a phone it
+  might mark but the screen didn't agree; after a reload they still weren't marked. Picked "Both fixes".
+- **Cause (likely; the browser pane isn't signed in, so not seen on the real account):** rule 3. e621
+  can only move its marker to its newest post, so a mark waits while anything newer than the loaded
+  feed is on e621, and with many follows something nearly always is. Nothing was marked, so the counts
+  stayed and a reload showed the same posts as new. Separately, the dots stayed for the session by
+  design (UX.md), which read as "not marked" on the phone.
+- **Fix 1:** when newer posts are waiting, what was loaded is marked seen on this device (the local
+  marker the app already kept for when e621 didn't take a mark), the counts clear, and the pill offers
+  the newer ones. Toast: "Marked as seen on this device. Newer posts are waiting." (builder's copy).
+  Marking is now per post, not once a session (`seenTo`): after the pill brings the newer ones in,
+  scrolling past them marks again, and with nothing newer waiting e621's marker moves. Mark all as
+  seen does the same instead of "nothing was marked". The toast says so once a session (or when
+  asked), not after every pill. Without Remember the device's mark is kept for the tab only, like the
+  sign-in.
+- **Fix 2:** marked posts lose their dots (Following's cards, and Artists › Following's dots), not
+  only the counts. The divider and the folded runs keep the threshold the feed started with, so
+  nothing in the list moves when a mark lands; a feed started after a mark starts its divider there.
+- **Also:** a mark now counts as taken on e621 when its marker stands at or past what was shown (it
+  used to need the marker to move, so a second mark in a session would have said "e621 didn't take it").
+- **Tests:** `src/state/__tests__/following.test.ts`; `e2e/following.spec.ts` (the newer-posts case
+  marks here, then on e621 after the pill; it holds over a reload; the dots clear), at a computer's and
+  a phone's size.
