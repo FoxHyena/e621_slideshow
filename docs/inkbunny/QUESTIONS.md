@@ -11,6 +11,16 @@
 
 ## Open
 
+- **Q7 (blocking Gate 0's review gate): close the Worker review after round 4?** GOAL §4 allows four
+  rounds. Round 4 found two material problems, both now fixed with tests (REVIEWS round 4):
+  1. `NEXT_PUBLIC_IB_WORKER` could carry `;`, `,`, `'` or `*` into the CSP (owner-set at build time,
+     so a typo, not an attack); now only a plain DNS name passes.
+  2. Round 3's username skeleton also called `guest_` or `G.u.e.s.t` the guest, letting such a member
+     skip the per-name limit; now only the exact guest does.
+  Options: (a) **accept the fixes and close the gate** (recommended: both fixes are small, each has
+  tests, and the other two round-4 reviewers found nothing material); (b) run a fifth round on just the
+  round-4 diff first. Either way the deploy itself still needs your separate yes.
+
 - Q5 (follow-up, not blocking): move the Worker to a subdomain of the owner's domain. It would also allow
   a Cloudflare WAF rate rule in front of the Worker, which `workers.dev` can't have (REVIEWS round 1 #18).
 - Q6 (proposal, not blocking, outside this goal): drop `'unsafe-inline'` from the app's `script-src`

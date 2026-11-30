@@ -18,13 +18,14 @@ export const signedOutPage = (p: Page): boolean => p.status >= 200 && p.status <
 /**
  * A robot check is on the page. Only markup counts, never text (REVIEWS Gate 0 round 2): a widget's
  * `data-sitekey` or class attribute (reCAPTCHA, hCaptcha, Turnstile), or a `<script src>` from their
- * hosts; and Cloudflare's own interstitial, which loads its script from inline JS (`_cf_chl_opt`, a
- * `/cdn-cgi/challenge-platform/` path other than the background `scripts/jsd` beacon). Someone's
+ * hosts; and Cloudflare's own interstitial, which loads its script from inline JS (`_cf_chl_opt`, or a
+ * challenge-platform path of the challenge itself: never the background `jsd` beacon, which sits on
+ * ordinary pages). Someone's
  * description that names a widget doesn't count, and signed-in pages with a form token are not checked
  * at all (REVIEWS Gate 0 rounds 2, 3).
  */
 export const robotCheck = (html: string): boolean =>
-  /\sdata-sitekey\s*=\s*["']|\sclass\s*=\s*["'][^"']*\b(g-recaptcha|h-captcha|cf-turnstile)\b|<script\b[^>]*\ssrc\s*=\s*["'][^"']*(recaptcha\/api|hcaptcha\.com\/|challenges\.cloudflare\.com\/)|_cf_chl_opt|\/cdn-cgi\/challenge-platform\/(?!scripts\/jsd\/)/i.test(
+  /\sdata-sitekey\s*=\s*["']|\sclass\s*=\s*["'][^"']*\b(g-recaptcha|h-captcha|cf-turnstile)\b|<script\b[^>]*\ssrc\s*=\s*["'][^"']*(recaptcha\/api|hcaptcha\.com\/|challenges\.cloudflare\.com\/)|_cf_chl_opt|\/cdn-cgi\/challenge-platform\/(?:h\/\w+\/)?(?:orchestrate|chl_page|chl_api|jsch)\b/i.test(
     html,
   );
 /** A page as `visit` returns it; `challenge` is Cloudflare's `cf-mitigated: challenge` header. */
@@ -106,13 +107,17 @@ export type FavResult = { result: "ok" | "friends-only" | "signed-out" | "robot"
 /** Read a fresh form token from the submission's page, then send the star form (add or remove). */
 export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: boolean): Promise<FavResult> {
   const before = serializeJar(jar);
-  /** The result, with the jar if Inkbunny rotated it; a rotated jar too big to seal ends that session. */
+  /**
+   * The heart's own result, with the jar if Inkbunny rotated it. A rotated jar too big to seal ends
+   * that session and goes back unsealed: the heart still says what it did, and the app's next heart
+   * meets a signed-out page and asks for a sign-in (REVIEWS Gate 0 round 4, #4).
+   */
   const done = async (result: FavResult["result"]): Promise<FavResult> => {
     const now = serializeJar(jar);
     if (now === before || !jar.size) return { result };
     if (now.length > JAR_MAX) {
       await webLogout(up, jar).catch(() => undefined);
-      return { result: "signed-out" };
+      return { result };
     }
     return { result, cookie: now };
   };

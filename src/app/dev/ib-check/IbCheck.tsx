@@ -155,9 +155,11 @@ export function IbCheck() {
     const api = sid.current
       ? await post("/api/logout.php", { sid: sid.current })
       : null;
-    sid.current = null;
-    session.current = null;
-    setHeld(false);
+    // forget only what was really ended, so a busy or robot answer can be retried, never orphaned
+    if (!session.current || web?.json?.result === "ok") session.current = null;
+    // "success", or error 2 (that sid is already invalid)
+    if (!sid.current || api?.json?.logout === "success" || Number(api?.json?.error_code) === 2) sid.current = null;
+    setHeld(sid.current !== null || session.current !== null);
     setLines([
       [
         "website sign-out",
@@ -171,7 +173,10 @@ export function IbCheck() {
             )
           : "no sid",
       ],
-      ["forgotten here", "sid and session"],
+      [
+        "still held",
+        [sid.current && "sid", session.current && "session"].filter(Boolean).join(", ") || "nothing",
+      ],
     ]);
     setInbox([]);
   };

@@ -14,6 +14,9 @@ export function workerOrigin(value: string | undefined): string | null {
       u.protocol === "http:" &&
       (u.hostname === "localhost" || u.hostname === "127.0.0.1");
     if (u.protocol !== "https:" && !local) return null;
+    // a plain DNS name (or an IPv6 literal): URL lets `; , ' * !` into a host, and any of them would
+    // end the CSP source or start a new directive (REVIEWS Gate 0 round 4, #1)
+    if (!/^(?:[a-z0-9-]+\.)*[a-z0-9-]+$|^\[[0-9a-f:.]+\]$/.test(u.hostname)) return null;
     // a bare origin: no path, query, hash or credentials (case and a default port are fine)
     if (
       u.username ||

@@ -103,18 +103,39 @@ function credentialsOf(form: FormData | null): { username: string; password: str
   if (!username || username.length > 64 || password.length > 256 || /[\x00-\x1f\x7f]/.test(username)) return null;
   return { username, password };
 }
+/** Letters NFKD leaves whole, spelled as a collation would compare them. */
+const FOLD: Record<string, string> = { ß: "ss", ø: "o", ł: "l", đ: "d", ð: "d", æ: "ae", œ: "oe", þ: "th", ħ: "h", ı: "i", ŀ: "l", ŧ: "t" };
+/** A decimal digit of any script as its ASCII digit (each script's digits are a run of ten, 0 first). */
+function asciiDigit(d: string): string {
+  let cp = d.codePointAt(0)!;
+  let n = 0;
+  while (/\p{Nd}/u.test(String.fromCodePoint(cp - 1))) {
+    cp--;
+    n++;
+  }
+  return String(n % 10);
+}
 /**
  * The name as the limiter sees it: a skeleton that over-merges rather than under-merges, whatever
- * Inkbunny's own name matching is (REVIEWS Gate 0 round 3): compatibility forms split, accents and
- * invisible characters dropped, dotless i folded, case folded, only letters and digits kept.
+ * Inkbunny's own name matching is (REVIEWS Gate 0 rounds 3, 4): compatibility forms split, accents and
+ * invisible characters dropped, letters like ß and ø spelled out, every script's digits as ASCII, case
+ * folded, only letters and digits kept. A name with none of those keys on itself, not on "".
  */
-export const foldName = (username: string) =>
-  username
+export const foldName = (username: string): string => {
+  const skeleton = username
     .normalize("NFKD")
     .replace(/[\p{M}\p{Cf}]/gu, "")
     .toLowerCase()
-    .replace(/ı/g, "i")
+    .replace(/[ßøłđðæœþħıŀŧ]/g, (c) => FOLD[c])
+    .replace(/\p{Nd}/gu, asciiDigit)
     .replace(/[^\p{L}\p{N}]/gu, "");
+  return skeleton || `=${username.normalize("NFKC").trim().toLowerCase()}`;
+};
+/**
+ * The guest, exactly (REVIEWS Gate 0 round 4, #2): never the skeleton, which would also call `guest_`
+ * or `G.u.e.s.t` the guest and let those members skip the per-name limit.
+ */
+const isGuest = (username: string) => username.normalize("NFKC").trim().toLowerCase() === "guest";
 
 /** A short hash of a username, so the rate limiter never sees the name itself. */
 async function nameKey(username: string): Promise<string> {
@@ -174,7 +195,7 @@ export function makeHandler(up: Upstream) {
       if (signIn) {
         if (!creds) return json(400, { result: "bad-request" });
         // per client; for a member, also per username (across clients) and all members together
-        const member = foldName(creds.username) !== "guest";
+        const member = !isGuest(creds.username);
         if (await over(env.LOGIN_LIMIT!, who)) return json(429, { result: "busy" });
         if (member && (await over(env.LOGIN_LIMIT!, await nameKey(creds.username)))) return json(429, { result: "busy" });
         if (member && (await over(env.SIGNIN_CEILING!, "members"))) return json(429, { result: "busy" });
@@ -205,7 +226,7 @@ export function makeHandler(up: Upstream) {
       if (path === "/web/login") {
         // creds is non-null here (checked above); the website sign-in is for a member's heart: a real
         // password, never the guest (which would make it an unmetered three-fetch relay)
-        if (!creds?.password || foldName(creds.username) === "guest") return json(400, { result: "bad-request" });
+        if (!creds?.password || isGuest(creds.username)) return json(400, { result: "bad-request" });
         const r = await webLogin(up, creds.username, creds.password);
         return json(200, r.result === "ok" ? { result: "ok", session: await seal(r.cookie, key) } : r);
       }

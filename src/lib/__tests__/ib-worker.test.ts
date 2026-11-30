@@ -35,7 +35,7 @@ describe("workerOrigin (NEXT_PUBLIC_IB_WORKER)", () => {
       "https://u:p@a.dev",
       "* https:",
       "https://a.dev https://b.dev",
-      "javascript:alert(1)",
+      "javascript:alert(1)", "https://a;script-src", "https://w.example;img-src", "https://a,b.example", "https://a.example'unsafe-inline'", "https://*", "https://*.example", "https://a!.example",
     ]) {
       expect(workerOrigin(v), String(v)).toBeNull();
     }

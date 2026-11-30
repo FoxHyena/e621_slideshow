@@ -134,9 +134,9 @@ describe("cookie jars the Worker can't take back (#3)", () => {
     expect(calls.map((c) => new URL(c.url).pathname)).toContain("/logout_process.php");
   });
 
-  it("a heart whose rotated jar is over the cap ends that session and says signed-out (round 3)", async () => {
+  it("a heart whose rotated jar is over the cap ends that session, keeping its own result (rounds 3, 4)", async () => {
     const { calls, handle } = fakeUpstream(site({ bigCookie: true, logoutHref: "logout_process.php?token=1" }));
-    expect(await (await handle(await webPost("/web/fav", { submission_id: "5", action: "add" }), env())).json()).toEqual({ result: "signed-out" });
+    expect(await (await handle(await webPost("/web/fav", { submission_id: "5", action: "add" }), env())).json()).toEqual({ result: "ok" });
     expect(calls.map((c) => new URL(c.url).pathname)).toContain("/logout_process.php");
   });
 });

@@ -103,3 +103,24 @@ dependency, so npx fetched it from npm. Not repeated.
 
 Tests: 78 → 91 Worker, all passing; app typecheck, lint, tests and build pass; in a production build
 `/dev/ib-check` answers 404 (its client code sits in a chunk only that route loads).
+
+## 2026-11-29 — Gate 0, round 4 (commit 8381a5c; the last round GOAL §4 allows)
+
+Three fresh reviewers: the `security-review` skill (no findings); a fresh attacker agent (no material
+findings); a fresh agent with `code-review` at `high` that also read all of worker/src (two material).
+Because round 4 still found material problems, the gate waits for the owner: QUESTIONS Q7, STATE
+`blocked`. Both are fixed below with tests, so the owner's choice is to close the gate or run a fifth
+round.
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | `workerOrigin` lets `; , ' * !` through: `new URL` accepts them in a host, and the origin goes into the CSP, so `https://w.example;img-src *` adds a directive. Owner-set at build time: a footgun, not an attack (code-review, **material**) | **Fixed**: the host must be a plain DNS name or an IPv6 literal. 7 more refusal cases in the app test |
+| 2 | Round 3's skeleton was also the guest test: `guest_`, `_guest`, `Gue_st`, `g.u.e.s.t` read as the guest and skipped the per-name limit and the ceiling (on `/web/login`, a member so named could never heart) (code-review, **material**; attacker, minor) | **Fixed**: only the exact guest (NFKC, trimmed, any case) is the guest; the skeleton is only the limiter key. 3 tests |
+| 3 | The skeleton missed letters NFKD keeps whole (ß, ø, ł, æ…) and other scripts' digits (`user٣` vs `user3`) (attacker) | **Fixed**: spelled out / folded to ASCII digits. Test |
+| 4 | Cloudflare's background `jsd` beacon (`/h/b/scripts/jsd/…`, `/jsd/oneshot`) matched round 3's challenge pattern: a sign-in page carrying it would always read `robot` (code-review) | **Fixed**: only the challenge's own paths (`orchestrate`, `chl_page`, `chl_api`, `jsch`) and `_cf_chl_opt` count. 2 tests |
+| 5 | A heart whose rotated jar is oversize said `signed-out` though the heart happened (code-review, attacker) | **Fixed**: the heart keeps its own result, sends no session; that session is ended on Inkbunny, so the next heart meets a signed-out page and the app asks for a sign-in |
+| 6 | The oversize-jar sign-out's own result is ignored (attacker) | **Declined**: login answers `changed` either way and there's nothing further the Worker can do; Inkbunny's jars are a few short pairs, so this is not expected to happen |
+| 7 | Dev page: Sign out forgot the sid/session even after `busy` or `robot` (code-review) | **Fixed**: forgets only what was ended (`ok`; API `success` or error 2) and says what is still held |
+| 8 | Nits: names with no letters or digits shared one bucket; the AAD makes older blobs unopenable; NAT64 keys on its /64 (code-review, attacker) | **Fixed** the first (such a name keys on itself). The AAD change only matters for blobs sealed before it, and nothing is deployed yet. NAT64 is unreachable behind Cloudflare: accepted |
+
+Tests: 91 → 99 Worker, all passing; app typecheck, lint and tests pass.
