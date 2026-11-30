@@ -341,7 +341,10 @@ function useSite(top: Entry): "e6" | "ib" {
   const site = themeFor(top.route, { chips: ib.chips, searchSite: ib.searchSite, mode });
   useLayoutEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[site]);
+    // on <html> too: the window behind the sidebar is Ground on a computer, and html sits outside .shell
+    document.documentElement.dataset.site = site;
   }, [site]);
+  useLayoutEffect(() => () => void delete document.documentElement.dataset.site, []);
   return site;
 }
 

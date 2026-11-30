@@ -19,6 +19,8 @@ export function runTransition(dir: NavDirection, commit: () => void): void {
   const root = document.documentElement;
   const mine = ++token;
   root.dataset.nav = dir;
+  // the site before the change: a flip shows the tab bar's new colours at once (globals.css)
+  root.dataset.siteWas = root.dataset.site ?? "";
   try {
     const vt = doc.startViewTransition(() => flushSync(commit));
     // A newer transition skips this one: `ready` rejects then too, and is nobody's error.
@@ -27,10 +29,14 @@ export function runTransition(dir: NavDirection, commit: () => void): void {
       .catch(() => {})
       .finally(() => {
         // Only the latest transition clears the flag; an earlier one finishing mustn't cut it short.
-        if (token === mine) delete root.dataset.nav;
+        if (token === mine) {
+          delete root.dataset.nav;
+          delete root.dataset.siteWas;
+        }
       });
   } catch {
     delete root.dataset.nav;
+    delete root.dataset.siteWas;
     commit();
   }
 }

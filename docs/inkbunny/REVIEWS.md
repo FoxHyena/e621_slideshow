@@ -580,3 +580,18 @@ screen; a sheet's own route is the top entry.
 Checks after: typecheck, lint, 561 unit tests, e2e ib-theme + foryou + following (43) pass. e621's colours
 are unchanged (the mark's and suggestions' values equal the literals they replace).
 
+### Round 2 (fresh reviewer, `git diff 943922c~1..31fd800`)
+
+Checked and fine: every replaced literal equals its token on e621 (alphas, percentages, the 0% ends of
+gradients); no `--color-*` declared outside `@theme` and the site blocks; the blocks' specificity and
+layering; all Inkbunny values against the table (21 pairs ≥ 4.5:1); hook order and stable selectors in
+`useSite`; `data-site` in the same `flushSync` commit as the screen.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **material** at 900 px and wider, `html, body { background: var(--color-ground) }` sits outside `.shell`, so the window behind the sidebar and the scrollbar stayed e621 navy on Inkbunny screens | fixed: `useSite` sets `data-site` on `<html>` too (removed on unmount); e2e at 1280 reads `html` and `body` on both sites |
+| 2 | the tab bar cross-faded navy to grey over 250 ms on a site flip (UX §14: colours never animate) | fixed: `runTransition` records `data-site-was`; on a flip the bar's old snapshot is hidden and the new one shows at once; position still animates; e621 transitions untouched |
+| 3 | round 1's `themed` mark and the sign-in sheet's `data-site` had no regression test | fixed: ib-theme-marks.test.ts renders `AppMark` both ways and checks FeedView's, the sidebar's and Settings' marks and the sign-in sheet; the reload e2e reads a token |
+| 4 | only `--color-tag-general` per site: an Inkbunny artist tag would be e621's orange | fixed: `--color-tag-artist` in both blocks (Inkbunny: fg, UX §14) |
+| 5 | the derived-token test is partly vacuous today | accepted: the e2e reads `--shadow-sunk-art` on both sites; a new derived token gets the same e2e pair |
+

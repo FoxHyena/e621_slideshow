@@ -603,6 +603,7 @@ html {
   --color-glass-art: rgba(2, 15, 35, 0.55);
   --color-glass-art-disc: rgba(2, 15, 35, 0.5);
   --color-tag-general: #b4c7d9;
+  --color-tag-artist: #f2ac08;
 }
 /* Inkbunny's own palette (Tango, from its stylesheet): green is the one accent, the meanings that
    were green move to a sky blue. */
@@ -630,6 +631,8 @@ html {
   --color-glass-art: rgba(27, 31, 32, 0.55);
   --color-glass-art-disc: rgba(27, 31, 32, 0.5);
   --color-tag-general: #d3d7cf;
+  /* UX §14: the artist's name is fg, never a second accent */
+  --color-tag-artist: #ffffff;
 }
 /* Tokens made from other tokens resolve where they're declared, so they're declared again here,
    against the site's own colours (on :root they'd keep e621's). */
@@ -1486,6 +1489,17 @@ html {
 }
 :root[data-nav="tab"]::view-transition-old(root) {
   animation: nav-fade-out 120ms ease-out both;
+}
+/* A site flip (UX §14: colours never animate) shows the tab bar's new colours at once rather than
+   cross-fading the two bars; its position still animates (the group is untouched). */
+:root[data-site-was="e6"][data-site="ib"]::view-transition-old(tabbar),
+:root[data-site-was="ib"][data-site="e6"]::view-transition-old(tabbar) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-site-was="e6"][data-site="ib"]::view-transition-new(tabbar),
+:root[data-site-was="ib"][data-site="e6"]::view-transition-new(tabbar) {
+  animation: none;
 }
 
 /* ---- feeds (src/feed, src/screens) -------------------------------------- */

@@ -36,4 +36,17 @@ test("a reload of an Inkbunny post page shows the same colours", async ({ page }
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "ib");
   await page.reload();
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "ib");
+  expect(await token(page, "--color-raised")).toBe("#3b4245");
+});
+
+test("on a computer the window behind the sidebar wears the site too (S1c round 2, #1)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockE621(page);
+  const bg = () => page.evaluate(() => [getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(document.body).backgroundColor]);
+  await page.goto("/ib-artist/some_artist");
+  await expect(page.locator("html")).toHaveAttribute("data-site", "ib");
+  expect(await bg()).toEqual(["rgb(27, 31, 32)", "rgb(27, 31, 32)"]);
+  await page.goto("/following");
+  await expect(page.locator("html")).toHaveAttribute("data-site", "e6");
+  expect(await bg()).toEqual(["rgb(2, 15, 35)", "rgb(2, 15, 35)"]);
 });

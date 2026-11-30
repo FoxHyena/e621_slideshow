@@ -166,3 +166,6 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **A deep link's status bar is e621's for one frame**: `layout.tsx`'s static `themeColor` shows until the
   Shell's layout effect, the same frame the client-only Shell first paints. Accepted: nothing of the page
   is visible before it.
+- **S1c round 2**: `data-site` goes on `<html>` as well as `.shell` (the computer layout's window is
+  Ground and sits outside the Shell); a site flip swaps the tab bar's colours with no cross-fade
+  (`data-site-was`, set by `runTransition`); `--color-tag-artist` per site (Inkbunny's is fg).
