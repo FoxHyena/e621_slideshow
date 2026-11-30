@@ -1,0 +1,17 @@
+{
+  // The Worker's own TypeScript, apart from the app's (the app's tsconfig excludes worker/).
+  // It uses only Request / Response / Headers / fetch, typed from the standard DOM lib, plus the one
+  // Workers-only call it needs (Headers.getAll), declared in src/env.ts. Node types are for the tests.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.ts"]
+}

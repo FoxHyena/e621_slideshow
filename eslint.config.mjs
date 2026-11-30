@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The Inkbunny Worker has its own tooling (worker/package.json).
+    "worker/**",
   ]),
 ]);
 
