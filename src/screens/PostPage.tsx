@@ -14,6 +14,7 @@ import { DText } from "@/lib/e621/dtext";
 import { ArrowUp, Ban, ChevronRight, ExternalLink, Heart, Link2, Lock, MoreHorizontal, Search, Share } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
+import { named } from "@/shell/toastLook";
 import Avatar from "@/components/Avatar";
 import { InlineLoader } from "@/components/Loader";
 import { StateBlock } from "@/components/State";
@@ -181,7 +182,7 @@ function PostBody({ post }: { post: Post }) {
     if (action === "blacklist") return blacklistLine(tag);
     if (action === "pin") {
       getRec().togglePin(tag);
-      return void toast(`Pinned ${label(tag)}`);
+      return void toast(named(`Pinned ${label(tag)}`, label(tag)));
     }
     if (action === "open") openArtist(tag);
     else openResults(tag);

@@ -20,6 +20,7 @@ import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
+import { BackToTop } from "./BackToTop";
 import { ArtistScreen, ArtistsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { SIGN_IN_SHEET } from "@/nav/routes";
 
@@ -317,6 +318,7 @@ export default function Shell() {
           <Viewer key={cur.key} base={cur} top={overlay} />
         </Suspense>
       )}
+      {!barHidden && <BackToTop />}
       {Toasts && <Toasts />}
     </div>
   );

@@ -7,6 +7,7 @@
 import { ArrowUp, ChevronDown, ChevronRight, ExternalLink, Heart, Sparkles } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
+import { named } from "@/shell/toastLook";
 import Avatar from "@/components/Avatar";
 import { Menu, MenuRow } from "@/components/Menu";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
@@ -245,9 +246,9 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const act = async (tag: string, action: TagAction) => {
     if (action === "blacklist") return blacklistLine(tag);
     if (action === "pin") {
-      if (getRec().store.get().overrides.pinned.includes(tag)) return void toast(`${tag.replaceAll("_", " ")} is already pinned`);
+      if (getRec().store.get().overrides.pinned.includes(tag)) return void toast(named(`${tag.replaceAll("_", " ")} is already pinned`, tag.replaceAll("_", " ")));
       getRec().togglePin(tag);
-      return void toast(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`);
+      return void toast(named(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`, tag.replaceAll("_", " ")));
     }
     // Close the sheet and the player, then go.
     await getNav().back();

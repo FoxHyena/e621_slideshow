@@ -2863,3 +2863,36 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - Not checked, and said so: the pictures in the mock are stand-ins, and nobody has confirmed that
   e621 lets the app fetch a comic's name and first page for a preview. The features card needs
   nothing from e621.
+
+## 2026-11-30 — Back to top, and the toast on Play's line (builder)
+
+- **Owner:** locked the design ("Lock it"), then "Back to top first" (before the link previews).
+- **Back to top** (`src/shell/BackToTop.tsx`, one for every screen with the tab bar: the document is
+  what scrolls): the 44 navy round button at the right, centre on Play's line (16 in, 106 up; on a
+  computer 24 in, 30 up). Shown past three screens down; it steps aside with Play (the same scroll rule
+  and 1 s rest) and leaves within three screens of the top; hidden, it is inert and aria-hidden (its
+  "Back to top" would otherwise also answer to a screen's "Back"). With keyboard focus it stays in
+  sight and focusable until focus moves on, so a press from the keyboard leaves focus on it at the
+  top instead of dropping it to the page. A press jumps to two
+  screens down when further, then glides; with reduced motion it jumps. While a sheet or the player
+  holds the page still it stays as it was.
+- **Toast place:** centred, its bottom on Play's line and moved down by half its height, 28 at most
+  (CSS `translate`, which Sonner's own transforms leave alone): a 44 one is centred on 128, a taller
+  one keeps its bottom at 100. Fixed, whether or not Play or the arrow shows (the rule that dropped it
+  to the bar when Play stepped aside is gone). On a computer the line is 52. **Kept:** the player's
+  toasts (no tab bar) at 12 above its stack as before, and the viewer's at their own place, full width.
+- **Width:** at most `min(100vw − 160, 320)`. The words are measured after layout (`fitToasts` in
+  `src/shell/Toasts.tsx`, watching the toaster for new toasts and changed words) and their box set to
+  the longest line. Centred on the page less any scrollbar.
+- **Words:** two balanced lines, then "…", the second line the same; a name or tag is one unbroken
+  piece ending in "…" (`named()` in `src/shell/toastLook.tsx`: follows, Hidden, Blacklisted, Pinned).
+- **Action:** `act()` gives the round 28 button its glyph (undo, rotate-cw for Reload, external-link
+  for Open) with the word as its label (screen readers, and the hover title over the whole button).
+  The ring is a circle from the top; it also stops while the toast holds focus. The update toast's
+  mark is the download arrow.
+- **Heights** as the mock: 44, 56 (two lines), 54 (a line and a second line: footnote 13/18), 92 at
+  most. Measuring for the width counts only the lines line-clamp shows, and measures again when a
+  font arrives.
+- **Tests:** `e2e/back-to-top.spec.ts` (including the keyboard); `e2e/toast.spec.ts` (place, the 28
+  glyph button, a long name, the hug); `e2e/viewer.spec.ts` (54 with a second line);
+  `e2e/desktop.spec.ts` (the line at 52).

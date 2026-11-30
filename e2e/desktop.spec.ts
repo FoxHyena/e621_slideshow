@@ -299,14 +299,14 @@ test("Settings is one page: every section in the column, Sign out on the account
   const ids = await page.locator(".mark-app linearGradient").evaluateAll((g) => g.map((e) => e.id));
   expect(new Set(ids).size).toBe(ids.length);
   await shot(page, "desktop-settings");
-  // a toast centres on the column, 24 from the bottom
+  // a toast centres on the column, on Play's line (its centre 52 from the bottom)
   await page.getByTestId("rating-e").uncheck();
   await page.getByTestId("rating-q").uncheck();
   await page.getByTestId("rating-s").click();
   const t = page.locator("[data-sonner-toast][data-visible=true]");
   await expect(t).toHaveText("Keep at least one rating on");
   // (after it has slid in)
-  await expect.poll(async () => Math.round(800 - ((await t.boundingBox())!.y + (await t.boundingBox())!.height))).toBe(24);
+  await expect.poll(async () => Math.round(800 - ((await t.boundingBox())!.y + (await t.boundingBox())!.height / 2))).toBe(52);
   const tb = (await t.boundingBox())!;
   const content = (await page.locator("section[data-screen=settings]").boundingBox())!;
   expect(Math.abs(tb.x + tb.width / 2 - (content.x + content.width / 2))).toBeLessThan(2);
