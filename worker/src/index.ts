@@ -4,15 +4,16 @@
  *
  *   POST /api/<script>.php  → https://inkbunny.net/api_<script>.php   (8 read scripts + login/logout)
  *   GET  /img/<path>        → https://sf.ib.metapix.net/<path>        (+Referer, ranges, streamed)
- *   POST /web/login         → the website sign-in, for the heart       (returns the session cookies)
- *   POST /web/fav           → the website's favorite form
+ *   POST /web/login         → the website sign-in, for the heart       (returns the session, sealed)
+ *   POST /web/fav           → the website's favorite form              (takes the sealed session)
  *
  * It stores nothing and logs nothing: no KV, no console, logs off in wrangler.jsonc. Passwords, sids
  * and website cookies pass through in POST bodies and are forgotten.
  */
 import { parseJar } from "./cookies";
-import { FILES, IB, IB_REFERER, UA, type Env, type Upstream } from "./env";
-import { originAllowed, refererOrigin } from "./origins";
+import { FILES, IB, IB_REFERER, UA, type Env, type RateLimit, type Upstream } from "./env";
+import { clientKey, originAllowed, refererOrigin } from "./origins";
+import { seal, unseal } from "./seal";
 import { webFav, webLogin } from "./web";
 
 export const SCRIPTS = new Set([
@@ -32,6 +33,10 @@ const IMG_REQUEST = ["Range", "If-None-Match", "If-Modified-Since"];
 const IMG_RESPONSE = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified", "Cache-Control"];
 const FORM_TYPE = /^(application\/x-www-form-urlencoded|multipart\/form-data)\b/i;
 const SUBMISSION_ID = /^[1-9]\d{0,9}$/;
+/** Statuses whose Response must have a null body. */
+const NULL_BODY = new Set([101, 204, 205, 304]);
+/** Passed-through responses never get sniffed into HTML on the Worker's origin. */
+const INERT = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'" };
 
 type Route = "api" | "img" | "web";
 const routeOf = (path: string): Route | null =>
@@ -39,18 +44,57 @@ const routeOf = (path: string): Route | null =>
 /** A redirect to refuse (304 Not Modified is an answer, not a redirect). */
 const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status);
 
-/** The request body, or null when it's over BODY_MAX. */
-async function bodyOf(req: Request): Promise<ArrayBuffer | null> {
+/** The request body, read with a running count so a chunked body can't be buffered past BODY_MAX. */
+async function bodyOf(req: Request): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(req.headers.get("Content-Length") ?? 0);
   if (declared > BODY_MAX) return null;
-  const buf = await req.arrayBuffer();
-  return buf.byteLength > BODY_MAX ? null : buf;
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > BODY_MAX) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
 }
+
+/** The form fields of a buffered body, or null when it isn't a form. */
+async function formOf(body: Uint8Array<ArrayBuffer>, type: string): Promise<FormData | null> {
+  if (!FORM_TYPE.test(type)) return null;
+  try {
+    return await new Response(body, { headers: { "Content-Type": type } }).formData();
+  } catch {
+    return null;
+  }
+}
+const fieldOf = (form: FormData | null, k: string) => {
+  const v = form?.get(k);
+  return typeof v === "string" ? v : "";
+};
+
+/** A short hash of a username, so the rate limiter never sees the name itself. */
+async function nameKey(username: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(username.toLowerCase())));
+  return `user:${[...d.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+const over = async (limiter: RateLimit, key: string) => !(await limiter.limit({ key })).success;
 
 export function makeHandler(up: Upstream) {
   return async function handle(req: Request, env: Env): Promise<Response> {
-    const url = new URL(req.url);
-    const path = url.pathname;
     const origin = req.headers.get("Origin");
     const allowed = originAllowed(origin, env);
     const headersFor = (extra: Record<string, string> = {}) => {
@@ -62,55 +106,45 @@ export function makeHandler(up: Upstream) {
     const reply = (status: number, extra?: Record<string, string>) => new Response(null, { status, headers: headersFor(extra) });
     const json = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: headersFor({ "Content-Type": "application/json" }) });
 
-    const route = routeOf(path);
-    if (!route) return reply(404);
-    const methods = route === "img" ? "GET, HEAD" : "POST";
-    if (req.method === "OPTIONS") {
-      if (!allowed) return reply(403);
-      return reply(204, { "Access-Control-Allow-Methods": methods, "Access-Control-Allow-Headers": "Content-Type, Range", "Access-Control-Max-Age": "600" });
-    }
-    // The kill switch: everything rests, the app shows "Inkbunny is resting" and e621 carries on.
-    if (env.IB_OFF === "1") return json(503, { result: "off" });
-    if (!methods.split(", ").includes(req.method)) return reply(405, { Allow: methods });
-    // API and website routes need an allowed Origin; pictures also take an allowed Referer, since
-    // <img> and <video> send a Referer but no Origin.
-    if (!allowed && !(route === "img" && originAllowed(refererOrigin(req.headers.get("Referer")), env))) return reply(403);
-
-    const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
-    const strict = path === "/api/login.php" || path === "/web/login" ? env.LOGIN_LIMIT : path === "/web/fav" ? env.FAV_LIMIT : undefined;
-    for (const limiter of [env.ALL_LIMIT, strict]) {
-      if (limiter && !(await limiter.limit({ key: ip })).success) return json(429, { result: "busy" });
-    }
-
     try {
-      if (route === "img") {
-        const rest = path.slice("/img/".length);
-        if (!IMG_PATH.test(rest) || rest.includes("..") || rest.includes("//")) return reply(404);
-        // A fresh header set: the browser's Cookie, Authorization and X-Forwarded-* never go on.
-        const headers: Record<string, string> = { Referer: IB_REFERER, "User-Agent": UA };
-        for (const k of IMG_REQUEST) {
-          const v = req.headers.get(k);
-          if (v) headers[k] = v;
-        }
-        const r = await up(`${FILES}/${rest}`, { method: req.method, headers, redirect: "manual" });
-        if (isRedirect(r.status)) {
-          await r.body?.cancel();
-          return json(502, { result: "upstream" });
-        }
-        const out = headersFor();
-        out.delete("Cache-Control");
-        for (const k of IMG_RESPONSE) {
-          const v = r.headers.get(k);
-          if (v) out.set(k, v);
-        }
-        if (allowed) out.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, ETag");
-        // Streamed straight through: no buffering (10 ms CPU a request).
-        return new Response(req.method === "HEAD" ? null : r.body, { status: r.status, headers: out });
+      const path = new URL(req.url).pathname;
+      const route = routeOf(path);
+      if (!route) return reply(404);
+      const methods = route === "img" ? "GET, HEAD" : "POST";
+      if (req.method === "OPTIONS") {
+        if (!allowed) return reply(403);
+        return reply(204, { "Access-Control-Allow-Methods": methods, "Access-Control-Allow-Headers": "Content-Type, Range", "Access-Control-Max-Age": "600" });
       }
+      // The kill switch: everything rests, the app shows "Inkbunny is resting" and e621 carries on.
+      if (env.IB_OFF === "1") return json(503, { result: "off" });
+      if (!methods.split(", ").includes(req.method)) return reply(405, { Allow: methods });
+      // API and website routes need an allowed Origin; pictures also take an allowed Referer, since
+      // <img> and <video> send a Referer but no Origin.
+      if (!allowed && !(route === "img" && originAllowed(refererOrigin(req.headers.get("Referer")), env))) return reply(403);
+
+      const signIn = path === "/api/login.php" || path === "/web/login";
+      // Fail closed: no sign-in without its limiter, no website route without the sealing key.
+      if ((signIn && !env.LOGIN_LIMIT) || (route === "web" && !env.JAR_KEY)) return json(503, { result: "off" });
+
+      const who = clientKey(req.headers.get("CF-Connecting-IP"));
+      if (env.ALL_LIMIT && (await over(env.ALL_LIMIT, who))) return json(429, { result: "busy" });
+      if (path === "/web/fav" && env.FAV_LIMIT && (await over(env.FAV_LIMIT, who))) return json(429, { result: "busy" });
+
+      if (route === "img") return await picture(req, path.slice("/img/".length), allowed, headersFor);
 
       const body = await bodyOf(req);
       if (!body) return reply(413);
       const type = req.headers.get("Content-Type") ?? "";
+      const form = route === "web" || signIn ? await formOf(body, type) : null;
+
+      if (signIn && env.LOGIN_LIMIT) {
+        // per client; for a member, also per username (across clients) and all members together
+        const username = fieldOf(form, "username");
+        const member = username !== "" && username.toLowerCase() !== "guest";
+        if (await over(env.LOGIN_LIMIT, who)) return json(429, { result: "busy" });
+        if (member && (await over(env.LOGIN_LIMIT, await nameKey(username)))) return json(429, { result: "busy" });
+        if (member && env.SIGNIN_CEILING && (await over(env.SIGNIN_CEILING, "members"))) return json(429, { result: "busy" });
+      }
 
       if (route === "api") {
         const m = /^\/api\/([a-z_]+)\.php$/.exec(path);
@@ -125,33 +159,61 @@ export function makeHandler(up: Upstream) {
           await r.body?.cancel();
           return json(502, { result: "upstream" });
         }
-        return new Response(r.body, { status: r.status, headers: headersFor({ "Content-Type": r.headers.get("Content-Type") ?? "application/json" }) });
+        const out = headersFor({ "Content-Type": r.headers.get("Content-Type") ?? "application/json", ...INERT });
+        return new Response(NULL_BODY.has(r.status) ? null : r.body, { status: r.status, headers: out });
       }
 
       // The website routes: form fields in, a small JSON result out. No Set-Cookie ever reaches the
-      // browser; the session's cookies travel in the JSON body to the app, and back in a POST body.
-      if (!FORM_TYPE.test(type)) return reply(415);
-      const form = await new Response(body, { headers: { "Content-Type": type } }).formData();
-      const field = (k: string) => {
-        const v = form.get(k);
-        return typeof v === "string" ? v : "";
-      };
+      // browser; the session travels sealed in the JSON body to the app, and back in a POST body.
+      if (!form) return reply(415);
+      const key = env.JAR_KEY as string;
       if (path === "/web/login") {
-        const username = field("username");
-        const password = field("password");
+        const username = fieldOf(form, "username");
+        const password = fieldOf(form, "password");
         if (!username || username.length > 64 || !password || password.length > 256) return json(400, { result: "bad-request" });
-        return json(200, await webLogin(up, username, password));
+        const r = await webLogin(up, username, password);
+        return json(200, r.result === "ok" ? { result: "ok", session: await seal(r.cookie, key) } : r);
       }
-      const id = field("submission_id");
-      const action = field("action");
-      const jar = parseJar(field("cookie"));
-      if (!SUBMISSION_ID.test(id) || (action !== "add" && action !== "remove") || !jar) return json(400, { result: "bad-request" });
-      return json(200, await webFav(up, jar, id, action === "add"));
+      const id = fieldOf(form, "submission_id");
+      const action = fieldOf(form, "action");
+      if (!SUBMISSION_ID.test(id) || (action !== "add" && action !== "remove")) return json(400, { result: "bad-request" });
+      const opened = await unseal(fieldOf(form, "session"), key);
+      const jar = opened === null ? null : parseJar(opened);
+      // A session this Worker didn't seal (or one too old): the app asks for a sign-in again.
+      if (!jar) return json(200, { result: "signed-out" });
+      const { cookie, ...r } = await webFav(up, jar, id, action === "add");
+      return json(200, cookie ? { ...r, session: await seal(cookie, key) } : r);
     } catch {
-      // Inkbunny unreachable, or a redirect off its host (OffHost). Say nothing more: no message, no log.
+      // Inkbunny unreachable, a redirect refused, a limiter down. Say nothing more: no message, no log.
       return json(502, { result: "upstream" });
     }
   };
+
+  async function picture(req: Request, rest: string, allowed: boolean, headersFor: (extra?: Record<string, string>) => Headers): Promise<Response> {
+    if (!IMG_PATH.test(rest) || rest.includes("..") || rest.includes("//")) return new Response(null, { status: 404, headers: headersFor() });
+    // A fresh header set: the browser's Cookie, Authorization and X-Forwarded-* never go on.
+    const headers: Record<string, string> = { Referer: IB_REFERER, "User-Agent": UA };
+    for (const k of IMG_REQUEST) {
+      const v = req.headers.get(k);
+      if (v) headers[k] = v;
+    }
+    const r = await up(`${FILES}/${rest}`, { method: req.method, headers, redirect: "manual" });
+    if (isRedirect(r.status)) {
+      await r.body?.cancel();
+      return new Response(JSON.stringify({ result: "upstream" }), { status: 502, headers: headersFor({ "Content-Type": "application/json" }) });
+    }
+    const out = headersFor(INERT);
+    out.delete("Cache-Control");
+    for (const k of IMG_RESPONSE) {
+      const v = r.headers.get(k);
+      if (v) out.set(k, v);
+    }
+    // The runtime hands us a decoded body: a compressed upstream length would cut it short.
+    if (r.headers.get("Content-Encoding")) out.delete("Content-Length");
+    if (allowed) out.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, ETag");
+    // Streamed straight through: no buffering (10 ms CPU a request).
+    return new Response(req.method === "HEAD" || NULL_BODY.has(r.status) ? null : r.body, { status: r.status, headers: out });
+  }
 }
 
 const handle = makeHandler((input, init) => fetch(input, init));

@@ -81,16 +81,19 @@ browser (eLicks21 origin)
   `/api` and `/img`; drop `Set-Cookie` from every response except `/web/login`'s deliberate return; all
   upstream fetches use `redirect: "manual"` and never follow a redirect off `inkbunny.net` /
   `sf.ib.metapix.net`; submission ids must be digits only before a URL is built.
-- **Rate limits**: the Cloudflare Rate Limiting binding keyed by `CF-Connecting-IP` (approximate, per
-  location) on `/api/login.php` and `/web/*` (e.g. 5 a minute), and a looser one on everything. Isolate
+- **Rate limits**: the Cloudflare Rate Limiting binding (approximate, per location), keyed by the
+  client (`CF-Connecting-IP`, IPv6 by its /64): sign-ins (`/api/login.php`, `/web/login`) 10 a minute
+  per client and, for members, per username and 60 a minute for all members together; hearts 30 a
+  minute; everything 600 a minute. Sign-in refuses to run without its limiter (DECISIONS round 1). Isolate
   memory is no counter. Inkbunny sees Cloudflare's egress IPs, not users', so a burst from one person
   looks like the Worker: another reason for the limits.
 - **Kill switch**: an env var (`IB_OFF=1`) that makes every route 503. The app treats 503, 429 and
   Cloudflare's 1015 / daily-cap errors the same way: "Inkbunny is resting, try later", no broken tiles,
   e621 untouched. **Per-visit cap** in the app (e.g. 600 pictures a visit).
 - **Nothing stored**: no KV, no logs of bodies, no `console.log` of requests. Passwords, sids and website
-  cookies pass through and are forgotten. The website session cookie travels app → Worker in the POST
-  body, never a URL or a `Cookie` header the browser manages.
+  cookies pass through and are forgotten. The website session reaches the app **sealed** (AES-GCM under
+  the Worker secret `JAR_KEY`) and travels back in the POST body, never a URL or a `Cookie` header the
+  browser manages; a stolen blob only hearts, only through the Worker.
 - **App config**: `NEXT_PUBLIC_IB_WORKER` (the Worker origin) is read by the app and by `next.config.ts`,
   which adds that origin, and only that, to `connect-src`, `img-src` and `media-src`. Unset → no Inkbunny
   UI and an unchanged CSP. `form-action 'self'` stays, so sign-in uses `fetch`, never a native form post.
@@ -307,16 +310,17 @@ budget is the owner's call, asked in QUESTIONS.md, never assumed. Measure after 
 2. **Don't email Inkbunny first.** Small personal app; ≤ 1 req/s per user; screen-size pictures.
 3. **Sign in with username and password.** One sign-in gets an API sid (reading) and a website session
    (the heart). The Worker's `/web/login` does `GET login.php` → token + cookies → `POST
-   login_process.php`, then returns the website session cookie value to the app, which keeps it with the
-   sid in the browser (Remember follows the e621 setting). The password passes through once, never kept.
+   login_process.php`, then returns the website session to the app **sealed** by the Worker (§3), which
+   the app keeps with the sid in the browser (Remember follows the e621 setting). The password passes through once, never kept.
    The sheet says so in one plain line. PRODUCT.md principle 4 is updated in the same change, to:
    "The user's credentials and data stay in their browser. The one exception: an Inkbunny sign-in
    passes through our own pass-through on its way to Inkbunny, and is never kept there." The sid and
    website cookie live where e621's key does, so the CSP's `'unsafe-inline'` scripts are the same XSS
    exposure as today: no new inline script, no `dangerouslySetInnerHTML` of Inkbunny text.
-4. **The heart favorites on Inkbunny.** The Worker's `/web/fav` takes the session cookie, the submission
+4. **The heart favorites on Inkbunny.** The Worker's `/web/fav` takes the sealed session, the submission
    id and add/remove; fetches the submission page for a fresh form token; posts
-   `submissionfav_process.php`; returns ok / friends-only / signed-out / robot-check. On a robot check at
+   `submissionfav_process.php`; returns ok / friends-only / signed-out / robot / busy (and a resealed
+   session when Inkbunny rotated the cookie). On a robot check at
    sign-in or fav, hearts fall back to "Open on Inkbunny" for the visit; the app never works around it.
    Cross-posted art (P10) can favorite on both sites: the heart does e621, a second control does Inkbunny
    (decided: Inkbunny favorites are public, so a heart shouldn't silently post to both).

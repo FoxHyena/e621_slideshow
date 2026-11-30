@@ -11,4 +11,9 @@
 
 ## Open
 
-- Q5 (follow-up, not blocking): move the Worker to a subdomain of the owner's domain.
+- Q5 (follow-up, not blocking): move the Worker to a subdomain of the owner's domain. It would also allow
+  a Cloudflare WAF rate rule in front of the Worker, which `workers.dev` can't have (REVIEWS round 1 #18).
+- Q6 (proposal, not blocking, outside this goal): drop `'unsafe-inline'` from the app's `script-src`
+  (a nonce or hash CSP). The Inkbunny sid joins e621's key in browser storage; sealing protects the
+  website session, not the sid. Recommendation: a later, separate change; it touches Next's bootstrap
+  (DECISIONS slice 8 chose `'unsafe-inline'` to keep pages static).

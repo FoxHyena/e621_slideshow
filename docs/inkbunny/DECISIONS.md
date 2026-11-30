@@ -38,3 +38,16 @@ the heart favorites on Inkbunny) are in PLAN.md §7.
   `fav_count`, `is_favorited`, `score`). The adapter fills `files.original/sample/preview/meta` and
   `stats.*`; the screen file fills both `original` and `sample` (the player defaults to "original"), the
   full file lives in `ib.full` for zoom and Save only (P12). No proof changes: the same Inkbunny fields map to the same app meanings.
+
+## 2026-11-29 — Gate 0 review round 1
+
+- **The website session is sealed by the Worker** (AES-GCM, secret `JAR_KEY`, nothing stored). Why:
+  Inkbunny's session cookie is HttpOnly on its own site and opens the whole account; kept raw in the
+  app's storage, any XSS would lift it for direct use. Sealed, it only hearts, only through the Worker.
+  The owner's decision 3 (one sign-in, both sessions, kept like e621's key) is unchanged in substance.
+  Rejected: keeping the raw cookie (the review's material finding); a server-side session store
+  (decision 1: the Worker stores nothing). Cost: one more owner step, `wrangler secret put JAR_KEY`;
+  rotating the key signs everyone out of hearts only.
+- **Sign-in limits**: per client (IPv4, or IPv6 /64) 10/min, per member username 10/min, all members
+  60/min; guests per client only. Hearts 30/min per client, everything 600/min per client.
+- **Not lowered: the all-routes limit**, and no limit on 403/404/preflight (REVIEWS round 1 #18).

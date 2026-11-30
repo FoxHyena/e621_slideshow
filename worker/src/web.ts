@@ -13,9 +13,15 @@ export const formToken = (html: string): string => {
 };
 /** Signed in: the page offers a sign-out. */
 export const signedIn = (html: string): boolean => /logout_process\.php/.test(html);
-/** A robot check is on the page (the sign-in page always mentions one in a script; these mark a live one). */
+/**
+ * A robot check is on the page. The sign-in page always mentions one in a script; these mark a live
+ * one: the widget's `data-sitekey` (reCAPTCHA, hCaptcha and Turnstile all use it), their classes, or
+ * their script hosts. Bare words like "turnstile" in someone's description don't count.
+ */
 export const robotCheck = (html: string): boolean =>
-  /class=["'][^"']*g-recaptcha|data-sitekey|recaptcha\/api|hcaptcha|turnstile/i.test(html);
+  /data-sitekey|class=["'][^"']*\b(g-recaptcha|h-captcha|cf-turnstile)\b|recaptcha\/api|hcaptcha\.com\/|challenges\.cloudflare\.com\//i.test(html);
+/** Inkbunny (or Cloudflare in front of it) asking us to slow down: the app shows "resting". */
+export const busyStatus = (status: number): boolean => status === 429 || status === 503 || status === 502 || (status >= 520 && status <= 530);
 /** The favorite reply is JSON wrapped in `/*-secure- … *\/`. */
 export function unwrapSecure(text: string): { success?: string } | null {
   try {
@@ -25,7 +31,8 @@ export function unwrapSecure(text: string): { success?: string } | null {
   }
 }
 
-export class OffHost extends Error {}
+/** A redirect off https://inkbunny.net, or more than HOPS of them. */
+export class RedirectRefused extends Error {}
 const HOPS = 3;
 
 /**
@@ -45,37 +52,47 @@ export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSear
     if ([301, 302, 303, 307, 308].includes(r.status) && loc) {
       await r.body?.cancel();
       const next = new URL(loc, url);
-      if (next.origin !== IB || hop >= HOPS) throw new OffHost(next.origin);
+      if (next.origin !== IB || hop >= HOPS) throw new RedirectRefused(next.origin);
       url = next.href;
-      body = undefined;
+      // 307/308 repeat the request as it was; the others become a plain GET
+      if (r.status !== 307 && r.status !== 308) body = undefined;
       continue;
     }
     return { status: r.status, text: await r.text() };
   }
 }
 
-export type LoginResult = { result: "ok"; cookie: string } | { result: "robot" | "refused" | "changed" };
+export type LoginResult = { result: "ok"; cookie: string } | { result: "robot" | "refused" | "changed" | "busy" };
 
 /** `GET login.php` → token + cookies → `POST login_process.php` → the website session's cookies. */
 export async function webLogin(up: Upstream, username: string, password: string): Promise<LoginResult> {
   const jar: Jar = new Map();
   const form = await visit(up, "/login.php", jar);
+  if (busyStatus(form.status)) return { result: "busy" };
   if (robotCheck(form.text)) return { result: "robot" };
   const token = formToken(form.text);
   if (!token) return { result: "changed" };
-  let page = (await visit(up, "/login_process.php", jar, new URLSearchParams({ token, username, password }))).text;
-  if (!signedIn(page)) page = (await visit(up, "/s/1", jar)).text;
+  const after = await visit(up, "/login_process.php", jar, new URLSearchParams({ token, username, password }));
+  if (busyStatus(after.status)) return { result: "busy" };
+  if (robotCheck(after.text)) return { result: "robot" };
+  let page = after.text;
+  if (!signedIn(page)) {
+    const check = await visit(up, "/s/1", jar);
+    if (busyStatus(check.status)) return { result: "busy" };
+    page = check.text;
+  }
   if (signedIn(page) && jar.size) return { result: "ok", cookie: serializeJar(jar) };
   return { result: robotCheck(page) ? "robot" : "refused" };
 }
 
-export type FavResult = { result: "ok" | "friends-only" | "signed-out" | "robot" | "refused" | "changed"; cookie?: string };
+export type FavResult = { result: "ok" | "friends-only" | "signed-out" | "robot" | "refused" | "changed" | "busy"; cookie?: string };
 
 /** Read a fresh form token from the submission's page, then send the star form (add or remove). */
 export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: boolean): Promise<FavResult> {
   const before = serializeJar(jar);
   const changed = () => (serializeJar(jar) !== before && jar.size ? { cookie: serializeJar(jar) } : {});
   const page = await visit(up, `/s/${submissionId}`, jar);
+  if (busyStatus(page.status)) return { result: "busy" };
   if (robotCheck(page.text)) return { result: "robot" };
   if (!signedIn(page.text)) return { result: "signed-out" };
   const token = formToken(page.text);
@@ -88,6 +105,7 @@ export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: 
     submission_id: submissionId,
   });
   const r = await visit(up, "/submissionfav_process.php", jar, fields, "application/json");
+  if (busyStatus(r.status)) return { result: "busy", ...changed() };
   const j = unwrapSecure(r.text);
   if (j?.success === "yes") return { result: "ok", ...changed() };
   if (j?.success === "mod") return { result: "friends-only", ...changed() };

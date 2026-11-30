@@ -1,0 +1,52 @@
+/**
+ * The website session, sealed (REVIEWS Gate 0 round 1, attacker #1). Inkbunny's session cookie is
+ * HttpOnly on inkbunny.net and opens the whole account; the app must keep something in browser
+ * storage, so it keeps this instead: the cookie jar AES-GCM-encrypted under a Worker secret
+ * (`JAR_KEY`, 32 random bytes, base64). Stateless, nothing stored. A stolen blob works only through
+ * this Worker, and the Worker only hearts with it.
+ */
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+/** A sealed session older than this is refused (Inkbunny's own session is shorter-lived anyway). */
+export const SEAL_MAX_AGE_MS = 400 * 24 * 3600 * 1000;
+/** Longest blob accepted back from the app. */
+export const SEAL_MAX = 4096;
+
+const keys = new Map<string, Promise<CryptoKey>>();
+function keyOf(secret: string): Promise<CryptoKey> {
+  let k = keys.get(secret);
+  if (!k) {
+    const raw = Uint8Array.from(atob(secret), (c) => c.charCodeAt(0));
+    if (raw.length !== 32) throw new Error("JAR_KEY must be 32 bytes, base64");
+    k = crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+    keys.set(secret, k);
+  }
+  return k;
+}
+
+const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+const unb64url = (s: string) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+
+export async function seal(jar: string, secret: string, now = Date.now()): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyOf(secret), enc.encode(JSON.stringify({ j: jar, t: now }))));
+  const out = new Uint8Array(iv.length + ct.length);
+  out.set(iv);
+  out.set(ct, iv.length);
+  return b64url(out);
+}
+
+/** The jar inside a blob, or null if it was tampered with, made under another key, or too old. */
+export async function unseal(blob: string, secret: string, now = Date.now()): Promise<string | null> {
+  if (!blob || blob.length > SEAL_MAX || !/^[A-Za-z0-9_-]+$/.test(blob)) return null;
+  try {
+    const raw = unb64url(blob);
+    if (raw.length < 12 + 16) return null;
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, await keyOf(secret), raw.slice(12));
+    const { j, t } = JSON.parse(dec.decode(pt)) as { j?: unknown; t?: unknown };
+    if (typeof j !== "string" || typeof t !== "number" || now - t > SEAL_MAX_AGE_MS || t > now + 60_000) return null;
+    return j;
+  } catch {
+    return null;
+  }
+}

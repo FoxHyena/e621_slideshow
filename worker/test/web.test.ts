@@ -1,8 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { absorb, parseJar, serializeJar } from "../src/cookies";
+import { seal, unseal } from "../src/seal";
 import { formToken, robotCheck, signedIn, unwrapSecure } from "../src/web";
-import { TOKEN, env, fakeUpstream, form, page, post, type Call } from "./helpers";
+import { TEST_KEY, TOKEN, env, fakeUpstream, form, page, post, type Call } from "./helpers";
 
 const PASSWORD = "hunter2-not-real";
 
@@ -26,9 +27,14 @@ const login = (fields = { username: "someone", password: PASSWORD }) => {
   const f = form(fields);
   return post("/web/login", f.body, f.headers);
 };
-const fav = (fields: Record<string, string>) => {
-  const f = form({ cookie: "PHPSESSID=member", submission_id: "123", action: "add", ...fields });
+const fav = async (fields: Record<string, string>) => {
+  const f = form({ session: await seal("PHPSESSID=member", TEST_KEY), submission_id: "123", action: "add", ...fields });
   return post("/web/fav", f.body, f.headers);
+};
+/** The jar inside a reply's sealed session. */
+const opened = async (r: Response) => {
+  const j = (await r.json()) as { result: string; session?: string };
+  return { result: j.result, jar: j.session ? await unseal(j.session, TEST_KEY) : undefined, raw: j };
 };
 
 describe("/web/login", () => {
@@ -36,8 +42,12 @@ describe("/web/login", () => {
     const { calls, handle } = fakeUpstream(site());
     const r = await handle(login(), env());
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ result: "ok", cookie: "PHPSESSID=member" });
     expect(r.headers.get("Set-Cookie")).toBeNull();
+    const o = await opened(r);
+    expect(o.result).toBe("ok");
+    expect(o.jar).toBe("PHPSESSID=member");
+    // the reply carries the session sealed, never the cookie itself
+    expect(JSON.stringify(o.raw)).not.toContain("member");
     expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/login.php", "/login_process.php", "/home.php"]);
     const sent = new URLSearchParams(calls[1].body);
     expect(sent.get("token")).toBe(TOKEN);
@@ -87,8 +97,10 @@ describe("/web/login", () => {
 describe("/web/fav", () => {
   it("reads a fresh token from the submission page, then sends the star form", async () => {
     const { calls, handle } = fakeUpstream(site());
-    const r = await handle(fav({}), env());
-    expect(await r.json()).toEqual({ result: "ok", cookie: "PHPSESSID=rotated" });
+    const r = await handle(await fav({}), env());
+    expect(r.headers.get("Set-Cookie")).toBeNull();
+    const o = await opened(r);
+    expect(o).toMatchObject({ result: "ok", jar: "PHPSESSID=rotated" });
     expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/s/123", "/submissionfav_process.php"]);
     expect(calls[0].headers.get("Cookie")).toBe("PHPSESSID=member");
     const sent = Object.fromEntries(new URLSearchParams(calls[1].body));
@@ -98,7 +110,7 @@ describe("/web/fav", () => {
 
   it("sends remove for an unfav", async () => {
     const { calls, handle } = fakeUpstream(site());
-    await handle(fav({ action: "remove" }), env());
+    await handle(await fav({ action: "remove" }), env());
     expect(Object.fromEntries(new URLSearchParams(calls[1].body))).toMatchObject({ stars: "", add: "", remove: "true" });
   });
 
@@ -112,11 +124,11 @@ describe("/web/fav", () => {
     ];
     for (const [opts, want] of cases) {
       const { handle } = fakeUpstream(site(opts));
-      expect((await (await handle(fav({}), env())).json()).result, want).toBe(want);
+      expect((await (await handle(await fav({}), env())).json()).result, want).toBe(want);
     }
   });
 
-  it("takes digits-only submission ids, add/remove only, and a well-formed cookie jar", async () => {
+  it("takes digits-only submission ids and add/remove only", async () => {
     const { calls, handle } = fakeUpstream(site());
     const bad: Record<string, string>[] = [
       { submission_id: "12a" },
@@ -125,14 +137,39 @@ describe("/web/fav", () => {
       { submission_id: "12345678901" },
       { submission_id: "" },
       { action: "toggle" },
-      { cookie: "" },
-      { cookie: "a=b\r\nX-Injected: 1" },
-      { cookie: "a=b;c=d" },
-      { cookie: `a=${"x".repeat(2100)}` },
     ];
     for (const f of bad) {
-      expect((await handle(fav(f), env())).status, JSON.stringify(f)).toBe(400);
+      expect((await handle(await fav(f), env())).status, JSON.stringify(f)).toBe(400);
     }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("answers signed-out, without calling Inkbunny, for a session it didn't seal, a tampered one, or a raw cookie", async () => {
+    const { calls, handle } = fakeUpstream(site());
+    const good = await seal("PHPSESSID=member", TEST_KEY);
+    const tampered = good.slice(0, -2) + (good.endsWith("A") ? "B" : "A") + good.slice(-1);
+    const other = await seal("PHPSESSID=member", btoa("z".repeat(32)));
+    const old = await seal("PHPSESSID=member", TEST_KEY, Date.now() - 401 * 24 * 3600 * 1000);
+    const injected = await seal("a=b\r\nX-Injected: 1", TEST_KEY);
+    for (const session of [tampered, other, old, injected, "PHPSESSID=member", "", "!!!"]) {
+      expect(await (await handle(await fav({ session }), env())).json(), session.slice(0, 12)).toEqual({ result: "signed-out" });
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("answers busy when Inkbunny or Cloudflare in front of it says slow down", async () => {
+    for (const status of [429, 502, 503, 522]) {
+      const { handle } = fakeUpstream((c) => (new URL(c.url).pathname.startsWith("/s/") ? new Response("busy", { status }) : site()(c)));
+      expect((await (await handle(await fav({}), env())).json()).result, String(status)).toBe("busy");
+      const l = fakeUpstream((c) => (new URL(c.url).pathname === "/login.php" ? new Response("busy", { status }) : site()(c)));
+      expect((await (await l.handle(login(), env())).json()).result, String(status)).toBe("busy");
+    }
+  });
+
+  it("refuses to run without the sealing key (fail closed)", async () => {
+    const { calls, handle } = fakeUpstream(site());
+    expect((await handle(login(), env({ JAR_KEY: undefined }))).status).toBe(503);
+    expect((await handle(await fav({}), env({ JAR_KEY: undefined }))).status).toBe(503);
     expect(calls).toHaveLength(0);
   });
 });
@@ -146,8 +183,19 @@ describe("helpers", () => {
   });
 
   it("detects robot checks by their live markers", () => {
-    for (const h of ['<div class="g-recaptcha">', 'data-sitekey="x"', "https://www.google.com/recaptcha/api.js", "hcaptcha", "cf-turnstile"]) expect(robotCheck(h), h).toBe(true);
+    for (const h of [
+      '<div class="g-recaptcha">',
+      'data-sitekey="x"',
+      "https://www.google.com/recaptcha/api.js",
+      '<script src="https://js.hcaptcha.com/1/api.js">',
+      '<div class="h-captcha">',
+      '<div class="cf-turnstile">',
+      '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js">',
+    ])
+      expect(robotCheck(h), h).toBe(true);
     expect(robotCheck("<script>// no robot check needed</script>")).toBe(false);
+    // someone's description mentioning the words isn't a robot check
+    expect(robotCheck("<p>my OC rides a turnstile; hcaptcha is annoying</p>")).toBe(false);
     expect(signedIn(page({ signedIn: true }))).toBe(true);
     expect(signedIn(page())).toBe(false);
   });
@@ -165,6 +213,59 @@ describe("helpers", () => {
     expect(serializeJar(jar)).toBe("a=3; d=5");
     expect(parseJar("a=1;b=2")).toBeNull();
     expect(parseJar("bad")).toBeNull();
+    expect(parseJar("a=b\r\nX: 1")).toBeNull();
+    expect(parseJar(`a=${"x".repeat(2100)}`)).toBeNull();
+  });
+
+  it("keeps cookie values with '=' padding, commas and quotes; reads Expires dates with commas", () => {
+    const jar: ReturnType<typeof parseJar> = new Map();
+    absorb(jar, ['sess=YWJjZA==; path=/; HttpOnly', 'list=a,b; expires=Wed, 01 Jan 2099 00:00:00 GMT', 'q="quoted"; path=/']);
+    expect(serializeJar(jar)).toBe("sess=YWJjZA==; list=a,b; q=quoted");
+    expect(parseJar(serializeJar(jar))).toEqual(jar);
+  });
+
+  it("absorbs several Set-Cookie lines from one response", async () => {
+    const { handle } = fakeUpstream((c) => {
+      const path = new URL(c.url).pathname;
+      if (path === "/login_process.php") {
+        const h = new Headers({ Location: "/home.php" });
+        h.append("Set-Cookie", "PHPSESSID=member; path=/");
+        h.append("Set-Cookie", "remember=YWJj==; expires=Wed, 01 Jan 2099 00:00:00 GMT");
+        return new Response(null, { status: 302, headers: h });
+      }
+      return site()(c);
+    });
+    expect((await opened(await handle(login(), env()))).jar).toBe("PHPSESSID=member; remember=YWJj==");
+  });
+
+  it("repeats the POST on a 307 and turns a 302 into a GET", async () => {
+    const { calls, handle } = fakeUpstream((c) => {
+      const path = new URL(c.url).pathname;
+      if (path === "/login_process.php") return new Response(null, { status: 307, headers: { Location: "/login_process2.php" } });
+      if (path === "/login_process2.php") return new Response(null, { status: 302, headers: { Location: "/home.php", "Set-Cookie": "PHPSESSID=member" } });
+      return site()(c);
+    });
+    expect((await opened(await handle(login(), env()))).result).toBe("ok");
+    expect(calls[2].init.method).toBe("POST");
+    expect(new URLSearchParams(calls[2].body).get("token")).toBe(TOKEN);
+    expect(calls[3].init.method).toBe("GET");
+  });
+
+  it("reports a robot check on the sign-in reply itself", async () => {
+    const { handle } = fakeUpstream((c) =>
+      new URL(c.url).pathname === "/login_process.php" ? new Response(page({ robot: true })) : site({ refuse: true })(c),
+    );
+    expect((await opened(await handle(login(), env()))).result).toBe("robot");
+  });
+
+  it("seals and opens a session; refuses a wrong key, a tampered blob and an old one", async () => {
+    const s = await seal("a=1", TEST_KEY, 1_000);
+    expect(await unseal(s, TEST_KEY, 2_000)).toBe("a=1");
+    expect(await unseal(s, btoa("z".repeat(32)), 2_000)).toBeNull();
+    expect(await unseal(s, TEST_KEY, 1_000 + 401 * 24 * 3600 * 1000)).toBeNull();
+    expect(await unseal(`${s}x`, TEST_KEY, 2_000)).toBeNull();
+    // two seals of the same jar differ (fresh IV)
+    expect(await seal("a=1", TEST_KEY)).not.toBe(await seal("a=1", TEST_KEY));
   });
 });
 
@@ -177,7 +278,7 @@ describe("nothing logged", () => {
 
   it("a full sign-in, a fav and a failure write nothing to the console", async () => {
     await fakeUpstream(site()).handle(login(), env());
-    await fakeUpstream(site()).handle(fav({}), env());
+    await fakeUpstream(site()).handle(await fav({}), env());
     await fakeUpstream(() => {
       throw new Error(PASSWORD);
     }).handle(login(), env());

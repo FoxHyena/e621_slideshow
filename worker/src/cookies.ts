@@ -1,10 +1,11 @@
 /**
- * A website session's cookies, held for one request only. The app keeps the serialized jar (in the
- * POST body, never a `Cookie` header the browser manages) and sends it back with each heart.
+ * A website session's cookies, held for one request only. The app keeps the jar sealed (src/seal.ts),
+ * in a POST body, never a `Cookie` header the browser manages, and sends it back with each heart.
  */
 export type Jar = Map<string, string>;
 
-const PAIR = /^[A-Za-z0-9_.%!#$&'*+^`|~-]+=[A-Za-z0-9_.%!#$&'()*+/:<>?@[\]^`{|}~-]*$/;
+/** name=value, where the value may hold `=` and `,` (base64 padding, lists) but never `;`, space, quote, backslash or a control character. */
+const PAIR = /^[A-Za-z0-9_.%!#$&'*+^`|~-]+=[A-Za-z0-9_.%!#$&'()*+,/:<=>?@[\]^`{|}~-]*$/;
 /** Longest jar the app may send back; Inkbunny's are a few short pairs. */
 export const JAR_MAX = 2048;
 
@@ -29,7 +30,7 @@ export function absorb(jar: Jar, setCookies: string[], now = Date.now()): void {
     const i = pair.indexOf("=");
     if (i <= 0) continue;
     const name = pair.slice(0, i).trim();
-    const value = pair.slice(i + 1).trim();
+    const value = pair.slice(i + 1).trim().replace(/^"(.*)"$/, "$1");
     const gone =
       value === "" ||
       value === "deleted" ||

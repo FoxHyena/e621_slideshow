@@ -1,14 +1,28 @@
+import { readFileSync } from "node:fs";
 import type { Env, RateLimit } from "../src/env";
 import { makeHandler } from "../src/index";
 
 export const APP = "https://e621.cumdump.dog";
 export const W = "https://ib.example.workers.dev";
 
+/** wrangler.jsonc as deployed (its comments are whole lines), so the tests check the real origin rules. */
+export const config = JSON.parse(
+  readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8")
+    .split("\n")
+    .filter((l) => !l.trim().startsWith("//"))
+    .join("\n"),
+) as { vars: Record<string, string>; ratelimits: { name: string }[] };
+
+/** A test-only sealing key (32 zero-ish bytes); the real one is a Worker secret. */
+export const TEST_KEY = btoa("k".repeat(32));
+
 export const env = (over: Partial<Env> = {}): Env => ({
-  ALLOWED_ORIGINS: "https://e621.cumdump.dog,http://localhost:3630,http://localhost:3640",
-  PREVIEW_ORIGIN_RE: "https://e621slideshow-[a-z0-9-]+-foxhyenas-projects\\.vercel\\.app",
-  LAN_ORIGIN_RE: "http://(192\\.168|10|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2,3}:3640",
-  IB_OFF: "0",
+  ...config.vars,
+  JAR_KEY: TEST_KEY,
+  LOGIN_LIMIT: limiter(true),
+  SIGNIN_CEILING: limiter(true),
+  FAV_LIMIT: limiter(true),
+  ALL_LIMIT: limiter(true),
   ...over,
 });
 

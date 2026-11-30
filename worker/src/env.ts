@@ -3,13 +3,18 @@ export interface RateLimit {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-/** wrangler.jsonc `vars` and `ratelimits`. A missing limiter (local `wrangler dev`) counts as no limit. */
+/** wrangler.jsonc `vars` and `ratelimits`. Sign-in and website routes refuse to run without LOGIN_LIMIT / JAR_KEY. */
 export interface Env {
   ALLOWED_ORIGINS?: string;
   PREVIEW_ORIGIN_RE?: string;
   LAN_ORIGIN_RE?: string;
   IB_OFF?: string;
+  /** secret (`wrangler secret put JAR_KEY`): 32 random bytes, base64, sealing the website session */
+  JAR_KEY?: string;
+  /** per client IP, and per member username, on sign-ins */
   LOGIN_LIMIT?: RateLimit;
+  /** all member sign-ins together (one key): a ceiling on the Worker as a login relay */
+  SIGNIN_CEILING?: RateLimit;
   FAV_LIMIT?: RateLimit;
   ALL_LIMIT?: RateLimit;
 }

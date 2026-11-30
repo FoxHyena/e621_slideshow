@@ -112,6 +112,35 @@ describe("image route", () => {
     expect(p.headers.get("Allow")).toBe("GET, HEAD");
   });
 
+  it("answers 304 and 204 with a null body even when upstream hands back an empty stream", async () => {
+    for (const status of [304, 204]) {
+      const { handle } = fakeUpstream(() => {
+        const r = new Response(null, { status, headers: { ETag: '"abc"' } });
+        // a runtime may give a null-body status an empty stream: the Worker must not pass it on
+        Object.defineProperty(r, "body", { value: new ReadableStream({ start: (c) => c.close() }) });
+        return r;
+      });
+      const r = await handle(img("files/full/1/a.jpg", { Origin: APP, "If-None-Match": '"abc"' }), env());
+      expect(r.status, String(status)).toBe(status);
+      expect(r.body).toBeNull();
+      expect(r.headers.get("ETag")).toBe('"abc"');
+    }
+  });
+
+  it("drops Content-Length when upstream was compressed (the body arrives decoded)", async () => {
+    const { handle } = fakeUpstream(() => new Response("decoded bytes", { headers: { "Content-Type": "image/svg+xml", "Content-Length": "5", "Content-Encoding": "gzip" } }));
+    const r = await handle(img("files/full/1/a.svg", { Origin: APP }), env());
+    expect(r.headers.get("Content-Length")).toBeNull();
+    expect(r.headers.get("Content-Encoding")).toBeNull();
+  });
+
+  it("serves pictures inert: nosniff and a sandbox CSP, so an uploaded SVG or HTML can't run on the Worker's origin", async () => {
+    const { handle } = fakeUpstream(() => new Response("<svg/>", { headers: { "Content-Type": "image/svg+xml" } }));
+    const r = await handle(img("files/full/1/a.svg", { Referer: `${APP}/` }), env());
+    expect(r.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(r.headers.get("Content-Security-Policy")).toBe("sandbox; default-src 'none'");
+  });
+
   it("refuses an upstream redirect", async () => {
     const { calls, handle } = fakeUpstream(() => new Response(null, { status: 301, headers: { Location: "https://evil.example/x.jpg" } }));
     const r = await handle(img("files/full/1/a.png", { Origin: APP }), env());

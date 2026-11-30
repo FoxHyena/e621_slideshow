@@ -19,3 +19,39 @@ findings were checked against the code before changing the text; all 12 accepted
 | 10 | Built UI never got a design/UX review; Worker redeploys unreviewed; "CI green" undefined | UX + design rounds at end of S1/S2/S4; Worker diff rule; CI = local build + Vercel preview |
 | 11 | P7's inbox time field never verified | Gate 0 dev page shows field names and format; fallback key defined |
 | 12 | Missing must-not-regress items | Save/zoom, userscript, link preview, blacklist import, `favs.reset()`, Remember without e621 |
+
+## 2026-11-29 — Gate 0, round 1 (the Worker, commit 44ae366)
+
+Three reviewers in parallel: the `code-review` skill at `high` on the diff; a fresh general agent
+proving or breaking OBLIGATIONS rows O2.1–O2.4, O4.1–O4.3, O12.3, OW.1–OW.6; a fresh agent briefed as
+an attacker (security). Each finding was checked against the code before acting. Before the round the
+Worker's own tests had already caught one bug: a 304 counted as a redirect (fixed in 44ae366).
+
+Obligations reviewer: every listed row holds; no credential leak found (password, sid and cookie only
+in POST bodies, no echo, no Set-Cookie, `no-store`). Attacker: routing, path rules, redirects, CORS,
+CSRF, header/cookie injection and caching attacks all fail; material risk is the design (below).
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | The website session (HttpOnly on inkbunny.net, whole-account access) would sit in JS-readable storage, worse than "same exposure as e621's key" (attacker, material) | **Fixed**: the Worker seals the jar with AES-GCM under a Worker secret `JAR_KEY` (`src/seal.ts`); `/web/login` returns `session` (sealed), `/web/fav` takes only `session`. A stolen blob works only through this Worker, only for hearts. Blobs > 400 days refused. PLAN §3/§7.3 updated, DECISIONS logged. The app-wide nonce CSP is out of this goal: QUESTIONS Q6. |
+| 2 | Cookie values with `=` / `,` / quotes silently dropped (code-review, obligations, attacker) | **Fixed**: value class allows `=` and `,`; surrounding quotes stripped; tests with base64 padding, Expires commas, several Set-Cookie lines |
+| 3 | Login relay / guessing oracle: per-IP key only, IPv6 rotation inside a /64, a missing binding means no limit (attacker) | **Fixed**: IPv6 keyed by /64; member sign-ins also limited per username (SHA-256 key, name never sent to the limiter) and by a global `SIGNIN_CEILING` (60/min); guests only per client (a shared "guest" key would cap every visitor); sign-in fails closed without `LOGIN_LIMIT` |
+| 4 | Two hits per sign-in at 5/min leaves 2 sign-ins a minute (obligations) | **Fixed**: `LOGIN_LIMIT` 10/min |
+| 5 | Body cap trusts Content-Length; a chunked body is buffered whole (all three) | **Fixed**: counted stream read, cancelled past 16 KB; tests for chunked and declared |
+| 6 | 304/204 with a non-null body throws → 502 (code-review) | **Fixed**: null body for 101/204/205/304 on both pass-throughs; test with an empty-stream 304 |
+| 7 | Content-Length copied while the runtime decodes a compressed body (code-review, obligations) | **Fixed**: dropped when upstream had `Content-Encoding`; TESTING G9 checks live |
+| 8 | Exceptions outside `try` (bad config regex, limiter throwing) become a bare 1101 with no CORS (code-review, obligations) | **Fixed**: whole handler inside `try`; regexes compiled once, an invalid one matches nothing |
+| 9 | 307/308 lose the POST body (code-review, obligations) | **Fixed**: 307/308 repeat method and body; 301/302/303 become GET |
+| 10 | Robot check only read on the last sign-in page (obligations) | **Fixed**: checked on the `login_process` reply too |
+| 11 | 429/5xx/Cloudflare 52x from Inkbunny reported as `refused` (obligations) | **Fixed**: `busy` result on every website step |
+| 12 | Pass-throughs not inert: an uploaded SVG/HTML could run on workers.dev (obligations, attacker) | **Fixed**: `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox; default-src 'none'` on `/img` and `/api` |
+| 13 | `robotCheck` matches bare words in user text ("turnstile") (attacker) | **Fixed**: widget attributes, classes and script hosts only (`data-sitekey` covers all three widgets) |
+| 14 | Origin regexes loose: LAN octets up to 999, 5 octets; preview `[a-z0-9-]+` matches `…-evil-foxhyenas-projects` (obligations, attacker) | **Fixed**: exact octets per private range; preview = 9-char deploy hash or `git-<branch>`. Tests read the regexes from `wrangler.jsonc` itself. The `git-` form keeps a theoretical team-slug ambiguity: hygiene only, accepted. |
+| 15 | Redirect-limit error named OffHost (code-review) | **Fixed**: `RedirectRefused` |
+| 16 | No Set-Cookie assertion on `/web/fav` (code-review) | **Fixed** |
+| 17 | 10 ms CPU unmeasured: whole-page regexes (obligations) | **Measured, declined to slice**: the three regexes take 1.2 ms on a 1 MB synthetic page, decode 0.3 ms (M-series; Cloudflare's CPUs maybe 2× slower). Real pages are a few hundred KB. Slicing could cut off the form token. |
+| 18 | Unmetered 403/404/OPTIONS; 600/min per IP lets a few IPs spend the 100k/day (attacker) | **Declined**: a limiter call doesn't save the invocation the request already cost; lowering the per-IP cap breaks fast grid scrolling. Real fix is a custom domain with a WAF rule in front (Q5 follow-up). The app treats 1027 as "resting"; e621 is unaffected. |
+| 19 | Referer is forgeable, so non-browsers can hotlink (attacker) | **Declined**: documented as hygiene in PLAN §3; signed image URLs cost a round of design for little. |
+| 20 | OPTIONS ignores `IB_OFF` (obligations, nit) | **Declined**: a preflight does nothing; the request after it gets the 503. |
+
+Tests: 40 → 60, all passing; Worker typecheck clean; `wrangler deploy --dry-run` 17.4 KiB.

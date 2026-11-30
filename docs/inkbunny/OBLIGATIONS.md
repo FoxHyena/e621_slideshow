@@ -8,18 +8,18 @@ e2e in `e2e/`.
 | id | Proof | Obligation | Slice | Test (file › name) | Status |
 |---|---|---|---|---|---|
 | O1.1 | P1 | Every Inkbunny request goes to the Worker origin; none to inkbunny.net or metapix directly | S1 | | open |
-| O2.1 | P2 | `/api/*` is POST only (GET → 405) | Gate 0 | | open |
-| O2.2 | P2 | Script allowlist: the 8 scripts pass, anything else 404 | Gate 0 | | open |
-| O2.3 | P2 | CORS echoed for an allowed origin only (exact list, preview RE, LAN RE); absent otherwise; `Vary: Origin`; `OPTIONS` preflight | Gate 0 | | open |
-| O2.4 | P2 | Per-IP rate limit on `/api/login.php` and `/web/*`, looser one on everything; over the limit → 429 | Gate 0 | | open |
+| O2.1 | P2 | `/api/*` is POST only (GET → 405) | worker/test/routes.test.ts › is POST only: GET is 405 | passing |
+| O2.2 | P2 | Script allowlist: the 8 scripts pass, anything else 404 | worker/test/routes.test.ts › passes each allowlisted script…; refuses scripts off the allowlist | passing |
+| O2.3 | P2 | CORS echoed for an allowed origin only (exact list, preview RE, LAN RE); absent otherwise; `Vary: Origin`; `OPTIONS` preflight | worker/test/routes.test.ts › echoes Access-Control-Allow-Origin for allowed origins only…; answers a preflight…; anchors the configured regexes | passing |
+| O2.4 | P2 | Per-IP rate limit on `/api/login.php` and `/web/*`, looser one on everything; over the limit → 429 | worker/test/routes.test.ts › 429s when the all-routes limiter says no…; puts sign-ins…behind the login limiter; limits member sign-ins per username…; keys IPv6 clients by their /64 | passing |
 | O2.5 | P2 | Live: deployed Worker returns a guest sid to `curl -F username=guest -F password=`; a browser on localhost:3630 reads it | Gate 0 | TESTING.md | open |
 | O3.1 | P3 | Error 2 on a guest session renews it silently | S1 | | open |
 | O3.2 | P3 | Error 2 on a member session → "Inkbunny signed you out" + Sign in again | S2 | | open |
 | O3.3 | P3 | Error 0 at sign-in names password, "Enable API Access" and the IP range | S2 | | open |
 | O3.4 | P3 | Owner: member sid and website cookie keep working through the Worker over a day | S2 → before Phase 6 | STATE "Owner checks pending" | open |
-| O4.1 | P4 | Image path must match `^(files\|thumbnails\|usericons)/[\w./-]+$`, no `..`; else 404 | Gate 0 | | open |
-| O4.2 | P4 | Image route sets `Referer: https://inkbunny.net/`; forwards Range / If-None-Match / If-Modified-Since; returns 200/206/304 with the listed headers; streams | Gate 0 | | open |
-| O4.3 | P4 | Image route: allowed Origin, else allowed Referer origin, else 403 (hotlink refused) | Gate 0 | | open |
+| O4.1 | P4 | Image path must match `^(files\|thumbnails\|usericons)/[\w./-]+$`, no `..`; else 404 | worker/test/img.test.ts › accepts files, thumbnails and usericons paths only | passing |
+| O4.2 | P4 | Image route sets `Referer: https://inkbunny.net/`; forwards Range / If-None-Match / If-Modified-Since; returns 200/206/304 with the listed headers; streams | worker/test/img.test.ts › fetches sf.ib.metapix.net with Inkbunny's Referer…; forwards Range and validators…; streams the upstream body; answers 304 and 204 with a null body…; drops Content-Length when upstream was compressed | passing |
+| O4.3 | P4 | Image route: allowed Origin, else allowed Referer origin, else 403 (hotlink refused) | worker/test/img.test.ts › lets in an allowed Origin, else an allowed Referer origin, else refuses | passing |
 | O4.4 | P4 | The service worker leaves the Worker origin alone | S1 | | open |
 | O4.5 | P4 | Live: thumbnail, screen, full file and a video through the Worker; Range → 206; video seeks in the pane | Gate 0 | TESTING.md | open |
 | O5.1 | P5 | `adaptSubmission`: one unit test per field (created_at ISO + raw µs, rating, screen file as picture, full for zoom/Save, sample/preview shapes, ext from mimetype, Flash/audio/writing → other, fav_count, is_favorited, score zero, artist tag, keywords → general with underscores, description plain text, hidden/friends-only/guest-blocked → url null, `site: "ib"`, strings parsed) — synthetic fixture | S1 | | open |
@@ -51,14 +51,16 @@ e2e in `e2e/`.
 | O11.1 | P11 | Artist bridge by `url_matches`, cached a week in `bigStorage`; same-name guess needs confirm | S3 | | open |
 | O12.1 | P12 | Inkbunny lane ≤ 1 req/s per user, batches of 100 | S1 | | open |
 | O12.2 | P12 | Picture = screen file; preloader uses the same field; full only on zoom/Save | S1 | | open |
-| O12.3 | P12 | `IB_OFF=1` → every route 503; app treats 503 / 429 / 1015 / 1027 as "Inkbunny is resting", e621 untouched | Gate 0 (Worker), S1 (app) | | open |
+| O12.3 | P12 | `IB_OFF=1` → every route 503; app treats 503 / 429 / 1015 / 1027 as "Inkbunny is resting", e621 untouched | Worker: worker/test/routes.test.ts › IB_OFF=1 makes every route 503…; app: S1 | Worker passing, app open |
 | O12.4 | P12 | Per-visit picture cap in the app | S1 | | open |
-| OW.1 | §3 | Strip `Cookie`, `Authorization`, `X-Forwarded-*` on `/api` and `/img`; drop `Set-Cookie` everywhere except `/web/login`'s returned value (in the body) | Gate 0 | | open |
-| OW.2 | §3 | Upstream fetches use `redirect: "manual"`; off-host redirects refused; `/web/login` follows on-host hops itself | Gate 0 | | open |
-| OW.3 | §3 | Submission ids digits only before a URL is built | Gate 0 | | open |
-| OW.4 | §3 | Nothing logged: no `console.*` in the Worker; `observability.enabled = false` in config | Gate 0 | | open |
-| OW.5 | §7.4 | Robot-check markers detected at `/web/login` and `/web/fav` → `robot` result, no retry | Gate 0 | | open |
-| OW.6 | §7.4 | `/*-secure- … */` unwrapped; `yes` → ok, `mod` → friends-only | Gate 0 | | open |
+| OW.1 | §3 | Strip `Cookie`, `Authorization`, `X-Forwarded-*` on `/api` and `/img`; drop `Set-Cookie` everywhere except `/web/login`'s returned value (in the body) | worker/test/routes.test.ts › forwards no Cookie, Authorization or X-Forwarded-*; drops Set-Cookie…; worker/test/web.test.ts › /web/login …returns the session | passing |
+| OW.2 | §3 | Upstream fetches use `redirect: "manual"`; off-host redirects refused; `/web/login` follows on-host hops itself | worker/test/routes.test.ts › refuses an upstream redirect; worker/test/web.test.ts › refuses a redirect off inkbunny.net; repeats the POST on a 307 | passing |
+| OW.3 | §3 | Submission ids digits only before a URL is built | worker/test/web.test.ts › takes digits-only submission ids | passing |
+| OW.4 | §3 | Nothing logged: no `console.*` in the Worker; `observability.enabled = false` in config | worker/test/web.test.ts › nothing logged (3 tests) | passing |
+| OW.5 | §7.4 | Robot-check markers detected at `/web/login` and `/web/fav` → `robot` result, no retry | worker/test/web.test.ts › stops at a robot check on the form…; reports a robot check after sign-in…; on the sign-in reply itself; maps the replies; detects robot checks by their live markers | passing |
+| OW.6 | §7.4 | `/*-secure- … */` unwrapped; `yes` → ok, `mod` → friends-only | worker/test/web.test.ts › unwraps /*-secure- … */; maps the replies | passing |
+| OW.7 | §3, §7.3 | The website session leaves the Worker only sealed (AES-GCM, `JAR_KEY`); `/web/fav` takes only a session it sealed, under 400 days old; no key → 503 | Gate 0 | worker/test/web.test.ts › answers signed-out…for a session it didn't seal…; seals and opens a session…; refuses to run without the sealing key | passing |
+| OW.8 | §3 | Body read capped at 16 KB while streaming; sign-in fails closed without its limiter; any internal error → 502 with CORS | Gate 0 | worker/test/routes.test.ts › caps a chunked body…; fails closed…; a limiter that throws… | passing |
 | OD.3 | §7.3 | Sign-in by `fetch` (no form post); password never in a URL, log or storage; PRODUCT.md principle 4 updated in the same commit | S2 | | open |
 | OD.4 | §7.4 | Heart states: ok, friends-only, signed out, robot check → "Open on Inkbunny" for the visit | S2 | | open |
 | OR.1 | §2 GOAL | Inkbunny off: no Inkbunny chunk downloaded (e2e); first load ≤ 200 KB | every slice | | open |
