@@ -13,3 +13,23 @@ the heart favorites on Inkbunny) are in PLAN.md §7.
   addresses on port 3640.** Why the LAN range rather than one IP: the Mac's address (192.168.1.21 today)
   can change. Cost: any page served from a private address on 3640 counts as ours, which is acceptable for
   a personal app; Origin checks are hygiene, not security (PLAN §3).
+
+## 2026-11-29 — Phase 1 (first goal run)
+
+- **Budget headroom is now 9.3 KB, not 0.5.** main's #61 (Sonner off the first load) took first load
+  from 200.0 to 190.7 KB. PLAN §6's "make room first" still applies as a rule (measure, keep Inkbunny lazy),
+  but S1 likely needs no trimming. Re-measure at the start of S1.
+- **`/web/login` follows on-host redirects itself.** e6-sync's website sign-in follows redirects with a
+  cookie jar; the Worker uses `redirect: "manual"` (PLAN §3), so it walks up to 3 hops whose `Location`
+  stays on `https://inkbunny.net/`, merging `Set-Cookie` into its own in-memory jar, and refuses any
+  other host. Rejected: `redirect: "follow"` (would lose the cookies of intermediate hops and could leave
+  the host).
+- **Worker logging is off in config** (`observability.enabled: false`), since Cloudflare turns logs on
+  by default for new Workers. "Nothing logged" (PLAN §3) depends on it.
+- **Worker tests run in plain Node vitest** with a stubbed `env` and an injected upstream `fetch`, not
+  Cloudflare's vitest plugin: the handler uses only `Request`/`Response`/`fetch`, and this keeps
+  `worker/` small. Live behaviour is covered by Gate 0's checks.
+- **Branch**: the analysis branch is checked out in another worktree, so this run works on local
+  `claude/inkbunny-goal` (its two commits + origin/main merged) and pushes to origin as
+  `claude/inkbunny-integration-analysis-a64603`.
+- No new owner questions from Phase 1's reading: PLAN, the code and Q1–Q4 settle everything so far.

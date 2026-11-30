@@ -180,7 +180,7 @@ map stays collision-free and comic pages get their own ids.
 **The sign is the only thing telling sites apart, so it's enforced by the compiler**: ids get a
 TypeScript brand (`E6Id`, `IbKey`, `PostId = E6Id | IbKey`), and only `siteOf(post)` / the e621 client
 may turn a `PostId` into an e621 number. A stray `Math.abs` or `> 0` fails to compile.
-**Obligations, each a call site the reviewer found** (paths as of 7e8ee4b; re-grep, they move):
+**Obligations, each a call site the reviewer found** (paths as of 7e8ee4b; the re-grepped list, with sites added since, is in ENGINEERING.md "P6 call sites"):
 - Hearts: the guard lives in `favs.toggle` (`src/state/favs.ts` → `client.ts:338 addFavorite`); buttons
   in `PostCard:92/126`, `PostMenu:54`, `Player:292`, `Viewer:569/612` never decide the site themselves.
   **Inkbunny favorites are per submission, ids are per page**: `favs.ts:79-82` keys the overlay and
@@ -287,7 +287,7 @@ Safety valves: `IB_OFF`, the per-visit cap, full files on demand.
 
 ## 6. JavaScript budget
 
-The first load is at 199.5 KB of a 200 KB budget (`e2e/budgets.spec.ts`). **All Inkbunny code is a lazy
+The first load was 199.5 KB of a 200 KB budget when this was written; main's #61 took it to 190.7 KB (DECISIONS 2026-11-29 Phase 1) (`e2e/budgets.spec.ts`). **All Inkbunny code is a lazy
 chunk** loaded only once Inkbunny is on (a source enabled or an Inkbunny route opened), and kept out of
 the idle prefetch of other screens that `e2e/budgets.spec.ts` measures separately. The 0.5 KB headroom
 won't hold the first-load parts of P6 (route parsing, the id brand's runtime side, the `favs.toggle`

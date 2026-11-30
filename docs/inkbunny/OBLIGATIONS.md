@@ -1,0 +1,65 @@
+# Obligations
+
+One row per proof obligation in PLAN §5 (and the decisions in §7 that carry one). A slice can't close
+with one of its rows empty. Status: `open` · `test written` · `passing` · `owner check`.
+Worker tests live in `worker/test/`, app unit tests in `src/lib/__tests__/` (or next to the module),
+e2e in `e2e/`.
+
+| id | Proof | Obligation | Slice | Test (file › name) | Status |
+|---|---|---|---|---|---|
+| O1.1 | P1 | Every Inkbunny request goes to the Worker origin; none to inkbunny.net or metapix directly | S1 | | open |
+| O2.1 | P2 | `/api/*` is POST only (GET → 405) | Gate 0 | | open |
+| O2.2 | P2 | Script allowlist: the 8 scripts pass, anything else 404 | Gate 0 | | open |
+| O2.3 | P2 | CORS echoed for an allowed origin only (exact list, preview RE, LAN RE); absent otherwise; `Vary: Origin`; `OPTIONS` preflight | Gate 0 | | open |
+| O2.4 | P2 | Per-IP rate limit on `/api/login.php` and `/web/*`, looser one on everything; over the limit → 429 | Gate 0 | | open |
+| O2.5 | P2 | Live: deployed Worker returns a guest sid to `curl -F username=guest -F password=`; a browser on localhost:3630 reads it | Gate 0 | TESTING.md | open |
+| O3.1 | P3 | Error 2 on a guest session renews it silently | S1 | | open |
+| O3.2 | P3 | Error 2 on a member session → "Inkbunny signed you out" + Sign in again | S2 | | open |
+| O3.3 | P3 | Error 0 at sign-in names password, "Enable API Access" and the IP range | S2 | | open |
+| O3.4 | P3 | Owner: member sid and website cookie keep working through the Worker over a day | S2 → before Phase 6 | STATE "Owner checks pending" | open |
+| O4.1 | P4 | Image path must match `^(files\|thumbnails\|usericons)/[\w./-]+$`, no `..`; else 404 | Gate 0 | | open |
+| O4.2 | P4 | Image route sets `Referer: https://inkbunny.net/`; forwards Range / If-None-Match / If-Modified-Since; returns 200/206/304 with the listed headers; streams | Gate 0 | | open |
+| O4.3 | P4 | Image route: allowed Origin, else allowed Referer origin, else 403 (hotlink refused) | Gate 0 | | open |
+| O4.4 | P4 | The service worker leaves the Worker origin alone | S1 | | open |
+| O4.5 | P4 | Live: thumbnail, screen, full file and a video through the Worker; Range → 206; video seeks in the pane | Gate 0 | TESTING.md | open |
+| O5.1 | P5 | `adaptSubmission`: one unit test per field (created_at ISO + raw µs, rating, screen file as picture, full for zoom/Save, sample/preview shapes, ext from mimetype, Flash/audio/writing → other, fav_count, is_favorited, score zero, artist tag, keywords → general with underscores, description plain text, hidden/friends-only/guest-blocked → url null, `site: "ib"`, strings parsed) — synthetic fixture | S1 | | open |
+| O5.2 | P5 | Live: one video submission's mimetype, file fields and playback | Gate 0 | TESTING.md | open |
+| O6.1 | P6 | Id brand (`E6Id`, `IbKey`, `PostId`): a stray `Math.abs` / `> 0` on a `PostId` fails to compile (type test) | S1 | | open |
+| O6.2 | P6 | `id = −(submission × 10,000 + page)`; `siteOf`, `submissionOf`, `pageOf` round-trip | S1 | | open |
+| O6.3 | P6 | `favs.toggle` decides the site; Inkbunny overlay keyed by submission: faving page 3 lights page 1's heart | S2 | | open |
+| O6.4 | P6 | Routes: e621 patterns unchanged (old URLs parse the same); `/ib-post/<sub>[/<page>]`, `/ib-comic/<sub>`, `view=`/`read=`/`play=` `ib<sub>.<page>` forms; real page files so a reload doesn't 404 | S1 | | open |
+| O6.5 | P6 | Storage: `loadFeedHead` keeps Inkbunny posts where they can appear; `loadRanked` stays e621-only | S1/S2 | | open |
+| O6.6 | P6 | Blacklist: e621-only metatags (`id:`, `score:` …) neither hide nor match Inkbunny posts | S1 | | open |
+| O6.7 | P6 | Links/share/reload/sheets build Inkbunny URLs and fetch by site (every call site in ENGINEERING.md "P6 call sites") | S1 | | open |
+| O6.8 | P6 | Following `rawMax`, `Number(play)`, `id > threshold` go per site | S2 | | open |
+| O6.9 | P6 | Scroll restore uses dates, not "ids go down"; For You never receives an Inkbunny post | S1 | | open |
+| O6.10 | P6 | Multi-page submissions are their own comic source | S1 | | open |
+| O6.11 | P6 | `order:newest` null token and `favoritesTags` stay e621-only | S1 | | open |
+| O6.12 | P6 | One unit test runs one Inkbunny post through each module above | S1 | | open |
+| O7.1 | P7 | T vs M: New when inbox time > T; T fixed for the session (12 h); M only moves forward | S2 | | open |
+| O7.2 | P7 | Times compare as fixed-width µs strings: two times 1 µs apart order correctly | S2 | | open |
+| O7.3 | P7 | `updated` submission is New again, labelled "Updated" | S2 | | open |
+| O7.4 | P7 | rid expiry (error 4): re-search, skip shown ids, no repeats | S2 | | open |
+| O7.5 | P7 | First sign-in: T = now − 7 days | S2 | | open |
+| O7.6 | P7 | Owner: inbox time field name and format (dev page, Gate 0); order and times of first 100 (S2) | Gate 0, S2 | TESTING.md | open |
+| O8.1 | P8 | Property test: random sorted children, random page sizes and failures → output non-increasing by key, each input once minus twins | S4 | | open |
+| O8.2 | P8 | Following in Both: per-site `isNew`/`dividerIndex`/`feedRows`; nothing emitted before both thresholds; 10 s → failed; e621 child's `rawMax`/`countNewer`/mark exposed; forwards retry/cancel/dispose/setRules/patch/remove; one site failing → "Inkbunny posts are missing · Retry" | S4 | | open |
+| O9.1 | P9 | Single-page twin (any of 4 hashes = shown e621 MD5) dropped | S4 | | open |
+| O9.2 | P9 | Multi-page kept and linked | S3/S4 | | open |
+| O9.3 | P9 | Same source, different bytes kept | S4 | | open |
+| O10.1 | P10 | `md5:` lookup ≤ 100 hashes per request, in the e621 lane; `initial_file_md5` added only where it differs | S3 | | open |
+| O11.1 | P11 | Artist bridge by `url_matches`, cached a week in `bigStorage`; same-name guess needs confirm | S3 | | open |
+| O12.1 | P12 | Inkbunny lane ≤ 1 req/s per user, batches of 100 | S1 | | open |
+| O12.2 | P12 | Picture = screen file; preloader uses the same field; full only on zoom/Save | S1 | | open |
+| O12.3 | P12 | `IB_OFF=1` → every route 503; app treats 503 / 429 / 1015 / 1027 as "Inkbunny is resting", e621 untouched | Gate 0 (Worker), S1 (app) | | open |
+| O12.4 | P12 | Per-visit picture cap in the app | S1 | | open |
+| OW.1 | §3 | Strip `Cookie`, `Authorization`, `X-Forwarded-*` on `/api` and `/img`; drop `Set-Cookie` everywhere except `/web/login`'s returned value (in the body) | Gate 0 | | open |
+| OW.2 | §3 | Upstream fetches use `redirect: "manual"`; off-host redirects refused; `/web/login` follows on-host hops itself | Gate 0 | | open |
+| OW.3 | §3 | Submission ids digits only before a URL is built | Gate 0 | | open |
+| OW.4 | §3 | Nothing logged: no `console.*` in the Worker; `observability.enabled = false` in config | Gate 0 | | open |
+| OW.5 | §7.4 | Robot-check markers detected at `/web/login` and `/web/fav` → `robot` result, no retry | Gate 0 | | open |
+| OW.6 | §7.4 | `/*-secure- … */` unwrapped; `yes` → ok, `mod` → friends-only | Gate 0 | | open |
+| OD.3 | §7.3 | Sign-in by `fetch` (no form post); password never in a URL, log or storage; PRODUCT.md principle 4 updated in the same commit | S2 | | open |
+| OD.4 | §7.4 | Heart states: ok, friends-only, signed out, robot check → "Open on Inkbunny" for the visit | S2 | | open |
+| OR.1 | §2 GOAL | Inkbunny off: no Inkbunny chunk downloaded (e2e); first load ≤ 200 KB | every slice | | open |
+| OR.2 | §2 GOAL | `favs.reset()` clears Inkbunny overlays too | S2 | | open |
