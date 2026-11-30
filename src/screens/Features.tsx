@@ -8,7 +8,7 @@
  */
 import { Ban, ChevronLeft, ChevronRight, Download, ExternalLink, Maximize, Play, Rss, Search, ShieldCheck, Sparkle, Users, type LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { getNav } from "@/nav/history";
 import type { Route, SettingsSection, Tab } from "@/nav/routes";
 import { openPaused } from "@/player/intent";

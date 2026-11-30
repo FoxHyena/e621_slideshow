@@ -2,7 +2,7 @@
  * What the feed screens share: where a search goes, the filters a new search starts with, and the
  * tag, artist and post actions (UX §5 "Feed card").
  */
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import type { Post } from "@/lib/e621/types";
 import { encodeResults, normTags, type Filters } from "@/lib/feed/filters";
 import type { SearchSettings } from "@/lib/settings";

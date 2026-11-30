@@ -2737,3 +2737,19 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   - Not changed: a list restored from a saved ranking, or ranked before the learned fit arrived, takes
     its marks from today's weights until Update ranking (as it did before).
 
+
+## 2026-11-29 — Sonner leaves the first load (builder)
+
+- **Why:** the cold load of `/following` measured 200.0 KB after #60, its whole 200 KB budget
+  (ENGINEERING.md §5). The owner asked for a few KB back.
+- **Change:** Sonner and the Toaster come in their own chunk (`src/shell/Toasts.tsx`), mounted once
+  the page is idle or at the first toast if that is sooner. Every `toast()` goes through
+  `src/shell/toast.ts`, which waits for the Toaster to be on the page (Sonner drops toasts made before
+  its Toaster mounts) and keeps their order. How toasts look and behave is unchanged.
+- **Cold load:** 200.0 → 190.7 KB (10 files, was 11). About 130 KB of what's left is Next and React.
+- Looked at and left: the rest of the app's first-load code is spread across many small modules
+  (the feed, the tab bar, the e621 client, state); no other single piece is worth splitting now.
+- A fresh code review (owner: one before every draft) found, now fixed: with `lazy()`, a Toaster chunk
+  that couldn't load (offline, a deploy since) threw into the Shell, which has no error boundary, and
+  blanked the app. The Shell now fetches the chunk itself; a failure leaves toasts waiting and the next
+  toast tries again. Left: a toast in the first moment shows once the Toaster is up, a beat late.
