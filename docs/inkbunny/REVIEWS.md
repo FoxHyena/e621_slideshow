@@ -496,3 +496,14 @@ Budget: first load 191.1 KB (production build, `NEXT_PUBLIC_IB_WORKER=https://ib
 | 4 | `postSheet("post:0")` now null, not 0 | accepted: better |
 | 5 | some id lookups (keys, `===`) carry no `// P6` marker | accepted: the marker is for reads of the number (order, arithmetic, `>`); lookups are site-safe |
 | 6 | `e6Id(id) === post.id` in comics.tsx and Viewer.tsx would throw in render on a bad pool id | fixed: `idFrom(id)` |
+
+### Round 2 (fresh reviewer, correctness; 0 material, 3 minor) — clean
+
+Checked the paging cursor, Following's divider, For You's order, the player and Viewer index lookups,
+keys and `data-post-id`, and sources.ts row by row: all unchanged or matching §16.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | `byRank` computes the id difference on every compare, not only on ties | accepted: same result, trivial cost |
+| 2 | `readRuns` keeps a stored Inkbunny key | accepted (round 1 #3) |
+| 3 | the ~20 `// P6` `e6Number` reads throw at run time if an Inkbunny post reaches them | carried to S1b: each marked site is handled before Inkbunny posts can reach it |
