@@ -287,3 +287,49 @@ callers' results hold, the sign-out post isn't repeated, the marker can't come f
 1. Minor, **fixed**: a sign-out answered by a 2xx page of another shape (say maintenance) read `ok`;
    now `ok` only on a page that plainly shows signed out, else `changed`.
 2. Nit, accepted: the marker regex's `\bid=` also matches `data-id=`; the header's input comes first.
+
+## Phase 3, round 1: UX (fresh general agent, UX.md v2)
+
+15 findings (9 material, 6 minor). All checked against DESIGN.md; all taken. UX.md v3.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | Theme follows a saved chip, so the tab bar and status bar flip colour on tab changes; the pressed switch recolours under the finger | **Fixed**: the tab bar, status bar and app mark stay e621's; only content re-themes, in one 200 ms fade with the content swap; theme decided before first paint |
+| 2 | Both feeds, post pages and the player mix themes mid-flow | **Fixed**: the theme belongs to the feed or route, never the post; entry → theme table |
+| 3 | Green on raised-hi (current tab, selected chip) 3.8:1 | **Fixed**: raised-hi `#464b4c` (green 4.6, white 8.9) |
+| 4 | Accent green collides with score green (switch on, Following check, safe rating) | **Fixed**: those move to sky `#8fb4e0` in the Inkbunny theme |
+| 5 | Tokens missing from the table (outline, glass, fav-on, goo, tag-artist) | **Fixed**: every token listed; fav-on lifted to `#6b3f70` (e621's plum matched raised's lightness on grey); Goo keeps its colours |
+| 6 | Inkbunny card's score, Follow pill, menu, rating, blacklist undefined | **Fixed**: UX §15 |
+| 7 | Signed-out states for Favorites and Artists; no sign-in matrix; can e621 be turned off | **Fixed**: UX §16 matrix; e621 always on (For You needs it) |
+| 8 | Reading-only hearts unexplained, no retry, "visit" undefined | **Fixed**: "Reading only" in Sources with Try again; until the tab closes; the outlined pill keeps count and filled state |
+| 9 | "Resting" used for every cause; the cap is a dead end; the player at the cap | **Fixed**: §12 table of five causes; the player at the cap; "Worker" gone from copy |
+| 10 | Search site switch and shared history | **Fixed**: remembered; Recent and Saved per site; keywords open Inkbunny search |
+| 11 | Sign-in sheet: lone ①, "check" Allowed IP Range, sheet theme jump | **Fixed**: plain line; "turn it off"; the sheet takes its screen's theme |
+| 12 | Sources: turning on fails; turning off with a chip on Inkbunny | **Fixed** |
+| 13 | Every multi-page submission called a comic; Play shows page one only | **Fixed**: "Comic" only for Inkbunny's Comic type; Play and the viewer step through pages |
+| 14 | A double tap makes a public favorite with no undo | **Fixed**: the first heart of a visit says "(public) · Undo" |
+| 15 | "Off means invisible" overstated; links where Inkbunny isn't set up | **Fixed**: rule reworded; "isn't available on this site yet" state |
+
+## Phase 3, round 1: Plan (fresh Plan agent, ENGINEERING.md v2 against the code at 09baedc)
+
+15 findings (10 material, 5 minor). Spot-checked against the code (`.env.local`, `playwright.config.ts`,
+`Player.tsx:464`, `favs.ts` maps, `globals.css` navies, `layout.tsx` themeColor): all hold. All taken;
+ENGINEERING.md v3.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | e2e mock: a reused dev server ignores env; `.env.local` has the real Worker and key, so a missed `/ib/**` reaches Inkbunny unseen; the OR.1 class-name marker is minified away | **Fixed** §9: `IB_OFF=1` + test Worker origin, a fail-fast spec, any unmocked host fails, the unset case in unit tests; a string-literal chunk marker |
+| 2 | P6 table misses every route writer (`play`, `view`, `read`, post and artist pushes) | **Fixed**: route helpers (§2) and the P6 rows |
+| 3 | No page file for `/ib-artist`; `/search?site=ib&text=` parses to Search home | **Fixed** §5 |
+| 4 | Inkbunny fav keys collide in the `Map<number>`s; direct overlay reader; e621-only gates | **Fixed**: `favKey` (negative Inkbunny key), `ibFlags`, site-aware gates |
+| 5 | Two hearts race one sealed blob; a late reply restores a signed-out session; hearts on the read lane | **Fixed**: `webQueue` (serial, newest blob at send, epoch guard) |
+| 6 | Guest renewal storms hit the 10/min sign-in limit; false "signed you out" after sign-out | **Fixed** §4: sid at send, one shared renewal, account epoch |
+| 7 | Feed keys unspecified; Inkbunny account changes don't retire feeds; `clear()` doesn't cancel | **Fixed** §6 |
+| 8 | Error map vs the handler: passed-through Inkbunny statuses, web busy as HTTP 200, fav `refused`, `off` for no key, 400 at sign-in is user input, no back-off on `off` | **Fixed** §7 rewritten |
+| 9 | Picture errors carry no status; the player drops failing slides, so a Worker cap empties Inkbunny feeds | **Fixed** §4: count failures, probe one with `fetch` |
+| 10 | Theme edges: ~15 literal navies and gold glows; `data-site` from an effect lands after the transition snapshot; custom properties don't animate | **Fixed** §8b: tokens first, set synchronously by the Shell, no colour animation (UX §14 updated) |
+| 11 | The `number &` brand won't make `tsc` catch `String(p.id)` | **Fixed**: `E6Id` params on the e621 client, a lint rule, the table and the all-modules test as the guard |
+| 12 | Descriptions go through e621 DText | **Fixed**: P6 row, plain text |
+| 13 | A second lazy door from `favs`; `worker.ts` first-load not listed | **Fixed** §3: one door, `ibFlags`, measured with the env set |
+| 14 | bigStorage has no TTL or prefix; `ib-seen` in session storage makes every visit a first sign-in | **Fixed** §6 |
+| 15 | Post cache keyed by the e621 user | **Fixed** §6 |

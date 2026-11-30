@@ -8,11 +8,14 @@ published page before Phase 4.
 
 ## 0. Rules for the whole feature
 
-1. **Off means invisible.** Until Inkbunny is turned on in Settings › Sources (or an Inkbunny link is
-   opened), nothing in the app mentions it and no Inkbunny code loads.
+1. **Off means no Inkbunny content.** Until Inkbunny is turned on in Settings › Sources, the only
+   trace is the Sources row (value "e621") and its off switch; no Inkbunny code loads. An Inkbunny link
+   someone shares still opens (§13). Where Inkbunny isn't set up at all (production before launch),
+   there is no Sources row either.
 2. **Inkbunny views look like Inkbunny.** A screen showing only Inkbunny wears the Inkbunny theme
-   (§14): the same components, Inkbunny's greys and green in place of e621's navies and gold. Mixed
-   screens (Both, the Settings root) stay e621-themed.
+   (§14): the same components, Inkbunny's greys and green in place of e621's navies and gold, in the
+   screen's content; the tab bar and status bar stay e621's. Mixed screens (Both, Settings) stay
+   e621-themed.
 3. **Which site, quietly, always.** Once Inkbunny is on, every post says where it's from in the post
    panel's footnote line, first word, muted: "**Inkbunny** · 2h ago · #3812345" or "**e621** · 2h ago ·
    #4512345". Inkbunny artists also wear their real avatar (a 36 photo disc in the mark's place) where
@@ -20,10 +23,10 @@ published page before Phase 4.
 4. **One site per search.** Search has a site switch (segmented, "e621 · Inkbunny") only when both are
    on. The three-way chip (**e621 · Inkbunny · Both**) is only on Following and Favorites, only when both
    are on (PLAN §4).
-5. **Honest about Inkbunny** (principle 3): when it's resting, blocks guests, or asks for a robot check,
+5. **Honest about Inkbunny** (principle 3): when it's busy or off, blocks guests, or asks for a robot check,
    say so in plain words and offer "Open on Inkbunny".
 6. **The password passes through, once.** The sign-in sheet says so in one line (decision 3). Since
-   Q8 it passes through this app's own server (Vercel), not the Cloudflare Worker.
+   Q8 it passes through this app's own server (Vercel). User-facing copy never says "Worker".
 
 ## 1. Settings › Sources (new row and page)
 
@@ -33,7 +36,7 @@ value "e621" / "e621, Inkbunny". The page:
 ```
   ‹  Sources
   Sites
-  ┌ e621                      [on] ┐   can't be turned off while it's the only one
+  ┌ e621                      [on] ┐   always on (For You and the bridge need it); the switch is shown on, disabled
   ┌ Inkbunny                  [off]┐
   └ Inkbunny is a separate art site. Its posts come through our pass-through. ┘ (footnote)
   Inkbunny account
@@ -45,6 +48,13 @@ value "e621" / "e621, Inkbunny". The page:
   group. Turning it off hides Inkbunny everywhere; a signed-in Inkbunny account stays signed in (off is
   not sign-out) and says so: "Still signed in to Inkbunny. Sign out to forget it."
 - **Inkbunny sign-in is its own row here** (Q3), not under the e621 account row.
+- **Turning Inkbunny on fails** (offline, or its code doesn't load): the switch slides back off and a
+  footnote under it says "Couldn't load Inkbunny. Check your connection and try again."
+- **Turning Inkbunny off** while a chip or Search was on Inkbunny: those fall back to e621 the next
+  time they show, with no toast (the switch you just turned explains it).
+- **Signed in but hearts can't work** (the website said no, or a robot check): the account row reads
+  "someone · Reading only" and a row under it, "Hearts open Inkbunny instead · Try again", re-runs the
+  website sign-in (§9).
 - Inkbunny not set up on this site (`NEXT_PUBLIC_IB_WORKER` unset, as in production before launch):
   the Inkbunny row isn't shown at all.
 
@@ -53,7 +63,7 @@ value "e621" / "e621, Inkbunny". The page:
 | Off | the two switches; no account group |
 | On, guest | account group signed out; Inkbunny feeds browse as guest |
 | On, signed in | avatar, name, "Signed in"; Sign out (asks: "Sign out of Inkbunny? Your e621 sign-in stays.") |
-| Inkbunny resting (Worker 503/429) | footnote under the switch: "Inkbunny is resting. Try again later." Switch still works |
+| Inkbunny slow or off (429, busy, off) | footnote under the switch: "Inkbunny is busy" or "Inkbunny is turned off for now". Switch still works |
 
 ## 2. Inkbunny sign-in sheet
 
@@ -61,7 +71,7 @@ A titled sheet (DESIGN "Sheets with a title"): "Sign in to Inkbunny".
 
 ```
   Sign in to Inkbunny                         ✕
-  ① Turn on "Enable API Access" in your Inkbunny account settings ↗
+  First turn on "Enable API Access" in your Inkbunny account settings ↗
   Username  [               ]
   Password  [ ••••••••      ]   (type=password, show/hide eye)
   🛡 Your password goes to Inkbunny through this app's server, once, and isn't kept.
@@ -74,15 +84,17 @@ A titled sheet (DESIGN "Sheets with a title"): "Sign in to Inkbunny".
   sign-ins (up to ~18 s seen live), so after 5 s a muted line under the button says "Inkbunny can take
   a little while to sign in."
 - **Errors** sit under the fields in the field-error style:
-  - error 0: "Inkbunny didn't accept that. Check the password, that Enable API Access is on, and any
-    Allowed IP Range in your settings."
+  - error 0: "Inkbunny didn't accept that. Check the password, that Enable API Access is on, and that
+    Allowed IP Range is off (this app's server can't use one)."
   - website refused but API ok: signed in for reading; a toast "Signed in. Favoriting on Inkbunny isn't
     available right now." Hearts on Inkbunny posts become "Open on Inkbunny".
   - **robot check**: same as above, with "Inkbunny asked for a robot check. We don't get past those, so
     hearts open Inkbunny instead for this visit."
-  - resting (429/503/busy): "Inkbunny asked us to slow down. Try again in a minute."
+  - busy (429, busy): "Inkbunny asked us to slow down. Try again in a minute."
   - offline / unreachable: "Can't reach Inkbunny right now." + Try again.
 - Success: sheet closes, toast "Signed in to Inkbunny as someone", Following gains the Inkbunny feed.
+- The sheet takes the theme of the screen it opens over (an Inkbunny screen: Inkbunny's; Settings, Both,
+  a cross-post heart: e621's), so no colour jump under it.
 
 ## 3. Inkbunny artist page `/ib-artist/<name>`
 
@@ -97,7 +109,7 @@ Newest / Popular). Play floats as usual.
 - **States:** loading (skeleton cards); no submissions ("Nothing here yet" · "someone hasn't posted any
   Scraps."); guest-blocked artist ("This artist hides their work from guests" · "Sign in to Inkbunny to
   see it." · Sign in (gold) · Open on Inkbunny (quiet)); user not found ("No Inkbunny artist called
-  'x'"); resting ("Inkbunny is resting" · "Trying again in 30 s." · Try now).
+  'x'"); busy, unreachable or off: the §12 states.
 
 ## 4. Favorites by name (anyone's)
 
@@ -113,16 +125,22 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
 - **Popular** (Search's empty state on Inkbunny, like e621's Popular today): "Popular this week" by
   favorites (`orderby=favs`, `dayslimit=7`), with a chip **Today · Week · Month**.
 - Results: the usual Results screen, order chip **Newest · Popular** (no score order on Inkbunny).
-- States: no results ("No submissions match" · "Inkbunny matched no keywords for 'x'."), guest gaps
-  footnote at the end of feed ("12 need you signed in to Inkbunny").
+- The site switch remembers its last choice. Recent and Saved searches are per site; the Inkbunny side's
+  section headers read "Recent on Inkbunny". Tapping a keyword on an Inkbunny post opens Search on
+  Inkbunny.
+- States: loading and the feed states are the e621 ones (skeleton cards; "Couldn't load" + Try again);
+  no results ("No submissions match" · "Inkbunny matched no keywords for 'x'."); Popular empty for the
+  chosen span ("Nothing popular today yet" · Week); guest gaps footnote at the end of feed ("12 need you
+  signed in to Inkbunny").
 
 ## 6. The player, styles and comics
 
 - Inkbunny posts play in every style unchanged; the picture is the screen file. Zoom and Save in the
   viewer use the full file (ENGINEERING §8).
-- **Multi-page submissions are comics.** A post with 2+ pages shows the comic well on its card ("Comic
-  · 12 pages ›") like an e621 series pool; opening it uses the reader at `/ib-comic/<sub>`. In feeds a
-  multi-page submission shows its first page only.
+- **Multi-page submissions.** A feed shows a multi-page submission once, by its first page. Its card
+  well reads "Comic · 12 pages ›" when Inkbunny types it a Comic, else "12 pages ›"; both open the
+  reader at `/ib-comic/<sub>`. **Play and the viewer step through every page** of a submission before
+  the next post, so a set of variants isn't cut to page one.
 - Videos: play and seek like e621 videos. A video that fails through the pass-through shows the
   "can't be shown" well with "Open on Inkbunny".
 - The post page for an Inkbunny post: the same page, "Open on Inkbunny ↗" in place of "Open on e621",
@@ -165,19 +183,22 @@ With Inkbunny on and signed in, Following has the three-way chip when e621 is al
 | Inbox empty | Snooze · "No new submissions" · "None of the 38 artists you watch posted since you looked." |
 | Inkbunny signed you out (error 2, member) | panel error: "Inkbunny signed you out" · Sign in again (gold) |
 | Resting | Snooze · "Inkbunny asked us to slow down" · "Trying again in 30 s." · Try now |
-| Worker off (503 off) | "Inkbunny is resting" · "It's switched off for now." · no retry button, e621 tab works |
+| Switched off (`off`) | "Inkbunny is turned off for now" · no button; the e621 side works |
 
 ## 8. Your favorites (Inkbunny) and stars
 
-Favorites tab with Inkbunny on: the three-way chip (both on) or the Inkbunny list alone. Ordered by
+Favorites tab with Inkbunny on: the three-way chip (both on) or the Inkbunny list alone. Signed out of
+Inkbunny: the Inkbunny side shows DESIGN's needs-sign-in block, "Sign in to Inkbunny to see your
+favorites" with a gold Sign in. Empty: "No Inkbunny favorites yet" · "Tap ♡ on a post to add one." Ordered by
 when you favorited, newest first. Inkbunny favorites carry stars (1–5) on Inkbunny; the app shows none
 and the heart always sets 1 star (e6-sync's behaviour). In Both, the order chip offers only Newest
 (upload date; PLAN P8).
 
 ## 9. The heart on an Inkbunny post
 
-The same fav pill, same goo. It favorites **on Inkbunny** (favorites there are public, so the first
-heart of a visit shows a one-time toast: "Favorited on Inkbunny. Inkbunny favorites are public.").
+The same fav pill, same goo. It favorites **on Inkbunny**, where favorites are public, so the first
+heart of a visit (a tap or a double tap) shows "Favorited on Inkbunny (public) · Undo". The cross-post
+"Inkbunny ♡" pill says the same.
 
 | State | Heart does |
 |---|---|
@@ -185,8 +206,8 @@ heart of a visit shows a one-time toast: "Favorited on Inkbunny. Inkbunny favori
 | Friends-only submission | rolls back; toast "Only the artist's friends can favorite this" |
 | Signed out of Inkbunny | toast "Sign in to Inkbunny to favorite" with Sign in action |
 | Website session refused / expired | toast "Sign in to Inkbunny again to favorite" · Sign in |
-| **Robot check** (at sign-in or a fav) | for the rest of the visit the pill becomes an outlined "Open on Inkbunny ↗" pill (same size), and the first time a toast explains: "Inkbunny asked for a robot check. We don't get past those." |
-| Resting | rolls back; toast "Inkbunny is resting. Try again later." |
+| **Reading only** (website refused, or a robot check, at sign-in or a fav) | until the tab closes or "Try again" in Sources (§1) succeeds, the pill becomes an outlined "Open on Inkbunny ↗" pill (same size), keeping the favorite count and, if already favorited, a filled heart glyph. The first time a toast explains: "Inkbunny asked for a robot check. We don't get past those." (or "Inkbunny's website didn't accept the sign-in.") |
+| Busy, unreachable or off | rolls back with the §12 toast |
 | Cross-post (S3: also on e621) | the heart does **e621**; a second, outlined pill "Inkbunny ♡" beside it does Inkbunny (decision 4) |
 
 Faving any page of a multi-page submission lights the heart on every page (favorites are per
@@ -209,54 +230,107 @@ submission).
   "Sign in to Inkbunny to see this post", compact Sign in. Friends-only: "Only the artist's friends can
   see this" + Open on Inkbunny.
 
-## 12. The Worker off, or Inkbunny resting
+## 12. Inkbunny off, busy or unreachable
 
-One meaning for 503 / 429 / Cloudflare 1015 / 1027 / busy: **"Inkbunny is resting"**. Inkbunny feeds
-show the Snooze block; Both shows e621 with the "missing" row; the heart rolls back with the toast;
-Search on Inkbunny shows the block; e621 is never affected. The per-visit picture cap (600) shows the
-same block with "You've seen a lot from Inkbunny this visit. More next time."
+Four causes, four messages; e621 is never affected by any of them.
+
+| Cause | Inkbunny feed | Both | Heart |
+|---|---|---|---|
+| Offline | the app's offline banner (as e621) | same | rolls back, "You're offline" |
+| Our server or Inkbunny unreachable (502, network error, a timeout) | "Couldn't reach Inkbunny" · Try again | e621 + row "Inkbunny posts are missing · Retry" | rolls back, "Couldn't reach Inkbunny" |
+| Inkbunny asked us to slow down (429, busy) | Snooze · "Inkbunny asked us to slow down" · "Trying again in 30 s." · Try now | e621 + the missing row, which retries itself after 30 s | rolls back, "Inkbunny is busy. Try again in a minute." |
+| Switched off (`off`) | "Inkbunny is turned off for now" · no button | e621 + row "Inkbunny is turned off for now" (no Retry) | rolls back, same words |
+| The per-visit cap (600 pictures) | "You've seen a lot from Inkbunny this visit" · "More next time." · no button | e621 + row "Inkbunny limit reached for this visit" (no Retry) | unaffected |
+
+**The player at the cap**: it finishes the current slide, then plays on with e621 posts if the feed is
+Both, else stops on the cap block, with a toast either way.
 
 ## 13. Links and the userscript
 
 - `/ib-post/<sub>[/<page>]`, `/ib-comic/<sub>`, `/ib-artist/<name>` open even with Inkbunny off (they
-  load the chunk); a footnote under the post offers "Turn on Inkbunny in Sources".
+  load the chunk, Inkbunny-themed); a footnote under the post offers "Turn on Inkbunny in Sources".
+  Signing in from there turns Inkbunny on.
+- Where Inkbunny isn't set up (production before launch): those links show the state block "Inkbunny
+  isn't available on this site yet" · Open on Inkbunny.
 - The userscript and every e621 link keep working unchanged.
 
 ## 14. The Inkbunny theme (owner, 2026-11-30)
 
 "If we have an Inkbunny-specific mode, styled like our existing components but themed like Inkbunny."
 
-**Where it applies:** any screen that shows only Inkbunny: the Inkbunny artist page and its
-favorites; Search, Popular and Results with the site switch on Inkbunny; Following and Favorites with
-the chip on Inkbunny (or Inkbunny as the only source on); an Inkbunny post page and comic; the player
-and viewer playing those feeds; the Inkbunny sign-in sheet and the Inkbunny account group in Sources.
-The tab bar and the status bar colour follow the screen. **Both** and every e621 screen keep the e621
-theme; there an Inkbunny post shows only the quiet "Inkbunny" footnote (rule 3).
+**The rule: the theme belongs to the feed or route, never to the post.** A screen whose content is
+only Inkbunny is Inkbunny-themed; anything opened *from* it stays Inkbunny-themed; anything opened from
+an e621 or Both screen keeps that screen's theme.
 
-**What changes:** colour tokens only. Every component, size, radius, lip, motion and icon stays. The
-palette is Inkbunny's own (Tango, read from `inkbunny.net/css82/global.rev35.min.css`): its nav green
-`#73d216` and title green `#4e9a06`, its dark panels `#2e3436` / `#555753`, its light greys.
+| Entry | Theme |
+|---|---|
+| Inkbunny artist page and its favorites; Search, Popular, Results on Inkbunny | Inkbunny |
+| Following or Favorites with the chip on Inkbunny, or Inkbunny the only one signed in | Inkbunny |
+| A post page, comic, viewer or player opened from an Inkbunny screen | Inkbunny |
+| A shared `/ib-post`, `/ib-comic`, `/ib-artist` link opened cold | Inkbunny |
+| Both feeds, and anything opened from them, including an Inkbunny post | e621 (the post shows its "Inkbunny" footnote) |
+| For You, Artists, Settings (Sources included), every e621 screen | e621 |
+| Sheets and toasts | the screen they open over |
 
-| Token (globals.css) | e621 | Inkbunny | Contrast note |
+**What stays e621 everywhere:** the tab bar, the status bar colour and the header's app mark. Only the
+screen's content region (cards, panels, chips row, site switch, state blocks, sheets) re-themes, so a
+tab change never recolours the frame. The theme is decided from the saved chip and switch choices
+before first paint (no navy flash, then green).
+
+**Switching:** a tap on the chip or site switch recolours the content as part of the content swap's
+own transition; colours themselves never animate. A screen change takes the screen's own transition.
+
+**What changes:** colour tokens only. Components, sizes, radii, lips, motion and icons stay. The palette
+is Inkbunny's own (Tango, read from `inkbunny.net/css82/global.rev35.min.css`): its nav green `#73d216`
+and title green `#4e9a06`, its dark panels `#2e3436` / `#555753`, its light greys. Green is the one
+accent; the meaning colours that were green move to a sky blue so green means only "act here".
+
+| Token (globals.css) | e621 | Inkbunny | Note (contrast on its surface) |
 |---|---|---|---|
 | ground | `#020f23` | `#1b1f20` | fg 16.6 |
 | well | `#0a1d3b` | `#232829` | |
 | panel | `#152f56` | `#2e3436` (Aluminium 6) | fg 12.6, muted 6.6 |
 | bar / raised | `#1a3660` / `#1f3c67` | `#353c3e` / `#3b4245` | muted 5.4 on raised |
-| raised-hi | `#2b4d80` | `#555753` (Aluminium 5) | a fill only, no small text (muted 3.8) |
+| raised-hi (selected, current tab is e621's) | `#2b4d80` | `#464b4c` | green on it 4.6, white 8.9; no muted text (as in e621) |
+| outline | `rgba(180,199,217,.22)` | `rgba(211,215,207,.22)` | |
+| fg | `#ffffff` | unchanged | |
 | link | `#b4c7d9` | `#d3d7cf` (Aluminium 2) | 8.7 on panel |
 | muted | `#a0adc1` | `#babdb6` (Aluminium 3) | 6.6 on panel |
 | gold (the one accent) | `#e8c446` | `#73d216` (Chameleon 1) | ink on it 8.7 |
 | on-gold | `#020f23` | `#1b1f20` | |
 | lip-gold | `#a8871f` | `#4e9a06` (Chameleon 2) | |
 | lip-navy | `#0a1b38` | `#161a1b` | |
-| meaning colours (heart, danger, fav) | as e621 | unchanged | one meaning, one colour across sites |
-| tag colours | e621 categories | keywords use `link`; the artist row keeps `tag-artist` | Inkbunny keywords have no categories |
+| score (switch on, "Following" check, safe rating) | `#5ec06a` | `#8fb4e0` (sky) | 5.9 on panel, 4.8 on raised |
+| fav-on / lip-fav (a favorited pill) | `#553659` / `#291a35` | `#6b3f70` / `#3d2440` | e621's plum matches raised's lightness on grey; lifted so on/off reads; heart glyph 3.6 (icon) |
+| glass-art, glass-art-disc | navy at .55 / .5 | `rgba(27,31,32,.55)` / `.5` | |
+| heart, danger, rating-q, goo family | as e621 | unchanged | one meaning, one colour; Goo keeps its own colours (a character) |
+| tag colours | e621 categories | keywords: `link`; artist name: `fg` | Inkbunny keywords have no categories; e621's orange artist colour would read as a second accent |
 
-Still one accent per screen (DESIGN's rule): green plays gold's part. Inkbunny's orange (`#f57900`,
-its watch links) and link blue (`#3465a4`, 2.6:1 on dark) are not used.
+Not used: Inkbunny's orange (`#f57900`, its watch links) and link blue (`#3465a4`, 2.6:1 on dark).
 
-**Moving between themes:** the theme is the screen's, so it changes with the screen's own transition
-(no extra animation). Switching the Following chip e621 ⇄ Inkbunny cross-fades the tokens over 200 ms
-(`duration-200`, reduced motion: instant).
+## 15. An Inkbunny post's card, menu and rating
 
+| Part | e621 post | Inkbunny post |
+|---|---|---|
+| Footer counts | ♥ favorites · ▲ score | ♥ favorites only (no score on Inkbunny) |
+| Follow pill | e621 tag subscription | none (watching is Tier 3) |
+| ⋯ menu | Open post · Share · Open on e621 · Play from here · Blacklist this artist | Open post · Share · Open on Inkbunny · Play from here · Hide this artist |
+| Rating letter | s / q / e | General → s, Mature → q, Adult → e (PLAN P5); Settings › Content › Ratings applies |
+| Blacklist | e621 tags | the same blacklist, matched against keywords (lower-cased, spaces → `_`) and the artist name as `artist:`-free text; e621-only metatags (`id:`, `score:`…) never match (PLAN P6) |
+| Hold a tag | Search · Blacklist | Search (on Inkbunny) · Blacklist (adds the normalised keyword) |
+| "Hide this artist" | | adds the Inkbunny name to the same blacklist, prefixed `ib:` so it can't hide an e621 artist of the same name |
+
+## 16. Which feeds show, by sign-in
+
+e621 is always on (§1). Inkbunny on or off is the Sources switch.
+
+| e621 | Inkbunny | Following | Favorites | Artists › Following |
+|---|---|---|---|---|
+| signed out | off | e621's landing (as today) | e621's needs-sign-in (as today) | as today |
+| signed out | on, signed out | e621's landing, plus a row "Or sign in to Inkbunny" | chip e621 · Inkbunny; Inkbunny side: needs-sign-in (§8) | as today |
+| signed out | on, signed in | the Inkbunny inbox, Inkbunny-themed; a row "Sign in with e621 to add e621 posts" | Inkbunny list | Inkbunny watches |
+| signed in | off | as today | as today | as today |
+| signed in | on, signed out | e621 feed, plus a one-line row "Sign in to Inkbunny to see its new posts" | chip e621 · Inkbunny; Inkbunny side: needs-sign-in | e621 follows |
+| signed in | on, signed in | chip e621 · Inkbunny · Both (default Both) | the same chip | both, Inkbunny rows with an "Inkbunny" footnote |
+
+For You is e621-only in every row.
