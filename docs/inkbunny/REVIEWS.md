@@ -277,3 +277,13 @@ for the buttons' states. Minors, accepted for a throwaway page (deleted in Phase
    shows the sign-out result, so a failure is visible; a guest sid carries no account.
 2. Closing the tab mid-run leaves the guest sid until Inkbunny expires it. Same reasoning.
 3. The doc comment said G1–G4; the button runs G1–G5 (fixed).
+
+## Signed-in marker fix (commits fda80b5, then the follow-up), one code reviewer
+
+Live O2 showed the website sign-in always answered `changed`: today's signed-in page has no `href` to
+`logout_process.php` (Logout is `href="#"`, a script and a confirm). Fix: Inkbunny's own
+`general-loggedin` input decides signed in or out; sign-out posts the page's token. Review: clean (the
+callers' results hold, the sign-out post isn't repeated, the marker can't come from a description).
+1. Minor, **fixed**: a sign-out answered by a 2xx page of another shape (say maintenance) read `ok`;
+   now `ok` only on a page that plainly shows signed out, else `changed`.
+2. Nit, accepted: the marker regex's `\bid=` also matches `data-id=`; the header's input comes first.

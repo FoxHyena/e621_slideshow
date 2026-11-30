@@ -74,6 +74,14 @@ describe("the website sign-in and sign-out on today's pages", () => {
     expect(await result(await handle(post("/web/logout", f.body, f.headers), env()))).toBe("changed");
   });
 
+  it("a sign-out answered by a page of another shape is 'changed', not 'ok'", async () => {
+    const { handle } = fakeUpstream((c) =>
+      path(c) === "/logout_process.php" ? new Response("<html>maintenance</html>") : new Response(real({ in: true })),
+    );
+    const f = form({ session: await seal("PHPSESSID=member", TEST_KEY) });
+    expect(await result(await handle(post("/web/logout", f.body, f.headers), env()))).toBe("changed");
+  });
+
   it("the heart works on a signed-in page", async () => {
     const { handle } = fakeUpstream((c) =>
       path(c).startsWith("/s/") ? new Response(real({ in: true })) : new Response('/*-secure- {"success":"yes"} */'),

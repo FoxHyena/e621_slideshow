@@ -317,10 +317,6 @@ export async function webLogout(up: Upstream, jar: Jar): Promise<LogoutResult> {
     : await visit(up, "/logout_process.php", jar, new URLSearchParams({ token }));
   if (busy(after)) return { result: "busy" };
   if (robot(after)) return { result: "robot" };
-  return {
-    result:
-      !signedIn(after.text) && after.status >= 200 && after.status < 300
-        ? "ok"
-        : "changed",
-  };
+  // "ok" only for a page that plainly shows signed out; a page of some other shape says nothing sure
+  return { result: signedOutPage(after) ? "ok" : "changed" };
 }
