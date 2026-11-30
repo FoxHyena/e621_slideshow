@@ -8147,3 +8147,46 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 .pages-foot .link-row {
   margin-left: auto;
 }
+
+/* ---- the pages' plain HTML (src/app/page.tsx, src/app/features/page.tsx) --------------------- */
+
+/* For a visitor without scripts only: the layout's <noscript> shows it. With scripts the shell
+   draws the page, so this never flashes before it. Plain and readable; no part of the app. */
+.crawl-page {
+  display: none;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 24px) var(--spacing-inset) 48px;
+  line-height: 1.5;
+}
+.crawl-page h1,
+.crawl-page h2 {
+  margin-top: 24px;
+  font-family: var(--font-rounded);
+  font-weight: 600;
+}
+.crawl-page h1 {
+  font-size: 28px;
+}
+.crawl-page h2 {
+  font-size: 20px;
+}
+.crawl-page p,
+.crawl-page ul {
+  margin-top: 8px;
+}
+.crawl-page a {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+.crawl-page .wm {
+  font-size: 28px;
+}
+.crawl-page a .wm,
+.crawl-page a .wm i {
+  text-decoration: none;
+}
+.crawl-page .crawl-note {
+  margin-top: 24px;
+  color: var(--color-muted);
+}
