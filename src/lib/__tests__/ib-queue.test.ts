@@ -123,7 +123,7 @@ describe("IbQueue", () => {
   });
 
   it("one odd submission is dropped alone, never the page (S1d round 1, #2)", async () => {
-    const call = vi.fn(async (script: string, fields: Record<string, string>) => {
+    const call = vi.fn(async (script: string) => {
       if (script === "search") return { rid: "r", pages_count: "1", submissions: [{ submission_id: "5" }, { submission_id: "6" }] };
       return { submissions: [submission(5, { keywords: [{ keyword_name: null }] }), { ...submission(6), files: "nope" as never }] };
     });
