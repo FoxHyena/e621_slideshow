@@ -397,3 +397,21 @@ service worker, negative fav keys, the e2e env. All taken; ENGINEERING.md v4.
 | 14 | Sky and heart below 4.5 on raised-hi | **Fixed**: a "no sky or heart text" note |
 | 15 | rating-q yellow beside green | **Kept**, reason stated |
 | 16 | Watch hidden in the menu | **Fixed**: a quiet "Watch on Inkbunny ↗" pill where Follow sits |
+
+## Phase 3, round 3: Plan (fresh Plan agent, ENGINEERING.md v4 against the code at e056854)
+
+19 findings (8 material, 11 minor). Every cited file:line checked by the reviewer; spot-checked here
+(`FollowPill` at `Player.tsx:527`/`Viewer.tsx:826`/`PostCard.tsx:278`, `share.ts:15-26`,
+`following/feed.ts:21`, PLAN P8). All taken; ENGINEERING.md v5, PLAN P8 points to it.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | `cancel()` doesn't stop a dropped feed's later `ensure`, so member searches go out with a guest sid | **Fixed** §4: each `IbQueue` records its epoch; the lane rejects stale queues; terminal "account changed"; test |
+| 2 | The e621 sheet can't be e621-themed inside an Inkbunny shell (tokens only on `:root`) | **Fixed** §8b: a generated `[data-site="e6"]` block, a token-list test, an e2e check |
+| 3 | Search home's theme has no source; `themeFor` lacks sign-in state and overlays | **Fixed**: `themeFor(top, { chips, searchSite, mode })`, the Shell subscribes |
+| 4 | Ratings never applied to Inkbunny posts (guest Adult on) | **Fixed** §4: `IbQueue` filters by rating; test |
+| 5 | The Follow pill follows an e621 tag on Inkbunny posts | **Fixed**: P6 row, gated to e621 |
+| 6 | Share on Inkbunny results builds an e621 link | **Fixed**: P6 row, `/search?site=ib&text=…` |
+| 7 | Both has no engineering section; UX §10 contradicts PLAN P8 | **Fixed**: §10 Both (key, `MergedQueue`, 1.5 s path via the pill, rows, per-site `isNew`); P8 marked superseded in part |
+| 8 | The probe and Save need `connect-src`, which waits on the Worker strip | **Fixed** §8: S1 starts with the Worker strip (with its rounds and the owner's yes) |
+| 9–19 | P6 hearts row said `submissionOf`; page keys at four lookups and the controls; zoom/save; `#id`, score, avatar; grid tile errors; chunk at cold start while off; both chunks on Following; missing keys, cap row, pending heart; sign-out behind a heart; ESLint exemption and budget env; three more literals | **Fixed**, each in its section or the P6 table |

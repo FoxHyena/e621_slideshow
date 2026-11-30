@@ -323,9 +323,9 @@ are fine: order needs only "not increasing".
 and `feedRows` take a per-site test, not one number. Nothing is emitted until both thresholds are known;
 a site whose threshold hasn't come in 10 s counts as failed. The merged queue exposes the e621 child's
 `rawMax`, `countNewer` and mark query, and forwards `retry`, `cancel`, `dispose`, `setRules`, `patch`,
-`remove`. If one site fails: show the other plus "Inkbunny posts are missing · Retry"; Retry restarts the
-feed (slotting late posts in would move what you're reading, principle 2). No instant paint from a saved
-first page in Both (later: merge the two saved pages).
+`remove`. If one site fails: show the other plus a row; Retry restarts the feed (slotting late posts in would
+move what you're reading, principle 2). **Superseded in part (2026-11-30)**: first paint, the 1.5 s
+wait and the row's words are now UX §10 and ENGINEERING §10; the lemma and the tests below stand.
 **Obligations**: a property test (random sorted children, random page sizes and failures → output
 non-increasing by key, each input once minus twins); unit tests for each Following condition.
 
