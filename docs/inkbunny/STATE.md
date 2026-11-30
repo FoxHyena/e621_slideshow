@@ -19,7 +19,7 @@ Gate 0, live: the Worker is deployed. Live checks found two Worker bugs (empty 2
 - [ ] Phase 6: draft PR, local URL handed over
 
 ## Blocked on
-The second deploy needs the owner's yes after the review round. Owner steps: deploy yes. (Done 2026-11-29: `wrangler login`; `JAR_KEY` secret uploaded, which also created an empty Worker `elicks21-ib`, none of our code on it yet.)
+The second deploy needs the owner's yes after the review round. (Done 2026-11-29: `wrangler login`; `JAR_KEY` secret; first deploy, version 2669b52f.)
 
 ## Notes for a fresh session
 - Worker: `pnpm -C worker install --ignore-workspace` (the root pnpm-workspace.yaml would claim it), then
