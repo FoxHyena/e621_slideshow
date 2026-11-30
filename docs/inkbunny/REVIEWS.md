@@ -639,3 +639,19 @@ look-alike hosts, queries, `..`; the core is reachable only through `ibCore`; e6
 | 6 | an old-epoch queue has no terminal state | recorded for S2 (nothing bumps the epoch before sign-in) |
 | 7 | the cap double-counts a rebuilt feed | accepted (DECISIONS) |
 
+### Round 2 (fresh reviewer, `git diff 02815a5~1..976612e`)
+
+Checked and fine: `refill` ends in every branch (one expiry, ≤ 50 skipped, ≤ 5 counted, exhausted, cap);
+a failed or aborted call neither loses nor repeats a page; a rid from a search whose details failed is
+reused with the same page; `seen` keys equal what `acceptPost` adds; the lane, error map and adapter.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **material** without `AbortSignal.any` (Safari before 17.4) a call had no timeout: one hung request would hold the lane, and every Inkbunny feed, for good | fixed: one controller joins the caller's signal and a 20 s timer, covering the body; test with `any` removed (a mutation without the timer fails it). The e621 lane's same gap is a follow-up (DECISIONS) |
+| 2 | posts dropped by the ratings never entered `seen`, so an expiry re-fetched them | fixed, with a test (ratings plus an expiry at page 6: one details call) |
+| 3 | a cancelled refill's late error 4 reset the next refill's paging | fixed: a cancelled refill returns before touching it |
+| 4 | the cancel test never reached the details call; three metatags weren't proven; "an error keeps the posts" had none | fixed: the cancel lands while details are in flight; every e621-only metatag is checked against the same post as e621's (which each one hides); the error test keeps 100 posts |
+| 5 | a negated e621-only term never hits an Inkbunny post | recorded (DECISIONS): "never matches" both ways |
+
+(dc8fd9e went in with a test type error and without these notes; the next commit fixes both.)
+

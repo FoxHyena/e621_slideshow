@@ -138,9 +138,9 @@ describe("IbQueue", () => {
     const inner = fake(150);
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const call = vi.fn(async (script: string, fields: Record<string, string>, o?: unknown) => {
+    const call = vi.fn(async (script: string, fields: Record<string, string>) => {
       if (script === "submissions" && call.mock.calls.filter((c) => c[0] === "submissions").length === 1) await gate;
-      return inner(script, fields, o as never);
+      return inner(script, fields);
     });
     const q = queue(call as never);
     const p = q.ensure(0);
