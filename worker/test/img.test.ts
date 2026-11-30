@@ -18,6 +18,8 @@ describe("image route", () => {
 
   it("accepts files, thumbnails and usericons paths only, with no '..' or '//'", async () => {
     const ok = ["files/full/1/a.png", "thumbnails/large/1/a_noncustom.jpg", "usericons/large/1/a.gif", "files/screen/12/x-y.z_w.webm", "usericons/a b.jpg"];
+    // A literal `..` is folded away by the URL parser before the Worker sees it; the %-escaped forms
+    // below are the ones that reach filePath's decode-and-check.
     const bad = [
       "files/../secret",
       "files/./../x",

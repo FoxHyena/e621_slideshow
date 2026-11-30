@@ -1,6 +1,6 @@
 {
   // The Worker's own TypeScript, apart from the app's (the app's tsconfig excludes worker/).
-  // It uses only Request / Response / Headers / fetch / crypto.subtle, typed from the standard DOM lib.
+  // It uses only Request / Response / Headers / fetch, typed from the standard DOM lib.
   // Node types are for the tests.
   "compilerOptions": {
     "target": "ES2022",

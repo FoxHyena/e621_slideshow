@@ -1,6 +1,6 @@
 /**
  * eLicks21's Inkbunny pass-through, in the app (docs/inkbunny/PLAN.md §3b). The reviewed Worker code
- * (worker/src/index.ts) without the picture route, which stays on the Worker: Inkbunny ends sessions
+ * (worker/src/index.ts before d0f1c35, which stripped the Worker to pictures) without the picture route, which stays on the Worker: Inkbunny ends sessions
  * used through Cloudflare, not ones from here (TESTING, Q8). Same-origin routes:
  *
  *   POST /ib/api/<script>.php  → https://inkbunny.net/api_<script>.php   (8 read scripts + login/logout)

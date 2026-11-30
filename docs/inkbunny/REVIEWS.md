@@ -447,3 +447,18 @@ All taken; ENGINEERING.md v6.
 **Rounds closed.** GOAL §4 allows four. Round 4 found 2 material (Plan) and 3 material (UX), all fixed
 above and not reviewed again as documents; each slice's own review rounds (S1–S4) check them against the
 code they produce.
+
+## Phase 4, S1 step 1: the Worker strip, round 1 (d0f1c35)
+
+Three fresh reviewers: `code-review` high (inline), a security review, an attacker. **0 material.**
+
+| # | Finding | Outcome |
+|---|---|---|
+| C1 | `JAR_KEY` stays as a Worker secret after the deploy | **Fixed**: the owner's deploy steps delete it (ENGINEERING "Worker notes") |
+| C2 | Stale comments: `src/server/ib/handler.ts:3`, ENGINEERING "Worker notes", `worker/tsconfig.json` | **Fixed** |
+| C3 | Literal `..` test paths are folded by the URL parser before `filePath` sees them | **Fixed**: a comment; the %-escaped cases exercise the check |
+| S | Security review: nothing at confidence ≥ 8 (host and scheme fixed, traversal, header and redirect checks, inert responses, CORS) | — |
+| A1 | Hotlinking is an Origin/Referer string check, so `curl` with our Origin works | **Accepted**, as in Gate 0 (PLAN §3: "hygiene, not security"); bounded by the limiter and the kill switch |
+| A2 | `wrangler deploy` leaves secrets | Same as C1; the steps also run `wrangler secret list` |
+| A3 | `FILE_HOST` accepts any `*.ib.metapix.net` label | **Declined**: reachable only by Inkbunny's own redirect, no credentials sent; narrowing needs the live node names |
+| A4 | Unpinned edges: POST body read, query string, `%00`/`%2F`, OPTIONS under `IB_OFF`, OPTIONS and hotlinks vs the limiter | **Fixed**: four tests (35 now) |

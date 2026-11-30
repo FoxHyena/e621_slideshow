@@ -161,6 +161,39 @@ describe("kill switch and limits", () => {
   });
 });
 
+describe("pinned edges (round 1, attacker #4)", () => {
+  it("a POST with a body is 405 and its body is never read", async () => {
+    const { calls, handle } = fakeUpstream();
+    const req = new Request(`${W}/img/files/full/1/1_a.png`, { method: "POST", body: "username=a&password=b", headers: { Origin: APP } });
+    const r = await handle(req, env());
+    expect(r.status).toBe(405);
+    expect(req.bodyUsed).toBe(false);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("drops the query string: Inkbunny gets the path alone", async () => {
+    const { calls, handle } = fakeUpstream();
+    await handle(new Request(`${W}/img/files/full/1/1_a.png?x=https://evil.example/`, { headers: { Origin: APP } }), env());
+    expect(calls[0].url).toBe("https://sf.ib.metapix.net/files/full/1/1_a.png");
+  });
+
+  it("an escaped NUL or slash in a file name stays one literal path segment", async () => {
+    const { calls, handle } = fakeUpstream();
+    for (const p of ["files/full/1/a%00.png", "files/full/1/a%2Fb.png"]) await handle(img(p), env());
+    expect(calls.map((c) => c.url)).toEqual(["https://sf.ib.metapix.net/files/full/1/a%00.png", "https://sf.ib.metapix.net/files/full/1/a%2Fb.png"]);
+  });
+
+  it("a preflight answers while IB_OFF=1, and neither it nor a hotlink touches the limiter", async () => {
+    const all = limiter(true);
+    const { calls, handle } = fakeUpstream();
+    expect((await handle(img(undefined, { Origin: APP }, "OPTIONS"), env({ IB_OFF: "1", ALL_LIMIT: all }))).status).toBe(204);
+    expect((await handle(img(undefined, { Origin: APP }, "OPTIONS"), env({ ALL_LIMIT: all }))).status).toBe(204);
+    expect((await handle(img(undefined, { Referer: "https://evil.example/" }), env({ ALL_LIMIT: all }))).status).toBe(403);
+    expect(all.keys).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("client keys", () => {
   it("keys IPv6 clients by their /64", () => {
     expect(clientKey("2001:db8:1:2:aaaa::1")).toBe("ip6:2001:db8:1:2");

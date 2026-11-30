@@ -372,7 +372,9 @@ and property test stand.
 
 ## Worker notes
 
-The Worker (`worker/`, version 9bb4db01) still has its API and website routes; the app no longer calls
-them. **S1's first step** strips it to `/img/` only (§8; a Worker change: code and security rounds, and
+The Worker's code is stripped to `/img/` only (d0f1c35; the API and website routes, the sealing key and
+the sign-in limiters gone, 31 tests). The deployed version (9bb4db01) still serves the old routes until
+the owner's deploy yes; after it, `npx wrangler secret delete JAR_KEY` removes the unused secret. **S1's
+first step** strips it to `/img/` only (§8; a Worker change: code and security rounds, and
 the owner's yes before the deploy). Cloudflare facts used are in REVIEWS Gate 0 and the Worker's own
 comments.
