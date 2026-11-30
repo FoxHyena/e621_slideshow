@@ -27,6 +27,35 @@ Worker URL: `https://elicks21-ib.oreothehyena.workers.dev` (`<W>` below; first d
 | G16 | Login limit | 12 quick guest logins | the 11th or later 429 (approximate, per location) | |
 | G17 | Smuggled field | `POST <W>/api/login.php` with `username=guest&username=x&password=` | 400, nothing sent on | **pass** |
 
+### Second deploy (version 9bb4db01, 2026-11-29): the live-fix code, and a blocker
+
+Run paced (≥ 1.2 s), statuses and error codes only, every guest sid logged out after.
+
+- G12–G15, G17: pass again (403 foreign origin, 403 foreign Referer, 404 unknown script, 405 GET, 400 duplicate field).
+- G1 sign-in: first run 503 after 10.4 s, four of five tries likewise. **Cause: Inkbunny, not the Worker.**
+  Direct from home, the first guest sign-in took 0.5 s and the next three about 18 s each: Inkbunny
+  slows repeated sign-ins. The Worker's 10 s header limit cuts such a sign-in off as `busy` (follow-up:
+  a longer limit for sign-ins at the next Worker change). After 5 minutes' rest, G1 passed.
+- G2/G3: **blocked.** A sid the deployed Worker got is refused (`error_code 2`, "Invalid Session ID")
+  on its first use through it. Isolated in four paced runs:
+  1. sid from home → search from home: fine → the same sid through the deployed Worker: error 2.
+  2. The same code run locally (`wrangler dev`, so requests leave from home): sign-in and search fine;
+     then the same sid through the deployed Worker: error 2, **and from home afterwards: error 2 too** —
+     one use through Cloudflare ends the session.
+  3. From home, IPv4 → IPv6 → IPv4 with one sid: fine throughout. An IP change alone doesn't end it.
+  4. inkbunny.net is plain nginx at OVH (not behind Cloudflare). Its API docs say nothing about
+     sessions and IPs, beyond an optional "Allowed IP Range" account setting.
+
+  So Inkbunny treats requests from Cloudflare Workers (a shared egress pool, and Cloudflare adds a
+  `CF-Worker` header to every Worker subrequest) differently: it ends their sessions. The empty 200s
+  (~4 in 10) and the slowed sign-ins fit the same picture. The first deploy's run (a Worker sid that
+  worked from home and back) suggests this may have started during today's checks. Not worked around:
+  QUESTIONS Q8. G4–G11 and G16 wait on Q8; the owner's dev-page sign-in (O1–O7) too.
+- Pictures (G6–G9) need no sid and passed on the first deploy (screen files); the full-file fix is
+  covered by tests, not yet live.
+- Found by the way: `wrangler dev` refuses `worker/src/index.ts` as an entry (its named exports for the
+  tests are not handlers); production accepts it. Follow-up: move the exports to a module of their own.
+
 ## Gate 0 — owner, on the dev page (`/dev/ib-check`)
 
 The owner types; the agent reads only the page's visible result text.
