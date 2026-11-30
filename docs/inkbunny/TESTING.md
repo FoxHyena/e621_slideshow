@@ -56,6 +56,20 @@ Run paced (≥ 1.2 s), statuses and error codes only, every guest sid logged out
 - Found by the way: `wrangler dev` refuses `worker/src/index.ts` as an entry (its named exports for the
   tests are not handlers); production accepts it. Follow-up: move the exports to a module of their own.
 
+### Q8 test: a Vercel Function (`/dev/ib-probe`, 2026-11-29)
+
+One guest sign-in, three searches 1.5 s apart with that sid, one website page, sign-out. Statuses and
+error codes only.
+
+| Where | Sign-in | Searches 1–3 | Website `/s/1` (no cookie) | Sign-out |
+|---|---|---|---|---|
+| Local dev (from home), control | 200, 0.50 s, sid | all fine (no error, 2 results), 0.28–0.38 s | 302, 0.16 s | fine |
+| **Preview deploy, Vercel `iad1`** (fab2da3) | **200, 0.36 s, sid** | **all fine (no error, 2 results), 0.18–0.19 s** | 302, 0.10 s | **fine** |
+
+Through the Cloudflare Worker the same sid would have died on first use. From Vercel, Inkbunny keeps
+the session, with no empty answers or slow sign-in in this run. One run, so the port keeps the empty-200
+retry and checks again live. Outcome: the API and website routes move to Vercel (DECISIONS Q8).
+
 ## Gate 0 — owner, on the dev page (`/dev/ib-check`)
 
 The owner types; the agent reads only the page's visible result text.
