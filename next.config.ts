@@ -118,6 +118,15 @@ const nextConfig: NextConfig = {
     return [
       { source: "/(.*)", headers: [{ key: "Content-Security-Policy", value: csp }] },
       {
+        // The Inkbunny pass-through's replies (PLAN §3b) are never a page: sandboxed, nothing loads.
+        // Later rules win, so this replaces the page CSP above for /ib.
+        source: "/ib/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "sandbox; default-src 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+      {
         // Always asked fresh, so a deploy reaches installed apps on their next check.
         source: "/sw.js",
         headers: [

@@ -23,6 +23,14 @@
 
 ## Open
 
+- **Q9 (not blocking tonight; before production)**: where the app's rate limits live. Vercel has no
+  Rate Limiting binding, so the port counts in memory per function instance (PLAN §3b): fine for one
+  user, weak against someone hammering sign-ins (Inkbunny's own sign-in slowdown also applies).
+  Options: (1) accept in-memory for now; (2) a Vercel WAF rate-limit rule on `/ib/api/login.php` and
+  `/ib/web/*` (a project Firewall setting the owner adds); (3) a shared store from the Vercel
+  Marketplace (e.g. Upstash Redis) behind the same interface. Recommendation: (2) for sign-ins, with
+  the in-memory limiters kept as a second layer.
+
 - Q5 (follow-up, not blocking): move the Worker to a subdomain of the owner's domain. It would also allow
   a Cloudflare WAF rate rule in front of the Worker, which `workers.dev` can't have (REVIEWS round 1 #18).
 - Q6 (proposal, not blocking, outside this goal): drop `'unsafe-inline'` from the app's `script-src`

@@ -7,7 +7,7 @@
  * nothing is logged. Sign-in is a fetch, never a form post (`form-action 'self'`).
  */
 import { useRef, useState } from "react";
-import { IB_WORKER } from "@/lib/ib/worker";
+import { IB_API } from "@/lib/ib/api";
 
 type Line = [label: string, value: string];
 /** "2026-11-29 22:51:15.375861+00" → "9999-99-99 99:99:99.999999+99" */
@@ -17,7 +17,7 @@ async function post(
   path: string,
   fields: Record<string, string>,
 ): Promise<{ status: number; json: Record<string, unknown> | null }> {
-  const r = await fetch(`${IB_WORKER}${path}`, {
+  const r = await fetch(`${IB_API}${path}`, {
     method: "POST",
     body: new URLSearchParams(fields),
   });
@@ -191,9 +191,7 @@ export function IbCheck() {
       data-testid="ib-check"
     >
       <h1 className="mb-1 text-lg font-semibold">Inkbunny check (dev only)</h1>
-      <p className="mb-4 text-neutral-400">
-        Worker: {IB_WORKER ?? "not set (NEXT_PUBLIC_IB_WORKER)"}
-      </p>
+      <p className="mb-4 text-neutral-400">Through the app: {IB_API}</p>
       <div className="mb-4 grid max-w-sm gap-2">
         <label>
           Username
@@ -219,7 +217,7 @@ export function IbCheck() {
         <button
           type="button"
           className={button}
-          disabled={busy || held || !IB_WORKER || !username || !password}
+          disabled={busy || held || !username || !password}
           onClick={() => void run(signIn)}
         >
           Sign in

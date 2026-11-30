@@ -131,6 +131,35 @@ browser (eLicks21 origin)
 - Cloudflare limits [D]: Workers Free 100,000 requests/day, 10 ms CPU per request (waiting on Inkbunny
   doesn't count). Cloudflare's terms point media serving at the Developer Platform, which includes Workers.
 
+### 3b. Since Q8 (2026-11-29): the API and website routes run in the app, on Vercel
+
+Inkbunny ends any session used through the Cloudflare Worker (TESTING, second deploy); from a Vercel
+Function it keeps it (TESTING, Q8 test). So:
+
+- **Pictures stay on the Worker** (`GET <W>/img/...`): no session involved, worked live.
+- **The API and website routes move into the app** as Next route handlers on the Node runtime:
+  `POST /ib/api/<script>.php` and `POST /ib/web/{login,fav,logout}`, same-origin, so no CORS and the
+  CSP's `connect-src 'self'` already covers them. The code is the reviewed Worker code, copied into
+  `src/server/ib/` (cookies, seal, web, the client key, the handler without the picture route); the
+  deployed Worker is left as it is, and stripping it to pictures only is a later Worker change.
+- **What changes in the port**:
+  - Who gets in: the request's `Origin` must be the app's own origin (the request URL's), instead of
+    the Worker's allowed-origin list. Hygiene, as before.
+  - The client: `x-real-ip`, else the first `x-forwarded-for` (Vercel sets both and overwrites what a
+    client sends); keyed as before (IPv4, or IPv6 /64).
+  - Rate limits: Vercel has no Rate Limiting binding. The same four limiters (same numbers) behind the
+    same `limit({key})` interface, kept in memory per function instance for now: weaker than
+    Cloudflare's (each instance counts on its own), still failing closed. A shared store is QUESTIONS Q9.
+  - The sealing key: server env `IB_JAR_KEY` (never `NEXT_PUBLIC_`); without a usable key the website
+    routes answer 503, as before. Setting it on Vercel is an owner step.
+  - Kill switch: server env `IB_OFF=1`.
+  - No 10 ms CPU limit; `maxDuration` 60 s covers the worst case of retries and timeouts.
+- **Unchanged**: script allowlist, body cap, the rebuilt sign-in body and its three limiters, the sealed
+  website session, redirects followed only on inkbunny.net, empty-200 retries and their charging, the
+  10 s header and page limits, and every result rule.
+- **Gates**: the same as the Worker's: at least two review rounds (code, attacker, security), at most
+  four; live guest checks on a preview; the owner's yes before production (a merge to main deploys it).
+
 ## 4. What to build
 
 **Tier 1a, guest (no password)**: Inkbunny artist pages (gallery + scraps, real avatars); anyone's
