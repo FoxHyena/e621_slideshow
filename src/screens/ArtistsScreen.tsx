@@ -8,7 +8,7 @@
 import { ChevronDown, ChevronRight, EyeOff, Heart, CircleMinus, MoreHorizontal, Search, Share } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
-import { ACTION_MS } from "@/shell/toastLook";
+import { ACTION_MS, act } from "@/shell/toastLook";
 import Avatar, { AppMark } from "@/components/Avatar";
 import { OnE621, SheetContext } from "@/components/SheetParts";
 import { Menu, MenuRow } from "@/components/Menu";
@@ -338,7 +338,7 @@ function ArtistSheet({ name, followed }: { name: string; followed: boolean }) {
               onClick={async () => {
                 await close();
                 getArtists().hide(name);
-                toast("Hidden from suggestions", { id: `hide:${name}`, icon: <Avatar seed={name} />, duration: ACTION_MS, action: { label: "Undo", onClick: () => getArtists().unhide(name) } });
+                toast("Hidden from suggestions", { id: `hide:${name}`, icon: <Avatar seed={name} />, duration: ACTION_MS, action: act("Undo", () => getArtists().unhide(name)) });
               }}
               data-testid="artist-hide"
             >

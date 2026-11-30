@@ -155,6 +155,8 @@ test.describe("Save", () => {
       // (polled: the toast slides in)
       await expect.poll(async () => Math.round(stack.y - (await toast.evaluate((t) => t.getBoundingClientRect().bottom)))).toBe(12);
       expect(Math.round(844 - (await toast.evaluate((t) => t.getBoundingClientRect().bottom)))).toBe(142);
+      // DESIGN.md "Toast": a message and a second line is 8 + 20 + 18 + 8 = 54 tall
+      expect(await toast.evaluate((t) => t.getBoundingClientRect().height)).toBe(54);
       await shot(page, "viewer-save-again");
       const fetched = mock.media.length;
       await viewer(page).getByTestId("save-button").click();

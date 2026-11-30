@@ -587,16 +587,23 @@ html {
   --bar-top: calc(var(--bar-bottom) + var(--spacing-bar) + 10px);
   /* the top of the bottom stack: Play's disc, 100 from the bottom and 56 tall */
   --stack-top: calc(var(--bar-bottom) + 134px);
-  /* toasts sit 12 above the stack: Play when it shows, else the bar (Play steps aside on scroll) */
-  --toast-bottom: calc(var(--stack-top) + 12px);
+  /* DESIGN.md "Toast", Place (2026-11-30): every toast is centred on Play's centre line (22 + 106 =
+     128 up) on a screen with the tab bar, whether or not Play or back to top is there. The toast's
+     bottom sits on the line and it moves down by half its height, 28 at most (Play's bottom, 100):
+     a taller one grows upward. */
+  --toast-line: calc(var(--bar-bottom) + 106px);
+  --toast-bottom: var(--toast-line);
+  /* at its widest it stays 8 clear of Play, and never wider than 320 */
+  --toast-max: min(calc(100vw - 160px), 320px);
 }
 @media (min-width: 1100px) {
   :root {
     --spacing-rail: 248px;
   }
 }
-:root:not(:has(.play-fab:not([data-away]))) {
-  --toast-bottom: calc(var(--bar-top) + 16px);
+/* the player (no tab bar): where its toasts always floated, 12 above the stack */
+.shell[data-immersive] {
+  --toast-bottom: calc(var(--stack-top) + 12px);
 }
 /* in the picture viewer, 12 above its bottom stack: the artist's row's top is 34 (or the safe area)
    + 44 buttons + 16 + 36 from the bottom, so 142 on a phone (DESIGN.md, the viewer's Save) */
@@ -1351,10 +1358,13 @@ html {
   .tools:not(:has(> :not(.tool-search))) {
     display: none;
   }
-  /* toasts centre on the column and float 24 from the bottom; in the player, centred on the window
+  /* toasts centre on the column, on Play's line; in the player, centred on the window
      above its controls (set on the shell, so it wins over :root's Play rules whatever their weight) */
   .shell {
-    --toast-bottom: 24px;
+    /* Play's line on a computer: 24 up, 56 tall, so its centre is 52 */
+    --toast-line: 52px;
+    --toast-bottom: var(--toast-line);
+    --toast-max: 320px;
   }
   .shell[data-immersive] {
     --toast-bottom: 120px;
@@ -2581,6 +2591,74 @@ html {
   opacity: 0;
   transform: translateY(24px);
   pointer-events: none;
+}
+
+/* Back to top (DESIGN.md "Back to top"): a 44 Raised Navy round button at the right, its centre on
+   Play's centre line (22 + 106 = 128 up), shown past three screens down; it steps aside with Play. */
+.back-to-top {
+  --lip: 3px;
+  position: fixed;
+  z-index: 40;
+  right: var(--spacing-inset);
+  bottom: calc(var(--bar-bottom) + 84px);
+  display: grid;
+  place-items: center;
+  width: var(--spacing-control);
+  height: var(--spacing-control);
+  border-radius: 999px;
+  background: var(--color-raised);
+  color: var(--color-fg);
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 var(--lip) 0 var(--color-lip-navy),
+    var(--shadow-float);
+  opacity: 0;
+  translate: 0 12px;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease-out,
+    translate 200ms ease-out,
+    transform 100ms ease-out,
+    box-shadow 100ms ease-out;
+}
+.back-to-top svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+}
+.back-to-top[data-far]:not([data-away]) {
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+}
+.back-to-top:active {
+  transform: translateY(var(--lip));
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 0 0 var(--color-lip-navy),
+    0 8px 18px rgba(0, 0, 0, 0.4);
+}
+.back-to-top:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+/* while it has keyboard focus it stays in sight (pressed, it keeps focus at the top until Tab moves on) */
+.back-to-top:focus-visible {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (min-width: 900px) {
+  /* on a computer: 24 from the window's right edge, 30 from the bottom (Play's line there is 52) */
+  .back-to-top {
+    right: 24px;
+    bottom: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top {
+    translate: 0 0;
+    transition: opacity 150ms ease-out;
+  }
 }
 
 /* Results header: the search as a field-shaped button between back and the tools */
@@ -7128,6 +7206,11 @@ li[data-state="done"] .first-step-n svg,
   width: max-content;
   max-width: 100%;
 }
+/* on Play's line (every screen with the tab bar): centred on it, at most the screen less 160 */
+.shell:not([data-immersive]) [data-sonner-toaster] [data-sonner-toast].toast6 {
+  max-width: min(100%, var(--toast-max));
+  translate: 0 min(50%, 28px);
+}
 /* 1: sonner moves its own ::before while swiping or leaving; the plain toast's mark stays put */
 [data-sonner-toaster] [data-sonner-toast].toast6:not(:has(> .toast6-mark))::before {
   position: static;
@@ -7152,10 +7235,6 @@ li[data-state="done"] .first-step-n svg,
 .toast6-undo:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
-}
-/* two lines: 54 tall, still 22 round (DESIGN.md "Toast": "radius 22 either way") */
-.toast6:has(.toast6-sub) {
-  min-height: 54px;
 }
 .toast6-mark,
 .toast6:not(:has(> .toast6-mark))::before {
@@ -7211,57 +7290,86 @@ li[data-state="done"] .first-step-n svg,
 }
 .toast6-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   padding-right: 8px;
 }
+/* 8 before the action: the toast's own gap */
 .toast6:has(.toast6-undo) .toast6-text {
-  padding-right: 4px;
+  padding-right: 0;
 }
 /* the message is callout (Fredoka 600 15/20); the second line stays footnote, the system face */
-.toast6-title {
+/* DESIGN.md "Toast", Message (2026-11-30): words that do not fit wrap to two even lines, then "…";
+   the second line the same. Heights follow: 44, 56 (two lines), 54 (and a second line), 92 at most. */
+.toast6-title,
+.toast6-sub {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  text-wrap: balance;
+}
+.toast6-title {
   font-family: var(--font-rounded);
   font-size: var(--text-callout);
   line-height: var(--text-callout--line-height);
   font-weight: 600;
   word-spacing: 0.08em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .toast6-sub {
-  overflow: hidden;
   font-size: var(--text-footnote);
   line-height: var(--text-footnote--line-height);
   color: var(--color-link);
-  white-space: nowrap;
-  text-overflow: ellipsis;
   letter-spacing: var(--ls-footnote);
 }
+/* a name or a tag never breaks across lines; one too long for a line ends in "…" */
+.toast6-nm {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+/* the action (2026-11-30): a sunk 28 round button with a 16 glyph; its word is its label */
 .toast6-undo {
   position: relative;
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
   height: 28px;
   margin-left: auto;
-  padding: 0 12px;
+  padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: 999px;
   background: var(--color-well);
   box-shadow: var(--shadow-sunk);
   color: var(--color-fg);
-  font-family: var(--font-rounded);
-  font-size: var(--text-footnote);
-  font-weight: 600;
   cursor: pointer;
-  word-spacing: 0.08em;
-  --ls-footnote: normal;
-  letter-spacing: normal;
+}
+.toast6-undo:active {
+  color: var(--color-link);
+}
+/* the label fills the button, so its word shows on hover anywhere over it */
+.toast6-act {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.toast6-act svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
 }
 /* the hit area reaches 44 */
 .toast6-undo::before {
   content: "";
   position: absolute;
-  inset: -8px -4px;
+  inset: -8px;
 }
 /* the ring empties clockwise over the toast's 6 s; held while you hover or focus it */
 .toast6-undo::after {
@@ -7270,7 +7378,7 @@ li[data-state="done"] .first-step-n svg,
   inset: 0;
   border-radius: inherit;
   padding: 1.5px;
-  background: conic-gradient(from -45deg, var(--color-link) var(--undo-left), transparent 0);
+  background: conic-gradient(from 0deg, var(--color-link) var(--undo-left), transparent 0);
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -7281,7 +7389,7 @@ li[data-state="done"] .first-step-n svg,
   animation: undo-ring 6s linear forwards;
   pointer-events: none;
 }
-[data-sonner-toaster]:hover .toast6-undo::after {
+[data-sonner-toaster]:is(:hover, :focus-within) .toast6-undo::after {
   animation-play-state: paused;
 }
 /* 4: a toast updated in place (Following → Undo → Unfollowed) restarts its ring: two names, alternated */
@@ -7378,6 +7486,13 @@ li[data-state="done"] .first-step-n svg,
       0 calc(var(--lip) + 1px) 0 var(--lip-c);
   }
   /* the ones floating over the page: their shadow on it grows by 1 too */
+  .back-to-top[data-far]:not([data-away], :active):hover {
+    transform: translateY(-1px);
+    box-shadow:
+      var(--inset-shadow-lit),
+      0 calc(var(--lip) + 1px) 0 var(--color-lip-navy),
+      0 13px 24px rgba(0, 0, 0, 0.4);
+  }
   .top-pill:not(:active):hover {
     transform: translateY(-1px);
     box-shadow:

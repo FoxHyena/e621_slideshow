@@ -31,7 +31,7 @@ import { useStore } from "@/state/store";
 import { sharePost } from "@/screens/actions";
 import { openPaused } from "./intent";
 import { savePost } from "./save";
-import { actionLook } from "@/shell/toastLook";
+import { act, actionLook } from "@/shell/toastLook";
 import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } from "./sheets";
 import { TimeLeft } from "./timeLeft";
 import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/feed/comics";
@@ -626,7 +626,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         description: "Open the full picture instead",
         icon: <CircleAlert data-tone="danger" />,
         // straight from the tap on Open, so no browser blocks the tab
-        ...(url && { ...actionLook(), action: { label: "Open", onClick: () => void window.open(url, "_blank", "noopener") } }),
+        ...(url && { ...actionLook(), action: act("Open", () => void window.open(url, "_blank", "noopener")) }),
       });
     }
   };

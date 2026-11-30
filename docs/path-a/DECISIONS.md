@@ -2830,3 +2830,95 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Tests:** `src/state/__tests__/following.test.ts`; `e2e/following.spec.ts` (the newer-posts case
   marks here, then on e621 after the pill; it holds over a reload; the dots clear), at a computer's and
   a phone's size.
+
+## 2026-11-30 — Back to top: the button, at the right, with toasts on the same line (owner: "Lock it")
+- The owner asked: "Also should design a "back to top" button for when we've scrolled down pretty
+  far". Drawn three ways: a pill under the top bar, a round button, the current tab turning into
+  "Top".
+- The owner: "B, but it should be on the right side, and we should ensure any popups appear inline
+  between the play/up button". So the bottom of a feed is one row on Play's centre line: Play at
+  the left, the arrow at the right, a toast between them.
+- I read "popups" as toasts. The new-posts pill stays under the top bar. I said so before the lock.
+- Mine: the arrow's look (44, Raised Navy, 3 lip, floating shadow), 16 from the side, showing past
+  three screens, hiding with Play, and the glide that starts two screens down at most.
+- This moves every toast in the app. It was 168 from the bottom over Play and 112 with no Play. It
+  is now centred 128 from the bottom on every screen with the tab bar.
+- My first drawing centred the toast in the room between the buttons and had the arrow step aside
+  for a long one. The owner's next message replaced that; see the next entry.
+
+## 2026-11-30 — The toast is narrower, centred, wraps, and Undo is a glyph (owner: "Lock it")
+- The owner, of the long toast: "Is there any way we can make the toast's width a little smaller so
+  it looks centered? Maybe sub undo for icon and think about ways to wrap text that look nice?"
+- Drawn, then asked "Lock the back-to-top row with this toast?", the owner: "Lock it".
+- The owner's: narrower, centred, an icon for Undo, a wrap that looks nice.
+- Mine, each told to the owner before the lock:
+  - Centred on the screen, not on the gap between the buttons. Play is bigger than the arrow, so
+    the widest toast is 8 from Play and 20 from the arrow. In return it never moves when the arrow
+    comes or goes.
+  - The cap: the screen less 160 (215 at 375), 320 at most.
+  - The wrap: two lines of even length, a name or tag never broken, "…" after that. The toast is
+    as wide as its longest line, which the build has to measure.
+  - Reload and Open became glyphs too, so the toast has one kind of button. The update toast's mark
+    changed from the refresh arrows to the download arrow.
+  - The tallest toast is four lines: "Couldn't follow dune jackal" over its two-line reason.
+- What the owner had as pictures: the long toast on a phone with the arrow, every toast in its new
+  shape, and the widest toast beside Play. Earlier the same day: the row on a computer.
+- What the owner had only in the mock, not as a picture sent: the viewer's two toasts with the Open
+  glyph, and the live phone.
+- "A message is one line with an ellipsis" (2026-11-27) is replaced. So is the word "Undo" in a
+  capsule. The ring the owner picked on 2026-11-26 stays, as a circle.
+- Measured in the mock: all 29 toasts centred on the screen, none cut off; the three glyphs sit
+  within 0.15 of their wells' centres by outline (the refresh arrows' ink is 0.5 right and 0.5 up,
+  left as it is: its circle is centred).
+
+## 2026-11-30 — Link previews for a comic and for the features page (owner: "Lock them")
+- From the owner's pasted list of things that "need a design first": "Link previews for comic pages
+  and the features page. Sharing a link to either gives no picture card. Neither has been drawn
+  yet." Drawn as three cards. Asked which open design to pick next, the owner: "Link previews".
+  Shown the three cards with my calls listed, and asked "Lock the three link previews as drawn?",
+  the owner: "Lock them".
+- Both follow the post's card: the site's name, a title, one line, a picture.
+- Mine, each told to the owner before the lock:
+  - A comic's picture is its first page, whatever its rating. The owner picked "Picture" for a
+    post's link on 2026-11-27; carrying it to a comic is my reading, not a second pick.
+  - Goo is on the features card. She is the mascot there, not the app icon.
+  - Every word in the titles and lines.
+- A comic whose first page e621 hides from signed-out visitors gets the post's drawn card with the
+  comic's name. That is the post card's exception, unchanged.
+- Not drawn, and said so: a card for the app's front page.
+- Not checked, and said so: the pictures in the mock are stand-ins, and nobody has confirmed that
+  e621 lets the app fetch a comic's name and first page for a preview. The features card needs
+  nothing from e621.
+
+## 2026-11-30 — Back to top, and the toast on Play's line (builder)
+
+- **Owner:** locked the design ("Lock it"), then "Back to top first" (before the link previews).
+- **Back to top** (`src/shell/BackToTop.tsx`, one for every screen with the tab bar: the document is
+  what scrolls): the 44 navy round button at the right, centre on Play's line (16 in, 106 up; on a
+  computer 24 in, 30 up). Shown past three screens down; it steps aside with Play (the same scroll rule
+  and 1 s rest) and leaves within three screens of the top; hidden, it is inert and aria-hidden (its
+  "Back to top" would otherwise also answer to a screen's "Back"). With keyboard focus it stays in
+  sight and focusable until focus moves on, so a press from the keyboard leaves focus on it at the
+  top instead of dropping it to the page. A press jumps to two
+  screens down when further, then glides; with reduced motion it jumps. While a sheet or the player
+  holds the page still it stays as it was.
+- **Toast place:** centred, its bottom on Play's line and moved down by half its height, 28 at most
+  (CSS `translate`, which Sonner's own transforms leave alone): a 44 one is centred on 128, a taller
+  one keeps its bottom at 100. Fixed, whether or not Play or the arrow shows (the rule that dropped it
+  to the bar when Play stepped aside is gone). On a computer the line is 52. **Kept:** the player's
+  toasts (no tab bar) at 12 above its stack as before, and the viewer's at their own place, full width.
+- **Width:** at most `min(100vw − 160, 320)`. The words are measured after layout (`fitToasts` in
+  `src/shell/Toasts.tsx`, watching the toaster for new toasts and changed words) and their box set to
+  the longest line. Centred on the page less any scrollbar.
+- **Words:** two balanced lines, then "…", the second line the same; a name or tag is one unbroken
+  piece ending in "…" (`named()` in `src/shell/toastLook.tsx`: follows, Hidden, Blacklisted, Pinned).
+- **Action:** `act()` gives the round 28 button its glyph (undo, rotate-cw for Reload, external-link
+  for Open) with the word as its label (screen readers, and the hover title over the whole button).
+  The ring is a circle from the top; it also stops while the toast holds focus. The update toast's
+  mark is the download arrow.
+- **Heights** as the mock: 44, 56 (two lines), 54 (a line and a second line: footnote 13/18), 92 at
+  most. Measuring for the width counts only the lines line-clamp shows, and measures again when a
+  font arrives.
+- **Tests:** `e2e/back-to-top.spec.ts` (including the keyboard); `e2e/toast.spec.ts` (place, the 28
+  glyph button, a long name, the hug); `e2e/viewer.spec.ts` (54 with a second line);
+  `e2e/desktop.spec.ts` (the line at 52).

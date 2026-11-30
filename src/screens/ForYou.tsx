@@ -36,6 +36,7 @@ import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
 import type { Route } from "@/nav/routes";
 import { toast } from "@/shell/toast";
+import { named } from "@/shell/toastLook";
 import { onFeedTag } from "./actions";
 import { FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, useFeed, useShownFeed } from "./feedParts";
 import { ErrorPanel, quietEmpty, StateBlock } from "@/components/State";
@@ -341,9 +342,9 @@ export function ForYouScreen() {
   // Holding a tag here offers Pin (UX §5 "Hold a tag").
   const onTag = (tag: string, action: TagAction) => {
     if (action !== "pin") return onFeedTag(tag, action);
-    if (rec.store.get().overrides.pinned.includes(tag)) return void toast(`${tag.replaceAll("_", " ")} is already pinned`);
+    if (rec.store.get().overrides.pinned.includes(tag)) return void toast(named(`${tag.replaceAll("_", " ")} is already pinned`, tag.replaceAll("_", " ")));
     rec.togglePin(tag);
-    toast(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`);
+    toast(named(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`, tag.replaceAll("_", " ")));
   };
 
   return (
