@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { E621Error, getArtistsByUrl, isAbort, resetLane } from "../e621/client";
+import { E621Error, getArtistsByUrl, isAbort, resetLane, searchPosts } from "../e621/client";
 
 /** getArtistsByUrl (PLAN P11): one anonymous request in the e621 lane, rows checked before use. */
 
@@ -48,21 +48,54 @@ describe("getArtistsByUrl", () => {
     expect(u.searchParams.get("limit")).toBe("100");
   });
 
-  it("goes anonymous: no Authorization header, the client param says anonymous", async () => {
+  it("sends no sign-in (creds are never passed): no Authorization header, the client param says anonymous", async () => {
     await settle(getArtistsByUrl("*inkbunny.net/shouk*"));
     expect(new Headers(calls[0].init.headers).get("Authorization")).toBeNull();
     expect(calls[0].url.searchParams.get("_client")).toContain("anonymous");
   });
 
-  it("clamps the limit to e621's 1–320", async () => {
-    await settle(getArtistsByUrl("*a*", { limit: 5000 }));
-    await settle(getArtistsByUrl("*a*", { limit: 0 }));
-    expect(calls.map((c) => c.url.searchParams.get("limit"))).toEqual(["320", "1"]);
+  it("clamps the limit to a whole number in e621's 1–320", async () => {
+    for (const limit of [5000, 0, 2.5, Number.NaN]) await settle(getArtistsByUrl("*a*", { limit }));
+    expect(calls.map((c) => c.url.searchParams.get("limit"))).toEqual(["320", "1", "2", "100"]);
   });
 
-  it("sends nothing for an empty pattern", async () => {
-    expect(await settle(getArtistsByUrl(""))).toEqual([]);
+  it("sends nothing for a blank or all-* pattern, which would match every artist", async () => {
+    for (const p of ["", " ", "\n", "*", "**", " * "]) expect(await settle(getArtistsByUrl(p))).toEqual([]);
     expect(calls).toHaveLength(0);
+  });
+
+  it("sends nothing for a pattern with a scheme, which e621 would walk up by directory", async () => {
+    for (const p of ["https://inkbunny.net/shouk", "HTTP://inkbunny.net/shouk", " http://x/"]) {
+      expect(await settle(getArtistsByUrl(p))).toEqual([]);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("trims the pattern it sends", async () => {
+    await settle(getArtistsByUrl("  *inkbunny.net/shouk*\n"));
+    expect(calls[0].url.searchParams.get("search[url_matches]")).toBe("*inkbunny.net/shouk*");
+  });
+
+  it("runs in the bg lane by default, behind a user-lane request, and takes the lane it's given", async () => {
+    const order: string[] = [];
+    reply = () => new Response("[]", { status: 200 });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: URL) => {
+        order.push(url.searchParams.get("search[url_matches]") ?? url.searchParams.get("tags") ?? "");
+        return reply();
+      }),
+    );
+    // The first call takes the free lane; the queued ones then go by priority.
+    await settle(
+      Promise.all([
+        getArtistsByUrl("*first*"),
+        getArtistsByUrl("*default*"),
+        getArtistsByUrl("*asked-user*", { lane: "user" }),
+        searchPosts("user-post", 1, 1, null, undefined, "user"),
+      ]),
+    );
+    expect(order).toEqual(["*first*", "*asked-user*", "user-post", "*default*"]);
   });
 
   it("waits its turn in the lane: two calls start 550 ms apart or more", async () => {
@@ -89,6 +122,7 @@ describe("getArtistsByUrl", () => {
           { id: 3, urls: [] },
           { id: 4, name: "no links" },
           null,
+          row(5, "odd", [{ url: "https://inkbunny.net/odd", normalized_url: 5, is_active: "no", extra: "x" }]),
         ]),
         { status: 200 },
       );
@@ -100,6 +134,8 @@ describe("getArtistsByUrl", () => {
         is_active: true,
         urls: [{ url: "http://www.inkbunny.net/shouk", normalized_url: "http://www.inkbunny.net/shouk/", is_active: true }],
       },
+      // fields of the wrong type are dropped, extra fields aren't copied
+      { id: 5, name: "odd", is_active: true, urls: [{ url: "https://inkbunny.net/odd", normalized_url: undefined, is_active: undefined }] },
     ]);
   });
 
