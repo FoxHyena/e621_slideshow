@@ -670,3 +670,22 @@ callback); e621 posts take the blacklist's old path.
 | 2 | the timeout test never hung the body, aborted from the caller, or checked the listener | fixed: three tests (a body that never ends; a caller's abort is an AbortError with no listener left and no pause; a reply that arrived stands). Mutations caught: no back-off, abort as unreachable, listener kept, body not timed |
 | 3 | `fav:me` reads an Inkbunny post's Inkbunny heart | kept, recorded (DECISIONS) |
 | 4 | submissions the details call leaves out never entered `seen`, so each expiry asked for them again | fixed, with a test (half left out, expiry at page 6: one details call) |
+
+## Phase 4, S1e: an Inkbunny post in every module (75d84e6)
+
+Full e2e at 75d84e6: 289 passed, 6 failed. Two were this slice's (e621's accessible names, #1 below). The
+other four fail on 546c930 (S1d) too, rerun in a clean checkout today, so they come from this machine
+(scroll-bar width, about 15 px): screens-v6 :164 and :464, viewer :185 and :212. Unit: 632.
+
+### Round 1 (fresh reviewer, `git diff 75d84e6~1..75d84e6`)
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **material** e621's accessible names changed ("Post 1150" → "Post #1150"); two e2e specs broke | fixed: `postRef` (no `#`) for aria-labels and sheet titles, `postLabel` for visible text; the card test asserts e621's names |
+| 2 | **material** the Inkbunny heart still celebrated (goo, the mark's turn) in the player and viewer when e621 is signed in | fixed: `heartLands(post)` in favs.ts, used by the player, the viewer (both places) and the ⋯ menu |
+| 3 | the card's pop and the double tap's burst still played on an Inkbunny post | fixed: e621 only |
+| 4 | `post #0` in a description now threw (`e6Id`) | fixed: `idFrom`, nothing opens for a non-post; Post info checks before closing |
+| 5 | a crafted `read=` on an Inkbunny post reached `e6Number` in `useComic` | fixed: an Inkbunny post is never an e621 pool's page |
+| 6 | the stages and scroll restore were untested | fixed: every style renders an Inkbunny slide; `nearestOlder` (lib/feed/order.ts) tested per site and mixed; mutations caught |
+| 7 | the SW test never checked that a reload of an Inkbunny screen still gets the shell | fixed: two cases |
+| 8 | the post page's row said "Open on e621" for an Inkbunny post | fixed: by site |

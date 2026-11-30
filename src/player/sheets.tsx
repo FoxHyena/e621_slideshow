@@ -19,7 +19,7 @@ import { ago, artists, compact } from "@/lib/feed/format";
 import type { PlaybackSettings } from "@/lib/settings";
 import { getNav, type Entry } from "@/nav/history";
 import { blacklistLine } from "@/screens/actions";
-import { artistScreen, postLabel, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
+import { artistScreen, postLabel, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
@@ -30,7 +30,7 @@ import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { StyleRow } from "./styles";
 import { setVisitPlayback, visitTarget, type VisitTarget } from "./visit";
-import { e6Id, siteOf } from "@/lib/ib/ids";
+import { idFrom, siteOf } from "@/lib/ib/ids";
 
 const FITS: { value: PlaybackSettings["fit"]; label: string }[] = [
   { value: "contain", label: "Fit" },
@@ -261,10 +261,13 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   };
   const hold = useTagHold((t, a) => void act(t, a));
   /** "post #123" in the description: close the sheet and the player or viewer, then its page */
-  const openPost = async (id: number) => {
+  const openPost = async (n: number) => {
+    // "post #0" in a description is no post: the sheet and the player stay
+    const id = idFrom(n);
+    if (!id || siteOf(id) !== "e6") return;
     await getNav().back();
     await getNav().back();
-    getNav().push({ screen: postScreen(e6Id(id)), play: null });
+    getNav().push({ screen: postScreen(id), play: null });
   };
   const credited = artists(post);
   const multi = credited.length > 1;
@@ -272,7 +275,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const f = post.files;
   return (
     <Sheet
-      title={`Post ${label}${name ? ` by ${name}` : ""}`}
+      title={`Post ${postRef(post)}${name ? ` by ${name}` : ""}`}
       testId="sheet-info"
       side
       head={

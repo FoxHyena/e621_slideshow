@@ -128,18 +128,22 @@ describe("hearts, pictures, sheets and seeds", () => {
   });
 });
 
+/** The stores a component reads (session, favs, follows) want a window and storage: empty ones. */
+function browserish() {
+  const store = { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 };
+  const location = { origin: "https://app.test", hash: "", pathname: "/", search: "" };
+  vi.stubGlobal("localStorage", store);
+  vi.stubGlobal("sessionStorage", store);
+  vi.stubGlobal("location", location);
+  vi.stubGlobal("history", { state: null, replaceState: () => {} });
+  vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {}, location, localStorage: store, sessionStorage: store, innerWidth: 1280, innerHeight: 800 });
+  onTestFinished(() => void vi.unstubAllGlobals());
+}
+
 describe("the card and the slide (UX §0.3, §15; O12.2)", () => {
   const hold = { held: null, close: () => {}, onPointerDown: () => {}, onClick: () => {}, targets: { current: { open: null, search: null, pin: null, blacklist: null } } };
   const card = async (p: Post) => {
-    // the stores the card reads (session, favs, follows) want a window and storage: empty ones
-    const store = { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 };
-    vi.stubGlobal("localStorage", store);
-    vi.stubGlobal("sessionStorage", store);
-    const location = { origin: "https://app.test", hash: "", pathname: "/", search: "" };
-    vi.stubGlobal("location", location);
-    vi.stubGlobal("history", { state: null, replaceState: () => {} });
-    vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {}, location, localStorage: store, sessionStorage: store });
-    onTestFinished(() => void vi.unstubAllGlobals());
+    browserish();
     const { PostCard } = await import("@/feed/PostCard");
     return renderToStaticMarkup(
       createElement(PostCard, { post: p, index: 0, mediaHeight: 300, live: false, still: true, now: Date.parse("2026-11-30T00:00:00Z"), hold: hold as never, follow: true, onOpen: () => {}, onMenu: () => {} }),
@@ -149,6 +153,7 @@ describe("the card and the slide (UX §0.3, §15; O12.2)", () => {
   it("an Inkbunny card: its label, the artist's own avatar, no score, no Follow pill", async () => {
     const html = await card(ib);
     expect(html).toContain("#3812345 · page 1 of 3");
+    expect(html).toContain('aria-label="Post 3812345 · page 1 of 3 by Some Artist"'.replace("Some Artist", "some artist"));
     expect(html).toContain(`src="${W}/img/usericons/large/1/someone.png"`);
     expect(html).not.toContain("post-score");
     expect(html).not.toContain("follow-pill");
@@ -159,6 +164,9 @@ describe("the card and the slide (UX §0.3, §15; O12.2)", () => {
   it("an e621 card keeps its score, its Bends mark and its Follow pill", async () => {
     const html = await card(e6);
     expect(html).toContain("#4512345");
+    // e621's names read as they always did: "Post 4512345", no "#"
+    expect(html).toContain('aria-label="Post 4512345 by some artist"');
+    expect(html).toContain('aria-label="Open post 4512345"');
     expect(html).toContain("post-score");
     expect(html).toContain("follow-pill");
     expect(html).not.toContain("mark-photo");
@@ -169,5 +177,44 @@ describe("the card and the slide (UX §0.3, §15; O12.2)", () => {
     const html = renderToStaticMarkup(createElement(Media, { post: ib3, playback: { fit: "contain", quality: "original" } as never, onReady: () => {} }));
     expect(html).toContain(`${W}/img/files/screen/1/2_x_page2.jpg`);
     expect(html).not.toContain("/files/full/");
+  });
+});
+
+describe("the slideshow's stages take an Inkbunny post in every style", () => {
+  it.each(["classic", "kenburns", "prints", "collage", "reflections"])("%s", async (style) => {
+    browserish();
+    const { default: Stage } = await import("@/components/Stage");
+    const html = renderToStaticMarkup(
+      createElement(Stage, {
+        post: ib3,
+        trail: [ib, e6],
+        upcoming: [ib, e6],
+        playback: { style, fit: "contain", quality: "original", videoMuted: true } as never,
+        onReady: () => {},
+        onError: () => {},
+        currentReady: false,
+        durationMs: 5000,
+        running: true,
+      }),
+    );
+    expect(html).toContain(`${W}/img/files/screen/1/2_x_page2.jpg`);
+  });
+});
+
+describe("scroll restore's nearest older post, per site (O6.9)", () => {
+  it("reads e621's ids and Inkbunny's keys newest-first, and never a mixed list", async () => {
+    const { nearestOlder } = await import("@/lib/feed/order");
+    const e = (n: number) => ({ id: ids.e6Id(n) });
+    const k = (sub: number) => ({ id: ids.ibKey(sub, 0) });
+    expect(nearestOlder([e(30), e(20), e(10)], ids.e6Id(25))).toBe(1);
+    expect(nearestOlder([k(30), k(20), k(10)], ids.ibKey(25))).toBe(1);
+    expect(nearestOlder([k(30), k(20), k(10)], ids.ibKey(5))).toBe(-1);
+    // a mixed list, or one site's post sought in the other's list, says nothing
+    expect(nearestOlder([e(30), k(20), e(10)], ids.e6Id(25))).toBe(-1);
+    // (one whose numbers happen to fall, too: an Inkbunny key's size isn't an e621 id)
+    expect(nearestOlder([k(30), e(20), e(10)], ids.e6Id(25))).toBe(-1);
+    expect(nearestOlder([k(30), k(20)], ids.e6Id(25))).toBe(-1);
+    // and an unordered list says nothing either
+    expect(nearestOlder([e(10), e(30)], ids.e6Id(25))).toBe(-1);
   });
 });

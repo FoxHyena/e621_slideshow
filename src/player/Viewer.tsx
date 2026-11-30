@@ -24,7 +24,7 @@ import Avatar from "@/components/Avatar";
 import { ImageIcon, Loader } from "@/components/Loader";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf } from "@/state/favs";
+import { getFavs, favedOf, heartLands } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getSession } from "@/state/session";
@@ -570,9 +570,9 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       lastTap.current = 0;
       if (reading) {
         // as in the player: a double tap favorites (never un-favorites)
-        setBurst((b) => b + 1);
+        if (post && siteOf(post.id) === "e6") setBurst((b) => b + 1);
         if (post && !favedOf(getFavs().store.get(), post)) {
-          if (getSession().store.get().creds) getGoo().addFav(post.id);
+          if (heartLands(post)) getGoo().addFav(post.id);
           getFavs().toggle(post);
         }
         return;
@@ -612,7 +612,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const faved = useStore(favs.store, (s) => (post ? favedOf(s, post) : false));
   const toggleFav = () => {
     if (!post) return;
-    if (!favedOf(favs.store.get(), post) && getSession().store.get().creds) {
+    if (!favedOf(favs.store.get(), post) && heartLands(post)) {
       getGoo().addFav(post.id);
       turnMark(document.querySelector(".viewer .player-who .mark"));
     }

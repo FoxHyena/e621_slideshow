@@ -23,5 +23,8 @@ describe("the service worker and Inkbunny (O4.4)", () => {
     expect(handled("https://app.test/ib/api/search.php", { method: "POST" })).toBe(false);
     expect(handled("https://app.test/ib/api/search.php")).toBe(false);
     expect(handled("https://app.test/_next/static/chunks/x.js")).toBe(true);
+    // a reload of an Inkbunny screen is a page of the app like any other: the shell answers offline
+    expect(handled("https://app.test/ib-post/3812345", { mode: "navigate", accept: "text/html" })).toBe(true);
+    expect(handled("https://app.test/ib-artist/some_artist", { mode: "navigate", accept: "text/html" })).toBe(true);
   });
 });

@@ -21,7 +21,7 @@ import { ImageIcon, Loader, VideoIcon } from "@/components/Loader";
 import Stage from "@/components/Stage";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf } from "@/state/favs";
+import { getFavs, favedOf, heartLands } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
@@ -287,7 +287,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const faved = useStore(favs.store, (s) => (current ? favedOf(s, current) : false));
   /** Every favourite adds goo to the tab bar (DESIGN.md "Tab bar goo"); un-favouriting leaves it. */
   const favorite = (p: Post) => {
-    if (!favedOf(favs.store.get(), p) && getSession().store.get().creds) {
+    if (!favedOf(favs.store.get(), p) && heartLands(p)) {
       getGoo().addFav(p.id);
       // the artist's mark turns, as on a card (DESIGN.md "Player chrome")
       turnMark(document.querySelector(".player-who .mark"));

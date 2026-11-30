@@ -98,6 +98,12 @@ export function createFavs(
   };
 }
 
+/**
+ * Whether a heart on this post lands, so its celebration (goo, the mark's turn, the pop) plays: an e621
+ * post with e621 signed in. An Inkbunny post's heart waits for S2's sign-in (UX §9), so none plays.
+ */
+export const heartLands = (post: Pick<Post, "id">): boolean => siteOf(post.id) === "e6" && !!getSession().store.get().creds;
+
 let instance: FavsApi | null = null;
 export function getFavs(): FavsApi {
   if (!instance) {

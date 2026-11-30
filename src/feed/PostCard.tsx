@@ -27,7 +27,7 @@ import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
 import { ComicWell, motionFx } from "@/shell/lazy";
 import { siteOf, type PostId } from "@/lib/ib/ids";
-import { artistScreen, isPostScreen, postLabel, postScreen, postShareUrl } from "@/nav/postLinks";
+import { artistScreen, isPostScreen, postLabel, postRef, postScreen, postShareUrl } from "@/nav/postLinks";
 import { pictureLoaded } from "@/state/ibFlags";
 
 /** A second tap this soon is a double tap. */
@@ -88,7 +88,8 @@ function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef: RefObject<HTML
       aria-label={`Favorite, ${compact(count)}`}
       data-testid="card-fav"
       onClick={() => {
-        if (!faved) {
+        // an Inkbunny heart can't land yet (UX §9): no pop, no celebration
+        if (!faved && siteOf(post.id) === "e6") {
           setPop((p) => p + 1);
           onFaved();
         }
@@ -122,7 +123,7 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
     if (t - lastTap.current < DOUBLE_TAP_MS) {
       clearTimeout(single.current);
       lastTap.current = 0;
-      setBurst((b) => b + 1);
+      if (siteOf(post.id) === "e6") setBurst((b) => b + 1);
       // A double tap favorites; it never un-favorites.
       if (!favedOf(favs.store.get(), post)) {
         onFaved();
@@ -236,7 +237,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
     <article
       className="post"
       style={{ height: CARD_CHROME - (tagless ? 36 : 0) + mediaHeight }}
-      aria-label={`${fresh ? "New post" : "Post"} ${label}${name ? ` by ${name}` : ""}`}
+      aria-label={`${fresh ? "New post" : "Post"} ${postRef(post)}${name ? ` by ${name}` : ""}`}
       data-testid="post-card"
       data-post-id={String(post.id)}
       data-index={index}
@@ -247,7 +248,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
               2026-11-27: "Unless we tap artist's name, tapping the post's bar should open the post") */}
           {/* on the post page (the only tagless card) the bar's post part does nothing: no button there */}
           {!tagless && (
-            <button type="button" className="post-by" aria-label={`Open post ${label}`} onClick={() => openPostPage(post.id)} data-testid="card-open" />
+            <button type="button" className="post-by" aria-label={`Open post ${postRef(post)}`} onClick={() => openPostPage(post.id)} data-testid="card-open" />
           )}
           {by[0] ? (
             <button type="button" className="post-artist-mark" tabIndex={-1} aria-hidden onClick={() => openArtistPage(post.id, by[0])}>

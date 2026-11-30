@@ -37,8 +37,8 @@ import { useStore } from "@/state/store";
 import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from "./actions";
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
-import { e6Id, e6Number, type PostId } from "@/lib/ib/ids";
-import { postLabel, postScreen, sitePostUrl } from "@/nav/postLinks";
+import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
+import { postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 
 const MORE_SHOWN = 6;
 const label = (t: string) => t.replaceAll("_", " ");
@@ -245,7 +245,7 @@ function PostBody({ post }: { post: Post }) {
 function Gate({ post, now, icon, head, text, children }: { post: Post; now: number; icon: React.ReactNode; head: string; text: string; children?: React.ReactNode }) {
   const by = artists(post)[0];
   return (
-    <article className="post post-gated" aria-label={`Post ${postLabel(post)}${by ? ` by ${label(by)}` : ""}`} data-testid="post-gate">
+    <article className="post post-gated" aria-label={`Post ${postRef(post)}${by ? ` by ${label(by)}` : ""}`} data-testid="post-gate">
       <header className="post-head">
         <div className="post-who">
           <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
@@ -280,7 +280,14 @@ function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagH
           <h3 className="info-label">Description</h3>
           {/* e621's DText with its formatting (src/lib/e621/dtext.tsx) */}
           <div className="post-desc" data-testid="post-desc">
-            <DText text={text} onPost={(id) => getNav().push({ screen: postScreen(e6Id(id)), play: null })} />
+            <DText
+              text={text}
+              onPost={(n) => {
+                // "post #0" in a description is no post: nothing to open
+                const id = idFrom(n);
+                if (id) getNav().push({ screen: postScreen(id), play: null });
+              }}
+            />
           </div>
         </>
       )}
@@ -346,7 +353,7 @@ function Links({ post }: { post: Post }) {
           <ExternalLink />
         </span>
         <span className="row-text">
-          <b>Open on e621</b>
+          <b>Open on {siteName(siteOf(post.id))}</b>
           <small>Post {postLabel(post)}</small>
         </span>
         <ChevronRight aria-hidden className="row-chev" />
@@ -412,7 +419,7 @@ function MoreFrom({ post }: { post: Post }) {
               key={String(p.id)}
               type="button"
               className="post-more-tile"
-              aria-label={`Post ${postLabel(p)}, score ${p.stats.score.total}`}
+              aria-label={`Post ${postRef(p)}, score ${p.stats.score.total}`}
               onClick={() => getNav().push({ screen: postScreen(p.id), play: null })}
               data-testid="post-more-tile"
               data-post-id={String(p.id)}

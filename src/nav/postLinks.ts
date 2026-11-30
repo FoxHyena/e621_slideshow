@@ -56,3 +56,6 @@ export function postLabel(post: Pick<Post, "id" | "ib">): string {
   const n = post.ib?.pageCount ?? 1;
   return `#${submissionOf(post.id)}${n > 1 ? ` · page ${pageOf(post.id) + 1} of ${n}` : ""}`;
 }
+
+/** The same without the `#`, where e621's names read `Post 4512345` (aria-labels, sheet titles). */
+export const postRef = (post: Pick<Post, "id" | "ib">): string => postLabel(post).slice(1);

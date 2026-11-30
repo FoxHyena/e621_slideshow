@@ -12,14 +12,13 @@ import { artists } from "@/lib/feed/format";
 import { getNav } from "@/nav/history";
 import { openPaused } from "@/player/intent";
 import { blacklistLine, sharePost } from "@/screens/actions";
-import { artistScreen, postLabel, postScreen, sitePostUrl } from "@/nav/postLinks";
+import { artistScreen, postLabel, postRef, postScreen, sitePostUrl } from "@/nav/postLinks";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
-import { favedOf, getFavs } from "@/state/favs";
+import { favedOf, getFavs, heartLands } from "@/state/favs";
 import type { Post } from "@/lib/e621/types";
 import type { Feed } from "@/state/feeds";
 import { getGoo } from "@/state/goo";
-import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { siteOf, type PostId } from "@/lib/ib/ids";
 
@@ -39,7 +38,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
   const onSite = <OnE621 href={sitePostUrl(post.id)} close={close} site={site} />;
   return (
     <Sheet
-      title={`Post ${label}${name ? ` by ${name}` : ""}`}
+      title={`Post ${postRef(post)}${name ? ` by ${name}` : ""}`}
       testId="sheet-post"
       pop
       head={
@@ -55,7 +54,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             data-on={faved || undefined}
             onClick={async () => {
               await close();
-              if (!faved && site === "e6" && getSession().store.get().creds) getGoo().addFav(post.id);
+              if (!faved && heartLands(post)) getGoo().addFav(post.id);
               getFavs().toggle(post);
             }}
             data-testid="tile-fav"

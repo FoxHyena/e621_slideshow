@@ -27,7 +27,7 @@ import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getFeeds, type Feed } from "@/state/feeds";
 import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
-import { e6Number, idFrom } from "@/lib/ib/ids";
+import { e6Number, idFrom, siteOf } from "@/lib/ib/ids";
 
 /** The pages glyph (the mock's "frames": a page with one behind it), at 2.2 stroke like the player's glass. */
 function Pages(props: { className?: string }) {
@@ -123,7 +123,8 @@ export function comicOf(pool: Pool, page: number | null): Comic {
 export function useComic(post: Post | null, pool: number | null = null): Comic | null {
   const creds = useStore(getSession().store, (s) => s.creds);
   useStore(answered, (n) => n);
-  const ids = pool !== null ? [pool] : (post?.pools ?? []);
+  // e621's pools are e621's: an Inkbunny post is never one's page (its own pages are S1g's)
+  const ids = post && siteOf(post.id) === "ib" ? [] : pool !== null ? [pool] : (post?.pools ?? []);
   const asked = ids.join(",");
   useEffect(() => {
     for (const id of ids) want(id, creds);

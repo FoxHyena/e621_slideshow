@@ -29,8 +29,9 @@ import { ANCHOR_PREFIX } from "@/lib/storage";
 /** The targets over a held tag come with the first hold (and at idle, src/shell/lazy.ts). */
 const TagActionsOverlay = lazy(tagTargetsChunk);
 import { getSession } from "@/state/session";
-import { idSeed, siteOf, type PostId } from "@/lib/ib/ids";
-import { postLabel } from "@/nav/postLinks";
+import { siteOf, type PostId } from "@/lib/ib/ids";
+import { nearestOlder } from "@/lib/feed/order";
+import { postRef } from "@/nav/postLinks";
 import { pictureLoaded } from "@/state/ibFlags";
 
 /** Start the next page this far before the end (UX §5). */
@@ -413,12 +414,8 @@ export function FeedView({
         const g = geometry.current;
         if (!el || g.posts.length === 0) return null;
         let i = g.posts.findIndex((p) => p.id === id);
-        // Gone (blacklisted, say): the nearest older post, which only means something newest-first. Within
-        // one site a newer post has the larger number (e621's id, an Inkbunny key's submission), so the
-        // order is read per site, never across a mixed feed (P6 "Scroll restore", O6.9)
-        const site = siteOf(id);
-        const newestFirst = g.posts.every((p, k) => siteOf(p.id) === site && (k === 0 || idSeed(p.id) < idSeed(g.posts[k - 1].id)));
-        if (i < 0 && newestFirst) i = g.posts.findIndex((p) => idSeed(p.id) < idSeed(id));
+        // Gone (blacklisted, say): the nearest older post, which only means something newest-first
+        if (i < 0) i = nearestOlder(g.posts, id);
         if (i < 0) return null;
         const docTop = el.getBoundingClientRect().top + scrollY();
         const r = g.layout.rowOf[i];
@@ -706,7 +703,7 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
         cancel();
         onMenu();
       }}
-      aria-label={`Post ${postLabel(post)}${fresh ? ", new" : ""}${ib ? "" : `, score ${score}`}, ${count} ${count === 1 ? "favorite" : "favorites"}${faved ? ", favorited" : ""}`}
+      aria-label={`Post ${postRef(post)}${fresh ? ", new" : ""}${ib ? "" : `, score ${score}`}, ${count} ${count === 1 ? "favorite" : "favorites"}${faved ? ", favorited" : ""}`}
       data-testid="grid-tile"
       data-post-id={post.id}
       data-new={fresh || undefined}
