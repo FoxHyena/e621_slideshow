@@ -119,6 +119,16 @@ The `ib-artist-bridge:<name>` row's `data` is `{ hit: {id, name} | null, candida
   The "exact searches" shortcut applies only when the lone row's name equals the Inkbunny name (not `_(artist)`).
 - Tests: the "answer doesn't wait for the disk" test now fails if it does; a late joiner after an abort;
   memory expiry and bound; `beforeEach` waits for pending cache writes.
-- Mutation checks: no fallback after a lock failure (2 failed); no timeout on the disk read (2 failed).
+- Mutation checks: no fallback after a lock failure (2 failed); no timeout on the disk read (the hangGet test; the second failure in that run was a side effect). Only the hangGet test covers the 2 s disk timeout.
 - **Follow-up, not done:** `bigStorage.open` (opening IndexedDB) has no timeout of its own; it is
   pre-existing, and every caller of `bigStorage` shares the exposure.
+
+## Review round 4 (clean) cleanup
+
+- Disk calls inside a write are bounded by `DISK_WAIT_MS`; a hung one counts as a failed write, so a hung
+  `set` doesn't block the next `remember`. The index is read before the entry is written; unreadable means
+  neither is written. `forget` re-reads the key inside the lock and keeps a fresh entry another tab wrote.
+  "Couldn't ask" marks are pruned (expired ones, then a cap of 200). An AbortError from `search` itself
+  (the client's own timeout) with no caller abort is `unavailable`, not an abort.
+- **Accepted limit:** if the Web Lock can't be had (another tab holds it past `LOCK_WAIT_MS`), the write
+  runs in this tab without it; two tabs can then race on the index and orphan an entry beyond the 500 cap.

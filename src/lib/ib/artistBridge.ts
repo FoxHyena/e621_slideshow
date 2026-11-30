@@ -166,25 +166,34 @@ function queue(run: () => Promise<void>): Promise<void> {
   return next.catch(() => undefined);
 }
 
+/** A disk call inside a write, bounded: a hung one is a failed write (undefined), so it can't block the writes behind it. */
+const io = <T>(p: Promise<T>) => within(p, DISK_WAIT_MS);
+
 function remember(key: string, entry: Cached): Promise<void> {
   return queue(async () => {
-    const r = await bigStorage.getChecked<unknown>(ARTIST_INDEX_KEY);
-    if (!(await bigStorage.set(key, entry)) || !r.ok) return;
+    // an index that can't be read means neither the entry nor the index is written: the entry would be orphaned
+    const r = (await io(bigStorage.getChecked<unknown>(ARTIST_INDEX_KEY))) ?? { ok: false as const };
+    if (!r.ok || !(await io(bigStorage.set(key, entry)))) return;
     const known = Array.isArray(r.value) ? r.value.filter((k): k is string => typeof k === "string" && k.startsWith(PREFIX) && k !== key) : [];
     const list = r.value === undefined || Array.isArray(r.value);
     const index = list ? [...known, key] : [key];
     const dropped = list ? index.splice(0, Math.max(0, index.length - ARTIST_CACHE_CAP)) : [];
-    if (!(await bigStorage.set(ARTIST_INDEX_KEY, index))) return;
-    for (const k of dropped) await bigStorage.del(k);
+    if (!(await io(bigStorage.set(ARTIST_INDEX_KEY, index)))) return;
+    for (const k of dropped) await io(bigStorage.del(k));
   });
 }
 
-/** Deletes an entry and takes it out of the index. */
-function forget(key: string): Promise<void> {
+/**
+ * Deletes an entry that was seen expired or ill-shaped, and takes it out of the index. Inside the lock the
+ * key is read again: another tab may have written a fresh one since, and that one stays.
+ */
+function forget(key: string, now: number): Promise<void> {
   return queue(async () => {
-    await bigStorage.del(key);
-    const r = await bigStorage.getChecked<unknown>(ARTIST_INDEX_KEY);
-    if (r.ok && Array.isArray(r.value) && r.value.includes(key)) await bigStorage.set(ARTIST_INDEX_KEY, r.value.filter((k) => k !== key));
+    const raw = await io(bigStorage.get<unknown>(key));
+    if (raw !== undefined && readCached(raw, now) !== null) return;
+    if (raw !== undefined) await io(bigStorage.del(key));
+    const r = await io(bigStorage.getChecked<unknown>(ARTIST_INDEX_KEY));
+    if (r?.ok && Array.isArray(r.value) && r.value.includes(key)) await io(bigStorage.set(ARTIST_INDEX_KEY, r.value.filter((k) => k !== key)));
   });
 }
 
@@ -223,7 +232,7 @@ async function lookup(key: string, now: number, signal: AbortSignal): Promise<Ca
   if (raw === undefined) return null;
   const c = readCached(raw, now);
   if (c) put(key, c);
-  else void forget(key); // expired, or not of this shape
+  else void forget(key, now); // expired, or not of this shape
   return c;
 }
 
@@ -236,6 +245,14 @@ interface Shared {
 }
 const inFlight = new Map<string, Shared>();
 const unavailableUntil = new Map<string, number>();
+const UNAVAILABLE_CAP = 200;
+/** Remembers "couldn't ask" for a minute; expired marks go, and the map stays small. */
+function markUnavailable(key: string, at: number) {
+  for (const [k, until] of unavailableUntil) if (until <= at) unavailableUntil.delete(k);
+  unavailableUntil.delete(key);
+  unavailableUntil.set(key, at + UNAVAILABLE_MS);
+  while (unavailableUntil.size > UNAVAILABLE_CAP) unavailableUntil.delete(unavailableUntil.keys().next().value as string);
+}
 
 /** Tests: forget what's in flight, in memory and what failed. */
 export function resetArtistBridge() {
@@ -278,10 +295,10 @@ async function ask(name: string, search: ArtistSearch, key: string, now: () => n
     const data: Cached["data"] = !found ? { hit: null } : "row" in found ? { hit: { id: found.row.id, name: found.row.name } } : { hit: null, candidates: found.ambiguous.map((a) => ({ id: a.id, name: a.name })) };
     keep(key, { at: now(), data });
     return fromData(data, name);
-  } catch (e) {
-    if (isAbort(e)) throw e;
+  } catch {
     if (signal.aborted) throw abortError(); // whoever wanted the answer has gone
-    unavailableUntil.set(key, now() + UNAVAILABLE_MS);
+    // anything else, an AbortError from the e621 client's own timeout included, is e621 not answering
+    markUnavailable(key, now());
     return { kind: "unavailable" };
   }
 }
@@ -320,8 +337,8 @@ async function wait(shared: Shared, signal?: AbortSignal): Promise<ArtistBridge>
  * Looks one Inkbunny artist up on e621. A week's cache, hits and misses alike, is read first (a value of
  * the wrong shape is a miss); one ask per artist is in flight at a time, and it stops only when every
  * caller waiting on it has aborted; an error or an abort is never cached, and an error is not retried for
- * a minute. A caller's own abort throws (AbortError); an e621 error, or a reply that isn't a list, gives
- * `unavailable`.
+ * a minute. A caller's own abort throws (AbortError); an e621 error (an AbortError from the client's own
+ * timeout too), or a reply that isn't a list, gives `unavailable`.
  */
 export async function bridgeArtist(name: string, search: ArtistSearch, opts: ArtistBridgeOptions = {}): Promise<ArtistBridge> {
   if (!validIbName(name)) return { kind: "invalid" };

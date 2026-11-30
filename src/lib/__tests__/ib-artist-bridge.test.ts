@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   hangGet: false,
   throwIndexRead: false,
   gate: null as Promise<void> | null,
+  hangNextSet: false,
+  afterGet: null as ((k: string) => void) | null,
   inside: false,
   /** was the index touched inside the lock? one entry per index read or write */
   indexLog: [] as boolean[],
@@ -17,7 +19,12 @@ const h = vi.hoisted(() => ({
 const store = h.store;
 vi.mock("@/lib/bigStorage", () => ({
   bigStorage: {
-    get: async (k: string) => (h.hangGet ? new Promise(() => undefined) : store.get(k)),
+    get: async (k: string) => {
+      if (h.hangGet) return new Promise(() => undefined);
+      const v = store.get(k);
+      h.afterGet?.(k);
+      return v;
+    },
     getChecked: async (k: string) => {
       const index = k.endsWith("-index");
       if (index) h.indexLog.push(h.inside);
@@ -26,6 +33,10 @@ vi.mock("@/lib/bigStorage", () => ({
     },
     set: async (k: string, v: unknown) => {
       if (h.gate) await h.gate;
+      if (h.hangNextSet) {
+        h.hangNextSet = false;
+        return new Promise<boolean>(() => undefined);
+      }
       const index = k.endsWith("-index");
       if (index) h.indexLog.push(h.inside);
       if ((h.failSet && !index) || (h.failIndexSet && index)) return false;
@@ -71,7 +82,7 @@ const idle = artistCacheIdle;
 beforeEach(async () => {
   await artistCacheIdle();
   store.clear();
-  Object.assign(h, { unreadableIndex: false, failSet: false, failIndexSet: false, hangGet: false, throwIndexRead: false, gate: null, inside: false });
+  Object.assign(h, { unreadableIndex: false, failSet: false, failIndexSet: false, hangGet: false, throwIndexRead: false, gate: null, inside: false, hangNextSet: false, afterGet: null });
   h.deleted.length = 0;
   h.indexLog.length = 0;
   resetArtistBridge();
@@ -277,7 +288,7 @@ describe("failures, and many cards asking at once", () => {
     expect(artistKeys().length).toBeGreaterThan(0);
   });
 
-  it("an error is never cached; an abort throws and isn't remembered", async () => {
+  it("an error is never cached; an AbortError from the client itself is just unavailable", async () => {
     const down = vi.fn<ArtistSearch>(async () => {
       throw new Error("e621 returned HTTP 500");
     });
@@ -287,9 +298,29 @@ describe("failures, and many cards asking at once", () => {
     const gone = vi.fn<ArtistSearch>(async () => {
       throw new DOMException("The request was cancelled", "AbortError");
     });
-    await expect(bridgeArtist("Shouk", gone, { now })).rejects.toMatchObject({ name: "AbortError" });
+    // the client's own timeout looks like an abort, but the caller didn't abort: e621 isn't answering
+    expect(await bridgeArtist("Shouk", gone, { now })).toEqual({ kind: "unavailable" });
+    expect(gone).toHaveBeenCalledTimes(1);
+    expect(await bridgeArtist("Shouk", gone, { now })).toEqual({ kind: "unavailable" });
+    expect(gone).toHaveBeenCalledTimes(1); // not retried for a minute
     expect(store.size).toBe(0);
+    resetArtistBridge();
     expect(await bridgeArtist("Shouk", finder([shouk]), { now })).toMatchObject({ kind: "match" });
+  });
+
+  it("the 'couldn't ask' marks don't pile up: expired ones go when a new one is made", async () => {
+    const down = vi.fn<ArtistSearch>(async () => {
+      throw new Error("e621 returned HTTP 500");
+    });
+    for (let i = 0; i < 250; i++) await bridgeArtist(`u${i}`, down, { now });
+    expect(down).toHaveBeenCalledTimes(250);
+    // the oldest marks were let go (cap 200), so the first name is asked again; the latest is still held
+    await bridgeArtist("u0", down, { now });
+    await bridgeArtist("u249", down, { now });
+    expect(down).toHaveBeenCalledTimes(251);
+    t += UNAVAILABLE_MS + 1;
+    await bridgeArtist("u249", down, { now });
+    expect(down).toHaveBeenCalledTimes(252);
   });
 
   it("A5 · a reply that isn't a list is unavailable, and nothing throws", async () => {
@@ -347,7 +378,7 @@ describe("A4: the cache follows ENGINEERING §6", () => {
     await idle();
     expect(h.deleted).toEqual([]);
     expect(store.get(ARTIST_INDEX_KEY)).toEqual(old);
-    expect(store.has(KEY("fresh"))).toBe(true);
+    expect(store.has(KEY("fresh"))).toBe(false); // an entry nobody could index would be orphaned
   });
 
   it("item 3 · an index that isn't a list is treated as unknown: started afresh, nothing evicted", async () => {
@@ -469,12 +500,34 @@ describe("A4: the cache follows ENGINEERING §6", () => {
     expect(index.filter((k) => k === KEY("old"))).toHaveLength(1); // re-added once by the fresh answer, not twice
   });
 
+  it("a hung disk write doesn't block the next one", async () => {
+    vi.useFakeTimers();
+    h.hangNextSet = true;
+    await bridgeArtist("first", finder([]), { now });
+    await bridgeArtist("second", finder([]), { now });
+    await vi.advanceTimersByTimeAsync(DISK_WAIT_MS + 1);
+    await idle();
+    expect(store.has(KEY("second"))).toBe(true);
+  });
+
+  it("an expired entry another tab has just replaced with a fresh one is not deleted", async () => {
+    store.set(KEY("old"), { at: t - ARTIST_TTL_MS - 1, data: { hit: null } });
+    let reads = 0;
+    h.afterGet = (k) => {
+      if (k === KEY("old") && ++reads === 1) store.set(k, { at: t, data: { hit: { id: 77, name: "other_tab" } } });
+    };
+    await bridgeArtist("old", finder([]), { now });
+    await idle();
+    expect(h.deleted).not.toContain(KEY("old"));
+  });
+
   it("item 8 · an expired or ill-shaped entry is deleted when seen; the id must be a positive whole number", async () => {
     store.set(KEY("old"), { at: t - ARTIST_TTL_MS - 1, data: { hit: null } });
     store.set(KEY("zero"), { at: t, data: { hit: { id: 0, name: "zero" } } });
     store.set(KEY("frac"), { at: t, data: { hit: { id: 1.5, name: "frac" } } });
     const search = finder([]);
     for (const n of ["old", "zero", "frac"]) await bridgeArtist(n, search, { now });
+    await idle();
     expect(search).toHaveBeenCalledTimes(3);
     expect(h.deleted).toEqual(expect.arrayContaining([KEY("old"), KEY("zero"), KEY("frac")]));
   });
