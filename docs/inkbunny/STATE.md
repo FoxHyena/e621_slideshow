@@ -5,11 +5,11 @@ PR: none
 Worker: none                    Owner checks pending: none
 
 ## Next step
-Write the Worker in `worker/` (Gate 0 step 1) with its unit tests (step 2); exclude it from the app's tsconfig/eslint.
+Gate 0 step 3: review round 2 is running (code agent, attacker agent, security-review skill). Fold its findings, log in REVIEWS.md; then the owner steps (wrangler login, JAR_KEY secret, deploy yes). Meanwhile draft Phase 3 ENGINEERING.md/UX.md.
 
 ## Checklist
 - [x] Phase 1: read PLAN, code, e6-sync, CF docs; re-grep P6 (ENGINEERING.md); OBLIGATIONS.md. Gate met 2026-11-29: no new questions.
-- [ ] Gate 0: Worker written + tested; code + security rounds; owner `wrangler login` + deploy yes; live guest checks (P2, P4, P5); owner sign-in + fav/unfav on dev page; P7 field settled
+- [ ] Gate 0: [x] Worker written + 60 tests (0e1ac0c); [x] round 1 (20 findings, REVIEWS.md); [ ] round 2; [ ] owner `wrangler login` + `JAR_KEY` secret + deploy yes; live guest checks (P2, P4, P5); owner sign-in + fav/unfav on dev page; P7 field settled
 - [ ] Phase 3: ENGINEERING.md + UX.md reviewed; owner OK on UX artifact
 - [ ] S1 Guest (obligations: P1, P4, P5, P6, P12)
 - [ ] S2 Signed in (P3, P7, decisions 3–5)
@@ -22,6 +22,9 @@ Write the Worker in `worker/` (Gate 0 step 1) with its unit tests (step 2); excl
 nothing
 
 ## Notes for a fresh session
+- Worker: `pnpm -C worker install --ignore-workspace` (the root pnpm-workspace.yaml would claim it), then
+  `pnpm -C worker typecheck && pnpm -C worker test`. `npx wrangler deploy --dry-run --outdir <tmp>` builds
+  without an account.
 - The analysis branch is checked out in worktree `.claude/worktrees/inkbunny-integration-analysis-a64603`,
   so this run works on local branch `claude/inkbunny-goal` in worktree `pensive-williams-51e2d7` and pushes
   to origin as `claude/inkbunny-integration-analysis-a64603`.
