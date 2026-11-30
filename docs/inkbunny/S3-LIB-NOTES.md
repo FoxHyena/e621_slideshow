@@ -105,3 +105,20 @@ twin rule on `files.meta.md5` only instead of all four hashes (3 failed); `MD5_B
 | `e6ss:v1:ib-artist-bridge-index` (bigStorage) | the list of `ib-artist-bridge:<name>` keys, oldest first, at most 500 | updated under the Web Lock `e6ss:ib-artist-bridge` (else one tab's queue); only keys with the bridge's own prefix are evicted |
 
 The `ib-artist-bridge:<name>` row's `data` is `{ hit: {id, name} | null, candidates?: {id, name}[] }`.
+
+## Review round 3 fixes
+
+- Locks: reading `navigator.locks` or calling `request` failing, or a lock not granted in 5 s
+  (`LOCK_WAIT_MS`, its own AbortController), runs the write in this tab; work that fails inside the lock is not
+  run again. The index read-modify-write is proven to run inside the lock.
+- The disk read on the ask path gives up after 2 s (`DISK_WAIT_MS`) and counts as a miss; it is skipped when the
+  shared ask is already aborted, so a blocked IndexedDB can't leave an entry in flight for the page's life.
+- One `put` applies the memory cap; an expired entry is removed from the index as well as the store; an
+  entry whose write failed isn't indexed, and evicted keys are deleted only after the index is written.
+  An expired "unavailable" mark is dropped when seen, and an error after every waiter left isn't recorded.
+  The "exact searches" shortcut applies only when the lone row's name equals the Inkbunny name (not `_(artist)`).
+- Tests: the "answer doesn't wait for the disk" test now fails if it does; a late joiner after an abort;
+  memory expiry and bound; `beforeEach` waits for pending cache writes.
+- Mutation checks: no fallback after a lock failure (2 failed); no timeout on the disk read (2 failed).
+- **Follow-up, not done:** `bigStorage.open` (opening IndexedDB) has no timeout of its own; it is
+  pre-existing, and every caller of `bigStorage` shares the exposure.

@@ -119,52 +119,111 @@ const fromData = (d: Cached["data"], name: string): ArtistBridge => (d.hit ? { k
 const memory = new Map<string, Cached>();
 let writes: Promise<unknown> = Promise.resolve();
 
-/** Runs `fn` alone across tabs when the browser has Web Locks, else alone in this tab. */
-function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
-  return locks?.request ? (locks.request(ARTIST_LOCK, fn) as Promise<T>) : fn();
+/** How long to wait for another tab's lock, and for a disk read, before going on without them. */
+export const LOCK_WAIT_MS = 5000;
+export const DISK_WAIT_MS = 2000;
+
+/**
+ * Runs `fn` alone across tabs when the browser has Web Locks, else alone in this tab. A lock that
+ * can't be had (the API throws, or isn't granted within `LOCK_WAIT_MS`) means `fn` runs here without it;
+ * `fn` itself failing is its own error and doesn't run it again.
+ */
+async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  let locks: LockManager | undefined;
+  try {
+    locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  } catch {
+    locks = undefined; // e.g. a SecurityError in a sandboxed frame
+  }
+  if (!locks?.request) return fn();
+  let started = false;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), LOCK_WAIT_MS);
+  try {
+    return (await locks.request(ARTIST_LOCK, { signal: ctl.signal }, () => {
+      started = true;
+      clearTimeout(timer);
+      return fn();
+    })) as T;
+  } catch (e) {
+    if (started) throw e;
+    return fn();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
  * Stores an entry and its place in the index (oldest first, `ARTIST_CACHE_CAP` long at most; the oldest
- * go). An index that can't be read evicts nothing and isn't rewritten (rewriting it would orphan the
- * entries it lists); one that isn't a list is started afresh, again without evicting.
+ * go, once the index is written). An entry that can't be written isn't indexed. An index that can't be
+ * read evicts nothing and isn't rewritten (rewriting it would orphan the entries it lists); one that isn't
+ * a list is started afresh, again without evicting.
  */
-function remember(key: string, entry: Cached): Promise<void> {
-  const run = () =>
-    exclusive(async () => {
-      const r = await bigStorage.getChecked<unknown>(ARTIST_INDEX_KEY);
-      await bigStorage.set(key, entry);
-      if (!r.ok) return;
-      const known = Array.isArray(r.value) ? r.value.filter((k): k is string => typeof k === "string" && k.startsWith(PREFIX) && k !== key) : [];
-      const index = r.value === undefined || Array.isArray(r.value) ? [...known, key] : [key];
-      const dropped = r.value === undefined || Array.isArray(r.value) ? index.splice(0, Math.max(0, index.length - ARTIST_CACHE_CAP)) : [];
-      await bigStorage.set(ARTIST_INDEX_KEY, index);
-      for (const k of dropped) await bigStorage.del(k);
-    });
-  const next = writes.then(run, run);
+function queue(run: () => Promise<void>): Promise<void> {
+  const task = () => exclusive(run);
+  const next = writes.then(task, task);
   writes = next.catch(() => undefined);
   return next.catch(() => undefined);
+}
+
+function remember(key: string, entry: Cached): Promise<void> {
+  return queue(async () => {
+    const r = await bigStorage.getChecked<unknown>(ARTIST_INDEX_KEY);
+    if (!(await bigStorage.set(key, entry)) || !r.ok) return;
+    const known = Array.isArray(r.value) ? r.value.filter((k): k is string => typeof k === "string" && k.startsWith(PREFIX) && k !== key) : [];
+    const list = r.value === undefined || Array.isArray(r.value);
+    const index = list ? [...known, key] : [key];
+    const dropped = list ? index.splice(0, Math.max(0, index.length - ARTIST_CACHE_CAP)) : [];
+    if (!(await bigStorage.set(ARTIST_INDEX_KEY, index))) return;
+    for (const k of dropped) await bigStorage.del(k);
+  });
+}
+
+/** Deletes an entry and takes it out of the index. */
+function forget(key: string): Promise<void> {
+  return queue(async () => {
+    await bigStorage.del(key);
+    const r = await bigStorage.getChecked<unknown>(ARTIST_INDEX_KEY);
+    if (r.ok && Array.isArray(r.value) && r.value.includes(key)) await bigStorage.set(ARTIST_INDEX_KEY, r.value.filter((k) => k !== key));
+  });
 }
 
 /** Tests: resolves when the cache writes started so far are done. */
 export const artistCacheIdle = (): Promise<void> => writes.then(() => undefined);
 
-function keep(key: string, entry: Cached) {
+/** One place that puts an entry in memory, so the cap holds however it got there. */
+function put(key: string, entry: Cached) {
+  memory.delete(key);
   memory.set(key, entry);
   while (memory.size > ARTIST_CACHE_CAP) memory.delete(memory.keys().next().value as string);
+}
+
+function keep(key: string, entry: Cached) {
+  put(key, entry);
   void remember(key, entry); // not waited for: the answer doesn't depend on the disk
 }
 
-async function lookup(key: string, now: number): Promise<Cached | null> {
+/** `p`, or undefined if it hasn't answered in `ms` (a blocked IndexedDB never does). */
+function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    p.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      () => (clearTimeout(timer), resolve(undefined)),
+    );
+  });
+}
+
+async function lookup(key: string, now: number, signal: AbortSignal): Promise<Cached | null> {
   const mem = memory.get(key);
   if (mem && readCached(mem, now)) return mem;
   memory.delete(key);
-  const raw = await bigStorage.get<unknown>(key);
+  if (signal.aborted) return null;
+  const raw = await within(bigStorage.get<unknown>(key), DISK_WAIT_MS); // a hang is a miss
   if (raw === undefined) return null;
   const c = readCached(raw, now);
-  if (!c) void bigStorage.del(key); // expired, or not of this shape
-  else memory.set(key, c);
+  if (c) put(key, c);
+  else void forget(key); // expired, or not of this shape
   return c;
 }
 
@@ -197,6 +256,7 @@ const abortError = () => new DOMException("The request was cancelled", "AbortErr
 
 async function ask(name: string, search: ArtistSearch, key: string, now: () => number, signal: AbortSignal): Promise<ArtistBridge> {
   try {
+    if (signal.aborted) throw abortError();
     const run = async (pattern: string) => {
       const rows: unknown = await search(pattern, { limit: ARTIST_PAGE, signal });
       if (!Array.isArray(rows)) throw new Error("not a list of artists");
@@ -205,7 +265,7 @@ async function ask(name: string, search: ArtistSearch, key: string, now: () => n
     const rows = await run(`*inkbunny.net/${name}*`);
     let found = pick(rows, name);
     // a full page may hold other artists ahead of the real one; so does a lone row that isn't named like the artist
-    const sameName = found && "row" in found && stripArtist(found.row.name) === lower(name);
+    const sameName = found && "row" in found && lower(found.row.name) === lower(name);
     if (rows.length >= ARTIST_PAGE && !sameName) {
       for (const pattern of [`*inkbunny.net/${name}`, `*inkbunny.net/${name}/`]) {
         const precise = pick(await run(pattern), name);
@@ -220,6 +280,7 @@ async function ask(name: string, search: ArtistSearch, key: string, now: () => n
     return fromData(data, name);
   } catch (e) {
     if (isAbort(e)) throw e;
+    if (signal.aborted) throw abortError(); // whoever wanted the answer has gone
     unavailableUntil.set(key, now() + UNAVAILABLE_MS);
     return { kind: "unavailable" };
   }
@@ -229,7 +290,7 @@ function start(name: string, search: ArtistSearch, key: string, now: () => numbe
   const ctl = new AbortController();
   const shared: Shared = { ctl, waiters: 0, done: false, promise: undefined as never };
   shared.promise = (async () => {
-    const cached = await lookup(key, now());
+    const cached = await lookup(key, now(), ctl.signal);
     return cached ? fromData(cached.data, name) : ask(name, search, key, now, ctl.signal);
   })();
   const settle = () => {
@@ -268,7 +329,11 @@ export async function bridgeArtist(name: string, search: ArtistSearch, opts: Art
   const key = PREFIX + lower(name);
   for (let attempt = 0; ; attempt++) {
     if (opts.signal?.aborted) throw abortError();
-    if ((unavailableUntil.get(key) ?? 0) > now()) return { kind: "unavailable" };
+    const until = unavailableUntil.get(key);
+    if (until !== undefined) {
+      if (until > now()) return { kind: "unavailable" };
+      unavailableUntil.delete(key);
+    }
     try {
       return await wait(inFlight.get(key) ?? start(name, search, key, now), opts.signal);
     } catch (e) {

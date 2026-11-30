@@ -1,13 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Inkbunny artist → e621 artist (PLAN P11, O11.1). bigStorage is an in-memory fake; no request leaves the process. */
-const h = vi.hoisted(() => ({ store: new Map<string, unknown>(), unreadableIndex: false, deleted: [] as string[] }));
+const h = vi.hoisted(() => ({
+  store: new Map<string, unknown>(),
+  unreadableIndex: false,
+  deleted: [] as string[],
+  failSet: false,
+  failIndexSet: false,
+  hangGet: false,
+  throwIndexRead: false,
+  gate: null as Promise<void> | null,
+  inside: false,
+  /** was the index touched inside the lock? one entry per index read or write */
+  indexLog: [] as boolean[],
+}));
 const store = h.store;
 vi.mock("@/lib/bigStorage", () => ({
   bigStorage: {
-    get: async (k: string) => store.get(k),
-    getChecked: async (k: string) => (h.unreadableIndex && k.endsWith("-index") ? { ok: false } : { ok: true, value: store.get(k) }),
-    set: async (k: string, v: unknown) => (store.set(k, v), true),
+    get: async (k: string) => (h.hangGet ? new Promise(() => undefined) : store.get(k)),
+    getChecked: async (k: string) => {
+      const index = k.endsWith("-index");
+      if (index) h.indexLog.push(h.inside);
+      if (index && h.throwIndexRead) throw new Error("index read blew up");
+      return index && h.unreadableIndex ? { ok: false } : { ok: true, value: store.get(k) };
+    },
+    set: async (k: string, v: unknown) => {
+      if (h.gate) await h.gate;
+      const index = k.endsWith("-index");
+      if (index) h.indexLog.push(h.inside);
+      if ((h.failSet && !index) || (h.failIndexSet && index)) return false;
+      store.set(k, v);
+      return true;
+    },
     del: async (k: string) => {
       h.deleted.push(k);
       store.delete(k);
@@ -19,6 +43,8 @@ import {
   ARTIST_CACHE_CAP,
   ARTIST_INDEX_KEY,
   ARTIST_LOCK,
+  DISK_WAIT_MS,
+  LOCK_WAIT_MS,
   artistCacheIdle,
   ARTIST_PAGE,
   ARTIST_TTL_MS,
@@ -42,15 +68,18 @@ const link = (id: number, name: string, url: string): ArtistRow => ({ id, name, 
 const artistKeys = () => [...store.keys()].filter((k) => k.startsWith("e6ss:v1:ib-artist-bridge:"));
 const idle = artistCacheIdle;
 
-beforeEach(() => {
+beforeEach(async () => {
+  await artistCacheIdle();
   store.clear();
-  h.unreadableIndex = false;
+  Object.assign(h, { unreadableIndex: false, failSet: false, failIndexSet: false, hangGet: false, throwIndexRead: false, gate: null, inside: false });
   h.deleted.length = 0;
+  h.indexLog.length = 0;
   resetArtistBridge();
   t = 1_700_000_000_000;
   vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("raw fetch"))));
 });
 afterEach(() => {
+  vi.useRealTimers();
   expect(fetch).not.toHaveBeenCalled(); // the e621 client's call is the only way out, and it is a fake here
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -207,6 +236,14 @@ describe("A2: a full page may hide the real artist", () => {
     expect(none).toHaveBeenCalledTimes(3); // the miss is cached
   });
 
+  it("item 6 · a lone row whose name is only the artist's name plus _(artist) still gets the exact searches on a full page", async () => {
+    const tagged = link(9, "sam_(artist)", "https://inkbunny.net/sam");
+    const crowd = Array.from({ length: ARTIST_PAGE - 1 }, (_, i) => link(100 + i, `x${i}`, `https://inkbunny.net/sam${i}x`));
+    const search = vi.fn<ArtistSearch>(async (p) => (p === "*inkbunny.net/sam*" ? [tagged, ...crowd] : []));
+    expect(await bridgeArtist("sam", search, { now })).toMatchObject({ kind: "match", id: 9 }); // nothing better found: kept
+    expect(search.mock.calls.map((c) => c[0])).toEqual(["*inkbunny.net/sam*", "*inkbunny.net/sam", "*inkbunny.net/sam/"]);
+  });
+
   it("a page that isn't full is answered by the first search", async () => {
     const search = finder(crowd(ARTIST_PAGE - 1));
     expect((await bridgeArtist("sam", search, { now })).kind).toBe("guess");
@@ -334,13 +371,102 @@ describe("A4: the cache follows ENGINEERING §6", () => {
     expect((store.get(ARTIST_INDEX_KEY) as string[]).length).toBeLessThanOrEqual(ARTIST_CACHE_CAP);
   });
 
-  it("item 3 · the index is updated under a Web Lock when the browser has them", async () => {
-    const request = vi.fn(async (_name: string, fn: () => Promise<unknown>) => fn());
+  it("item 3/9 · the index is read and written inside a Web Lock when the browser has them", async () => {
+    const request = vi.fn(async (_name: string, _opts: unknown, fn: () => Promise<unknown>) => {
+      h.inside = true;
+      try {
+        return await fn();
+      } finally {
+        h.inside = false;
+      }
+    });
     vi.stubGlobal("navigator", { locks: { request } });
     await bridgeArtist("fresh", finder([]), { now });
     await idle();
-    expect(request).toHaveBeenCalledWith(ARTIST_LOCK, expect.any(Function));
+    expect(request).toHaveBeenCalledWith(ARTIST_LOCK, expect.objectContaining({ signal: expect.any(AbortSignal) }), expect.any(Function));
+    expect(h.indexLog.length).toBeGreaterThanOrEqual(2);
+    expect(h.indexLog.every(Boolean)).toBe(true);
     expect(store.get(ARTIST_INDEX_KEY)).toEqual([KEY("fresh")]);
+  });
+
+  it("item 1 · navigator.locks throwing when read: the write still lands, in this tab", async () => {
+    vi.stubGlobal("navigator", {
+      get locks(): never {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+    await bridgeArtist("fresh", finder([]), { now });
+    await idle();
+    expect(store.get(ARTIST_INDEX_KEY)).toEqual([KEY("fresh")]);
+  });
+
+  it("item 1 · request throwing: the write still lands, once", async () => {
+    vi.stubGlobal("navigator", { locks: { request: () => { throw new Error("no locks here"); } } });
+    await bridgeArtist("fresh", finder([]), { now });
+    await idle();
+    expect(store.get(ARTIST_INDEX_KEY)).toEqual([KEY("fresh")]);
+    expect(h.indexLog).toHaveLength(2); // one read, one write
+  });
+
+  it("item 1 · a lock that is never granted: after the wait the write lands without it", async () => {
+    vi.useFakeTimers();
+    const request = vi.fn((_n: string, o: { signal: AbortSignal }) => new Promise<never>((_, rej) => o.signal.addEventListener("abort", () => rej(new DOMException("timed out", "AbortError")))));
+    vi.stubGlobal("navigator", { locks: { request } });
+    await bridgeArtist("fresh", finder([]), { now });
+    await vi.advanceTimersByTimeAsync(LOCK_WAIT_MS - 1);
+    expect(store.has(ARTIST_INDEX_KEY)).toBe(false); // still waiting for the lock
+    await vi.advanceTimersByTimeAsync(1);
+    await idle();
+    expect(store.get(ARTIST_INDEX_KEY)).toEqual([KEY("fresh")]);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("item 1 · the work itself failing inside the lock is not run a second time", async () => {
+    const request = vi.fn(async (_n: string, _o: unknown, fn: () => Promise<unknown>) => fn());
+    vi.stubGlobal("navigator", { locks: { request } });
+    h.throwIndexRead = true;
+    await bridgeArtist("fresh", finder([]), { now });
+    await idle();
+    expect(h.indexLog).toHaveLength(1);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("item 2 · a disk read that never answers is a miss after DISK_WAIT_MS, and the ask goes on", async () => {
+    vi.useFakeTimers();
+    h.hangGet = true;
+    const search = finder([shouk]);
+    const p = bridgeArtist("Shouk", search, { now });
+    await vi.advanceTimersByTimeAsync(DISK_WAIT_MS - 1);
+    expect(search).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await p).toMatchObject({ kind: "match" });
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it("item 5 · an entry that can't be written isn't indexed; an index that can't be written drops nothing", async () => {
+    h.failSet = true;
+    await bridgeArtist("fresh", finder([]), { now });
+    await idle();
+    expect(store.has(ARTIST_INDEX_KEY)).toBe(false);
+
+    h.failSet = false;
+    h.failIndexSet = true;
+    const old = Array.from({ length: ARTIST_CACHE_CAP }, (_, i) => KEY(`old${i}`));
+    store.set(ARTIST_INDEX_KEY, old);
+    await bridgeArtist("fresh2", finder([]), { now });
+    await idle();
+    expect(h.deleted).toEqual([]);
+    expect(store.get(ARTIST_INDEX_KEY)).toEqual(old);
+  });
+
+  it("item 3 · an expired entry leaves the index with it", async () => {
+    store.set(KEY("old"), { at: t - ARTIST_TTL_MS - 1, data: { hit: null } });
+    store.set(ARTIST_INDEX_KEY, [KEY("old"), KEY("other")]);
+    await bridgeArtist("old", finder([]), { now });
+    await idle();
+    const index = store.get(ARTIST_INDEX_KEY) as string[];
+    expect(index).toContain(KEY("other"));
+    expect(index.filter((k) => k === KEY("old"))).toHaveLength(1); // re-added once by the fresh answer, not twice
   });
 
   it("item 8 · an expired or ill-shaped entry is deleted when seen; the id must be a positive whole number", async () => {
@@ -353,11 +479,40 @@ describe("A4: the cache follows ENGINEERING §6", () => {
     expect(h.deleted).toEqual(expect.arrayContaining([KEY("old"), KEY("zero"), KEY("frac")]));
   });
 
-  it("item 8 · the answer doesn't wait for the disk: a second ask right after is served from memory", async () => {
+  it("item 8 · the answer doesn't wait for the disk: with every write held back, a second ask is still served", async () => {
+    let open!: () => void;
+    h.gate = new Promise<void>((r) => (open = r));
+    const search = finder([shouk]);
+    expect(await bridgeArtist("Shouk", search, { now })).toMatchObject({ kind: "match" });
+    expect(await bridgeArtist("Shouk", search, { now })).toMatchObject({ kind: "match" }); // memory; the gate is still shut
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(store.size).toBe(0);
+    open();
+    await idle();
+    expect(store.get(KEY("shouk"))).toBeDefined();
+  });
+
+  it("memory is a cache too: it expires at the TTL, and it is bounded", async () => {
     const search = finder([shouk]);
     await bridgeArtist("Shouk", search, { now });
+    await idle();
+    store.clear(); // only memory remembers now
+    t += ARTIST_TTL_MS - 1;
     await bridgeArtist("Shouk", search, { now });
     expect(search).toHaveBeenCalledTimes(1);
+    t += 1 + ARTIST_TTL_MS; // past the week since the entry was made
+    await bridgeArtist("Shouk", search, { now });
+    expect(search).toHaveBeenCalledTimes(2);
+
+    const many = finder([]);
+    for (let i = 0; i < ARTIST_CACHE_CAP + 2; i++) await bridgeArtist(`m${i}`, many, { now });
+    await idle();
+    store.clear();
+    many.mockClear();
+    await bridgeArtist(`m${ARTIST_CACHE_CAP + 1}`, many, { now });
+    expect(many).not.toHaveBeenCalled(); // newest kept
+    await bridgeArtist("m0", many, { now });
+    expect(many).toHaveBeenCalledTimes(1); // oldest let go
   });
 });
 
@@ -423,6 +578,32 @@ describe("item 1: one shared ask, and who may stop it", () => {
     await idle();
     expect(store.size).toBe(0);
     // a later caller starts afresh
+    expect(await bridgeArtist("Shouk", finder([shouk]), { now })).toMatchObject({ kind: "match" });
+  });
+
+  it("a caller arriving after the shared ask was aborted gets a fresh one, not the abort", async () => {
+    const s = slow();
+    const c = new AbortController();
+    const gone = bridgeArtist("Shouk", s.search, { now, signal: c.signal }).catch((e) => e.name);
+    await vi.waitFor(() => expect(s.search).toHaveBeenCalledTimes(1));
+    c.abort();
+    expect(await gone).toBe("AbortError"); // the only waiter has left: the shared search is aborted
+    expect(s.signal()!.aborted).toBe(true);
+    const late = bridgeArtist("Shouk", s.search, { now });
+    await vi.waitFor(() => expect(s.search).toHaveBeenCalledTimes(2));
+    s.release([shouk]);
+    expect(await late).toMatchObject({ kind: "match" });
+  });
+
+  it("item 4 · an error that only shows up after everyone left is not remembered as 'unavailable'", async () => {
+    let fail!: (e: Error) => void;
+    const search = vi.fn<ArtistSearch>(() => new Promise<ArtistRow[]>((_, rej) => (fail = rej)));
+    const c = new AbortController();
+    const w = bridgeArtist("Shouk", search, { now, signal: c.signal }).catch((e) => e.name);
+    await vi.waitFor(() => expect(search).toHaveBeenCalledTimes(1));
+    c.abort();
+    fail(new Error("socket closed"));
+    expect(await w).toBe("AbortError");
     expect(await bridgeArtist("Shouk", finder([shouk]), { now })).toMatchObject({ kind: "match" });
   });
 
