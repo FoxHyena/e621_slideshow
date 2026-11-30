@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // The Inkbunny pass-through (docs/inkbunny/PLAN.md §3). Deploying is the owner's yes, each time.
+  // The Inkbunny picture pass-through (docs/inkbunny/PLAN.md §3; /img/ only since S1). Deploying is the
+  // owner's yes, each time.
   "name": "elicks21-ib",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-20",
@@ -15,20 +16,11 @@
     "PREVIEW_ORIGIN_RE": "https://e621slideshow-([a-z0-9]{9}|git-[a-z0-9-]+)-foxhyenas-projects\\.vercel\\.app",
     // Private IPv4 addresses on 3640: the owner's phone opening the Mac's server.
     "LAN_ORIGIN_RE": "http://(10(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}|192\\.168(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){2}|172\\.(1[6-9]|2\\d|3[01])(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){2}):3640",
-    // "1" makes every route answer 503 (the kill switch).
+    // "1" makes every picture answer 503 (the kill switch).
     "IB_OFF": "0"
-    // JAR_KEY is a secret, not a var: `openssl rand -base64 32 | npx wrangler secret put JAR_KEY`.
-    // Locally, `wrangler dev` reads it from worker/.dev.vars (gitignored).
   },
   "ratelimits": [
-    // Sign-ins (API and website; one sign-in is two hits), per client (IPv4, or IPv6 /64) and per
-    // member username, per Cloudflare location: not a password-guessing oracle.
-    { "name": "LOGIN_LIMIT", "namespace_id": "62101", "simple": { "limit": 10, "period": 60 } },
-    // Every member sign-in together: a ceiling on the Worker as a login relay.
-    { "name": "SIGNIN_CEILING", "namespace_id": "62104", "simple": { "limit": 60, "period": 60 } },
-    // Hearts.
-    { "name": "FAV_LIMIT", "namespace_id": "62102", "simple": { "limit": 30, "period": 60 } },
-    // Everything, pictures included (a grid of thumbnails is a burst).
+    // Every picture fetch, per client (a grid of thumbnails is a burst).
     { "name": "ALL_LIMIT", "namespace_id": "62103", "simple": { "limit": 600, "period": 60 } }
   ]
 }

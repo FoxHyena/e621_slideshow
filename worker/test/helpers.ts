@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Env, RateLimit } from "../src/env";
-import { makeHandler } from "../src/index";
+import { makeHandler } from "../src/handler";
 
 export const APP = "https://e621.cumdump.dog";
 export const W = "https://ib.example.workers.dev";
@@ -13,15 +13,8 @@ export const config = JSON.parse(
     .join("\n"),
 ) as { vars: Record<string, string>; ratelimits: { name: string }[] };
 
-/** A test-only sealing key (32 zero-ish bytes); the real one is a Worker secret. */
-export const TEST_KEY = btoa("k".repeat(32));
-
 export const env = (over: Partial<Env> = {}): Env => ({
   ...config.vars,
-  JAR_KEY: TEST_KEY,
-  LOGIN_LIMIT: limiter(true),
-  SIGNIN_CEILING: limiter(true),
-  FAV_LIMIT: limiter(true),
   ALL_LIMIT: limiter(true),
   ...over,
 });
@@ -56,15 +49,6 @@ export function limiter(allow: boolean): RateLimit & { keys: string[] } {
   };
 }
 
-export const post = (path: string, body: BodyInit, headers: Record<string, string> = {}) =>
-  new Request(`${W}${path}`, { method: "POST", body, headers: { Origin: APP, ...headers } });
-
-export const form = (fields: Record<string, string>) => {
-  const f = new URLSearchParams(fields);
-  return { body: f.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } };
-};
-
-/** Synthetic Inkbunny pages: no real content, just the markers the Worker reads. */
-export const TOKEN = "0123456789abcdef0123456789abcdef";
-export const page = (opts: { token?: string; signedIn?: boolean; robot?: boolean } = {}) =>
-  `<html><body>${opts.robot ? '<div class="g-recaptcha" data-sitekey="x"></div>' : ""}<form><input type="hidden" name="token" value="${opts.token ?? TOKEN}" /></form>${opts.signedIn ? '<a href="logout_process.php">Logout</a>' : '<a href="login.php">Sign in</a>'}</body></html>`;
+/** A picture request, from the app's page by default. */
+export const img = (path = "files/full/1/1_a.png", headers: Record<string, string> = { Origin: APP }, method = "GET") =>
+  new Request(`${W}/img/${path}`, { method, headers });
