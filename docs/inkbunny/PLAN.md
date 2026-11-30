@@ -86,7 +86,9 @@ browser (eLicks21 origin)
 - **Rate limits**: the Cloudflare Rate Limiting binding (approximate, per location), keyed by the
   client (`CF-Connecting-IP`, IPv6 by its /64): sign-ins (`/api/login.php`, `/web/login`) 10 a minute
   per client and, for members, per username and 60 a minute for all members together; hearts 30 a
-  minute; everything 600 a minute. Usernames are keyed folded (NFKC, trimmed, lower case). Sign-in refuses
+  minute; everything 600 a minute. Usernames are keyed by a skeleton (accents, invisible characters and punctuation dropped, case
+  folded), so no spelling Inkbunny might treat as the same name gets a fresh limit. `/web/login` refuses
+  the guest (a heart needs a member). Sign-in refuses
   to run without both its limiters, website routes without a usable `JAR_KEY` (503 before anything goes
   upstream). Accepted cost (round 2): the per-username key is spent before the password is tried, so
   someone can hold one member's sign-in shut for a minute at a time, or every member's by filling the

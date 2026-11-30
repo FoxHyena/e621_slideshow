@@ -44,12 +44,18 @@ export function refererOrigin(referer: string | null): string | null {
 export function clientKey(ip: string | null): string {
   if (!ip) return "ip:unknown";
   if (!ip.includes(":")) return `ip:${ip}`;
-  // an IPv4-mapped IPv6 address is that IPv4 client
-  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
-  if (mapped) return `ip:${mapped[1]}`;
-  const [head, tail = ""] = ip.toLowerCase().split("::");
+  // a dotted IPv4 tail (`::ffff:1.2.3.4`) becomes its two hex groups, then the address is expanded
+  const v6 = ip.toLowerCase().replace(/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/, (_, a, b, c, d) =>
+    `${((+a << 8) | +b).toString(16)}:${((+c << 8) | +d).toString(16)}`,
+  );
+  const [head, tail = ""] = v6.split("::");
   const h = head ? head.split(":") : [];
   const t = tail ? tail.split(":") : [];
-  const full = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
-  return `ip6:${full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":")}`;
+  const full = (v6.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h).map((x) => x.replace(/^0+(?=.)/, ""));
+  // an IPv4-mapped address (in any spelling) is that IPv4 client
+  if (full.length === 8 && full.slice(0, 5).every((x) => x === "0") && full[5] === "ffff") {
+    const [hi, lo] = [parseInt(full[6], 16), parseInt(full[7], 16)];
+    return `ip:${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  }
+  return `ip6:${full.slice(0, 4).join(":")}`;
 }

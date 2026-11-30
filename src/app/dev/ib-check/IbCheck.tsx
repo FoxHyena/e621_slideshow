@@ -37,6 +37,8 @@ export function IbCheck() {
   const [password, setPassword] = useState("");
   const [submission, setSubmission] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Something is held (a sid or a session): sign out before signing in again, so nothing is orphaned. */
+  const [held, setHeld] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [inbox, setInbox] = useState<Line[]>([]);
   const say = (l: Line) =>
@@ -59,7 +61,10 @@ export function IbCheck() {
     session.current = null;
     const api = await post("/api/login.php", { username, password: pw });
     const got = typeof api.json?.sid === "string" && api.json.sid !== "";
-    if (got) sid.current = api.json!.sid as string;
+    if (got) {
+      sid.current = api.json!.sid as string;
+      setHeld(true);
+    }
     say([
       "API sid obtained",
       got
@@ -68,8 +73,10 @@ export function IbCheck() {
     ]);
     const web = await post("/web/login", { username, password: pw });
     const result = String(web.json?.result ?? `HTTP ${web.status}`);
-    if (result === "ok" && typeof web.json?.session === "string")
+    if (result === "ok" && typeof web.json?.session === "string") {
       session.current = web.json.session;
+      setHeld(true);
+    }
     say([
       "website session obtained",
       result === "ok" ? "yes" : `no (${result})`,
@@ -150,6 +157,7 @@ export function IbCheck() {
       : null;
     sid.current = null;
     session.current = null;
+    setHeld(false);
     setLines([
       [
         "website sign-out",
@@ -206,7 +214,7 @@ export function IbCheck() {
         <button
           type="button"
           className={button}
-          disabled={busy || !IB_WORKER || !username || !password}
+          disabled={busy || held || !IB_WORKER || !username || !password}
           onClick={() => void run(signIn)}
         >
           Sign in

@@ -5,11 +5,11 @@ PR: none
 Worker: none                    Owner checks pending: none
 
 ## Next step
-Gate 0 step 3: review round 3 (round 2 found a material bug, fixed). If clean: the owner steps (wrangler login, JAR_KEY secret, deploy yes), then G1–G17 live. Dev page `/dev/ib-check` is built. Phase 3 drafts (ENGINEERING.md, UX.md v1) wait for their reviews.
+Gate 0 step 3: review round 4, the last allowed (round 3 found two status bugs, fixed). If clean: the owner steps (wrangler login, JAR_KEY secret, deploy yes), then G1–G17 live. Dev page `/dev/ib-check` is built. Phase 3 drafts (ENGINEERING.md, UX.md v1) wait for their reviews.
 
 ## Checklist
 - [x] Phase 1: read PLAN, code, e6-sync, CF docs; re-grep P6 (ENGINEERING.md); OBLIGATIONS.md. Gate met 2026-11-29: no new questions.
-- [ ] Gate 0: [x] Worker written + 60 tests (0e1ac0c); [x] round 1 (20 findings, REVIEWS.md); [x] round 2 (9 findings, 1 material, fixed; 78 tests); [x] dev page; [ ] round 3; [ ] owner `wrangler login` + `JAR_KEY` secret + deploy yes; live guest checks (P2, P4, P5); owner sign-in + fav/unfav on dev page; P7 field settled
+- [ ] Gate 0: [x] Worker written + 60 tests (0e1ac0c); [x] round 1 (20 findings, REVIEWS.md); [x] round 2 (9 findings, 1 material, fixed; 78 tests); [x] dev page; [x] round 3 (12 findings, 2 material status bugs, fixed; 91 tests); [ ] round 4; [ ] owner `wrangler login` + `JAR_KEY` secret + deploy yes; live guest checks (P2, P4, P5); owner sign-in + fav/unfav on dev page; P7 field settled
 - [ ] Phase 3: ENGINEERING.md + UX.md reviewed; owner OK on UX artifact
 - [ ] S1 Guest (obligations: P1, P4, P5, P6, P12)
 - [ ] S2 Signed in (P3, P7, decisions 3–5)

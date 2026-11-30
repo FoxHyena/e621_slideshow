@@ -31,8 +31,8 @@ Everything under `src/lib/ib/` and `src/state/ib*.ts` is reachable only through 
 | `src/lib/ib/queue.ts` | `IbQueue implements SlideQueue`: search → `api_submissions` for the page's ids (≤ 100) → adapt → `acceptPost` (blacklist, media) | one `rid` per feed; error 4 → re-search and skip shown ids (O7.4) |
 | `src/lib/ib/feeds.ts` | feed specs: artist gallery / scraps, favorites by name, Popular (`orderby=favs`, `dayslimit`), keyword search, Following inbox, your favorites | registered with `registry.custom(key, make)`; keys start `ib:` |
 | `src/lib/ib/following.ts` | pure: `inboxTime(sub)`, `isNewIb(post, T)`, `dividerIndexIb`, `normTime` (fixed-width µs UTC strings) | P7; unit-tested like `src/lib/following/` |
-| `src/lib/ib/web.ts` | `webLogin(u, p)`, `webFav(session, id, add)` → the Worker's results | the session is the Worker's sealed blob |
-| `src/state/ib.ts` | session store: `{ sid, user, member, session (sealed), remember, robot }`; sign-in, sign-out (calls `api_logout`, forgets both), "Inkbunny signed you out" | sid + blob saved only with Remember, like e621's key (`e6ss:v1:ib-creds`) |
+| `src/lib/ib/web.ts` | `webLogin(u, p)`, `webFav(session, id, add)`, `webLogout(session)` → the Worker's results | the session is the Worker's sealed blob; a reply with a new `session` replaces it, `signed-out` drops it |
+| `src/state/ib.ts` | session store: `{ sid, user, member, session (sealed), remember, robot }`; sign-in, sign-out (calls `/web/logout` and `api_logout`, then forgets both whatever they answer), "Inkbunny signed you out" | sid + blob saved only with Remember, like e621's key (`e6ss:v1:ib-creds`) |
 | `src/state/ibFollowing.ts` | marker M per account (`ib-seen:<user>`), threshold T (12 h), first sign-in T = now − 7 days | O7.* |
 | `src/state/favs.ts` (changed) | `toggle` branches on `siteOf(post)`; Inkbunny overlay/server maps keyed by `submissionOf(id)`; the Inkbunny call is a dynamic import of `lib/ib/web` | O6.3; `reset()` clears both (OR.2) |
 

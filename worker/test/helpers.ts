@@ -67,4 +67,4 @@ export const form = (fields: Record<string, string>) => {
 /** Synthetic Inkbunny pages: no real content, just the markers the Worker reads. */
 export const TOKEN = "0123456789abcdef0123456789abcdef";
 export const page = (opts: { token?: string; signedIn?: boolean; robot?: boolean } = {}) =>
-  `<html><body>${opts.robot ? '<div class="g-recaptcha" data-sitekey="x"></div>' : ""}<form><input type="hidden" name="token" value="${opts.token ?? TOKEN}" /></form>${opts.signedIn ? '<a href="logout_process.php">Logout</a>' : ""}</body></html>`;
+  `<html><body>${opts.robot ? '<div class="g-recaptcha" data-sitekey="x"></div>' : ""}<form><input type="hidden" name="token" value="${opts.token ?? TOKEN}" /></form>${opts.signedIn ? '<a href="logout_process.php">Logout</a>' : '<a href="login.php">Sign in</a>'}</body></html>`;

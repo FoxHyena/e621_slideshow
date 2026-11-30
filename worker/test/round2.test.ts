@@ -127,15 +127,17 @@ describe("robot checks only where they block us (#4)", () => {
 });
 
 describe("cookie jars the Worker can't take back (#3)", () => {
-  it("a sign-in whose jar is over the cap says 'changed' instead of sealing it", async () => {
-    const { handle } = fakeUpstream(site({ bigCookie: true }));
+  it("a sign-in whose jar is over the cap says 'changed' and ends that session instead of sealing it", async () => {
+    const { calls, handle } = fakeUpstream(site({ bigCookie: true, logoutHref: "logout_process.php?token=1" }));
     const f = form({ username: "someone", password: "x" });
     expect(await (await handle(post("/web/login", f.body, f.headers), env())).json()).toEqual({ result: "changed" });
+    expect(calls.map((c) => new URL(c.url).pathname)).toContain("/logout_process.php");
   });
 
-  it("a heart whose rotated jar is over the cap keeps its result and the old session", async () => {
-    const { handle } = fakeUpstream(site({ bigCookie: true }));
-    expect(await (await handle(await webPost("/web/fav", { submission_id: "5", action: "add" }), env())).json()).toEqual({ result: "ok" });
+  it("a heart whose rotated jar is over the cap ends that session and says signed-out (round 3)", async () => {
+    const { calls, handle } = fakeUpstream(site({ bigCookie: true, logoutHref: "logout_process.php?token=1" }));
+    expect(await (await handle(await webPost("/web/fav", { submission_id: "5", action: "add" }), env())).json()).toEqual({ result: "signed-out" });
+    expect(calls.map((c) => new URL(c.url).pathname)).toContain("/logout_process.php");
   });
 });
 

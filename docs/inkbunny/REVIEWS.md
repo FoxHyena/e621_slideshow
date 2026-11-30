@@ -77,3 +77,29 @@ same material bug, so round 3 is required.
 
 Tests: 60 → 78, all passing; Worker typecheck clean; `wrangler deploy --dry-run` builds. The dev page
 (`/dev/ib-check`) also signs out through `/web/logout`.
+
+## 2026-11-29 — Gate 0, round 3 (commit 13a9c79)
+
+Three fresh reviewers: the `security-review` skill (no findings); a fresh agent with `code-review` at
+`high`; a fresh attacker agent (no material findings: no credential leak, no limit bypass, no off-host
+steering). The code reviewer rated two status bugs material (wrong results, no secret involved), so
+round 4 runs. Note: while fixing, `npx prettier` was run on three app files; prettier isn't a project
+dependency, so npx fetched it from npm. Not repeated.
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | Cloudflare's managed challenge loads its script from inline JS, so no marker matched: a heart read `signed-out` (the app would loop on sign-in), a sign-out `ok` (code-review, **material**; attacker, nit) | **Fixed**: `_cf_chl_opt` and inline `/cdn-cgi/challenge-platform/` paths (not the background `scripts/jsd` beacon) count, and so does `cf-mitigated: challenge`. 3 tests |
+| 2 | `/web/logout` said `ok` on any page without a sign-out link (a 403/404/500), so the app dropped a still-live session (code-review, **material**) | **Fixed**: `ok` / `signed-out` only on a 2xx page linking to `login.php`; else `changed`. Same rule for a heart's `signed-out`. 7 tests |
+| 3 | `signedIn` matched the bare words `logout_process.php` anywhere, e.g. in a description (attacker) | **Fixed**: needs an `href` to it. A description with such a link can still mislabel an expired session's heart as `refused` (wrong status, no secret): accepted |
+| 4 | The hex spelling of an IPv4-mapped address (`::ffff:c000:2a1`) still shared one key (code-review) | **Fixed**: every spelling expands and folds to `ip:a.b.c.d`. Test |
+| 5 | Per-username key could miss names Inkbunny treats as one (accents, soft hyphen, zero-width, dotless i) (code-review nit, attacker) | **Fixed**: keyed by a skeleton (NFKD, marks and format characters dropped, letters and digits only, case-folded). Over-merging only widens the accepted lockout. 2 tests |
+| 6 | A jar over the cap at login orphaned a live session; at a heart the app kept a possibly dead blob (code-review) | **Fixed**: both end that session through `webLogout`; login says `changed`, the heart `signed-out`. 2 tests |
+| 7 | Guest sign-ins skip the ceiling; `/web/login` with `guest` costs three upstream fetches (attacker) | **Fixed** for `/web/login`: refuses the guest (400). API guest sign-in stays per-client limited (one fetch). Test |
+| 8 | No AAD on the seal (attacker, nit) | **Fixed**: AES-GCM additional data `ib-jar-1`. Test |
+| 9 | `workerOrigin` refused a trailing newline, upper case, `:443` (code-review, nit) | **Fixed**: trimmed, parsed, any bare origin accepted; whitespace inside, `?`, `#`, paths, credentials still refused. Test |
+| 10 | Dev page: a second sign-in dropped the held sid/session without signing out (code-review) | **Fixed**: Sign in is disabled while anything is held |
+| 11 | ENGINEERING.md still said sign-out calls only `api_logout` (code-review) | **Fixed** |
+| 12 | `git-` preview origins can be minted by another Vercel team; any private LAN address on 3640 passes (attacker) | **Declined**, as in round 1 #14 and DECISIONS Q4: Origin checks are hygiene; such a page can't reach the app's storage |
+
+Tests: 78 → 91 Worker, all passing; app typecheck, lint, tests and build pass; in a production build
+`/dev/ib-check` answers 404 (its client code sits in a chunk only that route loads).

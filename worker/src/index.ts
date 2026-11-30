@@ -11,7 +11,7 @@
  * It stores nothing and logs nothing: no KV, no console, logs off in wrangler.jsonc. Passwords, sids
  * and website cookies pass through in POST bodies and are forgotten.
  */
-import { JAR_MAX, parseJar } from "./cookies";
+import { parseJar } from "./cookies";
 import { FILES, IB, IB_REFERER, UA, type Env, type RateLimit, type Upstream } from "./env";
 import { clientKey, originAllowed, refererOrigin } from "./origins";
 import { keyUsable, seal, unseal } from "./seal";
@@ -103,8 +103,18 @@ function credentialsOf(form: FormData | null): { username: string; password: str
   if (!username || username.length > 64 || password.length > 256 || /[\x00-\x1f\x7f]/.test(username)) return null;
   return { username, password };
 }
-/** The name as the limiter sees it: compatibility-folded, trimmed, case-folded. */
-const foldName = (username: string) => username.normalize("NFKC").trim().toLowerCase();
+/**
+ * The name as the limiter sees it: a skeleton that over-merges rather than under-merges, whatever
+ * Inkbunny's own name matching is (REVIEWS Gate 0 round 3): compatibility forms split, accents and
+ * invisible characters dropped, dotless i folded, case folded, only letters and digits kept.
+ */
+export const foldName = (username: string) =>
+  username
+    .normalize("NFKD")
+    .replace(/[\p{M}\p{Cf}]/gu, "")
+    .toLowerCase()
+    .replace(/ı/g, "i")
+    .replace(/[^\p{L}\p{N}]/gu, "");
 
 /** A short hash of a username, so the rate limiter never sees the name itself. */
 async function nameKey(username: string): Promise<string> {
@@ -193,13 +203,11 @@ export function makeHandler(up: Upstream) {
       if (!form) return reply(415);
       const key = env.JAR_KEY as string;
       if (path === "/web/login") {
-        // creds is non-null here (checked above); the website sign-in needs a real password
-        if (!creds?.password) return json(400, { result: "bad-request" });
+        // creds is non-null here (checked above); the website sign-in is for a member's heart: a real
+        // password, never the guest (which would make it an unmetered three-fetch relay)
+        if (!creds?.password || foldName(creds.username) === "guest") return json(400, { result: "bad-request" });
         const r = await webLogin(up, creds.username, creds.password);
-        if (r.result !== "ok") return json(200, r);
-        // a jar the Worker couldn't take back (parseJar's cap) would sign the app out on every heart
-        if (r.cookie.length > JAR_MAX) return json(200, { result: "changed" });
-        return json(200, { result: "ok", session: await seal(r.cookie, key) });
+        return json(200, r.result === "ok" ? { result: "ok", session: await seal(r.cookie, key) } : r);
       }
       const id = fieldOf(form, "submission_id");
       const action = fieldOf(form, "action");
@@ -211,7 +219,7 @@ export function makeHandler(up: Upstream) {
       if (path === "/web/logout") return json(200, await webLogout(up, jar));
       const { cookie, ...r } = await webFav(up, jar, id, action === "add");
       // A rotated cookie is resealed with the session's first time, so hearting never extends it.
-      return json(200, cookie && cookie.length <= JAR_MAX ? { ...r, session: await seal(cookie, key, opened.t) } : r);
+      return json(200, cookie ? { ...r, session: await seal(cookie, key, opened.t) } : r);
     } catch {
       // Inkbunny unreachable, a redirect refused, a limiter down. Say nothing more: no message, no log.
       return json(502, { result: "upstream" });

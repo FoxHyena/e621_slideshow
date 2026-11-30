@@ -5,13 +5,27 @@
  * next.config.ts reads the same rule for the CSP.
  */
 export function workerOrigin(value: string | undefined): string | null {
-  if (!value) return null;
+  const v = value?.trim();
+  // one URL, nothing that could add a second CSP source
+  if (!v || /\s/.test(v)) return null;
   try {
-    const u = new URL(value);
-    const local = u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+    const u = new URL(v);
+    const local =
+      u.protocol === "http:" &&
+      (u.hostname === "localhost" || u.hostname === "127.0.0.1");
     if (u.protocol !== "https:" && !local) return null;
-    // a bare origin: no path, query, hash or credentials
-    return value.replace(/\/$/, "") === u.origin ? u.origin : null;
+    // a bare origin: no path, query, hash or credentials (case and a default port are fine)
+    if (
+      u.username ||
+      u.password ||
+      u.pathname !== "/" ||
+      u.search ||
+      u.hash ||
+      v.endsWith("?") ||
+      v.endsWith("#")
+    )
+      return null;
+    return u.origin;
   } catch {
     return null;
   }
