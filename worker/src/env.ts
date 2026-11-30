@@ -28,6 +28,39 @@ export const FILES = "https://sf.ib.metapix.net";
 export const IB_REFERER = "https://inkbunny.net/";
 export const UA = "eLicks21-pass-through/1";
 
+/**
+ * Wait before trying an empty answer again: through Cloudflare, Inkbunny's empty 200s come in runs, so
+ * an immediate retry tends to meet the same. Wall time only; no CPU is spent waiting.
+ */
+export const RETRY_PAUSE_MS = 150;
+export const pause = (attempt: number) => new Promise<void>((done) => setTimeout(done, RETRY_PAUSE_MS * attempt));
+
+/**
+ * The body, or null when it is empty, read no further than its first chunk: an empty answer can be
+ * told apart without buffering the rest, which streams on as before.
+ */
+export async function nonEmpty(body: ReadableStream<Uint8Array> | null): Promise<ReadableStream<Uint8Array> | null> {
+  if (!body) return null;
+  const reader = body.getReader();
+  let first = await reader.read();
+  while (!first.done && first.value.byteLength === 0) first = await reader.read();
+  if (first.done) return null;
+  const head = first.value;
+  return new ReadableStream<Uint8Array>({
+    start(c) {
+      c.enqueue(head);
+    },
+    async pull(c) {
+      const { done, value } = await reader.read();
+      if (done) c.close();
+      else c.enqueue(value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}
+
 /** Every `Set-Cookie` of a response (`getSetCookie`, in workerd and Node alike). */
 export function setCookiesOf(h: Headers): string[] {
   const x = h as Headers & { getSetCookie?: () => string[] };

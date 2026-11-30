@@ -12,7 +12,7 @@
  * and website cookies pass through in POST bodies and are forgotten.
  */
 import { parseJar } from "./cookies";
-import { FILES, IB, IB_REFERER, UA, type Env, type RateLimit, type Upstream } from "./env";
+import { FILES, IB, IB_REFERER, UA, nonEmpty, pause, type Env, type RateLimit, type Upstream } from "./env";
 import { clientKey, originAllowed, refererOrigin } from "./origins";
 import { keyUsable, seal, unseal } from "./seal";
 import { webFav, webLogin, webLogout } from "./web";
@@ -48,7 +48,8 @@ const FILE_HOST = /^[a-z0-9-]+\.ib\.metapix\.net$/;
 const IMG_HOPS = 2;
 /**
  * Tries per API call. Through Cloudflare, Inkbunny sometimes answers 200 with an empty body (Gate 0,
- * live: about 4 in 10 calls; never from a home connection); a fresh try usually goes through.
+ * live: about 4 in 10 calls; not seen in 4 direct tries from home); a later try usually goes through.
+ * Each extra try is charged to the client's limits like a request of its own.
  */
 export const API_TRIES = 3;
 /** A redirect to refuse (304 Not Modified is an answer, not a redirect). */
@@ -220,21 +221,25 @@ export function makeHandler(up: Upstream) {
           body: creds ? new URLSearchParams(creds).toString() : body,
           redirect: "manual",
         };
-        // API replies are small JSON, read whole so an empty 200 can be told apart and tried again.
+        // An empty 200 is told apart by its first chunk; anything else streams through as before.
         for (let attempt = 1; ; attempt++) {
           const r = await up(`${IB}/api_${m[1]}.php`, init);
           if (isRedirect(r.status)) {
             await r.body?.cancel();
             return json(502, { result: "upstream" });
           }
-          const text = NULL_BODY.has(r.status) ? null : await r.arrayBuffer();
-          if (r.status === 200 && text?.byteLength === 0) {
-            if (attempt < API_TRIES) continue;
-            // still empty: the app shows "Inkbunny is resting"
-            return json(503, { result: "busy" });
+          const stream = NULL_BODY.has(r.status) ? null : await nonEmpty(r.body);
+          if (r.status === 200 && !stream) {
+            // still empty after every try: the app shows "Inkbunny is resting"
+            if (attempt >= API_TRIES) return json(503, { result: "busy" });
+            // the next try costs the client like a request of its own (and a sign-in like a sign-in)
+            if (env.ALL_LIMIT && (await over(env.ALL_LIMIT, who))) return json(429, { result: "busy" });
+            if (creds && (await over(env.LOGIN_LIMIT!, who))) return json(429, { result: "busy" });
+            await pause(attempt);
+            continue;
           }
           const out = headersFor({ "Content-Type": r.headers.get("Content-Type") ?? "application/json", ...INERT });
-          return new Response(text, { status: r.status, headers: out });
+          return new Response(stream, { status: r.status, headers: out });
         }
       }
 
@@ -244,7 +249,7 @@ export function makeHandler(up: Upstream) {
       const key = env.JAR_KEY as string;
       if (path === "/web/login") {
         // creds is non-null here (checked above); the website sign-in is for a member's heart: a real
-        // password, never the guest (which would make it an unmetered three-fetch relay)
+        // password, never the guest (which would make it an unmetered relay of several fetches)
         if (!creds?.password || isGuest(creds.username)) return json(400, { result: "bad-request" });
         const r = await webLogin(up, creds.username, creds.password);
         return json(200, r.result === "ok" ? { result: "ok", session: await seal(r.cookie, key) } : r);
@@ -280,13 +285,14 @@ export function makeHandler(up: Upstream) {
     let r = await up(url, { method: req.method, headers, redirect: "manual" });
     for (let hop = 0; isRedirect(r.status); hop++) {
       await r.body?.cancel();
+      const loc = r.headers.get("Location");
       let next: URL | null = null;
       try {
-        next = new URL(r.headers.get("Location") ?? "", url);
+        next = loc ? new URL(loc, url) : null;
       } catch {
         next = null;
       }
-      if (!next || next.protocol !== "https:" || !FILE_HOST.test(next.hostname) || next.port || next.username || next.password || hop >= IMG_HOPS)
+      if (!next || next.href === url || next.protocol !== "https:" || !FILE_HOST.test(next.hostname) || next.port || next.username || next.password || hop >= IMG_HOPS)
         return new Response(JSON.stringify({ result: "upstream" }), { status: 502, headers: headersFor({ "Content-Type": "application/json" }) });
       url = next.href;
       r = await up(url, { method: req.method, headers, redirect: "manual" });

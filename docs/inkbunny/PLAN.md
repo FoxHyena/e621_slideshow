@@ -65,15 +65,18 @@ browser (eLicks21 origin)
   anything else 404 [M: an allowlist rewrite 404'd `api_delsubmission.php`]. Body and content type passed
   through untouched, except `login`: exactly one `username` and one `password`, nothing else (else 400),
   and the body sent on is rebuilt from those two, so what the limiter keyed is what Inkbunny reads
-  (REVIEWS Gate 0 round 2, #1). Replies are read whole (small JSON): through Cloudflare, Inkbunny
-  sometimes answers `200` with an empty body (Gate 0 live: ~4 in 10 calls; never from a home line), so an
-  empty 200 is sent again, up to 3 tries, then `503 {"result":"busy"}` ("Inkbunny is resting").
+  (REVIEWS Gate 0 round 2, #1). Through Cloudflare, Inkbunny sometimes answers `200` with an empty
+  body (Gate 0 live: ~4 in 10 calls; not seen in 4 direct tries from home). The Worker tells an empty
+  reply by its first chunk (anything else still streams), tries again after a short pause, up to 3 tries,
+  each extra try charged to the client's limits (and a sign-in's to the sign-in limit), then answers
+  `503 {"result":"busy"}` ("Inkbunny is resting").
 - **Image route**: path must match `^(files|thumbnails|usericons)/[\w./-]+$` with no `..`. Sets
   `Referer: https://inkbunny.net/`. Forwards `Range`, `If-Range`, `If-None-Match`, `If-Modified-Since`; passes back
   status (200/206/304), `Content-Type`, `Content-Length`, `Content-Range`, `Accept-Ranges`, `ETag`,
   `Last-Modified`, `Cache-Control`. Streams the body, never buffers it (CPU budget). Full files answer
   `302` to a storage node (`tx1.ib.metapix.net`, Gate 0 live): redirects are followed with the same
-  headers, at most 2, and only to `https://<name>.ib.metapix.net` with no port or credentials.
+  headers, at most 2, and only to `https://<name>.ib.metapix.net` with no port or credentials; a
+  redirect with no `Location`, or back to the same URL, is refused.
 - **Website routes**: see §7.3 and §7.4.
 - **Allowed origins** come from Worker env, not code: `ALLOWED_ORIGINS` (production, `localhost:3630`,
   `localhost:3640`) plus `PREVIEW_ORIGIN_RE` for this project's Vercel previews and `LAN_ORIGIN_RE` for private
@@ -85,9 +88,11 @@ browser (eLicks21 origin)
   security: a non-browser client can fake both headers.
 - **Header hygiene**: strip `Cookie`, `Authorization` and `X-Forwarded-*` from requests forwarded on
   `/api` and `/img`; drop `Set-Cookie` from every response except `/web/login`'s deliberate return; all
-  upstream fetches use `redirect: "manual"` and never follow a redirect off `inkbunny.net` /
-  `*.ib.metapix.net` (the image route's storage redirect, above); website page fetches (GET) that come
-  back as an empty 200 are tried twice more, form posts never; submission ids must be digits only before a URL is built.
+  upstream fetches use `redirect: "manual"`; the website routes follow redirects only on
+  `https://inkbunny.net`, and the one exception is the image route's storage redirect to
+  `*.ib.metapix.net` (above). A website page (GET) or the heart's post (add/remove, safe to repeat) that
+  comes back as an empty 200 is tried twice more; the sign-in's password post never is (its `/s/1`
+  check decides); a heart that stays empty is `busy`. Submission ids must be digits only before a URL is built.
 - **Rate limits**: the Cloudflare Rate Limiting binding (approximate, per location), keyed by the
   client (`CF-Connecting-IP`, IPv6 by its /64): sign-ins (`/api/login.php`, `/web/login`) 10 a minute
   per client and, for members, per username and 60 a minute for all members together; hearts 30 a

@@ -124,3 +124,25 @@ round.
 | 8 | Nits: names with no letters or digits shared one bucket; the AAD makes older blobs unopenable; NAT64 keys on its /64 (code-review, attacker) | **Fixed** the first (such a name keys on itself). The AAD change only matters for blobs sealed before it, and nothing is deployed yet. NAT64 is unreachable behind Cloudflare: accepted |
 
 Tests: 91 → 99 Worker, all passing; app typecheck, lint and tests pass.
+
+## 2026-11-29 — Gate 0 live fix, round 1 (commit d442f15)
+
+The first deploy's guest checks (TESTING.md) found Inkbunny answering about 4 in 10 calls from the
+Worker with an empty 200, and full files 302-ing from `sf` to `tx1.ib.metapix.net`. The fix (retry an
+empty 200; follow file-host redirects) got a code round and a security round (GOAL §4, Worker changes
+after Gate 0): the `security-review` skill (no findings), a fresh `code-review` high agent, a fresh
+attacker agent (nothing material; Location parsing tricks all held).
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | The heart's post was never retried: an empty 200 read as `refused` though the heart may have taken (code-review, **material**) | **Fixed**: add/remove are safe to repeat, so the post is tried again like a page; still empty → `busy`. The sign-in's password post stays single (its `/s/1` check decides). 2 tests |
+| 2 | Retries weren't charged to any limiter: every call could cost 3 upstream requests, a counted sign-in up to 3 password checks; immediate retries meet the same run of empties (attacker, code-review) | **Fixed**: each extra try is charged to `ALL_LIMIT` (and `LOGIN_LIMIT` for a sign-in) per client, 429 when spent; a pause of 150 ms × try before each retry. Test |
+| 3 | API replies were read whole with no cap (code-review, attacker) | **Fixed**: an empty reply is told apart by its first chunk; everything else streams as before. Test that only the first chunk is read before answering |
+| 4 | A redirect with no or an empty `Location` resolved to the same URL and was fetched again (both) | **Fixed**: refused at once, as is a redirect back to the same URL. Test |
+| 5 | Website routes now make more upstream calls (login up to 7); the "three-fetch relay" comment is stale (attacker) | **Fixed** the comment and PLAN §3. The sign-in limiters still count each sign-in; accepted |
+| 6 | A retried guest `api_login` may leave an orphan guest session upstream (attacker) | **Accepted**: guest sessions are cheap and expire; members' sign-ins only repeat on an empty answer |
+| 7 | `FILE_HOST` takes any single label under `ib.metapix.net` (code-review) | **Declined**: needs control of Inkbunny's DNS; the node names (`sf`, `tx1`, …) aren't documented, so an allowlist would break on the next one |
+| 8 | Docs: STATE contradicted itself; PLAN said "never from a home line" on 4 tries and worded the redirect rule loosely (code-review) | **Fixed** |
+| 9 | Test gaps: retry stop, empty after a redirect, empty heart post, no Location, HEAD through a redirect (code-review) | **Fixed**: 6 tests |
+
+Tests: 106 → 112, all passing.

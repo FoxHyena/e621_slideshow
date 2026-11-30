@@ -4,7 +4,7 @@
  * star buttons on a submission page send. A robot check is detected and reported, never worked around.
  */
 import { JAR_MAX, absorb, serializeJar, type Jar } from "./cookies";
-import { IB, UA, setCookiesOf, type Upstream } from "./env";
+import { IB, UA, pause, setCookiesOf, type Upstream } from "./env";
 
 /** The form token every Inkbunny page carries (`<input name="token" value="<32+ hex>">`). */
 export const formToken = (html: string): string => {
@@ -51,8 +51,10 @@ const EMPTY_RETRIES = 2;
 /**
  * One request to inkbunny.net with the jar, following up to three redirects itself, and only while
  * they stay on https://inkbunny.net (PLAN §3: never followed off-host). Returns the last page's text.
+ * An empty 200 is tried again, up to EMPTY_RETRIES times: always for a page (GET), and for a form
+ * post only when the caller says it is safe to repeat (`repeatable`: the heart's add or remove).
  */
-export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSearchParams, accept = "text/html"): Promise<Page> {
+export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSearchParams, accept = "text/html", repeatable = false): Promise<Page> {
   let url = `${IB}${path}`;
   let body: URLSearchParams | undefined = form;
   let emptyTries = 0;
@@ -74,10 +76,11 @@ export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSear
     }
     const text = await r.text();
     // Inkbunny sometimes answers a request from Cloudflare with an empty 200 (see API_TRIES in
-    // index.ts). A page fetch (GET) is tried again; a form post never is.
-    if (r.status === 200 && text === "" && !body && emptyTries < EMPTY_RETRIES) {
+    // index.ts). Tried again as it was; the sign-in's password post never is (`repeatable` false).
+    if (r.status === 200 && text === "" && (!body || repeatable) && emptyTries < EMPTY_RETRIES) {
       emptyTries++;
-      hop--;
+      hop--; // a retry is not a redirect hop
+      await pause(emptyTries);
       continue;
     }
     return { status: r.status, text, challenge: r.headers.get("cf-mitigated")?.toLowerCase() === "challenge" };
@@ -146,8 +149,10 @@ export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: 
     remove: add ? "" : "true",
     submission_id: submissionId,
   });
-  const r = await visit(up, "/submissionfav_process.php", jar, fields, "application/json");
-  if (busyStatus(r.status)) return done("busy");
+  // add and remove are safe to repeat, so an empty answer is tried again; one that stays empty
+  // says nothing about whether the heart took: "busy", and the app lets the user try again
+  const r = await visit(up, "/submissionfav_process.php", jar, fields, "application/json", true);
+  if (busyStatus(r.status) || (r.status === 200 && r.text === "")) return done("busy");
   const j = unwrapSecure(r.text);
   if (j?.success === "yes") return done("ok");
   if (j?.success === "mod") return done("friends-only");
