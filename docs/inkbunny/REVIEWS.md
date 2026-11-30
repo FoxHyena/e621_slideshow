@@ -720,13 +720,13 @@ the remaining `e6Number` uses are behind e621-only screens or `comic`; `postLink
 | 5 | an SVG avatar with no size could read as broken | left: Inkbunny's avatars are raster |
 | 6 | Post info's held artist chip blacklisted the bare name on an Inkbunny post | fixed: `ib:<name>`, as the ⋯ menu |
 
-## Phase 4, S1f: the guest screens (uncommitted at writing; see the commit)
+## Phase 4, S1f: the guest screens (575210f)
 
 Full e2e (`E6_PORT=3631`, 4 workers): 307 passed, 2 failed, 6 skipped. The two: `follow.spec.ts:42` (flaky under
 load; passes alone) and `ib-theme.spec.ts:14` (this slice's: it clicked the Not found screen's Home button,
 which the Inkbunny artist page no longer shows; it now clicks the Following link; passes). The four known
 environment failures (screens-v6 :164, :464, viewer :185, :212) passed on this run. New: `e2e/ib-screens.spec.ts`,
-14 tests. Unit: 665 (S1e: 633; +26 in ib-screens.test.ts, +6 in ib-states.test.ts). `tsc` and `eslint` clean.
+14 tests. Unit: 677 (S1e: 633; +26 in ib-screens.test.ts, +6 in ib-states.test.ts, +12 elsewhere in the run). `tsc` and `eslint` clean.
 Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`): first load 195.1 KB (S1e 193.9;
 +1.2 KB: `SitePanel`'s wrapper, the Search switch, `IB_BACKOFF_MS`, the lazy doors, the history prefs); with idle
 prefetch 394.2 KB.
