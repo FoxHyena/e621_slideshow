@@ -153,16 +153,23 @@ leaves the Worker origin alone; the browser HTTP cache is the only picture cache
 - `created_at`: `create_datetime` (`2026-11-29 22:51:15.375861+00`) rewritten to ISO; keep the raw
   microsecond string alongside for P7.
 - `rating`: `rating_id` 0/1/2 → `s`/`q`/`e`.
-- `file`: the **screen** file (`file_url_screen`, ≤ ~950 px) as the post's picture (P12);
-  the full file (`file_url_full`) only for zoom and Save. `sample`/`preview` fill `{ width, height, jpg,
-  webp }`, the fields `Media.tsx` reads. GIFs get no separate sample.
-- `ext` from `mimetype` (image/jpeg → jpg, image/png → png, image/gif → gif, video/mp4 → mp4,
+- `files` (the grouped `PostFiles` shape since 2026-11-18, `src/lib/e621/types.ts`): the **screen** file
+  (`file_url_screen`, ≤ ~950 px) fills **both** `files.original` and `files.sample`, so the player's
+  default quality "original" and the preloader pull the screen file (P12); the full file
+  (`file_url_full`, `full_size_x/y`) goes in an Inkbunny-only field (`ib.full`) read only by zoom and
+  Save. `sample`/`preview` are
+  `PostImage { width, height, jpg, webp }` (`webp` null), the fields `Media.tsx` reads. GIFs get no
+  separate sample. `files.meta`: `md5` = `full_file_md5`, `ext` (below), `size` 0 if unknown,
+  `duration` null, `has_sample` true when a screen file differs from the full one.
+- `files.meta.ext` from `mimetype` (image/jpeg → jpg, image/png → png, image/gif → gif, video/mp4 → mp4,
   video/webm → webm…) so `mediaKind` sorts it; Flash, audio and writing become "other" and are filtered
   as today.
-- `fav_count` from `favorites_count`; `is_favorited` from `favorite`; `score` `{ up: 0, down: 0, total: 0 }`.
+- `stats.fav_count` from `favorites_count`; `stats.is_favorited` from `favorite`; `stats.score`
+  `{ up: 0, down: 0, total: 0 }`.
 - `tags.artist = [username]`; keywords → `tags.general`, spaces → underscores.
 - `description`: BBCode shown as plain text, never Inkbunny's parsed HTML.
-- Hidden, friends-only and guest-blocked submissions get `url: null`, so the existing filter drops them.
+- Hidden, friends-only and guest-blocked submissions get `files.original.url: null` (and null sample/preview
+  URLs), so the existing filter drops them.
 - `site: "ib"`; e621 posts are `site` undefined or `"e6"`.
 - Every value arrives as a string (`rating_id: "0"`, `favorite: "f"`/`"t"`, `favorites_count: "6"`):
   parse explicitly. Per-page data is in `files[]` (`file_url_screen`, `screen_size_x/y`, `full_size_x/y`,

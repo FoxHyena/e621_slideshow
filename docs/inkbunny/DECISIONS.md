@@ -33,3 +33,8 @@ the heart favorites on Inkbunny) are in PLAN.md §7.
   `claude/inkbunny-goal` (its two commits + origin/main merged) and pushes to origin as
   `claude/inkbunny-integration-analysis-a64603`.
 - No new owner questions from Phase 1's reading: PLAN, the code and Q1–Q4 settle everything so far.
+- **PLAN P5 rewritten to the current `Post` shape.** e621's posts API moved to grouped `files` / `stats`
+  on 2026-11-18 (`src/lib/e621/types.ts`), after the analysis named the old flat fields (`file`,
+  `fav_count`, `is_favorited`, `score`). The adapter fills `files.original/sample/preview/meta` and
+  `stats.*`; the screen file fills both `original` and `sample` (the player defaults to "original"), the
+  full file lives in `ib.full` for zoom and Save only (P12). No proof changes: the same Inkbunny fields map to the same app meanings.
