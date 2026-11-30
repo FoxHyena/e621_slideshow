@@ -89,7 +89,7 @@ export function SignInSheet() {
   };
 
   return (
-    <Sheet title="Sign in with e621" testId="sheet-sign-in">
+    <Sheet title="Sign in with e621" testId="sheet-sign-in" site="e6">
       <form
         className="signin"
         onSubmit={(e) => {

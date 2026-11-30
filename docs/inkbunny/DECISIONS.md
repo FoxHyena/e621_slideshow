@@ -131,3 +131,26 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **The import rule** (ENGINEERING §3) is in eslint.config.mjs: `@/lib/ib` and `@/lib/ib/*` (but
   `ids`, `worker`), `@/state/ib*` (but `ibFlags`) and `@/server/ib/*` only from the chunk's own files,
   `lazy.ts`, the server routes and tests.
+
+## 2026-11-30 — S1c: the theme, before the screens
+
+- **S1 splits again**: S1c is the theme only (tokens, the two site blocks, the Shell's `data-site` and
+  `theme-color`); S1d the lazy chunk, client, lane, adapter and queue; S1e the guest screens. Why: the
+  theme touches every screen's CSS and is proven by a pixel diff on its own.
+- **One new token, `--color-well-down`** (`#071631` on e621: a pressed or held tag). UX §14 has no row
+  for it; Inkbunny's is `#1d2122`, the same step down from its well. The goo ink tab's literal navy
+  became `--color-well` (ENGINEERING §8b lists it).
+- **Derived tokens are declared again on `[data-site]`** (`--shadow-sunk-art`): Tailwind emits
+  `@theme inline` tokens on `:root` too, where `var()` resolves once, so `@theme inline` alone wouldn't
+  follow the site in plain CSS.
+- **e621 renders the same**: 26 screenshots (13 screens × 375 and 1280, the e2e mock, a fixed clock)
+  before and after: the 13 at 1280 are identical; at 375 the only difference is 1/255 in one channel
+  inside the bottom scrim's gradient (`color-mix` rounding), invisible.
+- **The Shell never renders on the server** (`ClientShell`, `ssr: false`), so S1b round 2 #4 (`ibFlags`
+  off on the server) can't cause a hydration mismatch: closed.
+- **The e2e dev server runs with the fake Worker and `IB_OFF=1`** (playwright.config.ts), as ENGINEERING
+  §9 planned; e2e/ib-theme.spec.ts fails first if a reused server has another origin.
+- **The e621 sign-in sheet carries `data-site="e6"`** (a `site` prop on `Sheet`), so it keeps e621's
+  colours over an Inkbunny screen. Its e2e waits for S1e: no Inkbunny screen has a way to open it yet.
+- **S1's first-load parts are 2.1 KB** (190.7 → 192.8), past §3's < 2 KB target by 0.1 KB; the budget
+  (200) holds with 7.2 KB to spare. S1d/S1e add only the chunk's door to the first load; re-measured each.

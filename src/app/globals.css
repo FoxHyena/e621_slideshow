@@ -8,6 +8,8 @@
      (lit top, dark bottom), sunk (wells). No hairline outlines on panels. */
   --color-ground: #020f23;
   --color-well: #0a1d3b;
+  /* a well pressed or held (a tag's :active, a held tag) */
+  --color-well-down: #071631;
   --color-panel: #152f56;
   --color-bar: #1a3660;
   --color-raised: #1f3c67;
@@ -251,7 +253,7 @@ html {
   transition: stroke-dashoffset 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .orb-arc-glow {
-  filter: drop-shadow(0 0 4px rgb(232 196 70 / 0.5));
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--color-gold) 50%, transparent));
 }
 
 /* Each new phase lands with a pop of the ring. */
@@ -303,10 +305,10 @@ html {
 @keyframes step-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(232 196 70 / 0.5);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-gold) 50%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 4px rgb(232 196 70 / 0);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-gold) 0%, transparent);
   }
 }
 .step-pulse {
@@ -569,6 +571,67 @@ html {
 @theme inline {
   --shadow-lip: 0 var(--lip, 3px) 0 var(--lip-c, var(--color-lip-navy));
   --shadow-lip-s: 0 2px 0 var(--lip-c, var(--color-lip-navy));
+}
+
+/* ---- the site themes (docs/inkbunny/UX.md §14, ENGINEERING §8b) ------------------------------- */
+/* The Shell sets data-site on .shell (src/nav/theme.ts). These blocks are unlayered, so they beat
+   @theme's `@layer theme :root` and everything under .shell re-themes with no component change. Both
+   name the same tokens (src/lib/__tests__/ib-theme-css.test.ts): the e621 one lets an e621 sheet keep
+   its colours inside an Inkbunny screen. Colours only; sizes, lips and motion stay. */
+[data-site="e6"] {
+  --color-ground: #020f23;
+  --color-well: #0a1d3b;
+  --color-well-down: #071631;
+  --color-panel-2: #16243a;
+  --color-panel: #152f56;
+  --color-bar: #1a3660;
+  --color-raised: #1f3c67;
+  --color-raised-hi: #2b4d80;
+  --color-outline: rgba(180, 199, 217, 0.22);
+  --color-link: #b4c7d9;
+  --color-muted: #a0adc1;
+  --color-gold: #e8c446;
+  --color-on-gold: #020f23;
+  --color-lip-gold: #a8871f;
+  --color-lip-navy: #0a1b38;
+  --color-score: #5ec06a;
+  --color-fav-on: #553659;
+  --color-lip-fav: #291a35;
+  --color-danger: #ed9393;
+  --color-glass-art: rgba(2, 15, 35, 0.55);
+  --color-glass-art-disc: rgba(2, 15, 35, 0.5);
+  --color-tag-general: #b4c7d9;
+}
+/* Inkbunny's own palette (Tango, from its stylesheet): green is the one accent, the meanings that
+   were green move to a sky blue. */
+[data-site="ib"] {
+  --color-ground: #1b1f20;
+  --color-well: #232829;
+  --color-well-down: #1d2122;
+  --color-panel-2: #262c2d;
+  --color-panel: #2e3436;
+  --color-bar: #353c3e;
+  --color-raised: #3b4245;
+  --color-raised-hi: #464b4c;
+  --color-outline: rgba(211, 215, 207, 0.22);
+  --color-link: #d3d7cf;
+  --color-muted: #babdb6;
+  --color-gold: #73d216;
+  --color-on-gold: #1b1f20;
+  --color-lip-gold: #4e9a06;
+  --color-lip-navy: #161a1b;
+  --color-score: #8fb4e0;
+  --color-fav-on: #432049;
+  --color-lip-fav: #26112b;
+  --color-danger: #f3a5a5;
+  --color-glass-art: rgba(27, 31, 32, 0.55);
+  --color-glass-art-disc: rgba(27, 31, 32, 0.5);
+  --color-tag-general: #d3d7cf;
+}
+/* Tokens made from other tokens resolve where they're declared, so they're declared again here,
+   against the site's own colours (on :root they'd keep e621's). */
+[data-site] {
+  --shadow-sunk-art: 0 0 0 1px color-mix(in srgb, var(--color-ground) 60%, transparent), 0 1.5px 0 rgba(255, 255, 255, 0.06);
 }
 
 /* ---- shell (src/shell) ------------------------------------------------- */
@@ -1127,10 +1190,10 @@ html {
   letter-spacing: normal;
 }
 .goo-ink-tab[data-on] svg {
-  color: #0a1d3b;
+  color: var(--color-well);
 }
 .goo-ink-tab[data-on] text {
-  fill: #0a1d3b;
+  fill: var(--color-well);
 }
 .tube-blade {
   position: absolute;
@@ -1142,7 +1205,7 @@ html {
   border-radius: 999px;
   background: #e9f2fa;
   box-shadow:
-    0 0 0 1.5px rgba(2, 15, 35, 0.3),
+    0 0 0 1.5px color-mix(in srgb, var(--color-ground) 30%, transparent),
     0 2px 6px rgba(0, 0, 0, 0.35);
   transform-origin: 50% calc(37px + var(--R));
   pointer-events: none;
@@ -1188,7 +1251,7 @@ html {
   bottom: 0;
   height: 150px;
   pointer-events: none;
-  background: linear-gradient(transparent, rgba(2, 15, 35, 0.86) 62%, var(--color-ground));
+  background: linear-gradient(transparent, color-mix(in srgb, var(--color-ground) 86%, transparent) 62%, var(--color-ground));
 }
 @media (prefers-reduced-motion: reduce) {
   .tube,
@@ -1453,7 +1516,7 @@ html {
   height: 100%;
   border-radius: 999px;
   background: var(--color-raised);
-  box-shadow: var(--inset-shadow-lit), 0 0 0 1px rgba(2, 15, 35, 0.35);
+  box-shadow: var(--inset-shadow-lit), 0 0 0 1px color-mix(in srgb, var(--color-ground) 35%, transparent);
   transition: transform 600ms var(--ease-spring);
 }
 /* The app mark is the hexagon itself: no disc, no ring (and no lip or shadow: it isn't a button). */
@@ -1838,18 +1901,18 @@ html {
   inset: -8px 0;
 }
 .post-tag:active {
-  background: #071631;
+  background: var(--color-well-down);
 }
 /* Held: the well darkens and takes the quiet outline while its targets are up. */
 .post-tag[data-picked] {
-  background: #071631;
+  background: var(--color-well-down);
   box-shadow:
     var(--shadow-sunk),
-    inset 0 0 0 1.5px rgba(180, 199, 217, 0.32);
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-link) 32%, transparent);
 }
 .post-tag-more {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(180, 199, 217, 0.18);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-link) 18%, transparent);
   color: var(--color-muted);
   font-family: var(--font-rounded);
   word-spacing: 0.08em;
@@ -2222,7 +2285,7 @@ html {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgba(180, 199, 217, 0.1) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-link) 10%, transparent) 50%, transparent 70%);
   transform: translateX(-100%);
   animation: sk-band 1.4s ease-in-out infinite;
 }
@@ -2603,7 +2666,7 @@ html {
 .sheet-dim {
   position: absolute;
   inset: 0;
-  background: rgba(2, 15, 35, 0.6);
+  background: color-mix(in srgb, var(--color-ground) 60%, transparent);
   animation: fade-in 200ms ease-out;
 }
 .sheet {
@@ -2729,7 +2792,7 @@ html {
   top: 0;
   right: 0;
   left: var(--div);
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 .list-row:disabled {
   opacity: 0.45;
@@ -2811,7 +2874,7 @@ html {
   /* to the row's side padding, 14 before the well's edge (designer, 2026-11-27) */
   right: 14px;
   left: 48px;
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 .well-row:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -2842,7 +2905,7 @@ html {
   background: var(--color-raised-hi);
   box-shadow:
     var(--inset-shadow-lit),
-    0 1px 0 rgba(2, 15, 35, 0.5);
+    0 1px 0 color-mix(in srgb, var(--color-ground) 50%, transparent);
   transform: translateY(var(--y, 0px));
   transition: transform 360ms cubic-bezier(0.3, 1.35, 0.5, 1);
 }
@@ -2926,7 +2989,7 @@ html {
   top: 4px;
   right: 16px;
   left: 16px;
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 /* What Custom… opens, under the track. */
 .menu-custom {
@@ -4045,7 +4108,7 @@ html {
   height: 12px;
   border-radius: 999px;
   background: var(--color-gold);
-  box-shadow: 0 0 0 2px rgba(2, 15, 35, 0.6);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ground) 60%, transparent);
 }
 /* Caught up (DESIGN.md): the 56 app mark between two 2 px rules that fade toward the edges. */
 .feed-caught {
@@ -4058,8 +4121,8 @@ html {
   overflow: hidden;
   text-align: center;
   background:
-    linear-gradient(90deg, transparent, rgba(180, 199, 217, 0.22)) 0 35px / calc(50% - 44px) 2px no-repeat,
-    linear-gradient(270deg, transparent, rgba(180, 199, 217, 0.22)) 100% 35px / calc(50% - 44px) 2px no-repeat;
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-link) 22%, transparent)) 0 35px / calc(50% - 44px) 2px no-repeat,
+    linear-gradient(270deg, transparent, color-mix(in srgb, var(--color-link) 22%, transparent)) 100% 35px / calc(50% - 44px) 2px no-repeat;
 }
 .feed-caught-mark {
   width: var(--spacing-avatar-l);
@@ -4149,7 +4212,7 @@ html {
   border-radius: 999px;
   background: var(--color-gold);
   color: var(--color-on-gold);
-  box-shadow: 0 6px 16px rgba(2, 15, 35, 0.5);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-ground) 50%, transparent);
   opacity: 0;
   transform: translate(-50%, -48px);
   transition:
@@ -4285,7 +4348,7 @@ html {
   /* it stops where the row's content stops: no divider touches a panel's edge (designer, 2026-11-27) */
   right: 16px;
   left: var(--div);
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 .list-row:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -4591,7 +4654,7 @@ button.field6:focus-visible {
   top: 0;
   left: 16px;
   right: 16px;
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 /* the row under the pointer or the arrow keys: the Inset wash, 4 inside, the panel's 24 less 4 */
 .suggest > li::after {
@@ -4699,7 +4762,7 @@ button.field6:focus-visible {
   background: var(--color-raised-hi);
   box-shadow:
     var(--inset-shadow-lit),
-    0 1px 0 rgba(2, 15, 35, 0.5);
+    0 1px 0 color-mix(in srgb, var(--color-ground) 50%, transparent);
   transform: translateX(calc(var(--i) * 100%));
   transition: transform 360ms var(--ease-slide);
 }
@@ -4757,7 +4820,7 @@ button.field6:focus-visible {
   background: var(--color-link);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 2px 0 rgba(2, 15, 35, 0.4);
+    0 2px 0 color-mix(in srgb, var(--color-ground) 40%, transparent);
   transition:
     transform 300ms var(--ease-slide),
     background-color 200ms ease-out;
@@ -4857,8 +4920,8 @@ button.field6:focus-visible {
   border-radius: 999px;
   background: #fff;
   box-shadow:
-    inset 0 -2px 0 rgba(2, 15, 35, 0.12),
-    0 3px 0 rgba(2, 15, 35, 0.55);
+    inset 0 -2px 0 color-mix(in srgb, var(--color-ground) 12%, transparent),
+    0 3px 0 color-mix(in srgb, var(--color-ground) 55%, transparent);
 }
 .slider::-moz-range-track {
   --fill: calc(14px + (100% - 28px) * var(--p));
@@ -4872,7 +4935,7 @@ button.field6:focus-visible {
   border: 0;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 3px 0 rgba(2, 15, 35, 0.55);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--color-ground) 55%, transparent);
 }
 .slider:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -6187,8 +6250,8 @@ li[data-state="done"] .first-step-n svg,
   /* Ground behind the clock, 80% 13 down the capsule, clear 25 under it */
   background: linear-gradient(
     var(--color-ground) max(0px, calc(env(safe-area-inset-top) - 7px)),
-    rgb(2 15 35 / 0.8) calc(env(safe-area-inset-top) + 17px),
-    rgb(2 15 35 / 0) calc(env(safe-area-inset-top) + 81px)
+    color-mix(in srgb, var(--color-ground) 80%, transparent) calc(env(safe-area-inset-top) + 17px),
+    color-mix(in srgb, var(--color-ground) 0%, transparent) calc(env(safe-area-inset-top) + 81px)
   );
   pointer-events: none;
 }
@@ -6323,7 +6386,7 @@ li[data-state="done"] .first-step-n svg,
     left: var(--spacing-rail);
     height: calc(env(safe-area-inset-top) + 84px);
     padding: calc(env(safe-area-inset-top) + 8px) 0 0;
-    background: linear-gradient(rgb(2 15 35 / 0.86), rgb(2 15 35 / 0));
+    background: linear-gradient(color-mix(in srgb, var(--color-ground) 86%, transparent), color-mix(in srgb, var(--color-ground) 0%, transparent));
   }
   .topbar[data-at] .topcap,
   .compact-bar .topcap {
@@ -6405,7 +6468,7 @@ li[data-state="done"] .first-step-n svg,
   flex: none;
   height: 1px;
   margin-inline: 4px;
-  background: rgba(180, 199, 217, 0.1);
+  background: color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 .drop .link-lede,
 .drop .link-note {
@@ -7357,7 +7420,7 @@ li[data-state="done"] .first-step-n svg,
     color: var(--color-fg);
   }
   .post-tag-more:hover {
-    box-shadow: inset 0 0 0 1.5px rgba(180, 199, 217, 0.32);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-link) 32%, transparent);
     color: var(--color-link);
   }
   button.field6:hover {

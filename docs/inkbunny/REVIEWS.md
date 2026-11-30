@@ -550,3 +550,11 @@ and storage round-trips: all fine.
 | 2 | `view=ib…` reads "No post #ib1.0 on e621" until S1c | accepted: transitional, S1c's viewer replaces it |
 | 3 | ENGINEERING §6 says both "nothing stays" and "always" for the chips and Search's site | fixed: the storage comment follows the table (kept, fall back while off) |
 | 4 | the import rule is alias-only | accepted (round 2 #3) |
+
+## Phase 4, S1c: the theme (tokens, site blocks, the Shell's `data-site` and `theme-color`)
+
+Budget: first load 192.8 KB (+0.7 KB: `theme.ts`, `sources.ts` and the stores now reach the Shell). S1's
+first-load parts total 2.1 KB, a little over ENGINEERING §3's < 2 KB target; 7.2 KB of the budget left.
+Pixel diff of e621: identical at 1280; at 375, 1/255 inside the bottom scrim's gradient only (DECISIONS).
+e2e: 291 passed; `following.spec.ts:283` (the new-posts pill after a tab hop) failed once in the full run
+and once in 8 runs alone: timing-sensitive, watch it.

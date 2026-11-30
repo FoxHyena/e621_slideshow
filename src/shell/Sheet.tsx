@@ -53,6 +53,7 @@ export function Sheet({
   full,
   side,
   pop,
+  site,
 }: {
   /** the sheet's name; shown as its title unless `head` takes the title row's place */
   title: string;
@@ -68,6 +69,8 @@ export function Sheet({
   side?: boolean;
   /** opened from something on screen: on a computer, a popover at it (a dialog when nothing opened it) */
   pop?: boolean;
+  /** a sign-in sheet wears its own site's colours over any screen (docs/inkbunny/UX.md §14) */
+  site?: "e6" | "ib";
 }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -159,7 +162,7 @@ export function Sheet({
   };
 
   return (
-    <div className="sheet-layer" data-side={side || undefined} data-pop={popover || undefined} data-testid={testId}>
+    <div className="sheet-layer" data-side={side || undefined} data-pop={popover || undefined} data-site={site} data-testid={testId}>
       <div className="sheet-dim" onClick={close} aria-hidden />
       <div
         ref={box}

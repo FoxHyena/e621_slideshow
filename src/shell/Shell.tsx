@@ -16,6 +16,11 @@ import { activeTab, isIbResults, screenKey, screenPath, tabRoot, TABS, type Tab 
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
+import { themeFor } from "@/nav/theme";
+import { getIbFlags } from "@/state/ibFlags";
+import { getPrefs } from "@/state/prefs";
+import { sourcesMode } from "@/state/sources";
+import { useStore } from "@/state/store";
 import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
@@ -176,6 +181,7 @@ export default function Shell() {
   const overlay = isOverlay(top) ? top : null;
   const curRoot = rootOf(cur);
   const lit = curRoot ?? activeTab(cur.route.screen, cur.from);
+  const site = useSite(overlay ?? cur);
 
   // Tab roots mount on first visit and then stay (adjusting state while rendering). Not for the
   // pre-boot `/`: a share link moves on to its Results, and Following would fetch for nothing.
@@ -252,7 +258,7 @@ export default function Shell() {
   });
 
   return (
-    <div className="shell" data-immersive={barHidden || undefined}>
+    <div className="shell" data-site={site} data-immersive={barHidden || undefined}>
       {!barHidden && <div className="bottom-scrim" aria-hidden />}
       <TabBar
         current={lit}
@@ -320,6 +326,26 @@ export default function Shell() {
       {Toasts && <Toasts />}
     </div>
   );
+}
+
+/** The status bar's colour per site: each site's ground (layout.tsx has e621's for the first paint). */
+const THEME_COLOR = { e6: "#020F23", ib: "#1B1F20" } as const;
+
+/**
+ * Which site's colours the screen wears (docs/inkbunny/UX.md §14): the top entry's address, the saved
+ * chips and who is signed in, decided in the render that swaps the screen, so the colours change with
+ * the content and a reload shows the same ones.
+ */
+function useSite(top: Entry): "e6" | "ib" {
+  const ib = useStore(getPrefs().store, (p) => p.ib);
+  const flags = useStore(getIbFlags().store, (f) => f);
+  const e6 = useStore(getSession().store, (s) => s.creds !== null);
+  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
+  const site = themeFor(top.route, { chips: ib.chips, searchSite: ib.searchSite, mode });
+  useLayoutEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[site]);
+  }, [site]);
+  return site;
 }
 
 function PushedScreen({ e }: { e: Entry }) {
