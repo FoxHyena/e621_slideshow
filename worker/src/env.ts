@@ -36,14 +36,47 @@ export const RETRY_PAUSE_MS = 150;
 export const pause = (attempt: number) => new Promise<void>((done) => setTimeout(done, RETRY_PAUSE_MS * attempt));
 
 /**
- * The body, or null when it is empty, read no further than its first chunk: an empty answer can be
- * told apart without buffering the rest, which streams on as before.
+ * The request has to stop and the app shows "Inkbunny is resting": a limit spent part way (429), or
+ * Inkbunny too slow to start its answer (503).
  */
-export async function nonEmpty(body: ReadableStream<Uint8Array> | null): Promise<ReadableStream<Uint8Array> | null> {
+export class Busy extends Error {
+  constructor(readonly status: 429 | 503) {
+    super("busy");
+  }
+}
+/** How long the first chunk of an answer may take before the Worker gives up on it. */
+export const FIRST_CHUNK_MS = 10_000;
+/** Zero-length chunks skipped before the first real one; past this the answer counts as empty. */
+const ZERO_CHUNKS_MAX = 8;
+
+/**
+ * The body, or null when it is empty, read no further than its first chunk: an empty answer can be
+ * told apart without buffering the rest, which streams on as before. A first chunk that takes longer
+ * than `ms` throws Busy(503); more than ZERO_CHUNKS_MAX empty chunks in a row count as empty.
+ */
+export async function nonEmpty(body: ReadableStream<Uint8Array> | null, ms = FIRST_CHUNK_MS): Promise<ReadableStream<Uint8Array> | null> {
   if (!body) return null;
   const reader = body.getReader();
-  let first = await reader.read();
-  while (!first.done && first.value.byteLength === 0) first = await reader.read();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new Busy(503)), ms);
+  });
+  let first: ReadableStreamReadResult<Uint8Array>;
+  try {
+    first = await Promise.race([reader.read(), late]);
+    for (let zeros = 0; !first.done && first.value.byteLength === 0; zeros++) {
+      if (zeros >= ZERO_CHUNKS_MAX) {
+        await reader.cancel();
+        return null;
+      }
+      first = await Promise.race([reader.read(), late]);
+    }
+  } catch (e) {
+    reader.cancel().catch(() => undefined);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (first.done) return null;
   const head = first.value;
   return new ReadableStream<Uint8Array>({

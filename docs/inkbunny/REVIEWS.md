@@ -146,3 +146,22 @@ attacker agent (nothing material; Location parsing tricks all held).
 | 9 | Test gaps: retry stop, empty after a redirect, empty heart post, no Location, HEAD through a redirect (code-review) | **Fixed**: 6 tests |
 
 Tests: 106 → 112, all passing.
+
+## 2026-11-29 — Gate 0 live fix, round 2 (commit 108bf6a)
+
+Fresh reviewers on 46a358d..108bf6a: the `security-review` skill (no findings), a `code-review` high
+agent (one material), an attacker agent (nothing material, six smaller items).
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | An empty 200 to the sign-in's password post, then a signed-out `/s/1`, read as `refused` (a wrong password) though it says nothing about the password (code-review, **material**) | **Fixed**: `visit` marks a page `empty`; that case is `busy`. Test, and a test that a real signed-out answer is still `refused` |
+| 2 | Website routes' retries and redirects weren't charged to any limiter (attacker, code-review) | **Fixed**: every upstream fetch after a request's first, on every route, is charged to `ALL_LIMIT` per client (`metered` in index.ts); spent part way → 429 busy. 3 tests |
+| 3 | A member's API sign-in retry was charged per client only, not per name or to the members' ceiling (attacker) | **Fixed**: a retry costs the same three as a sign-in. Test |
+| 4 | A heart post that went up twice and then got a "no" read as `refused`; the first may have taken (attacker) | **Fixed**: `busy` when the post was retried. Test |
+| 5 | `nonEmpty` skipped zero-length chunks without limit and waited for the first chunk without a timeout (attacker) | **Fixed**: more than 8 zero-length chunks count as empty; a first chunk later than 10 s is `503 busy`. 2 tests |
+| 6 | The API `logout` was retried; its empty answer may already have ended the sid (code-review) | **Fixed**: sent once; an empty answer is busy, and the app's next sign-out finds the sid gone or not. Test |
+| 7 | The storage redirect's target path wasn't checked like the asked-for path (attacker) | **Fixed**: the target must be a file path too (`files|thumbnails|usericons`, no `..` or `//`). Test |
+| 8 | Docs: "login up to 7" upstream calls was wrong (more with redirects and retries) (attacker) | **Fixed**: PLAN §3 now says what bounds it: each fetch after the first is charged |
+| 9 | (found while fixing) The "tampered session" test changed the wrong character, so about 1 run in 64 it tampered nothing and failed | **Fixed** the test |
+
+Tests: 112 → 124, all passing.

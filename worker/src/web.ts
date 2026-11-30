@@ -28,8 +28,11 @@ export const robotCheck = (html: string): boolean =>
   /\sdata-sitekey\s*=\s*["']|\sclass\s*=\s*["'][^"']*\b(g-recaptcha|h-captcha|cf-turnstile)\b|<script\b[^>]*\ssrc\s*=\s*["'][^"']*(recaptcha\/api|hcaptcha\.com\/|challenges\.cloudflare\.com\/)|_cf_chl_opt|\/cdn-cgi\/challenge-platform\/(?:h\/\w+\/)?(?:orchestrate|chl_page|chl_api|jsch)\b/i.test(
     html,
   );
-/** A page as `visit` returns it; `challenge` is Cloudflare's `cf-mitigated: challenge` header. */
-export type Page = { status: number; text: string; challenge: boolean };
+/**
+ * A page as `visit` returns it. `challenge` is Cloudflare's `cf-mitigated: challenge` header; `empty`
+ * is a 200 with no body (after any retries); `retried` says a post went up more than once.
+ */
+export type Page = { status: number; text: string; challenge: boolean; empty: boolean; retried: boolean };
 const robot = (p: Page) => p.challenge || robotCheck(p.text);
 /** Inkbunny (or Cloudflare in front of it) asking us to slow down: the app shows "resting". */
 export const busyStatus = (status: number): boolean => status === 429 || status === 503 || status === 502 || (status >= 520 && status <= 530);
@@ -83,7 +86,13 @@ export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSear
       await pause(emptyTries);
       continue;
     }
-    return { status: r.status, text, challenge: r.headers.get("cf-mitigated")?.toLowerCase() === "challenge" };
+    return {
+      status: r.status,
+      text,
+      challenge: r.headers.get("cf-mitigated")?.toLowerCase() === "challenge",
+      empty: r.status === 200 && text === "",
+      retried: emptyTries > 0,
+    };
   }
 }
 
@@ -113,7 +122,10 @@ export async function webLogin(up: Upstream, username: string, password: string)
     }
     return { result: "ok", cookie: serializeJar(jar) };
   }
-  return { result: robot(page) ? "robot" : "refused" };
+  if (robot(page)) return { result: "robot" };
+  // An empty answer to the password post says nothing about the password (REVIEWS Gate 0 live fix,
+  // round 2): "busy", so the app asks to try again rather than calling the password wrong.
+  return { result: after.empty ? "busy" : "refused" };
 }
 
 export type FavResult = { result: "ok" | "friends-only" | "signed-out" | "robot" | "refused" | "changed" | "busy"; cookie?: string };
@@ -152,11 +164,13 @@ export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: 
   // add and remove are safe to repeat, so an empty answer is tried again; one that stays empty
   // says nothing about whether the heart took: "busy", and the app lets the user try again
   const r = await visit(up, "/submissionfav_process.php", jar, fields, "application/json", true);
-  if (busyStatus(r.status) || (r.status === 200 && r.text === "")) return done("busy");
+  if (busyStatus(r.status) || r.empty) return done("busy");
   const j = unwrapSecure(r.text);
   if (j?.success === "yes") return done("ok");
   if (j?.success === "mod") return done("friends-only");
-  return done(robot(r) ? "robot" : "refused");
+  if (robot(r)) return done("robot");
+  // A post that went up twice may have taken the first time; a "no" to the second says nothing sure.
+  return done(r.retried ? "busy" : "refused");
 }
 
 export type LogoutResult = { result: "ok" | "robot" | "changed" | "busy" };

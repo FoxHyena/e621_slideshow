@@ -161,7 +161,7 @@ describe("full files redirect to a storage node", () => {
       expect(calls, loc).toHaveLength(1);
     }
     let k = 0;
-    const loop = fakeUpstream(() => new Response(null, { status: 302, headers: { Location: `https://tx${++k}.ib.metapix.net/again.png` } }));
+    const loop = fakeUpstream(() => new Response(null, { status: 302, headers: { Location: `https://tx${++k}.ib.metapix.net/files/full/1/again.png` } }));
     expect((await loop.handle(img(), env())).status).toBe(502);
     expect(loop.calls).toHaveLength(3);
   });

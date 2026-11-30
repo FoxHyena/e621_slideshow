@@ -12,7 +12,7 @@
  * and website cookies pass through in POST bodies and are forgotten.
  */
 import { parseJar } from "./cookies";
-import { FILES, IB, IB_REFERER, UA, nonEmpty, pause, type Env, type RateLimit, type Upstream } from "./env";
+import { Busy, FILES, IB, IB_REFERER, UA, nonEmpty, pause, type Env, type RateLimit, type Upstream } from "./env";
 import { clientKey, originAllowed, refererOrigin } from "./origins";
 import { keyUsable, seal, unseal } from "./seal";
 import { webFav, webLogin, webLogout } from "./web";
@@ -28,6 +28,8 @@ export const SCRIPTS = new Set([
   "username_autosuggest",
 ]);
 const IMG_PATH = /^(files|thumbnails|usericons)\/[\w./-]+$/;
+/** A picture's path (no leading slash): one of Inkbunny's file trees, plain characters, no `..` or `//`. */
+const filePath = (p: string) => IMG_PATH.test(p) && !p.includes("..") && !p.includes("//");
 /** Inkbunny API and form bodies are a few hundred bytes; 100 ids or 50 hashes stay far under this. */
 export const BODY_MAX = 16 * 1024;
 const IMG_REQUEST = ["Range", "If-Range", "If-None-Match", "If-Modified-Since"];
@@ -49,7 +51,8 @@ const IMG_HOPS = 2;
 /**
  * Tries per API call. Through Cloudflare, Inkbunny sometimes answers 200 with an empty body (Gate 0,
  * live: about 4 in 10 calls; not seen in 4 direct tries from home); a later try usually goes through.
- * Each extra try is charged to the client's limits like a request of its own.
+ * Each extra try is charged to the client's limits like a request of its own. `logout` is sent once:
+ * an empty answer to it is "busy", and the app's next sign-out finds the sid already gone or not.
  */
 export const API_TRIES = 3;
 /** A redirect to refuse (304 Not Modified is an answer, not a redirect). */
@@ -192,9 +195,16 @@ export function makeHandler(up: Upstream) {
 
       const who = clientKey(req.headers.get("CF-Connecting-IP"));
       if (env.ALL_LIMIT && (await over(env.ALL_LIMIT, who))) return json(429, { result: "busy" });
+      // Every upstream fetch after a request's first (retries, redirects, a page's follow-ups) costs
+      // the client one more request of the everything limit; spent part way, the request is busy.
+      let fetches = 0;
+      const metered: Upstream = async (url, init) => {
+        if (fetches++ > 0 && env.ALL_LIMIT && (await over(env.ALL_LIMIT, who))) throw new Busy(429);
+        return up(url, init);
+      };
       if (path === "/web/fav" && env.FAV_LIMIT && (await over(env.FAV_LIMIT, who))) return json(429, { result: "busy" });
 
-      if (route === "img") return await picture(req, path.slice("/img/".length), allowed, headersFor);
+      if (route === "img") return await picture(metered, req, path.slice("/img/".length), allowed, headersFor);
 
       const body = await bodyOf(req);
       if (!body) return reply(413);
@@ -202,14 +212,15 @@ export function makeHandler(up: Upstream) {
       const form = route === "web" || signIn ? await formOf(body, type) : null;
 
       const creds = signIn ? credentialsOf(form) : null;
-      if (signIn) {
-        if (!creds) return json(400, { result: "bad-request" });
-        // per client; for a member, also per username (across clients) and all members together
-        const member = !isGuest(creds.username);
-        if (await over(env.LOGIN_LIMIT!, who)) return json(429, { result: "busy" });
-        if (member && (await over(env.LOGIN_LIMIT!, await nameKey(creds.username)))) return json(429, { result: "busy" });
-        if (member && (await over(env.SIGNIN_CEILING!, "members"))) return json(429, { result: "busy" });
-      }
+      if (signIn && !creds) return json(400, { result: "bad-request" });
+      // A sign-in (or a retry of one) costs: per client; for a member, also per username (across
+      // clients) and all members together. False when any of those is spent.
+      const member = !!creds && !isGuest(creds.username);
+      const signInAllowed = async () =>
+        !(await over(env.LOGIN_LIMIT!, who)) &&
+        !(member && (await over(env.LOGIN_LIMIT!, await nameKey(creds!.username)))) &&
+        !(member && (await over(env.SIGNIN_CEILING!, "members")));
+      if (creds && !(await signInAllowed())) return json(429, { result: "busy" });
 
       if (route === "api") {
         const m = /^\/api\/([a-z_]+)\.php$/.exec(path);
@@ -222,8 +233,9 @@ export function makeHandler(up: Upstream) {
           redirect: "manual",
         };
         // An empty 200 is told apart by its first chunk; anything else streams through as before.
+        const tries = m[1] === "logout" ? 1 : API_TRIES;
         for (let attempt = 1; ; attempt++) {
-          const r = await up(`${IB}/api_${m[1]}.php`, init);
+          const r = await metered(`${IB}/api_${m[1]}.php`, init);
           if (isRedirect(r.status)) {
             await r.body?.cancel();
             return json(502, { result: "upstream" });
@@ -231,10 +243,9 @@ export function makeHandler(up: Upstream) {
           const stream = NULL_BODY.has(r.status) ? null : await nonEmpty(r.body);
           if (r.status === 200 && !stream) {
             // still empty after every try: the app shows "Inkbunny is resting"
-            if (attempt >= API_TRIES) return json(503, { result: "busy" });
-            // the next try costs the client like a request of its own (and a sign-in like a sign-in)
-            if (env.ALL_LIMIT && (await over(env.ALL_LIMIT, who))) return json(429, { result: "busy" });
-            if (creds && (await over(env.LOGIN_LIMIT!, who))) return json(429, { result: "busy" });
+            if (attempt >= tries) return json(503, { result: "busy" });
+            // the next try costs like a request of its own (`metered`), and a sign-in like a sign-in
+            if (creds && !(await signInAllowed())) return json(429, { result: "busy" });
             await pause(attempt);
             continue;
           }
@@ -251,7 +262,7 @@ export function makeHandler(up: Upstream) {
         // creds is non-null here (checked above); the website sign-in is for a member's heart: a real
         // password, never the guest (which would make it an unmetered relay of several fetches)
         if (!creds?.password || isGuest(creds.username)) return json(400, { result: "bad-request" });
-        const r = await webLogin(up, creds.username, creds.password);
+        const r = await webLogin(metered, creds.username, creds.password);
         return json(200, r.result === "ok" ? { result: "ok", session: await seal(r.cookie, key) } : r);
       }
       const id = fieldOf(form, "submission_id");
@@ -261,18 +272,20 @@ export function makeHandler(up: Upstream) {
       const jar = opened === null ? null : parseJar(opened.jar);
       // A session this Worker didn't seal (or one too old): the app asks for a sign-in again.
       if (!jar || !opened) return json(200, { result: "signed-out" });
-      if (path === "/web/logout") return json(200, await webLogout(up, jar));
-      const { cookie, ...r } = await webFav(up, jar, id, action === "add");
+      if (path === "/web/logout") return json(200, await webLogout(metered, jar));
+      const { cookie, ...r } = await webFav(metered, jar, id, action === "add");
       // A rotated cookie is resealed with the session's first time, so hearting never extends it.
       return json(200, cookie ? { ...r, session: await seal(cookie, key, opened.t) } : r);
-    } catch {
+    } catch (e) {
+      // A limit spent part way, or Inkbunny too slow to start answering: "Inkbunny is resting".
+      if (e instanceof Busy) return json(e.status, { result: "busy" });
       // Inkbunny unreachable, a redirect refused, a limiter down. Say nothing more: no message, no log.
       return json(502, { result: "upstream" });
     }
   };
 
-  async function picture(req: Request, rest: string, allowed: boolean, headersFor: (extra?: Record<string, string>) => Headers): Promise<Response> {
-    if (!IMG_PATH.test(rest) || rest.includes("..") || rest.includes("//")) return new Response(null, { status: 404, headers: headersFor() });
+  async function picture(up: Upstream, req: Request, rest: string, allowed: boolean, headersFor: (extra?: Record<string, string>) => Headers): Promise<Response> {
+    if (!filePath(rest)) return new Response(null, { status: 404, headers: headersFor() });
     // A fresh header set: the browser's Cookie, Authorization and X-Forwarded-* never go on.
     const headers: Record<string, string> = { Referer: IB_REFERER, "User-Agent": UA };
     for (const k of IMG_REQUEST) {
@@ -280,7 +293,8 @@ export function makeHandler(up: Upstream) {
       if (v) headers[k] = v;
     }
     // Full files redirect to a storage node: followed, with the same headers, only to another https
-    // file host (`*.ib.metapix.net`), at most IMG_HOPS times. Anything else is refused.
+    // file host (`*.ib.metapix.net`) and a file path like the one asked for, at most IMG_HOPS times,
+    // each hop charged like a request (`metered`). Anything else is refused.
     let url = `${FILES}/${rest}`;
     let r = await up(url, { method: req.method, headers, redirect: "manual" });
     for (let hop = 0; isRedirect(r.status); hop++) {
@@ -292,7 +306,17 @@ export function makeHandler(up: Upstream) {
       } catch {
         next = null;
       }
-      if (!next || next.href === url || next.protocol !== "https:" || !FILE_HOST.test(next.hostname) || next.port || next.username || next.password || hop >= IMG_HOPS)
+      if (
+        !next ||
+        next.href === url ||
+        next.protocol !== "https:" ||
+        !FILE_HOST.test(next.hostname) ||
+        next.port ||
+        next.username ||
+        next.password ||
+        !filePath(next.pathname.slice(1)) ||
+        hop >= IMG_HOPS
+      )
         return new Response(JSON.stringify({ result: "upstream" }), { status: 502, headers: headersFor({ "Content-Type": "application/json" }) });
       url = next.href;
       r = await up(url, { method: req.method, headers, redirect: "manual" });

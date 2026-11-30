@@ -147,7 +147,7 @@ describe("/web/fav", () => {
   it("answers signed-out, without calling Inkbunny, for a session it didn't seal, a tampered one, or a raw cookie", async () => {
     const { calls, handle } = fakeUpstream(site());
     const good = await seal("PHPSESSID=member", TEST_KEY);
-    const tampered = good.slice(0, -2) + (good.endsWith("A") ? "B" : "A") + good.slice(-1);
+    const tampered = good.slice(0, -2) + (good.at(-2) === "A" ? "B" : "A") + good.slice(-1); // the second-to-last character, always changed
     const other = await seal("PHPSESSID=member", btoa("z".repeat(32)));
     const old = await seal("PHPSESSID=member", TEST_KEY, Date.now() - 401 * 24 * 3600 * 1000);
     const injected = await seal("a=b\r\nX-Injected: 1", TEST_KEY);
