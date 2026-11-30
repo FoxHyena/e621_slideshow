@@ -83,21 +83,34 @@ describe("following marker", () => {
     expect(api.anyPost).toHaveBeenCalledWith("search:subscriptions id:>150", KEY);
     expect(api.visitAnchor).toHaveBeenCalledWith(7, KEY);
     expect(notes).toEqual(["Marked as seen on e621"]);
-    expect(f.store.get()).toMatchObject({ marked: "e621", threshold: 100 });
-    // Once a session.
+    expect(f.store.get()).toMatchObject({ marked: "e621", seenTo: 150, threshold: 100 });
+    // Once per post: what's marked stays marked; posts loaded since can be marked in turn.
     expect(await f.markSeen(150, q)).toBe("skipped");
+    expect(await f.markSeen(160, q)).toBe("marked");
+    expect(f.store.get().seenTo).toBe(160);
     // The next session starts from e621's new marker (500 now).
     const next = setup({ seen: 500 });
     await next.f.load();
     expect(next.f.store.get().threshold).toBe(500);
   });
 
-  it("doesn't mark when newer posts came in", async () => {
-    const { f, api } = setup({ newer: true });
+  it("with newer posts on e621, marks seen on this device up to what was shown, and leaves e621's marker", async () => {
+    const { f, api, notes } = setup({ newer: true });
     await f.load();
     expect(await f.markSeen(150, String)).toBe("newer");
+    // e621 can only move to its newest post, which would take the newer ones with it
     expect(api.visitAnchor).not.toHaveBeenCalled();
-    expect(f.store.get()).toMatchObject({ newer: true, marked: null, marking: false });
+    expect(f.store.get()).toMatchObject({ newer: true, marked: "local", seenTo: 150, marking: false });
+    expect(notes).toEqual(["Marked as seen on this device. Newer posts are waiting."]);
+    // after the pill, posts that came in are marked the same way, without saying it again
+    f.clearNewer();
+    expect(await f.markSeen(160, String)).toBe("newer");
+    expect(f.store.get().seenTo).toBe(160);
+    expect(notes).toHaveLength(1);
+    // the next session starts past it, not from e621's older marker
+    const next = setup({ newer: true });
+    await next.f.load();
+    expect(next.f.store.get().threshold).toBe(160);
   });
 
   it("keeps a marker on this device when e621's doesn't move", async () => {
@@ -111,14 +124,13 @@ describe("following marker", () => {
     expect(next.f.store.get().threshold).toBe(150);
   });
 
-  it("says when a mark you asked for found newer posts instead", async () => {
-    const { f, notes } = setup({ newer: true });
+  it("Mark all as seen with newer posts waiting marks what's shown on this device too", async () => {
+    const { f, api, notes } = setup({ newer: true });
     await f.load();
-    expect(await f.markSeen(150, String)).toBe("newer");
-    expect(notes).toEqual([]);
-    f.clearNewer();
     expect(await f.markSeen(150, String, true)).toBe("newer");
-    expect(notes[0]).toMatch(/nothing was marked/);
+    expect(api.visitAnchor).not.toHaveBeenCalled();
+    expect(f.store.get()).toMatchObject({ marked: "local", seenTo: 150 });
+    expect(notes[0]).toMatch(/Newer posts are waiting/);
   });
 
   it("says it couldn't confirm when the visit went through but the read-back didn't", async () => {

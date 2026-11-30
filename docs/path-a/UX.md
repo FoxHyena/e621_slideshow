@@ -267,15 +267,21 @@ Header: **Following** · search · grid · ⋯ (Refresh, Mark all as seen). Subt
 
 - **Feed:** `search:subscriptions` + filters + global ratings, newest first, cursor paging.
 - **New** = id above e621's `last_seen_post_id` as read on the first load this session ("the threshold").
-  The threshold doesn't change during the session, so dots and the divider stay put. The subtitle counts
-  new posts loaded so far, "40+" while more pages of new posts remain.
+  The threshold doesn't change during the session, so the divider and the folded runs stay put. Once
+  posts are marked seen (below), they aren't new any more: their dots and the counts clear (owner,
+  2026-11-30), and a feed started after that (the pill, a refresh, a filter change) puts its divider at
+  the mark. The
+  subtitle counts new posts loaded so far, "40+" while more pages of new posts remain.
 - **Marking seen (moves e621's marker, shared with e621.net):** e621 can only move the marker to its
   newest post, and can't move it back. So the app moves it only when all of these hold:
   1. you've scrolled at least one screen past the divider and stayed 1.5 s while idle (or the player has
      played past the last new post);
   2. no filter is on (with Media or Hide favorited on, some new posts were never shown);
   3. a quick check (`search:subscriptions id:>newest_loaded`, 1 post) finds nothing newer than what's
-     loaded; if it finds some, the new-posts pill shows instead.
+     loaded; if it finds some, the new-posts pill shows, and what was loaded is marked seen on this
+     device instead (owner, 2026-11-30): the toast says "Marked as seen on this device. Newer posts are
+     waiting." (once a session, or when asked), and e621's marker moves at a later mark, once nothing
+     newer is waiting. Without Remember the device's mark lasts as long as the tab's sign-in.
   The rules apply the same way when it happens from the player. Collapsed bursts count as seen (the
   "+9 more" row was shown). It's never silent: a small toast says "Marked as seen on e621". ⋯ › **Mark
   all as seen** asks first ("Mark 12 new posts as seen on e621? This can't be undone.") and skips rule 2.

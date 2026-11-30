@@ -147,8 +147,9 @@ function FollowingList({ sort }: { sort: Sort }) {
   const list = getArtistList();
   const l = useStore(list.store, (s) => s);
   const following = getFollowing();
-  const fl = useStore(following.store, (s) => ({ user: s.user, status: s.status, threshold: s.threshold }), shallow);
-  const threshold = fl.threshold;
+  const fl = useStore(following.store, (s) => ({ user: s.user, status: s.status, threshold: s.threshold, seenTo: s.seenTo }), shallow);
+  // New ends where Following marked seen this session, as its dots do
+  const threshold = fl.threshold === null ? null : Math.max(fl.threshold, fl.seenTo ?? 0);
   const profile = useStore(getRec().store, (s) => s.profile);
   const [filter, setFilter] = useState("");
 
