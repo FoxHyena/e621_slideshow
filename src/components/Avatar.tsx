@@ -32,10 +32,24 @@ const TRI = "M.332-.071A.082.082 0 0 1 .332.071L-.104.323A.082.082 0 0 1-.228.25
  * with a Raised face and its top light, Play set into it in gold. No lip, no shadow. Its ids are this
  * mark's own: a gradient in a hidden screen's copy wouldn't paint for the others.
  */
+/** The logo's own colours, and the same roles read from the screen's tokens (globals.css "site themes"). */
+const LOGO = { top: "#2B4D80", bottom: "#1F3C67", lip: "#A8871F", play: "#E8C446" };
+const THEMED = { top: "var(--color-raised-hi)", bottom: "var(--color-raised)", lip: "var(--color-lip-gold)", play: "var(--color-gold)" };
+
 /** The places whose mark has popped this visit (a windowed list can mount the same one again). */
 const popped = new Set<string>();
 
-export function AppMark({ className, popInView }: { className?: string; /** pop once per visit, keyed by this */ popInView?: string }) {
+export function AppMark({
+  className,
+  popInView,
+  themed = false,
+}: {
+  className?: string;
+  /** pop once per visit, keyed by this */
+  popInView?: string;
+  /** read the screen's tokens instead of e621's literal colours: where it ends a feed, not where it's the logo (UX §14) */
+  themed?: boolean;
+}) {
   const id = useId().replace(/[^\w-]/g, "");
   const el = useRef<HTMLSpanElement>(null);
   // "You're all caught up": it pops the first time it comes into view, not on later scrolls
@@ -55,13 +69,14 @@ export function AppMark({ className, popInView }: { className?: string; /** pop 
     return () => io.disconnect();
   }, [popInView]);
   const [face, hex, tri] = [`${id}f`, `${id}h`, `${id}t`];
+  const c = themed ? THEMED : LOGO;
   return (
     <span ref={el} className={`mark mark-app ${className ?? ""}`} data-testid="app-mark" aria-hidden>
       <svg viewBox="-1 -1 2 2">
         <defs>
           <linearGradient id={face} x2="0" y2="1">
-            <stop stopColor="#2B4D80" />
-            <stop offset="1" stopColor="#1F3C67" />
+            <stop style={{ stopColor: c.top }} />
+            <stop offset="1" style={{ stopColor: c.bottom }} />
           </linearGradient>
           <clipPath id={hex}>
             <path d={HEX} />
@@ -77,9 +92,9 @@ export function AppMark({ className, popInView }: { className?: string; /** pop 
         </g>
         <g transform="translate(.034 0)">
           <path d={TRI} transform="translate(0 .04)" fill="rgba(255,255,255,.12)" />
-          <path d={TRI} fill="#A8871F" />
+          <path d={TRI} style={{ fill: c.lip }} />
           <g clipPath={`url(#${tri})`}>
-            <path d={TRI} transform="translate(0 .06)" fill="#E8C446" />
+            <path d={TRI} transform="translate(0 .06)" style={{ fill: c.play }} />
           </g>
         </g>
       </svg>

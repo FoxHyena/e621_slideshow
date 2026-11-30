@@ -16,7 +16,7 @@ import { activeTab, isIbResults, screenKey, screenPath, tabRoot, TABS, type Tab 
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
-import { themeFor } from "@/nav/theme";
+import { THEME_COLOR, themeFor } from "@/nav/theme";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { sourcesMode } from "@/state/sources";
@@ -327,9 +327,6 @@ export default function Shell() {
     </div>
   );
 }
-
-/** The status bar's colour per site: each site's ground (layout.tsx has e621's for the first paint). */
-const THEME_COLOR = { e6: "#020F23", ib: "#1B1F20" } as const;
 
 /**
  * Which site's colours the screen wears (docs/inkbunny/UX.md §14): the top entry's address, the saved

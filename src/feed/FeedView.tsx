@@ -489,7 +489,7 @@ export function FeedView({
                 return (
                   <div key="divider" className="feed-slot feed-caught" style={at} data-testid="caught-up">
                     {/* a seed that draws in gold and pale blue, the caught-up colours of the approved mock */}
-                    <AppMark className="feed-caught-mark" popInView={entryKey} />
+                    <AppMark className="feed-caught-mark" popInView={entryKey} themed />
                     <b>You&rsquo;re caught up</b>
                     {caughtNote && <small data-testid="caught-note">{caughtNote}</small>}
                   </div>
@@ -553,7 +553,7 @@ export function FeedView({
           )
         ) : q.exhausted ? (
           <div className="feed-caught feed-end-moment" data-testid="feed-end">
-            <AppMark className="feed-caught-mark" />
+            <AppMark className="feed-caught-mark" themed />
             <b>That&rsquo;s everything</b>
             {hidden > 0 && <small>{hiddenNote(stats)}</small>}
           </div>

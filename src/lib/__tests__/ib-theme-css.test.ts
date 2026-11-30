@@ -57,12 +57,52 @@ describe("the site theme blocks", () => {
       ["fg", "fav-on"],
       ["danger", "raised"],
       ["danger", "panel"],
+      ["danger", "bar"],
+      ["link", "raised-hi"],
+      ["link", "well"],
+      ["muted", "raised-hi"],
+      ["muted", "well"],
+      ["score", "bar"],
     ];
     for (const [a, b] of pairs) expect(contrast(c(a), c(b)), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("no literal e621 navy, link blue or gold is left outside the tokens (ENGINEERING §8b)", () => {
-    const outside = css.slice(css.indexOf("}", css.indexOf("@theme {"))).replace(/\[data-site="e6"\] \{[^}]*\}/, "");
-    expect(outside).not.toMatch(/rgba\(2,\s*15,\s*35|rgb\(2 15 35|rgba\(180,\s*199,\s*217|rgb\(232 196 70|#071631|#0a1d3b/);
+  it("no literal of an e621 site colour is left outside the tokens (ENGINEERING §8b)", () => {
+    // every colour the e621 block names, as hex and as rgb()/rgba() in either comma or space form
+    const forms = new Set<string>();
+    for (const v of e6.values()) {
+      const h = /^#([0-9a-f]{6})$/i.exec(v)?.[1];
+      const rgb = h ? hex(`#${h}`) : /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(v)?.slice(1).map(Number);
+      if (!rgb) continue;
+      if (h) forms.add(`#${h.toLowerCase()}`);
+      forms.add(`rgba?\\(${rgb.join(",\\s*")}\\b`);
+      forms.add(`rgba?\\(${rgb.join("\\s+")}\\b`);
+    }
+    const sites = /\[data-site="(?:e6|ib)"\] \{[^}]*\}/g;
+    const outside = css.slice(css.indexOf("}", css.indexOf("@theme {"))).replace(sites, "");
+    const hits = [...outside.matchAll(new RegExp([...forms].join("|"), "gi"))].map((m) => m[0]);
+    expect(hits).toEqual([]);
+    expect(forms.size).toBeGreaterThan(40);
+  });
+
+  it("every @theme token made from another colour token is declared again on [data-site] (it'd keep e621's on :root)", () => {
+    const again = block("[data-site]");
+    for (const [k, v] of theme) if (/var\(--color-/.test(v)) expect(again.has(k) || e6.has(k), k).toBe(true);
+    // @theme inline's are inlined into the utilities, where var() resolves on the element; read through
+    // var() in plain CSS they'd resolve on :root, so they mustn't be
+    const inline = block("@theme inline");
+    const derivedInline = [...inline].filter(([, v]) => /var\(--color-/.test(v)).map(([k]) => k);
+    expect(derivedInline.length).toBeGreaterThan(0);
+    for (const k of derivedInline) expect(again.has(k) || !css.includes(`var(${k})`), k).toBe(true);
+    // and the ones made from literal e621 colours, like the art's sunk ring
+    expect(again.get("--shadow-sunk-art")).toMatch(/var\(--color-ground\)/);
+  });
+
+  it("the status bar colour is each site's ground, and layout's first paint is e621's (THEME_COLOR)", async () => {
+    const { THEME_COLOR } = await import("@/nav/theme");
+    expect(THEME_COLOR.e6.toLowerCase()).toBe(e6.get("--color-ground"));
+    expect(THEME_COLOR.ib.toLowerCase()).toBe(ib.get("--color-ground"));
+    const layout = readFileSync(join(__dirname, "../../app/layout.tsx"), "utf8");
+    expect(layout).toContain(`themeColor: "${THEME_COLOR.e6}"`);
   });
 });

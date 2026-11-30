@@ -7,6 +7,9 @@ import { siteOf, type Site } from "@/lib/ib/ids";
 import { isIbResults, paramId, type Route, type Screen } from "@/nav/routes";
 import { feedSite, ibShown, type ChipFeed, type FeedSite, type SourcesMode } from "@/state/sources";
 
+/** The status bar's colour per site: each site's ground (layout.tsx has e621's for the first paint; ib-theme-css.test.ts ties both). */
+export const THEME_COLOR: Record<Site, string> = { e6: "#020F23", ib: "#1B1F20" };
+
 export interface ThemeInputs {
   /** The saved site chips (prefs) */
   chips: Record<ChipFeed, FeedSite | null>;

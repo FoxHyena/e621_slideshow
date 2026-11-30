@@ -14,6 +14,7 @@
   --color-bar: #1a3660;
   --color-raised: #1f3c67;
   --color-raised-hi: #2b4d80;
+  --color-blade: #e9f2fa;
   --color-outline: rgba(180, 199, 217, 0.22);
   /* The quiet outline, kept under its old name for the screens still on token swaps. */
   --color-fg: #ffffff;
@@ -587,6 +588,7 @@ html {
   --color-bar: #1a3660;
   --color-raised: #1f3c67;
   --color-raised-hi: #2b4d80;
+  --color-blade: #e9f2fa;
   --color-outline: rgba(180, 199, 217, 0.22);
   --color-link: #b4c7d9;
   --color-muted: #a0adc1;
@@ -613,6 +615,7 @@ html {
   --color-bar: #353c3e;
   --color-raised: #3b4245;
   --color-raised-hi: #464b4c;
+  --color-blade: #eeeeec;
   --color-outline: rgba(211, 215, 207, 0.22);
   --color-link: #d3d7cf;
   --color-muted: #babdb6;
@@ -1203,7 +1206,7 @@ html {
   height: 74px;
   margin-left: -4px;
   border-radius: 999px;
-  background: #e9f2fa;
+  background: var(--color-blade);
   box-shadow:
     0 0 0 1.5px color-mix(in srgb, var(--color-ground) 30%, transparent),
     0 2px 6px rgba(0, 0, 0, 0.35);
@@ -4038,7 +4041,7 @@ html {
   border-radius: 999px;
   background: currentColor;
 }
-.tg-bar[data-site] i {
+.tg-bar[data-site-bar] i {
   color: var(--color-muted);
   opacity: 0.55;
 }

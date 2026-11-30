@@ -558,3 +558,25 @@ first-load parts total 2.1 KB, a little over ENGINEERING §3's < 2 KB target; 7.
 Pixel diff of e621: identical at 1280; at 375, 1/255 inside the bottom scrim's gradient only (DECISIONS).
 e2e: 291 passed; `following.spec.ts:283` (the new-posts pill after a tab hop) failed once in the full run
 and once in 8 runs alone: timing-sensitive, watch it.
+
+### Round 1 (fresh reviewer, `git show 943922c`)
+
+Checked and fine: no colour token declared on `:root` from another colour token besides
+`--shadow-sunk-art` (re-declared); every Inkbunny value matches UX §14; no portals (only `.goo-drop` on
+`body`, which uses `--color-goo`, not per site); `data-site` changes in the same `flushSync` commit as the
+screen; a sheet's own route is the top entry.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **material** the feed-end and caught-up app mark kept e621's gold and navy (UX §14, ENGINEERING §8b promise a prop) | fixed: `AppMark themed`, used by FeedView; the Bends fallback avatar left for S1e (DECISIONS) |
+| 2 | TagInput's suggestions used literal tag colours | fixed: `var(--color-tag-…, literal)` like PostCard |
+| 3 | the tab bar's blade stayed e621's pale blue | fixed: `--color-blade` per site (e621 unchanged) |
+| 4 | the "no literal left" test listed 5 colours by hand | fixed: built from every e621 block value, hex and both rgb forms; a mutation (the old blade) fails it |
+| 5 | contrast pairs missing; nothing asserted derived tokens are re-declared | fixed: 6 more pairs; a test over `@theme` and `@theme inline` derived tokens; e2e reads `--shadow-sunk-art` on both sites |
+| 6 | e2e covers only addresses and a reload | partly: `--shadow-sunk-art` and the blade in e2e; player, Both, chip and sheet e2e wait for S1e (DECISIONS) |
+| 7 | `.tg-bar[data-site]` reused the theme attribute | fixed: `data-site-bar` (TunePicture, CSS, foryou e2e) |
+| 8 | `THEME_COLOR` duplicated layout's colour, untied to the CSS | fixed: in `theme.ts`, unit-tested against both grounds and `layout.tsx` |
+
+Checks after: typecheck, lint, 561 unit tests, e2e ib-theme + foryou + following (43) pass. e621's colours
+are unchanged (the mark's and suggestions' values equal the literals they replace).
+

@@ -217,7 +217,7 @@ function TagBars({ t }: { t: TagShare }) {
         </span>
         <span className="v">{pct(t.mine)}</span>
       </div>
-      <div className="tg-bar" data-site>
+      <div className="tg-bar" data-site-bar>
         <span>e621</span>
         <span className="b">
           <i style={{ width: `${Math.min(100, (t.site / t.mine) * 100)}%` }} />

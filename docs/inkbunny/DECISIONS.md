@@ -154,3 +154,15 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   colours over an Inkbunny screen. Its e2e waits for S1e: no Inkbunny screen has a way to open it yet.
 - **S1's first-load parts are 2.1 KB** (190.7 → 192.8), past §3's < 2 KB target by 0.1 KB; the budget
   (200) holds with 7.2 KB to spare. S1d/S1e add only the chunk's door to the first load; re-measured each.
+- **S1c round 1**: the app mark takes a `themed` prop (FeedView's feed-end and caught-up marks read
+  `raised-hi`, `raised`, `lip-gold`, `gold`); the logo copies (sidebar, Settings, Artists) keep the literals.
+  The tab bar's blade gets its own token, `--color-blade` (e621 `#e9f2fa`, Inkbunny Tango's `#eeeeec`),
+  rather than `--color-link`, which would have changed e621's pixels. TagInput's suggestions read the tag
+  tokens. `THEME_COLOR` moved to `theme.ts` and is tested against both grounds and `layout.tsx`.
+- **Left for S1e** (they need Inkbunny screens or feeds to exist): the Bends fallback mark of an Inkbunny
+  artist with no avatar (UX §14: "takes the screen's accent and link colours"; `BENDS_COLORS` are e621's),
+  and the e2e of a player and viewer keeping the feed's theme, a Both feed staying e621, a chip tap
+  recolouring in the same render, and a sheet over an Inkbunny screen.
+- **A deep link's status bar is e621's for one frame**: `layout.tsx`'s static `themeColor` shows until the
+  Shell's layout effect, the same frame the client-only Shell first paints. Accepted: nothing of the page
+  is visible before it.
