@@ -93,3 +93,9 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   success. Why: Inkbunny users already know their favorites are public. Rejected: the first-heart-of-a-
   visit "Favorited on Inkbunny (public) · Undo" toast (UX round 1 #14). UX v7 §9, ENGINEERING §6 (the
   `ib-public-noted` key gone), §7.
+
+## 2026-11-30 — S1 budget re-measured
+
+- **No trimming before S1.** A production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test` loads
+  190.7 KB cold on `/following` (10 files), the same as without it: the Worker origin only adds to the CSP
+  header. 9.3 KB of room against S1's < 2 KB of first-load parts. Re-measure after the first-load parts land.
