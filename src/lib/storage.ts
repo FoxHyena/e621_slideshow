@@ -196,7 +196,7 @@ export const storage = {
     const s = read<unknown>("sources", null);
     return !!s && typeof s === "object" && (s as { ib?: unknown }).ib === true;
   },
-  /** Off removes the key: nothing Inkbunny-related stays for a user who turned it off (ENGINEERING §6). */
+  /** Off removes the key; the chips and Search's site stay (ENGINEERING §6: "always") and fall back while it's off. */
   saveIbOn: (on: boolean) => write("sources", on ? { e6: true, ib: true } : null),
   /** A feed's saved site chip (UX §16), or null. */
   loadFeedChip: (feed: "following" | "favorites"): "e6" | "ib" | "both" | null => {

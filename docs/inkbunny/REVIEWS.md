@@ -538,3 +538,15 @@ Checks after the fixes: typecheck, lint, 555 unit tests; e2e desktop, goo, nav, 
 | 3 | the import rule matches `@/` aliases only | accepted: noted in eslint.config.mjs; the codebase imports across folders by alias |
 | 4 | `ibFlags.on` differs between SSR (false) and the client | carried to S1c: the Shell wiring reads it with a server snapshot (STATE) |
 | 5 | bare `/ib-post` gets Next's 404, not the Shell's | accepted: cosmetic |
+
+### Round 3 (fresh reviewer, correctness; 0 material, 4 minor) — clean
+
+Checked theme.ts against §14, §1 and §16 for every input, every e621 URL form, URLs that could throw,
+and storage round-trips: all fine.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | `/` was themed e621 though it boots into Following, so a cold load could flip colours | fixed: `/` without params takes Following's theme; tests |
+| 2 | `view=ib…` reads "No post #ib1.0 on e621" until S1c | accepted: transitional, S1c's viewer replaces it |
+| 3 | ENGINEERING §6 says both "nothing stays" and "always" for the chips and Search's site | fixed: the storage comment follows the table (kept, fall back while off) |
+| 4 | the import rule is alias-only | accepted (round 2 #3) |

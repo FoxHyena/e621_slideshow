@@ -30,6 +30,9 @@ describe("the theme comes from the address and the saved chip (UX §14)", () => 
     expect(at("/following", { chips: { following: "ib", favorites: null }, mode: 6 })).toBe("ib");
     // §16 row 3: Inkbunny the only one signed in, no chip saved
     expect(at("/following", { mode: 3 })).toBe("ib");
+    // `/` boots into Following, so it wears Following's colours from the first paint (S1b round 3, #1)
+    expect(at("/", { mode: 3 })).toBe("ib");
+    expect(at("/", { mode: 5 })).toBe("e6");
     expect(at("/favorites", { mode: 3 })).toBe("ib");
     // a saved chip that's no longer possible falls back (§16): Inkbunny turned off
     expect(at("/favorites", { chips: { following: null, favorites: "ib" }, mode: 4 })).toBe("e6");
@@ -53,7 +56,7 @@ describe("the theme comes from the address and the saved chip (UX §14)", () => 
   });
 
   it("For You, Artists, Settings (Sources included) and the other e621 screens are e621", () => {
-    for (const u of ["/for-you", "/for-you/tune", "/artists", "/settings", "/settings/content", "/features", "/post/5", "/comic/7", "/artist/x", "/", "/nope"])
+    for (const u of ["/for-you", "/for-you/tune", "/artists", "/settings", "/settings/content", "/features", "/post/5", "/comic/7", "/artist/x", "/?tags=x", "/nope"])
       expect(at(u, { mode: 3, searchSite: "ib", chips: { following: "ib", favorites: "ib" } }), u).toBe("e6");
   });
 });

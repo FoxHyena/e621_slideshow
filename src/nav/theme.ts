@@ -43,6 +43,10 @@ function screenTheme(s: Screen, { chips, searchSite, mode }: ThemeInputs): Site 
       return isIbResults(s.params) ? "ib" : "e6";
     case "favorites":
       return feedSite("favorites", mode, chips.favorites) === "ib" ? "ib" : "e6";
+    case "root":
+      // `/` boots into Following (a share link's params into Results, e621's)
+      if (s.params) return "e6";
+      return feedSite("following", mode, chips.following) === "ib" ? "ib" : "e6";
     case "tab":
       return s.tab === "following" && feedSite("following", mode, chips.following) === "ib" ? "ib" : "e6";
     default:
