@@ -30,6 +30,7 @@ import { Goo } from "@/components/Goo";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
+import { idFrom, type PostId } from "@/lib/ib/ids";
 
 /** only the signed-in feed pulls to refresh: a signed-out cold load never fetches it */
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
@@ -42,21 +43,24 @@ const POPULAR: FeedSpec = { kind: "search", tags: "order:rank", filters: DEFAULT
 const NO_POSTS: Post[] = [];
 /** Runs opened with "+N more" (by first post id): they stay open for the session, reloads too. */
 const RUNS_KEY = "e6ss:v1:followingRuns";
-const expandedRuns = new Set<number>();
+const expandedRuns = new Set<PostId>();
 let runsRead = false;
-function readRuns(): Set<number> {
+function readRuns(): Set<PostId> {
   if (!runsRead) {
     runsRead = true;
     try {
       const ids = JSON.parse(sessionStorage.getItem(RUNS_KEY) ?? "[]");
-      if (Array.isArray(ids)) for (const id of ids) if (Number.isInteger(id)) expandedRuns.add(id);
+      if (Array.isArray(ids)) for (const id of ids) {
+        const k = idFrom(id);
+        if (k) expandedRuns.add(k);
+      }
     } catch {
       // unreadable: start folded
     }
   }
   return expandedRuns;
 }
-function expandRun(id: number): Set<number> {
+function expandRun(id: PostId): Set<PostId> {
   readRuns().add(id);
   try {
     sessionStorage.setItem(RUNS_KEY, JSON.stringify([...expandedRuns].slice(-200)));
@@ -186,7 +190,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   const feed = useFeed(spec, null);
   useStore(feed?.version ?? getFeeds().generation, (v) => v);
   const threshold = fs.threshold;
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set(readRuns()));
+  const [expanded, setExpanded] = useState<ReadonlySet<PostId>>(() => new Set(readRuns()));
   const route = entry.route;
   const session = useStore(getSession().store, (s) => s);
 
@@ -327,11 +331,11 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
       playedNew.current = false;
       return;
     }
-    if (id > threshold) {
+    if (id > threshold) { // P6: e621-only today
       playedNew.current = true;
       return;
     }
-    if (playedNew.current && posts.some((p) => p.id === id)) attempt.current(false);
+    if (playedNew.current && posts.some((p) => p.id === idFrom(id))) attempt.current(false);
   }, [play, threshold, posts]);
 
   const change = (f: Filters) => {

@@ -99,3 +99,17 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **No trimming before S1.** A production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test` loads
   190.7 KB cold on `/following` (10 files), the same as without it: the Worker origin only adds to the CSP
   header. 9.3 KB of room against S1's < 2 KB of first-load parts. Re-measure after the first-load parts land.
+
+## 2026-11-30 — S1 split (GOAL §4: one context per review)
+
+- **S1a: the id brand and the pure first-load parts.** `ids.ts` (opaque `PostId`: to the compiler it
+  isn't a number, so `> 0`, `Math.abs`, arithmetic and `=== 5` don't compile; at run time it's the
+  plain number), `Post.id: PostId` across the e621 code with no behaviour change (each spot that
+  reads the number is marked `// P6: e621-only today`), `sources.ts` (UX §16). Why opaque rather
+  than `number & brand`: a branded number still allows `> 0` and `Math.abs`, which P6 says must not
+  compile.
+- **`chipSites(feed, mode)` takes the feed** (ENGINEERING §2 wrote `chipSites(mode)`): Following and
+  Favorites differ in rows 2, 3 and 5. `feedSite(feed, mode, saved)` holds §16's default and its one
+  fallback rule.
+- **S1b onwards**: `ibFlags` and the prefs fields, `theme.ts` with the `/ib-*` routes, then the lazy
+  chunk and the screens.

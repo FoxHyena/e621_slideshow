@@ -1,5 +1,6 @@
 import { allTags, type Post } from "../e621/types";
 import { inRange, parseRange } from "./range";
+import { e6Number } from "@/lib/ib/ids";
 
 /**
  * e621 blacklist semantics (wiki: e621:blacklist):
@@ -120,7 +121,7 @@ export function termMatches(
       case "type":
         return post.files.meta.ext === arg;
       case "id":
-        return num(post.id);
+        return num(e6Number(post.id)); // P6: e621-only today
       case "score":
         return num(post.stats.score.total);
       case "favcount":

@@ -7,6 +7,7 @@ import CollageStage from "./stages/CollageStage";
 import KenBurnsStage from "./stages/KenBurnsStage";
 import PrintsStage from "./stages/PrintsStage";
 import ReflectionsStage from "./stages/ReflectionsStage";
+import type { PostId } from "@/lib/ib/ids";
 
 export interface StageProps {
   post: Post;
@@ -15,8 +16,8 @@ export interface StageProps {
   /** The next posts in the queue, nearest first. */
   upcoming: Post[];
   playback: PlaybackSettings;
-  onReady: (postId: number, durationSec?: number) => void;
-  onError: (postId: number) => void;
+  onReady: (postId: PostId, durationSec?: number) => void;
+  onError: (postId: PostId) => void;
   /** The current media has loaded; the outgoing layer fades out to black. */
   currentReady: boolean;
   /** How long this slide stays up, for styles that animate across it. */

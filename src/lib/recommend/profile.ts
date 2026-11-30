@@ -1,4 +1,5 @@
 import type { Post, TagCategoryName } from "../e621/types";
+import { e6Number } from "@/lib/ib/ids";
 
 export interface TagStat {
   /** number of favorites carrying this tag */
@@ -36,9 +37,9 @@ export function addFavorites(profile: Profile, posts: Post[], now: number): Prof
   const tags = { ...profile.tags };
   const fresh: number[] = [];
   for (const post of posts) {
-    if (known.has(post.id)) continue;
-    known.add(post.id);
-    fresh.push(post.id);
+    if (known.has(e6Number(post.id))) continue;
+    known.add(e6Number(post.id));
+    fresh.push(e6Number(post.id));
     for (const [cat, names] of Object.entries(post.tags) as [TagCategoryName, string[] | undefined][]) {
       for (const name of names ?? []) {
         const prev = tags[name];

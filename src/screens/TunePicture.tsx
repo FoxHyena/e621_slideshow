@@ -15,6 +15,7 @@ import { blacklistedBy, parseBlacklist } from "@/lib/query/blacklist";
 import type { Profile } from "@/lib/recommend/profile";
 import { getSession } from "@/state/session";
 import type { SearchSettings } from "@/lib/settings";
+import { e6Number } from "@/lib/ib/ids";
 
 /** A tag's weight against the strongest tag's, in fifths, rounded up; a pinned tag has five, a muted one none. */
 export function pipsOf(weight: number, max: number, pinned: boolean): number {
@@ -137,7 +138,7 @@ function useNewestFavorites(profile: Profile, creds: Credentials | null, search:
   if (!got || got.key !== key) return null;
   // newest favorite first (e621 answers by post number); the blacklist and the ratings hide here as in every feed
   const rules = parseBlacklist(blacklist);
-  const byId = new Map(got.posts.map((p) => [p.id, p]));
+  const byId = new Map(got.posts.map((p) => [e6Number(p.id), p]));
   return ids
     .map((id) => byId.get(id))
     .filter((p): p is Post => !!p && !!p.files.preview.jpg && search.ratings[p.rating] !== false && !blacklistedBy(rules, p, { username: profile.username }))
@@ -283,7 +284,7 @@ export function TunePicture({
                 {Array.from({ length: THUMBS }, (_, k) => {
                   const p = thumbs?.[k];
                   // eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails
-                  return p ? <img key={p.id} src={p.files.preview.jpg ?? undefined} alt="" loading="lazy" decoding="async" /> : <i key={`e${k}`} />;
+                  return p ? <img key={String(p.id)} src={p.files.preview.jpg ?? undefined} alt="" loading="lazy" decoding="async" /> : <i key={`e${k}`} />;
                 })}
               </div>
             </Stop>

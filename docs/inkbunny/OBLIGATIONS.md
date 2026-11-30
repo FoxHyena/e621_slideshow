@@ -24,8 +24,8 @@ e2e in `e2e/`.
 | O4.5 | P4 | Live: thumbnail, screen, full file and a video through the Worker; Range → 206; video seeks in the pane | Gate 0 | TESTING.md | open |
 | O5.1 | P5 | `adaptSubmission`: one unit test per field (created_at ISO + raw µs, rating, screen file as picture, full for zoom/Save, sample/preview shapes, ext from mimetype, Flash/audio/writing → other, fav_count, is_favorited, score zero, artist tag, keywords → general with underscores, description plain text, hidden/friends-only/guest-blocked → url null, `site: "ib"`, strings parsed) — synthetic fixture | S1 | | open |
 | O5.2 | P5 | Live: one video submission's mimetype, file fields and playback | Gate 0 | TESTING.md | open |
-| O6.1 | P6 | Id brand (`E6Id`, `IbKey`, `PostId`): a stray `Math.abs` / `> 0` on a `PostId` fails to compile (type test) | S1 | | open |
-| O6.2 | P6 | `id = −(submission × 10,000 + page)`; `siteOf`, `submissionOf`, `pageOf` round-trip | S1 | | open |
+| O6.1 | P6 | Id brand (`E6Id`, `IbKey`, `PostId`): a stray `Math.abs` / `> 0` on a `PostId` fails to compile (type test) | S1 | src/lib/__tests__/ib-ids.test.ts › the sign can't be read by accident (`@ts-expect-error`, checked by `pnpm typecheck`) | passing |
+| O6.2 | P6 | `id = −(submission × 10,000 + page)`; `siteOf`, `submissionOf`, `pageOf` round-trip | S1 | src/lib/__tests__/ib-ids.test.ts › an Inkbunny key is…; siteOf, submissionOf and pageOf round-trip; keys never collide…; refuses what isn't an id | passing |
 | O6.3 | P6 | `favs.toggle` decides the site; Inkbunny overlay keyed by submission: faving page 3 lights page 1's heart | S2 | | open |
 | O6.4 | P6 | Routes: e621 patterns unchanged (old URLs parse the same); `/ib-post/<sub>[/<page>]`, `/ib-comic/<sub>`, `view=`/`read=`/`play=` `ib<sub>.<page>` forms; real page files so a reload doesn't 404 | S1 | | open |
 | O6.5 | P6 | Storage: `loadFeedHead` keeps Inkbunny posts where they can appear; `loadRanked` stays e621-only | S1/S2 | | open |

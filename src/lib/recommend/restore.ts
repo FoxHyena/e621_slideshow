@@ -1,6 +1,7 @@
 import type { Post } from "../e621/types";
 import { blacklistedBy, type BlacklistRule } from "../query/blacklist";
 import { acceptPost, type PostFilter, type QueueStats, type SlideQueue } from "../slideshow/queue";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 /** Ids per request: e621's page size, so one `id:a,b,…` search returns the whole batch. */
 export const ID_BATCH = 100;
@@ -48,13 +49,13 @@ export class IdListQueue implements SlideQueue {
     return this.inflight;
   }
 
-  remove(id: number) {
+  remove(id: PostId) {
     const before = this.posts.length;
     this.posts = this.posts.filter((p) => p.id !== id);
     if (this.posts.length !== before) this.onChange();
   }
 
-  patch(id: number, patch: Partial<Post>) {
+  patch(id: PostId, patch: Partial<Post>) {
     this.posts = this.posts.map((p) => (p.id === id ? { ...p, ...patch } : p));
     this.onChange();
   }
@@ -85,7 +86,7 @@ export class IdListQueue implements SlideQueue {
         const batch = ids.slice(this.next, this.next + ID_BATCH);
         const got = await this.fetch(`id:${batch.join(",")}`, 1, ID_BATCH);
         this.next += batch.length;
-        const byId = new Map(got.map((p) => [p.id, p]));
+        const byId = new Map(got.map((p) => [e6Number(p.id), p]));
         for (const id of batch) {
           const p = byId.get(id);
           if (p && acceptPost(p, this.filter)) add.push(p);

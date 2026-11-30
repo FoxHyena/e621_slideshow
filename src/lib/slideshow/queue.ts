@@ -3,6 +3,7 @@ import { mediaKind, type Post } from "../e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "../query/blacklist";
 import { MAX_PAGE, type BuiltQuery } from "../query/build";
 import type { SearchSettings } from "../settings";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 export type PageFetcher = (tags: string, page: string | number, limit: number, opts?: { signal?: AbortSignal; lane?: Lane }) => Promise<Post[]>;
 
@@ -41,13 +42,13 @@ export interface SlideQueue {
   readonly stats: QueueStats;
   readonly query: string;
   ensure(index: number): Promise<void>;
-  remove(id: number): void;
-  patch(id: number, patch: Partial<Post>): void;
+  remove(id: PostId): void;
+  patch(id: PostId, patch: Partial<Post>): void;
   retry(): void;
   /** Swap the blacklist mid-show: drops loaded posts it now hides and filters later pages. */
   setRules(rules: BlacklistRule[]): void;
   /** ranked sources: how well a post matched the profile, and the tags that drove it */
-  matchFor?(id: number): { score: number; reasons: string[] } | undefined;
+  matchFor?(id: PostId): { score: number; reasons: string[] } | undefined;
   /** stop any background fetching */
   dispose?(): void;
   /** drop the requests waiting for this queue (it was evicted); a later `ensure` fetches again */
@@ -63,7 +64,7 @@ export interface SlideQueue {
 }
 
 export interface PostFilter {
-  seen: Set<number>;
+  seen: Set<PostId>;
   media: SearchSettings["media"];
   rules: BlacklistRule[];
   ctx: MatchContext;
@@ -107,7 +108,7 @@ export class PostQueue implements SlideQueue {
   rawMin = 0;
   seeded = false;
 
-  private seen = new Set<number>();
+  private seen = new Set<PostId>();
   private nextPage: string | number;
   private inflight: Promise<void> | null = null;
   private rules: BlacklistRule[];
@@ -142,7 +143,7 @@ export class PostQueue implements SlideQueue {
   }
 
   /** Drop a post (e.g. its media failed to load) without affecting paging. */
-  remove(id: number) {
+  remove(id: PostId) {
     const i = this.posts.findIndex((p) => p.id === id);
     if (i >= 0) {
       this.posts.splice(i, 1);
@@ -151,7 +152,7 @@ export class PostQueue implements SlideQueue {
   }
 
   /** Update a post in place (e.g. favorite toggled). */
-  patch(id: number, patch: Partial<Post>) {
+  patch(id: PostId, patch: Partial<Post>) {
     const i = this.posts.findIndex((p) => p.id === id);
     if (i >= 0) {
       this.posts[i] = { ...this.posts[i], ...patch };
@@ -181,7 +182,7 @@ export class PostQueue implements SlideQueue {
    */
   seed(raw: Post[], rawMax = 0): boolean {
     if (this.built.paging !== "cursor" || this.posts.length > 0 || this.inflight || raw.length === 0) return false;
-    const ids = raw.map((p) => p.id);
+    const ids = raw.map((p) => e6Number(p.id)); // P6: e621-only today
     // What e621 sent may top what was kept (a blacklisted newest post): "newer" starts above it.
     this.rawMax = Math.max(rawMax, ...ids);
     this.rawMin = Math.min(...ids);
@@ -236,7 +237,7 @@ export class PostQueue implements SlideQueue {
           this.exhausted = true;
           break;
         }
-        const ids = raw.map((p) => p.id);
+        const ids = raw.map((p) => e6Number(p.id)); // P6: e621-only today
         this.rawMax = Math.max(this.rawMax, ...ids);
         this.rawMin = Math.min(this.rawMin || Infinity, ...ids);
         if (this.built.paging === "cursor") {

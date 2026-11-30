@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePost } from "@/lib/__tests__/fixtures";
 import { E621Error } from "@/lib/e621/client";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
+import { e6Id } from "@/lib/ib/ids";
 
 const getCurrentUser = vi.fn();
 vi.mock("@/lib/e621/client", async (orig) => ({
@@ -206,7 +207,7 @@ describe("prefs", () => {
 });
 
 describe("favs", () => {
-  const post = makePost({ id: 7, stats: { fav_count: 10, is_favorited: false } });
+  const post = makePost({ id: e6Id(7), stats: { fav_count: 10, is_favorited: false } });
 
   it("shows a toggle at once, folds it into the count, and sends the last intent", async () => {
     const add = vi.fn().mockResolvedValue(undefined);
@@ -234,7 +235,7 @@ describe("favs", () => {
     f.toggle(post);
     await vi.waitFor(() => expect(f.store.get().changed).toBe(1));
     expect(favedOf(f.store.get(), post)).toBe(true);
-    const other = makePost({ id: 8 });
+    const other = makePost({ id: e6Id(8) });
     f.toggle(other);
     await vi.waitFor(() => expect(errors).toHaveLength(1));
     expect(favedOf(f.store.get(), other)).toBe(false);
@@ -279,7 +280,7 @@ describe("feed registry", () => {
   });
 
   it("hides newly blacklisted posts in place, and starts over when a rule goes", async () => {
-    const posts = [makePost({ id: 1, tagList: ["wolf"] }), makePost({ id: 2, tagList: ["wolf", "gore"] })];
+    const posts = [makePost({ id: e6Id(1), tagList: ["wolf"] }), makePost({ id: e6Id(2), tagList: ["wolf", "gore"] })];
     const r = createRegistry(() => vi.fn().mockResolvedValue(posts));
     const f = r.get(spec("wolf"), env);
     await f.queue.ensure(0);
@@ -318,7 +319,7 @@ describe("feed registry", () => {
           signals.push(opts!.signal!);
           return signals.length === 1
             ? new Promise<never>((_, reject) => opts!.signal!.addEventListener("abort", () => reject(new DOMException("x", "AbortError"))))
-            : Promise.resolve([makePost({ id: 1 })]);
+            : Promise.resolve([makePost({ id: e6Id(1) })]);
         }),
       () => t,
     );

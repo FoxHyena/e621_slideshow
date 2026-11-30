@@ -31,6 +31,7 @@ import {
 } from "../recommend/weights";
 import { searchTiers } from "../recommend/stream";
 import { makePost } from "./fixtures";
+import { e6Id, e6Number } from "@/lib/ib/ids";
 
 const NOW = 1_700_000_000_000;
 const N_SITE = 1_000_000;
@@ -39,7 +40,7 @@ const N_SITE = 1_000_000;
 function profile(): Profile {
   const favs = Array.from({ length: 100 }, (_, i) =>
     makePost({
-      id: 5000 + i,
+      id: e6Id(5000 + i),
       tags: {
         general: ["anthro", ...(i < 20 ? ["niche_kink"] : []), ...(i < 2 ? ["one_off"] : [])],
         meta: ["hi_res"],
@@ -64,12 +65,12 @@ describe("addFavorites", () => {
     expect(p.favIds).toHaveLength(100);
     expect(p.tags.anthro).toEqual({ n: 100, cat: "general" });
     expect(p.tags.fave_artist).toEqual({ n: 10, cat: "artist" });
-    const again = addFavorites(p, [makePost({ id: 5000, tagList: ["anthro"] })], NOW + 1);
+    const again = addFavorites(p, [makePost({ id: e6Id(5000), tagList: ["anthro"] })], NOW + 1);
     expect(again.tags.anthro.n).toBe(100);
   });
 
   it("puts new favorites in front so favIds[0] is the newest", () => {
-    const p = addFavorites(profile(), [makePost({ id: 9, tagList: ["x"] })], NOW + 1);
+    const p = addFavorites(profile(), [makePost({ id: e6Id(9), tagList: ["x"] })], NOW + 1);
     expect(p.favIds[0]).toBe(9);
     expect(p.syncedAt).toBe(NOW + 1);
   });
@@ -103,7 +104,7 @@ describe("computeWeights", () => {
 
   it("gives e621's do-not-post marks and no-one placeholders no weight", () => {
     const favs = Array.from({ length: 10 }, (_, i) =>
-      makePost({ id: 7000 + i, tags: { general: ["niche_kink"], artist: ["avoid_posting", "conditional_dnp", "unknown_artist", "fave_artist"] } }),
+      makePost({ id: e6Id(7000 + i), tags: { general: ["niche_kink"], artist: ["avoid_posting", "conditional_dnp", "unknown_artist", "fave_artist"] } }),
     );
     const p = addFavorites(emptyProfile("pup"), favs, NOW);
     const counts = { niche_kink: 2_000, avoid_posting: 900, conditional_dnp: 900, unknown_artist: 900, fave_artist: 500 };
@@ -211,7 +212,7 @@ describe("syncProfile", () => {
       favoriteCount: async () => count,
       favorites: async (page, limit) => {
         calls.push(page);
-        return ids.slice((page - 1) * limit, page * limit).map((id) => makePost({ id, tagList: ["t"] }));
+        return ids.slice((page - 1) * limit, page * limit).map((id) => makePost({ id: e6Id(id), tagList: ["t"] }));
       },
       tagCounts: async () => [],
       implications: async () => [],
@@ -233,7 +234,7 @@ describe("syncProfile", () => {
     const stored = await syncProfile(null, "pup", fakeApi(range(1000, 10)).api, NOW);
     const { api, calls } = fakeApi([2001, 2000, ...range(1000, 10)]);
     const read: number[] = [];
-    const p = await syncProfile(stored, "pup", api, NOW + 1, undefined, (posts) => read.push(...posts.map((x) => x.id)));
+    const p = await syncProfile(stored, "pup", api, NOW + 1, undefined, (posts) => read.push(...posts.map((x) => e6Number(x.id))));
     expect(calls).toEqual([1]);
     expect(read).toEqual([2001, 2000]); // only the new favorites were read
     expect(p.favIds.slice(0, 3)).toEqual([2001, 2000, 1000]);

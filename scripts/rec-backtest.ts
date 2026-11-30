@@ -83,6 +83,7 @@ import { countsOf, EMPTY_TAG_CACHE, FAV_PAGE, impliedBy, refreshImplied, refresh
 import { CAT_MULT, computeWeights, coveredTags, isName, pickedFor, searchPlan, NO_OVERRIDES, SHARE_HALF, topTags, withoutCovered } from "../src/lib/recommend/weights";
 import { DEFAULT_SEARCH } from "../src/lib/settings";
 import { acceptPost } from "../src/lib/slideshow/queue";
+import { e6Number, type PostId } from "../src/lib/ib/ids";
 
 if (existsSync(".env.backtest")) process.loadEnvFile(".env.backtest");
 const DAY = 24 * 3600_000;
@@ -201,7 +202,7 @@ async function fetchQuery(query: string, max: number): Promise<{ posts: Post[]; 
 async function windowShare(): Promise<number> {
   const newest = await newestPostId(creds);
   const [before] = await searchPosts(`date:<${days}_days_ago`, 1, 1, creds);
-  return newest > 0 && before ? (newest - before.id) / newest : 0;
+  return newest > 0 && before ? (newest - e6Number(before.id)) / newest : 0; // P6: e621-only today
 }
 
 interface Scores {
@@ -219,7 +220,7 @@ interface Row {
   ranks: Record<string, Scores>;
 }
 
-function scores(order: Ranked[], hidden: Set<number>): Scores {
+function scores(order: Ranked[], hidden: Set<PostId>): Scores {
   const ranks = order.flatMap((r, i) => (hidden.has(r.post.id) ? [i + 1] : []));
   const at = (k: number) => ranks.filter((r) => r <= k).length;
   return { top20: at(20), top100: at(100), top200: at(200) };
@@ -269,7 +270,7 @@ async function runUser(name: string, share: number): Promise<Row[]> {
   const positives = train.map(features);
   const learned: [Model, Map<string, number>][] = [];
   for (const m of models) {
-    const seen = new Set<number>();
+    const seen = new Set<PostId>();
     const negs = (await negativesFor[m]()).filter((p) => !trainIds.has(p.id) && !seen.has(p.id) && seen.add(p.id));
     const t = Date.now();
     const w = learnWeights(positives, negs.map(features));
@@ -390,7 +391,7 @@ async function runUser(name: string, share: number): Promise<Row[]> {
     // The candidate search as RecommendedQueue runs it, minus the favorites filter
     // (the hidden favorites are what we're looking for). Several queries share one
     // `seen` set, so a post found by both counts once.
-    const filter = { seen: new Set<number>(), media: settings.media, rules: signature.rules, ctx: { username: name }, stats: { hidden: 0, blacklisted: 0 } };
+    const filter = { seen: new Set<PostId>(), media: settings.media, rules: signature.rules, ctx: { username: name }, stats: { hidden: 0, blacklisted: 0 } };
     const ranked: Ranked[] = [];
     // the same posts by tag match where a tag the post has because of a narrower one adds nothing
     const rankedImpl: Ranked[] = [];

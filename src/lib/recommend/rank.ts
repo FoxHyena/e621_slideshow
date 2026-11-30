@@ -1,5 +1,6 @@
 import { allTags, type Post } from "../e621/types";
 import { impliedWithin, type Implied } from "./weights";
+import { e6Number } from "@/lib/ib/ids";
 
 export interface Ranked {
   post: Post;
@@ -39,7 +40,8 @@ export function scorePost(post: Post, weights: Map<string, number>, implied?: Im
 
 /** Best taste match first. Ties go to the higher e621 score, then the newer post. */
 export function byRank(a: Ranked, b: Ranked): number {
-  return b.score - a.score || b.post.stats.score.total - a.post.stats.score.total || b.post.id - a.post.id;
+  const newer = e6Number(b.post.id) - e6Number(a.post.id); // P6: e621-only today (newer = higher id)
+  return b.score - a.score || b.post.stats.score.total - a.post.stats.score.total || newer;
 }
 
 /**

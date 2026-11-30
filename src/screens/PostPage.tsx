@@ -36,6 +36,7 @@ import { useStore } from "@/state/store";
 import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from "./actions";
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 const MORE_SHOWN = 6;
 const label = (t: string) => t.replaceAll("_", " ");
@@ -160,7 +161,7 @@ export function PostScreen({ id }: { id: number }) {
         />
       )}
       {post && <PostBody post={post} />}
-      {menu && post && <PostMenu feed={null} id={id} post={post} page />}
+      {menu && post && <PostMenu feed={null} id={post.id} post={post} page />}
     </div>
   );
 }
@@ -222,7 +223,7 @@ function PostBody({ post }: { post: Post }) {
               now={now}
               hold={hold}
               tagless
-              onOpen={(p) => getNav().push({ screen: { kind: "post", id: p.id }, play: null, view: String(p.id) })}
+              onOpen={(p) => getNav().push({ screen: { kind: "post", id: e6Number(p.id) }, play: null, view: String(p.id) })}
               onMenu={() => getNav().openSheet(`post:${post.id}`)}
             />
           ))}
@@ -251,7 +252,7 @@ function Gate({ post, now, icon, head, text, children }: { post: Post; now: numb
               <span>{by ? label(by) : "unknown artist"}</span>
             </span>
             <span className="post-when">
-              {ago(post.created_at, now)} · <span className="post-id">#{post.id}</span>
+              {ago(post.created_at, now)} · <span className="post-id">#{String(post.id)}</span>
             </span>
           </div>
         </div>
@@ -338,13 +339,13 @@ function Links({ post }: { post: Post }) {
           <ExternalLink aria-hidden className="row-chev row-ext" />
         </a>
       )}
-      <a className="list-row" href={postPageUrl(post.id)} target="_blank" rel="noopener" data-testid="post-e621">
+      <a className="list-row" href={postPageUrl(e6Number(post.id))} target="_blank" rel="noopener" data-testid="post-e621">
         <span className="row-well" aria-hidden>
           <ExternalLink />
         </span>
         <span className="row-text">
           <b>Open on e621</b>
-          <small>Post #{post.id}</small>
+          <small>Post #{String(post.id)}</small>
         </span>
         <ChevronRight aria-hidden className="row-chev" />
       </a>
@@ -371,12 +372,12 @@ function MoreFrom({ post }: { post: Post }) {
   // Like every feed: only the ratings you have on, and nothing on your blacklist (a review, 2026-11-27)
   const rating = useStore(getPrefs().store, (s) => ratingWords(s.search.ratings));
   const blacklist = useStore(getPrefs().store, blacklistOf);
-  const [more, setMore] = useState<{ id: number; posts: Post[] } | null>(null);
+  const [more, setMore] = useState<{ id: PostId; posts: Post[] } | null>(null);
   useEffect(() => {
     if (!by) return;
     let live = true;
     const rules = parseBlacklist(blacklist);
-    searchPosts(`${by} -id:${post.id} ${rating}`.trim(), 1, MORE_ASKED, creds)
+    searchPosts(`${by} -id:${e6Number(post.id)} ${rating}`.trim(), 1, MORE_ASKED, creds)
       .then(
         (ps) =>
           live &&
@@ -406,13 +407,13 @@ function MoreFrom({ post }: { post: Post }) {
         {(posts ?? Array.from({ length: MORE_SHOWN }, () => null)).map((p, i) =>
           p ? (
             <button
-              key={p.id}
+              key={String(p.id)}
               type="button"
               className="post-more-tile"
               aria-label={`Post ${p.id}, score ${p.stats.score.total}`}
-              onClick={() => getNav().push({ screen: { kind: "post", id: p.id }, play: null })}
+              onClick={() => getNav().push({ screen: { kind: "post", id: e6Number(p.id) }, play: null })}
               data-testid="post-more-tile"
-              data-post-id={p.id}
+              data-post-id={String(p.id)}
             >
               <span className="tile-art">
                 {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}

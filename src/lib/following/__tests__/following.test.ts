@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { dividerIndex, feedRows, isNew, newCountLabel, type FeedRow } from "../feed";
 import { scrolledPast, shouldMarkSeen, type MarkState } from "../marker";
+import { e6Id, type PostId } from "@/lib/ib/ids";
 
 /** Posts newest first: [id, artist] */
 const posts = (...specs: [number, string?][]) =>
-  specs.map(([id, artist]) => ({ id, tags: { artist: artist ? [artist] : [] } }) as never as { id: number; tags: { artist: string[] } });
+  specs.map(([id, artist]) => ({ id: e6Id(id), tags: { artist: artist ? [artist] : [] } }) as never as { id: PostId; tags: { artist: string[] } });
 
-const show = (rows: FeedRow[], list: { id: number }[]) =>
+const show = (rows: FeedRow[], list: { id: PostId }[]) =>
   rows.map((r) => (r.kind === "post" ? list[r.index].id : r.kind === "divider" ? "—" : `+${r.count} ${r.artist}`));
 
 describe("isNew", () => {
   it("is above the threshold, and never without one", () => {
-    expect(isNew({ id: 11 }, 10)).toBe(true);
-    expect(isNew({ id: 10 }, 10)).toBe(false);
-    expect(isNew({ id: 11 }, null)).toBe(false);
+    expect(isNew({ id: e6Id(11) }, 10)).toBe(true);
+    expect(isNew({ id: e6Id(10) }, 10)).toBe(false);
+    expect(isNew({ id: e6Id(11) }, null)).toBe(false);
   });
 });
 
@@ -46,10 +47,10 @@ describe("feedRows", () => {
     const four = posts([20, "a"], [19, "a"], [18, "a"], [17, "a"], [16, "b"]);
     expect(show(feedRows(four, 10, null, new Set()), four)).toEqual([20, 19, 18, 17, 16]);
     const five = posts([20, "a"], [19, "a"], [18, "a"], [17, "a"], [16, "a"]);
-    expect(show(feedRows(five, 10, null, new Set([20])), five)).toEqual([20, 19, 18, 17, 16]);
+    expect(show(feedRows(five, 10, null, new Set([e6Id(20)])), five)).toEqual([20, 19, 18, 17, 16]);
     // Newer posts by the same artist joined its head (after a refresh): still open.
-    const six = [{ ...five[0], id: 21 }, ...five];
-    expect(show(feedRows(six, 10, null, new Set([20])), six)).toEqual([21, 20, 19, 18, 17, 16]);
+    const six = [{ ...five[0], id: e6Id(21) }, ...five];
+    expect(show(feedRows(six, 10, null, new Set([e6Id(20)])), six)).toEqual([21, 20, 19, 18, 17, 16]);
   });
 
   it("never runs across the divider, and old posts never fold", () => {
@@ -132,7 +133,7 @@ describe("layoutRows", () => {
       { kind: "post", index: 0 },
       { kind: "post", index: 1 },
       { kind: "post", index: 2 },
-      { kind: "more", run: 1, artist: "a", count: 2 },
+      { kind: "more", run: e6Id(1), artist: "a", count: 2 },
       { kind: "divider" },
       { kind: "post", index: 5 },
     ];

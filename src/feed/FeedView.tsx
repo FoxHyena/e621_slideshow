@@ -29,6 +29,7 @@ import { ANCHOR_PREFIX } from "@/lib/storage";
 /** The targets over a held tag come with the first hold (and at idle, src/shell/lazy.ts). */
 const TagActionsOverlay = lazy(tagTargetsChunk);
 import { getSession } from "@/state/session";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 /** Start the next page this far before the end (UX §5). */
 const PREFETCH_PX = 1500;
@@ -46,7 +47,7 @@ const ANCHOR_SEARCH_MAX = 600;
 const ANCHOR_SAVE_MS = 250;
 
 interface Anchor {
-  id: number;
+  id: PostId;
   off: number;
   at: number;
 }
@@ -127,7 +128,7 @@ export interface FeedViewProps {
   /** Following: the line under "You're caught up" */
   caughtNote?: string;
   /** Following: a folded run's "+N more" was tapped (`run` is its first post's id) */
-  onExpand?: (run: number) => void;
+  onExpand?: (run: PostId) => void;
   /** Following: where the view is, and the divider's top (list coordinates), as the page scrolls */
   onView?: (v: { top: number; height: number; dividerTop: number | null; total: number }) => void;
   onOpen: (post: Post, index: number) => void;
@@ -311,7 +312,7 @@ export function FeedView({
 
   // Posts hidden above the view (a new blacklist line) or a new width move the cards: keep the first
   // card in view where it was, so what's under your finger stays put (UX §5 "hides in place").
-  const keep = useRef<{ id: number; top: number } | null>(null);
+  const keep = useRef<{ id: PostId; top: number } | null>(null);
   useLayoutEffect(() => {
     const k = keep.current;
     if (k && !grid && !isLocked()) {
@@ -326,11 +327,11 @@ export function FeedView({
   // shorter than the feed), so the post you were looking at stays in view. The feed turning into the
   // grid centres that post's tile; the grid turning back opens the feed at the middle tile's post, as
   // a tap on it would. At the top of the list nothing moves.
-  const revealing = useRef<{ id: number; unfolded: boolean } | null>(null);
+  const revealing = useRef<{ id: PostId; unfolded: boolean } | null>(null);
   /** the post in the middle of the view, from the last render that was in the mode it showed */
-  const looking = useRef<number | null>(null);
+  const looking = useRef<PostId | null>(null);
   const wasGrid = useRef(grid);
-  const gridding = useRef<number | null>(null);
+  const gridding = useRef<PostId | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- every render: it reads this render's layout, like the effects below
   useLayoutEffect(() => {
     const switched = wasGrid.current !== grid;
@@ -411,8 +412,8 @@ export function FeedView({
         if (!el || g.posts.length === 0) return null;
         let i = g.posts.findIndex((p) => p.id === id);
         // Gone (blacklisted, say): the nearest older post, which only means something newest-first.
-        const newestFirst = g.posts.every((p, k) => k === 0 || p.id < g.posts[k - 1].id);
-        if (i < 0 && newestFirst) i = g.posts.findIndex((p) => p.id < id);
+        const newestFirst = g.posts.every((p, k) => k === 0 || e6Number(p.id) < e6Number(g.posts[k - 1].id)); // P6: e621-only today
+        if (i < 0 && newestFirst) i = g.posts.findIndex((p) => e6Number(p.id) < e6Number(id)); // P6: e621-only today
         if (i < 0) return null;
         const docTop = el.getBoundingClientRect().top + scrollY();
         const r = g.layout.rowOf[i];
@@ -468,7 +469,7 @@ export function FeedView({
               const i = start + k;
               return (
                 <Tile
-                  key={p.id}
+                  key={String(p.id)}
                   post={p}
                   fresh={fresh?.(p) ?? false}
                   style={tileAt(tiles, i)}
@@ -506,7 +507,7 @@ export function FeedView({
                 );
               const p = posts[r.index];
               return (
-                <div key={p.id} className="feed-slot" style={at} {...tuck}>
+                <div key={String(p.id)} className="feed-slot" style={at} {...tuck}>
                   <PostCard
                     post={p}
                     index={r.index}

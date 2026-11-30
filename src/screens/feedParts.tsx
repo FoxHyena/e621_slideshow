@@ -24,6 +24,7 @@ import { openSignIn } from "./actions";
 import { openPaused } from "@/player/intent";
 import { scrollY } from "@/nav/scroll";
 import { PostMenuSheet } from "@/shell/lazy";
+import { idFrom, type PostId } from "@/lib/ib/ids";
 
 export const ALL_RATINGS = { s: true, q: true, e: true };
 
@@ -190,7 +191,7 @@ export function PlayFab({ feed, route, count = 0, gate }: { feed: Feed | null; r
 }
 
 /** A post's ⋯ sheet; its code loads with the filter sheets' chunk, after the first load (src/feed/PostMenu.tsx). */
-export function PostMenu(props: { feed: Feed | null; id: number; post?: Post; page?: boolean }) {
+export function PostMenu(props: { feed: Feed | null; id: PostId; post?: Post; page?: boolean }) {
   return (
     <Suspense fallback={null}>
       <PostMenuSheet {...props} />
@@ -245,8 +246,8 @@ export function FeedBody({
 }
 
 /** The post a ⋯ sheet is for: a card's (`post:<id>`) or a grid tile's (`tile:<id>`). */
-export function postSheet(sheet: string | null): number | null {
+export function postSheet(sheet: string | null): PostId | null {
   const m = sheet?.match(/^(?:post|tile):(\d+)$/);
-  return m ? Number(m[1]) : null;
+  return m ? idFrom(Number(m[1])) : null;
 }
 

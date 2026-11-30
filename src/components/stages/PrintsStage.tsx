@@ -6,6 +6,7 @@ import { aspectOf, focusPrint, rand, sceneDrift, stackLayout, type Drift } from 
 import { Media } from "../Media";
 import type { StageProps } from "../Stage";
 import { useViewportAspect } from "./useViewportAspect";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 const STACK = 6;
 const FADE_MS = 700;
@@ -33,7 +34,7 @@ function pickBackground(post: Post, trail: Post[], upcoming: Post[]): Post[] {
     skip.add(p.id);
     pool.push(p);
   }
-  pool.sort((a, b) => rand(post.id ^ a.id, 41) - rand(post.id ^ b.id, 41));
+  pool.sort((a, b) => rand(e6Number(post.id) ^ e6Number(a.id), 41) - rand(e6Number(post.id) ^ e6Number(b.id), 41)); // P6: e621-only today
   const from = pool.length > 0 ? pool : [post];
   return Array.from({ length: STACK }, (_, i) => from[i % from.length]);
 }
@@ -80,9 +81,10 @@ function SceneLayer({
   const { playback, onReady, onError, currentReady, running } = props;
   const { post } = scene;
   const id = post.id;
-  const d = sceneDrift(id);
-  const stack = stackLayout(id, scene.bg.map(aspectOf), vp);
-  const focus = focusPrint(id, aspectOf(post), vp);
+  const seed = e6Number(id); // P6: e621-only today
+  const d = sceneDrift(seed);
+  const stack = stackLayout(seed, scene.bg.map(aspectOf), vp);
+  const focus = focusPrint(seed, aspectOf(post), vp);
   // The scene appears whole, focus print included, once its media is ready.
   const visible = outgoing ? !currentReady : currentReady;
   const style = {
@@ -144,7 +146,7 @@ function Frame({
   aspect: number;
   className?: string;
   testId: string;
-  postId: number;
+  postId: PostId;
   children: ReactNode;
 }) {
   return (
@@ -152,7 +154,7 @@ function Frame({
       className={`print absolute bg-[#f3efe6] p-[1.2vmin] ${className}`}
       style={{ left: `${x * 100}%`, top: `${y * 100}%`, transform: `translate(-50%, -50%) rotate(${rotate}deg)` }}
       data-testid={testId}
-      data-post-id={postId}
+      data-post-id={String(postId)}
     >
       {/* Sized from the post, so the frame doesn't jump when the media loads. */}
       <div className="relative overflow-hidden bg-neutral-800" style={{ height: `${h * 100}vh`, aspectRatio: aspect }}>

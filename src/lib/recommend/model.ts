@@ -3,6 +3,7 @@ import { features, learnWeightsAsync } from "./learn";
 import type { Profile } from "./profile";
 import type { Progress } from "./sync";
 import { notTaste, type Overrides } from "./weights";
+import { e6Number } from "@/lib/ib/ids";
 
 /**
  * The learned ranking's inputs and output, kept in IndexedDB next to the
@@ -66,7 +67,7 @@ export function covers(stored: FavFeatures | undefined, profile: Profile): boole
 export function mergeFeatures(stored: FavFeatures | undefined, profile: Profile, posts: Post[]): FavFeatures {
   const known = stored?.username === profile.username ? stored.feats : {};
   const fresh: Record<string, string[]> = {};
-  for (const p of posts) fresh[p.id] = features(p);
+  for (const p of posts) fresh[e6Number(p.id)] = features(p);
   const feats: Record<string, string[]> = {};
   for (const id of profile.favIds) {
     const f = fresh[id] ?? known[id];
@@ -95,9 +96,9 @@ export async function refreshNegatives(
       const batch = await search(query, page, NEG_PAGE_SIZE);
       done++;
       for (const p of batch) {
-        if (seen.has(p.id)) continue;
-        seen.add(p.id);
-        ids.push(p.id);
+        if (seen.has(e6Number(p.id))) continue;
+        seen.add(e6Number(p.id));
+        ids.push(e6Number(p.id));
         feats.push(features(p));
       }
       if (batch.length < NEG_PAGE_SIZE) {

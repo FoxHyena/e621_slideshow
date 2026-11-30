@@ -6,6 +6,7 @@
 import type { Post } from "../e621/types";
 import { artists } from "../feed/format";
 import type { FeedRow } from "../feed/layout";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 export type { FeedRow };
 
@@ -18,7 +19,7 @@ type Slim = Pick<Post, "id" | "tags">;
 
 /** New means above e621's marker as read at the start of the session (the threshold). */
 export function isNew(post: Pick<Post, "id">, threshold: number | null): boolean {
-  return threshold !== null && post.id > threshold;
+  return threshold !== null && e6Number(post.id) > threshold; // P6: e621-only today
 }
 
 /**
@@ -41,7 +42,7 @@ export function dividerIndex(posts: Pick<Post, "id">[], threshold: number | null
  * divider, posts without an artist never form one, and a run in `expanded` (by its first post's
  * id) shows whole.
  */
-export function feedRows(posts: Slim[], threshold: number | null, divider: number | null, expanded: ReadonlySet<number>): FeedRow[] {
+export function feedRows(posts: Slim[], threshold: number | null, divider: number | null, expanded: ReadonlySet<PostId>): FeedRow[] {
   const rows: FeedRow[] = [];
   const newEnd = divider ?? (threshold === null ? 0 : posts.length);
   let i = 0;

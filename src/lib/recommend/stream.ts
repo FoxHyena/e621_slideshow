@@ -6,6 +6,7 @@ import { acceptPost, type PostFilter, type QueueStats, type SearchProgress, type
 import { learnedScore } from "./learn";
 import { searchPlan, type Implied, type Overrides } from "./weights";
 import { QUALITY_WEIGHT, rankAll, scorePost, type Ranked } from "./rank";
+import type { PostId } from "@/lib/ib/ids";
 
 /** Most pages of candidates to fetch (8,000 posts). The search usually ends sooner, on a short page. */
 export const REC_PAGE_BUDGET = 25;
@@ -103,7 +104,7 @@ export class RecommendedQueue implements SlideQueue {
   stats: QueueStats = { hidden: 0, blacklisted: 0 };
 
   private ranked: Ranked[] = [];
-  private matches = new Map<number, { score: number; reasons: string[] }>();
+  private matches = new Map<PostId, { score: number; reasons: string[] }>();
   private filter: PostFilter;
   /** tags whose results ran out before their budget */
   private done = new Set<string>();
@@ -167,17 +168,17 @@ export class RecommendedQueue implements SlideQueue {
     return new Promise((resolve) => this.waiters.push({ ready, resolve }));
   }
 
-  matchFor(id: number): { score: number; reasons: string[] } | undefined {
+  matchFor(id: PostId): { score: number; reasons: string[] } | undefined {
     return this.matches.get(id);
   }
 
-  remove(id: number) {
+  remove(id: PostId) {
     const before = this.ranked.length;
     this.ranked = this.ranked.filter((r) => r.post.id !== id);
     if (this.ranked.length !== before) this.changed();
   }
 
-  patch(id: number, patch: Partial<Post>) {
+  patch(id: PostId, patch: Partial<Post>) {
     this.ranked = this.ranked.map((r) => (r.post.id === id ? { ...r, post: { ...r.post, ...patch } } : r));
     this.changed();
   }

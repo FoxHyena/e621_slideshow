@@ -3,6 +3,7 @@ import type { ProgressFn } from "../progress";
 import { MAX_PAGE } from "../query/build";
 import { addFavorites, emptyProfile, type Profile } from "./profile";
 import { CAT_MULT, MIN_SUPPORT, notTaste } from "./weights";
+import { e6Number } from "@/lib/ib/ids";
 
 /** The network calls sync needs, injected so tests never touch e621. */
 export interface RecApi {
@@ -36,7 +37,7 @@ async function fetchFavorites(
   report();
   for (let page = 1; page <= MAX_PAGE; page++) {
     const batch = await api.favorites(page, FAV_PAGE);
-    const stop = stopAt === undefined ? -1 : batch.findIndex((p) => p.id === stopAt);
+    const stop = stopAt === undefined ? -1 : batch.findIndex((p) => e6Number(p.id) === stopAt);
     posts.push(...(stop >= 0 ? batch.slice(0, stop) : batch));
     if (stop >= 0) return { posts, foundStop: true };
     if (batch.length < FAV_PAGE) break;

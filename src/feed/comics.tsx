@@ -27,6 +27,7 @@ import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getFeeds, type Feed } from "@/state/feeds";
 import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
+import { e6Id, e6Number } from "@/lib/ib/ids";
 
 /** The pages glyph (the mock's "frames": a page with one behind it), at 2.2 stroke like the player's glass. */
 function Pages(props: { className?: string }) {
@@ -130,7 +131,7 @@ export function useComic(post: Post | null, pool: number | null = null): Comic |
   for (const id of ids) {
     const p = pools.get(id);
     if (!p || (p.category !== "series" && pool === null) || !post) continue;
-    const at = p.post_ids.indexOf(post.id);
+    const at = p.post_ids.indexOf(e6Number(post.id));
     if (at >= 0) return { pool: p, name: nameOf(p), page: at + 1, total: p.post_ids.length };
   }
   return null;
@@ -253,7 +254,7 @@ export function usePages(comic: Comic | null): Page[] | null {
       .then((got) => {
         // the account that asked signed out meanwhile: its pages aren't kept
         if (era !== pagesEra) return;
-        const byId = new Map(got.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).map((p) => [p.id, p]));
+        const byId = new Map(got.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).map((p) => [e6Number(p.id), p]));
         const before = pages.get(key);
         // a batch that failed keeps what an earlier ask had (or "not known yet")
         const list = ids.map((id, i): Page => {
@@ -347,8 +348,8 @@ export function ComicGroup({ post }: { post: Post }) {
               type="button"
               className="comic-thumb"
               aria-label={`Page ${i + 1}`}
-              aria-current={id === post.id ? "page" : undefined}
-              onClick={() => id !== post.id && getNav().push({ screen: { kind: "post", id }, play: null })}
+              aria-current={e6Id(id) === post.id ? "page" : undefined}
+              onClick={() => e6Id(id) !== post.id && getNav().push({ screen: { kind: "post", id }, play: null })}
               data-testid="comic-thumb"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- e621's CDN thumbnails */}
@@ -439,7 +440,7 @@ export function PagesSheet({ comic, post, onPage }: { comic: Comic; post: Post; 
               key={id}
               type="button"
               aria-label={`Page ${i + 1}`}
-              aria-current={id === post.id ? "page" : undefined}
+              aria-current={e6Id(id) === post.id ? "page" : undefined}
               onClick={() => onPage(id)}
               data-testid="pages-thumb"
             >

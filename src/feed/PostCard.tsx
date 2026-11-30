@@ -26,6 +26,7 @@ import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
 import { ComicWell, motionFx } from "@/shell/lazy";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 200;
@@ -59,7 +60,7 @@ export interface PostCardProps {
  * the artist's mark spins, and the drop that lets go falls onto the tab bar's goo. Signed out
  * there's no favourite to celebrate (the toggle asks you to sign in).
  */
-function celebrate(id: number, btn: HTMLElement | null, mark: Element | null) {
+function celebrate(id: PostId, btn: HTMLElement | null, mark: Element | null) {
   if (!getSession().store.get().creds) return;
   void motionFx().then((m) => m.drip(btn));
   turnMark(mark);
@@ -198,10 +199,10 @@ function fadeTags(e: React.UIEvent<HTMLDivElement>) {
 
 const openArtistPage = (name: string) => getNav().push({ screen: { kind: "artist", name }, play: null });
 /** The post's own page; nothing on that page itself (its panel is this post). */
-function openPostPage(id: number) {
+function openPostPage(id: PostId) {
   const s = getNav().current().route.screen;
-  if (s.kind === "post" && s.id === id) return;
-  getNav().push({ screen: { kind: "post", id }, play: null });
+  if (s.kind === "post" && s.id === e6Number(id)) return;
+  getNav().push({ screen: { kind: "post", id: e6Number(id) }, play: null });
 }
 
 function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh = false, follow = false, tagless, marked, onOpen, onMenu }: PostCardProps) {
@@ -224,7 +225,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
       style={{ height: CARD_CHROME - (tagless ? 36 : 0) + mediaHeight }}
       aria-label={`${fresh ? "New post" : "Post"} ${post.id}${name ? ` by ${name}` : ""}`}
       data-testid="post-card"
-      data-post-id={post.id}
+      data-post-id={String(post.id)}
       data-index={index}
     >
       <header className="post-head">
@@ -270,7 +271,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
                 {ago(post.created_at, now)}
               </time>
               {" · "}
-              <span className="post-id">#{post.id}</span>
+              <span className="post-id">#{String(post.id)}</span>
             </span>
           </div>
         </div>
@@ -350,7 +351,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
  * end copies the post's link in this app, `/post/<number>`, the link "Share post" shares. The glyph is
  * a green check for 1.4 s.
  */
-function CopyLink({ id }: { id: number }) {
+function CopyLink({ id }: { id: PostId }) {
   const [done, setDone] = useState(false);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);

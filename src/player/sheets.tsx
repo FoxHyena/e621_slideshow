@@ -30,6 +30,7 @@ import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { StyleRow } from "./styles";
 import { setVisitPlayback, visitTarget, type VisitTarget } from "./visit";
+import { e6Number } from "@/lib/ib/ids";
 
 const FITS: { value: PlaybackSettings["fit"]; label: string }[] = [
   { value: "contain", label: "Fit" },
@@ -282,7 +283,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
                   <ChevronRight aria-hidden />
                 </b>
                 <small>
-                  #{post.id} · {ago(post.created_at, now)}
+                  #{String(post.id)} · {ago(post.created_at, now)}
                 </small>
               </span>
             </button>
@@ -292,7 +293,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
               <span className="row-text">
                 <b>unknown artist</b>
                 <small>
-                  #{post.id} · {ago(post.created_at, now)}
+                  #{String(post.id)} · {ago(post.created_at, now)}
                 </small>
               </span>
             </span>
@@ -341,7 +342,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       {post.description?.trim() && (
         <section className="info-kind" aria-label="Description">
           <h3 className="info-label">Description</h3>
-          <InfoDesc key={post.id} text={post.description} onPost={(id) => void openPost(id)} />
+          <InfoDesc key={String(post.id)} text={post.description} onPost={(id) => void openPost(id)} />
         </section>
       )}
       {KINDS.map(([c, label]) => {
@@ -379,7 +380,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
         <small>
           {f.original.width} × {f.original.height} · {f.meta.ext.toUpperCase()} · {fileSize(f.meta.size)}
         </small>
-        <a className="link-row" href={postPageUrl(post.id)} target="_blank" rel="noopener">
+        <a className="link-row" href={postPageUrl(e6Number(post.id))} target="_blank" rel="noopener">
           Open on e621 <ExternalLink aria-hidden />
         </a>
       </div>

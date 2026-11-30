@@ -6,12 +6,13 @@
  */
 import { addFavorite, E621Error, removeFavorite, type Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 import { toast } from "@/shell/toast";
 import { getSession } from "./session";
 import { createStore, type Store } from "./store";
 
 export interface FavState {
-  overlay: ReadonlyMap<number, boolean>;
+  overlay: ReadonlyMap<PostId, boolean>;
   /** counts toggles that reached e621, so the Favorites feed knows it's stale */
   changed: number;
 }
@@ -37,15 +38,15 @@ export function createFavs(
 ): FavsApi {
   const store = createStore<FavState>({ overlay: new Map(), changed: 0 });
   /** what e621 has, as far as we know */
-  const server = new Map<number, boolean>();
-  const chains = new Map<number, Promise<void>>();
+  const server = new Map<PostId, boolean>();
+  const chains = new Map<PostId, Promise<void>>();
   /** bumps on reset, so a request still in flight for the old account changes nothing */
   let epoch = 0;
 
-  const setOverlay = (id: number, v: boolean) =>
+  const setOverlay = (id: PostId, v: boolean) =>
     store.set((s) => ({ ...s, overlay: new Map(s.overlay).set(id, v) }));
 
-  const run = async (id: number) => {
+  const run = async (id: PostId) => {
     const at = epoch;
     const want = store.get().overlay.get(id);
     const c = creds();
@@ -56,8 +57,8 @@ export function createFavs(
       return;
     }
     try {
-      if (want) await api.add(id, c);
-      else await api.remove(id, c);
+      if (want) await api.add(e6Number(id), c);
+      else await api.remove(e6Number(id), c);
       if (at !== epoch) return;
     } catch (e) {
       if (at !== epoch) return;

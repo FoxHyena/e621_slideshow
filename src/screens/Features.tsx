@@ -13,6 +13,7 @@ import { getNav } from "@/nav/history";
 import type { Route, SettingsSection, Tab } from "@/nav/routes";
 import { openPaused } from "@/player/intent";
 import { getFeeds } from "@/state/feeds";
+import type { PostId } from "@/lib/ib/ids";
 
 /** The comic glyph (the mock's "frames", as on a card's comic well): a page with one behind it. */
 function Pages() {
@@ -67,7 +68,7 @@ const FOLLOWING: Route = { screen: { kind: "tab", tab: "following" }, play: null
 const WAIT_MS = 5000;
 
 /** The first post of the feed a screen shows, once it has bound and loaded (null if none comes). */
-async function firstPostOn(key: string): Promise<number | null> {
+async function firstPostOn(key: string): Promise<PostId | null> {
   const reg = getFeeds();
   for (const end = Date.now() + WAIT_MS; Date.now() < end; ) {
     const post = reg.bound(key)?.queue.posts[0];

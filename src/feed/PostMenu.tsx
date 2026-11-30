@@ -20,9 +20,10 @@ import type { Feed } from "@/state/feeds";
 import { getGoo } from "@/state/goo";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 /** `page`: the post page's own ⋯ (no Open post, no Play: the page has none), given its `post`. */
-export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; id: number; post?: Post; page?: boolean }) {
+export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; id: PostId; post?: Post; page?: boolean }) {
   const post = given ?? feed?.queue.posts.find((p) => p.id === id);
   const { entry, sheet } = useScreen();
   const faved = useStore(getFavs().store, (s) => (post ? favedOf(s, post) : false));
@@ -83,7 +84,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             <Play aria-hidden />
             <span>Play from here</span>
           </button>
-          <OnE621 href={postPageUrl(post.id)} close={close} />
+          <OnE621 href={postPageUrl(e6Number(post.id))} close={close} />
         </div>
       ) : (
       <div className="well-group">
@@ -104,7 +105,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           <Share aria-hidden />
           <span>Share post</span>
         </button>
-        <OnE621 href={postPageUrl(post.id)} close={close} />
+        <OnE621 href={postPageUrl(e6Number(post.id))} close={close} />
         {artist && (
           <button
             type="button"
@@ -133,7 +134,7 @@ function OpenPost({ post, close }: { post: Post; close: () => Promise<unknown> }
       className="well-row"
       onClick={async () => {
         await close();
-        getNav().push({ screen: { kind: "post", id: post.id }, play: null });
+        getNav().push({ screen: { kind: "post", id: e6Number(post.id) }, play: null });
       }}
       data-testid="open-post"
     >

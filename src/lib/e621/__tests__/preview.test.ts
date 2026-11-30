@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makePost } from "../../__tests__/fixtures";
 import { PREVIEW_UA, previewMetadata, previewPost } from "../preview";
 import { drawCard } from "../previewCard";
+import { e6Id } from "@/lib/ib/ids";
 
 const ORIGIN = "https://example.test";
 
 describe("a post link's preview (DESIGN.md 'The link's preview')", () => {
   it("names the artist, says the numbers, and shows the sample whatever the rating", () => {
     const post = makePost({
-      id: 77,
+      id: e6Id(77),
       rating: "e",
       tags: { artist: ["conditional_dnp", "some_artist"] },
       stats: { score: { up: 1300, down: 0, total: 1234 }, fav_count: 56 },
@@ -28,20 +29,20 @@ describe("a post link's preview (DESIGN.md 'The link's preview')", () => {
   });
 
   it("a post e621 hides from signed-out visitors gets the drawn card", () => {
-    const post = makePost({ id: 78, rating: "e", original: { url: null }, sample: { jpg: null }, tags: { artist: ["some_artist"] } });
+    const post = makePost({ id: e6Id(78), rating: "e", original: { url: null }, sample: { jpg: null }, tags: { artist: ["some_artist"] } });
     expect(previewMetadata(78, post, ORIGIN).openGraph).toMatchObject({ images: [{ url: "/post/78/card", width: 1200, height: 630 }] });
   });
 
   it("a picture a chat app won't take (too narrow, or a big original with no sample) gives way to the thumbnail, then the card", () => {
-    const narrow = makePost({ id: 85, sample: { width: 200, height: 150 } });
+    const narrow = makePost({ id: e6Id(85), sample: { width: 200, height: 150 } });
     expect(previewMetadata(85, narrow, ORIGIN).openGraph).toMatchObject({ images: [{ url: "/post/85/card" }] });
-    const big = makePost({ id: 86, meta: { has_sample: false, size: 9_000_000 } });
+    const big = makePost({ id: e6Id(86), meta: { has_sample: false, size: 9_000_000 } });
     big.files.preview = { width: 300, height: 240, jpg: "https://static1.e621.net/data/preview/86.jpg", webp: null };
     expect(previewMetadata(86, big, ORIGIN).openGraph).toMatchObject({ images: [{ url: "https://static1.e621.net/data/preview/86.jpg", width: 300 }] });
   });
 
   it("no artist: the post's number; a post that can't be found keeps the site's preview", () => {
-    const post = makePost({ id: 79, tags: { artist: ["unknown_artist"] } });
+    const post = makePost({ id: e6Id(79), tags: { artist: ["unknown_artist"] } });
     expect(previewMetadata(79, post, ORIGIN).openGraph).toMatchObject({ title: "Post #79 on eLicks21" });
     expect(previewMetadata(80, null, ORIGIN)).toEqual({ metadataBase: new URL(ORIGIN) });
   });
@@ -57,7 +58,7 @@ describe("asking e621 for the preview", () => {
       asks.push([url, init]);
       return answer();
     });
-    answer.mockResolvedValueOnce(Response.json([makePost({ id: 81 })]));
+    answer.mockResolvedValueOnce(Response.json([makePost({ id: e6Id(81) })]));
     expect((await previewPost(81))?.id).toBe(81);
     expect(asks[0][0]).toBe("https://e621.net/posts.json?tags=id:81&limit=1&mode=extended");
     expect(asks[0][1].headers).toEqual({ "User-Agent": PREVIEW_UA });
@@ -66,7 +67,7 @@ describe("asking e621 for the preview", () => {
     expect((await previewPost(81))?.id).toBe(81);
     expect(asks).toHaveLength(1);
 
-    answer.mockResolvedValueOnce(Response.json([makePost({ id: 82, flags: { deleted: true } })]));
+    answer.mockResolvedValueOnce(Response.json([makePost({ id: e6Id(82), flags: { deleted: true } })]));
     expect(await previewPost(82)).toBeNull();
     answer.mockResolvedValueOnce(new Response("", { status: 503 }));
     expect(await previewPost(83)).toBeNull();
@@ -75,7 +76,7 @@ describe("asking e621 for the preview", () => {
     // Cloudflare's challenge page comes back 200 as HTML: none, and not kept
     answer.mockResolvedValueOnce(new Response("<html>challenge</html>", { headers: { "content-type": "text/html" } }));
     expect(await previewPost(87)).toBeNull();
-    answer.mockResolvedValueOnce(Response.json([makePost({ id: 87 })]));
+    answer.mockResolvedValueOnce(Response.json([makePost({ id: e6Id(87) })]));
     expect((await previewPost(87))?.id).toBe(87);
   });
 });

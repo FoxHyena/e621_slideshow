@@ -1,3 +1,5 @@
+import type { PostId } from "@/lib/ib/ids";
+
 export type Rating = "s" | "q" | "e";
 
 /** A rendition's image URLs. Both are null when e621 hides the post from this viewer. */
@@ -50,7 +52,7 @@ export type TagCategoryName =
 
 /** A post as `/posts.json` and `/favorites.json` return it with `mode=extended`; only the fields we read. */
 export interface Post {
-  id: number;
+  id: PostId;
   created_at: string;
   files: PostFiles;
   stats: PostStats;

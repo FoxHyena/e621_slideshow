@@ -53,7 +53,7 @@ export function Media({ post, playback, onReady, onError, still, className, fade
   if (kind === "video" && !still) {
     return (
       <video
-        key={post.id}
+        key={String(post.id)}
         src={displayUrl(post, playback.quality) ?? undefined}
         poster={post.files.sample.jpg ?? undefined}
         className={cls}

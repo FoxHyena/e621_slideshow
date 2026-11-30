@@ -1,5 +1,6 @@
 import type { AutocompleteTag, CurrentUser, Pool, Post, SavedSearchRow, SubscribeResult, TagImplication, TagInfo, TagSubscription, UserProfile } from "./types";
 import { IMPLICATIONS_PAGE } from "./types";
+import { e6Number } from "@/lib/ib/ids";
 
 export const E621_BASE = "https://e621.net";
 
@@ -332,7 +333,7 @@ export async function popularArtists(limit: number, creds: Credentials | null, l
 /** Id of the newest post, a close stand-in for the site's total post count. */
 export async function newestPostId(creds: Credentials | null, lane: Lane = "user"): Promise<number> {
   const [post] = await searchPosts("", 1, 1, creds, undefined, lane);
-  return post?.id ?? 0;
+  return post ? e6Number(post.id) : 0;
 }
 
 export async function addFavorite(postId: number, creds: Credentials): Promise<void> {

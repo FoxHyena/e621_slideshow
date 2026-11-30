@@ -1,4 +1,5 @@
 import type { Post, PostFiles, PostStats } from "../e621/types";
+import { e6Id } from "../ib/ids";
 
 let nextId = 1000;
 
@@ -19,7 +20,7 @@ export function makePost(
   } = {},
 ): Post {
   const { tagList, meta, original, sample, stats, ...rest } = over;
-  const id = rest.id ?? nextId++;
+  const id = rest.id ?? e6Id(nextId++);
   return {
     id,
     created_at: "2024-01-01T00:00:00Z",

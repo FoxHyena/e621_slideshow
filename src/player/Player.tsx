@@ -35,6 +35,7 @@ import { ComicBar, useComic } from "@/feed/comics";
 import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
+import { e6Number, type PostId } from "@/lib/ib/ids";
 
 export { Viewer } from "./Viewer";
 
@@ -112,8 +113,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   }, [nobodyShown]);
   const [trail, setTrail] = useState<Post[]>([]);
   /** the post the last move left, and where it went: the stage fades or slides that one out */
-  const [left, setLeft] = useState<{ post: Post; to: number; back: boolean } | null>(null);
-  const [ready, setReady] = useState<{ id: number; durationSec?: number } | null>(null);
+  const [left, setLeft] = useState<{ post: Post; to: PostId; back: boolean } | null>(null);
+  const [ready, setReady] = useState<{ id: PostId; durationSec?: number } | null>(null);
   const [controls, setControls] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [burst, setBurst] = useState(0);
@@ -235,7 +236,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   }, [running, timerKey, durationMs]);
 
   // A post that never loads must not freeze the show.
-  const onStall = useEffectEvent((id: number) => {
+  const onStall = useEffectEvent((id: PostId) => {
     toast.error(`Post #${id} didn't load, skipped`);
     void next();
   });
@@ -248,7 +249,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   }, [stallWatch, current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- closing lands the feed on the last post shown --------------------------
-  const shownId = useRef<number | null>(null);
+  const shownId = useRef<PostId | null>(null);
   useLayoutEffect(() => {
     shownId.current = current?.id ?? null;
   });
@@ -385,7 +386,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         break;
       case "o":
       case "O":
-        if (current) window.open(postPageUrl(current.id), "_blank", "noopener");
+        if (current) window.open(postPageUrl(e6Number(current.id)), "_blank", "noopener");
         break;
       case "g":
       case "G":
@@ -426,7 +427,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (!current || !comic) return;
     // the show holds where it is, and stays paused when the reader closes
     setPaused(true);
-    nav.push({ screen: top.route.screen, play: String(current.id), read: { pool: comic.pool.id, page: current.id } });
+    nav.push({ screen: top.route.screen, play: String(current.id), read: { pool: comic.pool.id, page: e6Number(current.id) } });
   };
   const count = `${index + 1} / ${posts.length}${queue && !queue.exhausted ? "+" : ""}`;
 
@@ -521,7 +522,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
                 <span className="player-idn">
                   <span className="post-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
                   <span className="post-time">
-                    {ago(current.created_at, now)} · #{current.id}
+                    {ago(current.created_at, now)} · #{String(current.id)}
                   </span>
                 </span>
                 {by && <FollowPill key={by} name={by} art />}

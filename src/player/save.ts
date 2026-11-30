@@ -6,6 +6,7 @@
  * blocks a tab that isn't opened straight from a tap): the caller offers "Open" for the full picture.
  */
 import type { Post } from "@/lib/e621/types";
+import type { PostId } from "@/lib/ib/ids";
 
 const FILE = /^https:\/\/static1\.e621\.net\/data\/([0-9a-f]{2}\/[0-9a-f]{2}\/[0-9a-f]{32}\.(?:png|jpe?g|gif|webp))$/;
 
@@ -27,7 +28,7 @@ const touch = () => typeof matchMedia === "function" && matchMedia("(pointer: co
 export type SaveResult = "shared" | "downloaded" | "cancelled" | "again" | "failed";
 
 /** A fetched file, kept for a second tap: a share sheet needs a fresh tap if the fetch took long. */
-let held: { id: number; file: File } | null = null;
+let held: { id: PostId; file: File } | null = null;
 
 export async function savePost(post: Post, artist: string | null): Promise<SaveResult> {
   const path = mediaPath(post);

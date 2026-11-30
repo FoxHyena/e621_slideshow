@@ -37,6 +37,7 @@ import { TimeLeft } from "./timeLeft";
 import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/feed/comics";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
+import { e6Id, e6Number, idFrom } from "@/lib/ib/ids";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
@@ -189,7 +190,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const comic = useComic(post, reading?.pool ?? null);
   // where you stopped in this comic: the last page open here or in the viewer
   useEffect(() => {
-    if (comic && post) setPlace(comic.pool.id, post.id);
+    if (comic && post) setPlace(comic.pool.id, e6Number(post.id));
   }, [comic?.pool.id, post?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // a reader link to a post the comic doesn't list (edited, or the pool changed since): its first page
   const named = usePool(reading?.pool ?? null);
@@ -199,7 +200,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   }, [stray]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = usePages(comic);
   const ids = comic?.pool.post_ids;
-  const at = ids && post ? ids.indexOf(post.id) : -1;
+  const at = ids && post ? ids.indexOf(e6Number(post.id)) : -1;
   const blacklist = useStore(getPrefs().store, blacklistOf);
   const username = useStore(getSession().store, (s) => s.user?.name);
   const rules = parseBlacklist(blacklist);
@@ -278,7 +279,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const away = !reading && post !== null && ((video && !inFeed && feedAnswered) || hidden);
   useEffect(() => {
     if (!away || !post) return;
-    nav.replace({ screen: { kind: "post", id: post.id }, play: null });
+    nav.replace({ screen: { kind: "post", id: e6Number(post.id) }, play: null });
   }, [away]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // the player plays it from the feed: wait until it's there (or `away` takes it to its page)
@@ -292,7 +293,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     () => () => {
       const now = getNav().current().route;
       if (now.view || now.play || now.read) return;
-      const y = revealY(base.key, Number(id));
+      const pid = idFrom(Number(id));
+      const y = pid === null ? null : revealY(base.key, pid);
       if (y !== null) setLockedY(y);
     },
     [base.key, id],
@@ -448,7 +450,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     reading.setEnded(false);
     restart();
     const i = ids.findIndex((_, k) => turnable(k));
-    if (i >= 0 && ids[i] !== post?.id) goTo(ids[i]);
+    if (i >= 0 && (!post || e6Id(ids[i]) !== post.id)) goTo(ids[i]);
   };
   const shareIt = () => post && void sharePost(post);
   // full screen, as the player has it (on a computer: its button, and F)
@@ -820,7 +822,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                 <span className="player-idn">
                   <span className="post-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
                   <span className="post-time">
-                    {ago(post.created_at, now)} · #{post.id}
+                    {ago(post.created_at, now)} · #{String(post.id)}
                   </span>
                 </span>
                 {by && <FollowPill key={by} name={by} art />}
@@ -899,7 +901,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                   {by && <ChevronRight aria-hidden className="viewer-chev" />}
                 </span>
                 <span className="post-time">
-                  {ago(post.created_at, now)} · #{post.id}
+                  {ago(post.created_at, now)} · #{String(post.id)}
                 </span>
               </span>
             </button>
@@ -956,7 +958,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           onPage={(pid) =>
             void nav.back().then(() => {
               reading?.setEnded(false);
-              if (pid !== post.id) goTo(pid);
+              if (e6Id(pid) !== post.id) goTo(pid);
             })
           }
         />

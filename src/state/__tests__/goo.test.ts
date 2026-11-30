@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createGoo, GOO_MAX, gooLabel } from "../goo";
+import { e6Id } from "@/lib/ib/ids";
 
 describe("the goo count", () => {
   it("starts from what was saved and saves every change", () => {
@@ -38,9 +39,9 @@ describe("the goo count", () => {
 
   it("counts a post's favourite once, however often it's favourited again", () => {
     const goo = createGoo();
-    expect(goo.addFav(5)).toBe(true);
-    expect(goo.addFav(5)).toBe(false);
-    expect(goo.addFav(6)).toBe(true);
+    expect(goo.addFav(e6Id(5))).toBe(true);
+    expect(goo.addFav(e6Id(5))).toBe(false);
+    expect(goo.addFav(e6Id(6))).toBe(true);
     expect(goo.store.get().count).toBe(2);
   });
 
