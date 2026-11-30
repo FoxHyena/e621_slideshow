@@ -6028,6 +6028,87 @@ li[data-state="done"] .first-step-n svg,
   justify-content: center;
 }
 
+/* "Artists you might like" in the Following feed (UX.md, DESIGN.md "Following"): a 44 header with
+   12 below, then a row of 296 cards to swipe, run to the screen's edges and snapping to the inset.
+   The slot's height is ROW.suggest (src/lib/feed/layout.ts). */
+.feed-sugg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--spacing-control);
+  margin-bottom: 12px;
+}
+.feed-sugg-head b {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-rounded);
+  font-size: var(--text-section);
+  line-height: var(--text-section--line-height);
+  font-weight: var(--text-section--font-weight);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  word-spacing: 0.08em;
+}
+.feed-sugg-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--spacing-control);
+  margin-right: -6px;
+  padding: 0 6px;
+  color: var(--color-link);
+  font-family: var(--font-rounded);
+  font-weight: 600;
+}
+.feed-sugg-all svg {
+  width: 18px;
+  height: 18px;
+}
+.feed-sugg-all:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.feed-sugg-row {
+  display: flex;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--spacing-inset));
+  padding: 0 var(--spacing-inset) 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--spacing-inset);
+  scrollbar-width: none;
+}
+.feed-sugg-row::-webkit-scrollbar {
+  display: none;
+}
+.feed-sugg-row > .sugg-card {
+  flex: none;
+  width: 296px;
+  scroll-snap-align: start;
+}
+/* everyone on the card followed or hidden: the line sits where the cards were */
+.feed-sugg-done {
+  display: grid;
+  place-items: center;
+  height: 153px;
+  padding: 0 24px;
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  box-shadow: var(--inset-shadow-lit), var(--inset-shadow-lit-b);
+  color: var(--color-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+/* under "No posts yet" */
+.feed-sugg-empty {
+  margin-top: 32px;
+}
+
 /* Follow from favorites as a sheet: sheet rows (no side padding), 60 tall, divided from 48; the
    list fades out over its last 24 as it scrolls. */
 .first-pick-sheet .list-group {

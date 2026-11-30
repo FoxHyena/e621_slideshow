@@ -213,8 +213,8 @@ Approved:
 1. ~~**Does un-favoriting remove goo?**~~ Decided (owner, 2026-11-26): "Goo stays", and "One per post".
 2. **The first-run step names** ("Read your favorites", "Count your artists", "See who still posts") were
    proposed by the design session, not confirmed by you. Default: use them.
-3. **The Following suggestion card** (UX.md: a card in the Following feed offering artists) isn't built.
-   Default: leave it out, since the first run and Artists › Suggested cover the same need.
+3. ~~**The Following suggestion card**~~ Decided (owner, 2026-11-30): build it. Built as the feed-v6
+   mock's row (DECISIONS.md 2026-11-30, "Artists you might like").
 4. **Artists › Following lists every tag you follow**, not only artist tags (e621 follows are any tag, and
    telling them apart costs a lookup). Default: list them all.
 5. **Hidden suggestions ("Not interested") are kept on this device** like Tune's pins and mutes (not purged
