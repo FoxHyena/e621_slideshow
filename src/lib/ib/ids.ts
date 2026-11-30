@@ -74,3 +74,9 @@ export function idFrom(n: number): PostId | null {
 export const ibPageUrl = (sub: number) => `https://inkbunny.net/s/${sub}`;
 /** Inkbunny's own page for an artist. Names are `[\w-]+`, so no escaping is needed beyond the check. */
 export const ibArtistUrl = (name: string) => (/^[\w-]+$/.test(name) ? `https://inkbunny.net/${name}` : null);
+
+/**
+ * A positive number standing for any post, for what only needs a stable seed (the stages' motion and
+ * shuffles): e621's own number, an Inkbunny key's size. Never a site's id: e621 calls take `e6Number`.
+ */
+export const idSeed = (id: PostId): number => Math.abs(raw(id));

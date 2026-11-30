@@ -246,9 +246,9 @@ export function FeedBody({
   );
 }
 
-/** The post a ⋯ sheet is for: a card's (`post:<id>`) or a grid tile's (`tile:<id>`). */
+/** The post a ⋯ sheet is for: a card's (`post:<id>`) or a grid tile's (`tile:<id>`); an Inkbunny id is negative. */
 export function postSheet(sheet: string | null): PostId | null {
-  const m = sheet?.match(/^(?:post|tile):(\d+)$/);
+  const m = sheet?.match(/^(?:post|tile):(-?\d+)$/);
   return m ? idFrom(Number(m[1])) : null;
 }
 

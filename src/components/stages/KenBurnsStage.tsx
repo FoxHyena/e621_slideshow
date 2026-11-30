@@ -5,7 +5,7 @@ import { mediaKind } from "@/lib/e621/types";
 import { kenBurns, type KenBurns } from "@/lib/slideshow/layout";
 import { Media } from "../Media";
 import { leavingOf, type StageProps } from "../Stage";
-import { e6Number } from "@/lib/ib/ids";
+import { idSeed } from "@/lib/ib/ids";
 
 const pose = (p: KenBurns["from"]) => `translate(${p.x}%, ${p.y}%) scale(${p.scale})`;
 
@@ -17,7 +17,7 @@ export default function KenBurnsStage(props: StageProps) {
   const { post, playback, onReady, onError, currentReady, durationMs, running } = props;
   const previous = leavingOf(props);
   const motion = mediaKind(post) !== "video";
-  const kb = kenBurns(e6Number(post.id)); // P6: e621-only today
+  const kb = kenBurns(idSeed(post.id));
   const vars = { "--kb-from": pose(kb.from), "--kb-to": pose(kb.to) } as CSSProperties;
 
   return (
@@ -30,7 +30,7 @@ export default function KenBurnsStage(props: StageProps) {
           style={{
             opacity: currentReady ? 0 : 1,
             transition: "opacity 1200ms ease",
-            transform: mediaKind(previous) === "video" ? undefined : pose(kenBurns(e6Number(previous.id)).to),
+            transform: mediaKind(previous) === "video" ? undefined : pose(kenBurns(idSeed(previous.id)).to),
           }}
           aria-hidden
           data-testid="previous-layer"

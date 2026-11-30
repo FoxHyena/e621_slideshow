@@ -20,7 +20,7 @@ e2e in `e2e/`.
 | O4.1 | P4 | Image path must match `^(files\|thumbnails\|usericons)/[\w./-]+$`, no `..`; else 404 | worker/test/img.test.ts › accepts files, thumbnails and usericons paths only | passing |
 | O4.2 | P4 | Image route sets `Referer: https://inkbunny.net/`; forwards Range / If-None-Match / If-Modified-Since; returns 200/206/304 with the listed headers; streams | worker/test/img.test.ts › fetches sf.ib.metapix.net with Inkbunny's Referer…; forwards Range and validators…; streams the upstream body; answers 304 and 204 with a null body…; drops Content-Length when upstream was compressed | passing |
 | O4.3 | P4 | Image route: allowed Origin, else allowed Referer origin, else 403 (hotlink refused) | worker/test/img.test.ts › lets in an allowed Origin, else an allowed Referer origin, else refuses | passing |
-| O4.4 | P4 | The service worker leaves the Worker origin alone | S1 | | open |
+| O4.4 | P4 | The service worker leaves the Worker origin alone | S1 | src/lib/__tests__/ib-sw.test.ts › never answers for the Worker's pictures or the app's /ib routes | passing |
 | O4.5 | P4 | Live: thumbnail, screen, full file and a video through the Worker; Range → 206; video seeks in the pane | Gate 0 | TESTING.md | open |
 | O5.1 | P5 | `adaptSubmission`: one unit test per field (created_at ISO + raw µs, rating, screen file as picture, full for zoom/Save, sample/preview shapes, ext from mimetype, Flash/audio/writing → other, fav_count, is_favorited, score zero, artist tag, keywords → general with underscores, description plain text, hidden/friends-only/guest-blocked → url null, `site: "ib"`, strings parsed) — synthetic fixture | S1 | src/lib/__tests__/ib-adapt.test.ts (13 field tests, synthetic fixture) | passing |
 | O5.2 | P5 | Live: one video submission's mimetype, file fields and playback | Gate 0 | TESTING.md | open |
@@ -30,12 +30,12 @@ e2e in `e2e/`.
 | O6.4 | P6 | Routes: e621 patterns unchanged (old URLs parse the same); `/ib-post/<sub>[/<page>]`, `/ib-comic/<sub>`, `view=`/`read=`/`play=` `ib<sub>.<page>` forms; real page files so a reload doesn't 404 | S1 | src/lib/__tests__/ib-routes.test.ts (all six); page files `src/app/ib-*`; `read=` waits for the Inkbunny reader (S1c) | partly: `read=` open |
 | O6.5 | P6 | Storage: `loadFeedHead` keeps Inkbunny posts where they can appear; `loadRanked` stays e621-only | S1/S2 | | open |
 | O6.6 | P6 | Blacklist: e621-only metatags (`id:`, `score:` …) neither hide nor match Inkbunny posts | S1 | ib-queue.test.ts › e621-only metatags never match (`blacklist.ts` E6_ONLY) | passing |
-| O6.7 | P6 | Links/share/reload/sheets build Inkbunny URLs and fetch by site (every call site in ENGINEERING.md "P6 call sites") | S1 | | open |
+| O6.7 | P6 | Links/share/reload/sheets build Inkbunny URLs and fetch by site (every call site in ENGINEERING.md "P6 call sites") | S1 | ib-post-modules.test.ts › links, shares and names by the post's site; every link it writes parses back (`src/nav/postLinks.ts`); fetch by site and the reload of `/ib-post` wait for S1g | partly |
 | O6.8 | P6 | Following `rawMax`, `Number(play)`, `id > threshold` go per site | S2 | | open |
-| O6.9 | P6 | Scroll restore uses dates, not "ids go down"; For You never receives an Inkbunny post | S1 | | open |
+| O6.9 | P6 | Scroll restore uses dates, not "ids go down"; For You never receives an Inkbunny post | S1 | scroll restore reads the order per site (`FeedView.tsx` revealer, `idSeed`); For You's proof waits for S1f | partly |
 | O6.10 | P6 | Multi-page submissions are their own comic source | S1 | | open |
 | O6.11 | P6 | `order:newest` null token and `favoritesTags` stay e621-only | S1 | | open |
-| O6.12 | P6 | One unit test runs one Inkbunny post through each module above | S1 | | open |
+| O6.12 | P6 | One unit test runs one Inkbunny post through each module above | S1 | src/lib/__tests__/ib-post-modules.test.ts (links, routes, blacklist, heart, pictures, sheets, seeds, the card, the slide); the screens of S1f and S1g join it | partly |
 | O7.1 | P7 | T vs M: New when inbox time > T; T fixed for the session (12 h); M only moves forward | S2 | | open |
 | O7.2 | P7 | Times compare as fixed-width µs strings: two times 1 µs apart order correctly | S2 | | open |
 | O7.3 | P7 | `updated` submission is New again, labelled "Updated" | S2 | | open |
@@ -50,7 +50,7 @@ e2e in `e2e/`.
 | O10.1 | P10 | `md5:` lookup ≤ 100 hashes per request, in the e621 lane; `initial_file_md5` added only where it differs | S3 | | open |
 | O11.1 | P11 | Artist bridge by `url_matches`, cached a week in `bigStorage`; same-name guess needs confirm | S3 | | open |
 | O12.1 | P12 | Inkbunny lane ≤ 1 req/s per user, batches of 100 | S1 | ib-client.test.ts › a second apart or more; ib-queue.test.ts › one api_submissions call per 100 ids | passing |
-| O12.2 | P12 | Picture = screen file; preloader uses the same field; full only on zoom/Save | S1 | | open |
+| O12.2 | P12 | Picture = screen file; preloader uses the same field; full only on zoom/Save | S1 | ib-post-modules.test.ts › the player's slide shows the screen file, never the full one; ib-adapt.test.ts (screen file as picture); Zoom/Save in S1g | partly |
 | O12.3 | P12 | `IB_OFF=1` → every route 503; app treats 503 / 429 / 1015 / 1027 as "Inkbunny is resting", e621 untouched | Worker: worker/test/routes.test.ts; app: ib-client.test.ts › the error map (off, busy 429/503/5xx, 30 s back-off) | passing |
 | O12.4 | P12 | Per-visit picture cap in the app | S1 | ib-queue.test.ts › stops at 600 submissions a visit, across feeds; its end card is S1e | partly: the screen's words wait for S1e |
 | OW.1 | §3 | Strip `Cookie`, `Authorization`, `X-Forwarded-*` on `/api` and `/img`; drop `Set-Cookie` everywhere except `/web/login`'s returned value (in the body) | worker/test/routes.test.ts › forwards no Cookie, Authorization or X-Forwarded-*; drops Set-Cookie…; worker/test/web.test.ts › /web/login …returns the session | passing |

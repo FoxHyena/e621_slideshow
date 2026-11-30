@@ -10,7 +10,6 @@ import { Heart, Info, Maximize, Minimize, Pause, Play, Share, SkipBack, SkipForw
 import { turnMark } from "@/feed/motion";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
-import { postPageUrl } from "@/lib/e621/client";
 import { mediaKind, type Post } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";
 import { ago, artists, compact } from "@/lib/feed/format";
@@ -36,7 +35,8 @@ import { ComicBar, useComic } from "@/feed/comics";
 import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
-import { e6Number, type PostId } from "@/lib/ib/ids";
+import { e6Number, siteOf, type PostId } from "@/lib/ib/ids";
+import { postLabel, sitePostUrl } from "@/nav/postLinks";
 
 export { Viewer } from "./Viewer";
 
@@ -388,7 +388,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         break;
       case "o":
       case "O":
-        if (current) window.open(postPageUrl(e6Number(current.id)), "_blank", "noopener");
+        if (current) window.open(sitePostUrl(current.id), "_blank", "noopener");
         break;
       case "g":
       case "G":
@@ -483,11 +483,12 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       {!current && (
         <div className="player-center">
           {queue?.error ? (
-            <p className="player-note">e621: {queue.error}</p>
+            // an Inkbunny feed's words already name Inkbunny (client.ts MESSAGES)
+            <p className="player-note">{queue.site === "ib" ? queue.error : `e621: ${queue.error}`}</p>
           ) : queue?.exhausted && posts.length === 0 ? (
             <p className="player-note">Nothing to play here.</p>
           ) : (
-            <Loader step={null} label="Searching e621" detail={queue?.query || "all posts"} testId="search-loading" />
+            <Loader step={null} label={`Searching ${queue?.site === "ib" ? "Inkbunny" : "e621"}`} detail={queue?.query || "all posts"} testId="search-loading" />
           )}
         </div>
       )}
@@ -520,14 +521,15 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
             {current && comic && <ComicBar comic={comic} onRead={read} />}
             {current && (
               <div className="player-who">
-                <Avatar seed={by ?? `post:${current.id}`} className="post-avatar" />
+                <Avatar seed={by ?? `post:${current.id}`} photo={current.ib?.icon} className="post-avatar" />
                 <span className="player-idn">
                   <span className="post-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
                   <span className="post-time">
-                    {ago(current.created_at, now)} · #{String(current.id)}
+                    {ago(current.created_at, now)} · {postLabel(current)}
                   </span>
                 </span>
-                {by && <FollowPill key={by} name={by} art />}
+                {/* no Follow pill on an Inkbunny post (UX §15) */}
+                {by && siteOf(current.id) === "e6" && <FollowPill key={by} name={by} art />}
               </div>
             )}
           </div>

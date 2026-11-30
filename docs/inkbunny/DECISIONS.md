@@ -214,3 +214,28 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   sites. Rejected: adding `fav` to the e621-only list, which would make `fav:me` never hide Inkbunny posts.
 - **A submission the details call leaves out, or that doesn't adapt, counts as seen** (S1d round 3, #4), as
   the ratings' drops do: an expired search doesn't ask for it again.
+
+## 2026-11-30 — S1e split in three; S1e: an Inkbunny post in every module
+
+- **S1e is split** (GOAL §4: past what one context reviews well): **S1e** an Inkbunny post works in every
+  module (the P6 call sites that open, share, name, hide, heart or show a post); **S1f** the guest screens
+  (artist page with Gallery · Scraps · Favorites, favorites by name, Popular, search with autocomplete,
+  the state panels by cause, the cap's end card, tag holds by site, `loadFeedHead`, the e2e host check);
+  **S1g** the player and comics (pages, `/ib-comic`, `read=`), the post page and fetch by site, Zoom and
+  Save through the Worker, the kill switch, then S1's UX and design rounds and the manual checks.
+- **`src/nav/postLinks.ts` is the one place a post's links are decided** (`postScreen`, `isPostScreen`,
+  `artistScreen`, `resultsScreen`, `sitePostUrl`, `siteArtistUrl`, `postShareUrl`, `postLabel`): no
+  screen decides the site itself. First load (it's small, and every card uses it).
+- **`idSeed(id)`** (ids.ts) is a post's stable positive number for what only needs a seed (Ken Burns,
+  Prints): e621's id unchanged, an Inkbunny key's size. Never passed to a site.
+- **Scroll restore's "newest first" is read per site**: within one site a newer post has the larger
+  `idSeed`; a mixed list is never read as ordered (O6.9).
+- **The heart on an Inkbunny post says "Sign in to Inkbunny to favorite" and changes nothing** until S2
+  brings the sign-in (UX §9); no celebration plays for it.
+- **`ib:<name>` is a blacklist metatag** matched only against an Inkbunny post's artist (case-blind), so
+  "Blacklist this artist" on an Inkbunny post can't hide an e621 artist of that name; the toast says
+  "<name> (Inkbunny)".
+- **An Inkbunny artist's avatar** is an `<img>` in the mark's place (`Avatar photo=`), falling back to the
+  Bends mark when it fails; avatars don't count toward the picture-trouble probe (cards and slides do).
+- **An Inkbunny keyword in Post info searches Inkbunny** with spaces (`resultsScreen("ib", …)`); the
+  Results screen for it is S1f's. The card's tag hold stays e621's until S1f gives it per-site targets.

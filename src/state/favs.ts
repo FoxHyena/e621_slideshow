@@ -6,7 +6,7 @@
  */
 import { addFavorite, E621Error, removeFavorite, type Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
-import { e6Number, type PostId } from "@/lib/ib/ids";
+import { e6Number, siteOf, type PostId } from "@/lib/ib/ids";
 import { toast } from "@/shell/toast";
 import { getSession } from "./session";
 import { createStore, type Store } from "./store";
@@ -79,6 +79,8 @@ export function createFavs(
     store,
     toggle(post) {
       const id = post.id;
+      // Inkbunny's heart needs an Inkbunny sign-in (S2, UX §9); until then it says so and changes nothing
+      if (siteOf(id) === "ib") return onError("Sign in to Inkbunny to favorite");
       if (!server.has(id)) server.set(id, post.stats.is_favorited);
       setOverlay(id, !favedOf(store.get(), post));
       const next = (chains.get(id) ?? Promise.resolve()).then(() => run(id));

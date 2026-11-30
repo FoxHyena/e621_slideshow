@@ -39,6 +39,7 @@ import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/f
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 import { e6Id, e6Number, idFrom, siteOf } from "@/lib/ib/ids";
+import { artistScreen, postLabel, postScreen } from "@/nav/postLinks";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
@@ -283,7 +284,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const away = !reading && post !== null && ((video && !inFeed && feedAnswered) || hidden);
   useEffect(() => {
     if (!away || !post) return;
-    nav.replace({ screen: { kind: "post", id: e6Number(post.id) }, play: null });
+    nav.replace({ screen: postScreen(post.id), play: null });
   }, [away]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // the player plays it from the feed: wait until it's there (or `away` takes it to its page)
@@ -822,14 +823,15 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
             <div className="player-lead">
               {comic && <ComicBar comic={comic} up />}
               <div className="player-who">
-                <Avatar seed={by ?? `post:${post.id}`} className="post-avatar" />
+                <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
                 <span className="player-idn">
                   <span className="post-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
                   <span className="post-time">
-                    {ago(post.created_at, now)} · #{String(post.id)}
+                    {ago(post.created_at, now)} · {postLabel(post)}
                   </span>
                 </span>
-                {by && <FollowPill key={by} name={by} art />}
+                {/* no Follow pill on an Inkbunny post (UX §15) */}
+                {by && siteOf(post.id) === "e6" && <FollowPill key={by} name={by} art />}
               </div>
             </div>
             <div className="player-rail">
@@ -894,18 +896,18 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
             <button
               type="button"
               className="player-who viewer-who"
-              onClick={() => by && nav.push({ screen: { kind: "artist", name: by }, play: null })}
+              onClick={() => by && nav.push({ screen: artistScreen(siteOf(post.id), by), play: null })}
               disabled={!by}
               data-testid="viewer-artist"
             >
-              <Avatar seed={by ?? `post:${post.id}`} className="post-avatar" />
+              <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
               <span className="player-idn">
                 <span className="post-name">
                   <span className="viewer-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
                   {by && <ChevronRight aria-hidden className="viewer-chev" />}
                 </span>
                 <span className="post-time">
-                  {ago(post.created_at, now)} · #{String(post.id)}
+                  {ago(post.created_at, now)} · {postLabel(post)}
                 </span>
               </span>
             </button>

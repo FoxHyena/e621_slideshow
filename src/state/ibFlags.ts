@@ -7,6 +7,7 @@
  * It is also the sink every Inkbunny `<img>` / `<video>` reports to (§4): three failures in a row and
  * the chunk is told, so it can pause paging and find out why.
  */
+import { siteOf, type PostId } from "@/lib/ib/ids";
 import { IB_WORKER } from "@/lib/ib/worker";
 import { storage } from "@/lib/storage";
 import { getPrefs } from "./prefs";
@@ -63,6 +64,11 @@ function createFlags(): Flags {
       return () => trouble.delete(fn);
     },
   };
+}
+
+/** A post's picture loaded or failed: Inkbunny's are counted (§4), e621's aren't. */
+export function pictureLoaded(id: PostId, ok: boolean): void {
+  if (siteOf(id) === "ib") getIbFlags().picture(ok);
 }
 
 let instance: Flags | null = null;

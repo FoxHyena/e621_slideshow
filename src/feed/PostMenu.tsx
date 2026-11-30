@@ -8,11 +8,11 @@
 import { postParam } from "@/nav/routes";
 import { Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
 import { OnE621, SheetContext } from "@/components/SheetParts";
-import { postPageUrl } from "@/lib/e621/client";
 import { artists } from "@/lib/feed/format";
 import { getNav } from "@/nav/history";
 import { openPaused } from "@/player/intent";
-import { blacklistLine, openArtist, sharePost } from "@/screens/actions";
+import { blacklistLine, sharePost } from "@/screens/actions";
+import { artistScreen, postLabel, postScreen, sitePostUrl } from "@/nav/postLinks";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
 import { favedOf, getFavs } from "@/state/favs";
@@ -21,7 +21,7 @@ import type { Feed } from "@/state/feeds";
 import { getGoo } from "@/state/goo";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
-import { e6Number, type PostId } from "@/lib/ib/ids";
+import { siteOf, type PostId } from "@/lib/ib/ids";
 
 /** `page`: the post page's own ⋯ (no Open post, no Play: the page has none), given its `post`. */
 export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; id: PostId; post?: Post; page?: boolean }) {
@@ -34,13 +34,16 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
   const artist = artists(post)[0];
   const close = () => getNav().back();
   const name = artist?.replaceAll("_", " ");
+  const site = siteOf(post.id);
+  const label = postLabel(post);
+  const onSite = <OnE621 href={sitePostUrl(post.id)} close={close} site={site} />;
   return (
     <Sheet
-      title={`Post ${post.id}${name ? ` by ${name}` : ""}`}
+      title={`Post ${label}${name ? ` by ${name}` : ""}`}
       testId="sheet-post"
       pop
       head={
-        <SheetContext seed={artist ?? `post:${post.id}`} title={name ?? "unknown artist"} line={`#${post.id}`} />
+        <SheetContext seed={artist ?? `post:${post.id}`} photo={post.ib?.icon} title={name ?? "unknown artist"} line={label} />
       }
     >
       {tile ? (
@@ -52,7 +55,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             data-on={faved || undefined}
             onClick={async () => {
               await close();
-              if (!faved && getSession().store.get().creds) getGoo().addFav(post.id);
+              if (!faved && site === "e6" && getSession().store.get().creds) getGoo().addFav(post.id);
               getFavs().toggle(post);
             }}
             data-testid="tile-fav"
@@ -66,7 +69,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
               className="well-row"
               onClick={async () => {
                 await close();
-                openArtist(artist);
+                getNav().push({ screen: artistScreen(site, artist), play: null });
               }}
             >
               <User aria-hidden />
@@ -85,7 +88,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             <Play aria-hidden />
             <span>Play from here</span>
           </button>
-          <OnE621 href={postPageUrl(e6Number(post.id))} close={close} />
+          {onSite}
         </div>
       ) : (
       <div className="well-group">
@@ -106,7 +109,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           <Share aria-hidden />
           <span>Share post</span>
         </button>
-        <OnE621 href={postPageUrl(e6Number(post.id))} close={close} />
+        {onSite}
         {artist && (
           <button
             type="button"
@@ -114,7 +117,9 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             data-danger
             onClick={async () => {
               await close();
-              blacklistLine(artist);
+              // an Inkbunny artist's line can't hide an e621 artist of the same name (UX §15)
+              if (site === "ib") blacklistLine(`ib:${artist}`, `${artist.replaceAll("_", " ")} (Inkbunny)`);
+              else blacklistLine(artist);
             }}
           >
             <UserX aria-hidden />
@@ -135,7 +140,7 @@ function OpenPost({ post, close }: { post: Post; close: () => Promise<unknown> }
       className="well-row"
       onClick={async () => {
         await close();
-        getNav().push({ screen: { kind: "post", id: e6Number(post.id) }, play: null });
+        getNav().push({ screen: postScreen(post.id), play: null });
       }}
       data-testid="open-post"
     >

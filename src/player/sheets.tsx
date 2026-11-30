@@ -12,14 +12,14 @@ import { Menu, MenuRow } from "@/components/Menu";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import TagActionsOverlay from "@/components/TagTargets";
 import { Seg, Stepper, SwitchRow } from "@/components/v6";
-import { postPageUrl } from "@/lib/e621/client";
 import { DText } from "@/lib/e621/dtext";
 import { TAG_CATEGORY_COLORS, type Post, type Rating, type TagCategoryName } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";
 import { ago, artists, compact } from "@/lib/feed/format";
 import type { PlaybackSettings } from "@/lib/settings";
 import { getNav, type Entry } from "@/nav/history";
-import { blacklistLine, openArtist, openResults } from "@/screens/actions";
+import { blacklistLine } from "@/screens/actions";
+import { artistScreen, postLabel, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
@@ -30,7 +30,7 @@ import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { StyleRow } from "./styles";
 import { setVisitPlayback, visitTarget, type VisitTarget } from "./visit";
-import { e6Number } from "@/lib/ib/ids";
+import { e6Id, siteOf } from "@/lib/ib/ids";
 
 const FITS: { value: PlaybackSettings["fit"]; label: string }[] = [
   { value: "contain", label: "Fit" },
@@ -242,6 +242,8 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const forYou = signedIn && screen.kind === "tab" && screen.tab === "for-you";
   const by = artists(post)[0];
   const name = by?.replaceAll("_", " ");
+  const site = siteOf(post.id);
+  const label = postLabel(post);
   const why = useWhy(post, forYou);
   const act = async (tag: string, action: TagAction) => {
     if (action === "blacklist") return blacklistLine(tag);
@@ -253,15 +255,16 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
     // Close the sheet and the player, then go.
     await getNav().back();
     await getNav().back();
-    if (action === "open") openArtist(tag);
-    else openResults(tag);
+    // on the post's own site: an Inkbunny keyword searches Inkbunny (UX §5), its artist is Inkbunny's
+    if (action === "open") getNav().push({ screen: artistScreen(site, tag), play: null });
+    else getNav().push({ screen: resultsScreen(site, site === "ib" ? tag.replaceAll("_", " ") : tag), play: null });
   };
   const hold = useTagHold((t, a) => void act(t, a));
   /** "post #123" in the description: close the sheet and the player or viewer, then its page */
   const openPost = async (id: number) => {
     await getNav().back();
     await getNav().back();
-    getNav().push({ screen: { kind: "post", id }, play: null });
+    getNav().push({ screen: postScreen(e6Id(id)), play: null });
   };
   const credited = artists(post);
   const multi = credited.length > 1;
@@ -269,31 +272,31 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const f = post.files;
   return (
     <Sheet
-      title={`Post ${post.id}${name ? ` by ${name}` : ""}`}
+      title={`Post ${label}${name ? ` by ${name}` : ""}`}
       testId="sheet-info"
       side
       head={
         <div className="sheet-head info-head">
           {by ? (
             <button type="button" className="info-who" onClick={() => void act(by, "open")} data-testid="info-artist">
-              <Avatar seed={by} className="post-avatar" />
+              <Avatar seed={by} photo={post.ib?.icon} className="post-avatar" />
               <span className="row-text">
                 <b>
                   {name}
                   <ChevronRight aria-hidden />
                 </b>
                 <small>
-                  #{String(post.id)} · {ago(post.created_at, now)}
+                  {label} · {ago(post.created_at, now)}
                 </small>
               </span>
             </button>
           ) : (
             <span className="info-who">
-              <Avatar seed={`post:${post.id}`} className="post-avatar" />
+              <Avatar seed={`post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
               <span className="row-text">
                 <b>unknown artist</b>
                 <small>
-                  #{String(post.id)} · {ago(post.created_at, now)}
+                  {label} · {ago(post.created_at, now)}
                 </small>
               </span>
             </span>
@@ -303,13 +306,16 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       }
     >
       <div className="stat-wells">
-        <div className="stat-well">
-          <b>
-            <ArrowUp aria-hidden className="stat-up" />
-            {compact(post.stats.score.total)}
-          </b>
-          <small>score</small>
-        </div>
+        {/* Inkbunny has no score (UX §15) */}
+        {site === "e6" && (
+          <div className="stat-well">
+            <b>
+              <ArrowUp aria-hidden className="stat-up" />
+              {compact(post.stats.score.total)}
+            </b>
+            <small>score</small>
+          </div>
+        )}
         <div className="stat-well">
           <b>
             <Heart aria-hidden className="stat-heart" />
@@ -345,6 +351,13 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
           <InfoDesc key={String(post.id)} text={post.description} onPost={(id) => void openPost(id)} />
         </section>
       )}
+      {/* an Inkbunny description is BBCode: shown as plain text, no links rendered from it (UX §6) */}
+      {post.ib?.description?.trim() && (
+        <section className="info-kind" aria-label="Description">
+          <h3 className="info-label">Description</h3>
+          <InfoDesc key={String(post.id)} text={post.ib.description} plain />
+        </section>
+      )}
       {KINDS.map(([c, label]) => {
         const tags = c === "artist" ? (multi ? credited : []) : (post.tags[c] ?? []);
         if (!tags.length) return null;
@@ -378,10 +391,12 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       })}
       <div className="info-foot">
         <small>
-          {f.original.width} × {f.original.height} · {f.meta.ext.toUpperCase()} · {fileSize(f.meta.size)}
+          {f.original.width} × {f.original.height} · {f.meta.ext.toUpperCase()}
+          {/* Inkbunny sends no file size */}
+          {site === "e6" && ` · ${fileSize(f.meta.size)}`}
         </small>
-        <a className="link-row" href={postPageUrl(e6Number(post.id))} target="_blank" rel="noopener">
-          Open on e621 <ExternalLink aria-hidden />
+        <a className="link-row" href={sitePostUrl(post.id)} target="_blank" rel="noopener">
+          Open on {siteName(site)} <ExternalLink aria-hidden />
         </a>
       </div>
       <TagActionsOverlay hold={hold} onAction={(t, a) => void act(t, a)} targets={tagTargets(forYou, true)} />
@@ -393,7 +408,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
  * Post info's description (DESIGN.md "Post info"): at most 4 lines, ending in an ellipsis, so a long
  * one can't push the tags off the sheet; "Show all" opens the rest in place and goes away.
  */
-export function InfoDesc({ text, onPost, testId = "info-desc" }: { text: string; onPost: (id: number) => void; testId?: string }) {
+export function InfoDesc({ text, onPost, testId = "info-desc", plain = false }: { text: string; onPost?: (id: number) => void; testId?: string; plain?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
@@ -420,7 +435,7 @@ export function InfoDesc({ text, onPost, testId = "info-desc" }: { text: string;
           if (!open && e.target.getBoundingClientRect().bottom > e.currentTarget.getBoundingClientRect().bottom + 1) setOpen(true);
         }}
       >
-        <DText text={text} onPost={onPost} />
+        {plain || !onPost ? <p className="post-desc-plain">{text}</p> : <DText text={text} onPost={onPost} />}
       </div>
       {cut && !open && (
         <button type="button" className="info-more" onClick={() => setOpen(true)} data-testid={`${testId}-more`}>

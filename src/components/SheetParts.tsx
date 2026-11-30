@@ -2,16 +2,17 @@
 
 /**
  * The parts every ⋯ sheet shares (DESIGN.md "Sheets"): the context line under the grabber (an avatar,
- * a name, a footnote) and the "Open on e621" row.
+ * a name, a footnote) and the "Open on e621" (or "Open on Inkbunny") row.
  */
 import { ExternalLink } from "lucide-react";
 import Avatar from "@/components/Avatar";
+import type { Site } from "@/lib/ib/ids";
 
 /** The ⋯ sheet's context line: whose post or artist this sheet is about. */
-export function SheetContext({ seed, title, line }: { seed: string; title: string; line: string }) {
+export function SheetContext({ seed, title, line, photo }: { seed: string; title: string; line: string; photo?: string | null }) {
   return (
     <div className="sheet-ctx">
-      <Avatar seed={seed} className="post-avatar" />
+      <Avatar seed={seed} photo={photo} className="post-avatar" />
       <span className="row-text">
         <b>{title}</b>
         <small>{line}</small>
@@ -21,12 +22,12 @@ export function SheetContext({ seed, title, line }: { seed: string; title: strin
 }
 
 /** "Open on e621": a new tab, and the sheet closes behind it. */
-export function OnE621({ href, close, testId }: { href: string; close: () => unknown; testId?: string }) {
+export function OnE621({ href, close, testId, site = "e6" }: { href: string; close: () => unknown; testId?: string; site?: Site }) {
   return (
-    <a className="well-row" href={href} target="_blank" rel="noopener noreferrer" onClick={() => void close()} data-testid={testId}>
+    <a className="well-row" href={href} target="_blank" rel="noopener noreferrer" onClick={() => void close()} data-testid={testId} data-site-link={site}>
       <ExternalLink aria-hidden />
-      <span>Open on e621</span>
-      <small>e621.net</small>
+      <span>Open on {site === "ib" ? "Inkbunny" : "e621"}</span>
+      <small>{site === "ib" ? "inkbunny.net" : "e621.net"}</small>
     </a>
   );
 }

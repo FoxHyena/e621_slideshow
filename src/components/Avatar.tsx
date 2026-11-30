@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { popMark } from "@/feed/motion";
 import { arcPath, bendsFor, BENDS_GEOMETRY as G } from "@/lib/bends";
 
@@ -9,8 +9,17 @@ import { arcPath, bendsFor, BENDS_GEOMETRY as G } from "@/lib/bends";
  * favourite or follow (`turnMark` in `src/feed/motion.ts`), so it's wrapped: the wrapper holds
  * the size and the gold New dot, the svg spins inside it.
  */
-export default function Avatar({ seed, className, fresh = false }: { seed: string; className?: string; fresh?: boolean }) {
+export default function Avatar({ seed, className, fresh = false, photo }: { seed: string; className?: string; fresh?: boolean; photo?: string | null }) {
   const b = useMemo(() => bendsFor(seed), [seed]);
+  // an Inkbunny artist's own avatar (UX §0.3); the Bends mark when there's none or it won't load
+  const [broken, setBroken] = useState<string | null>(null);
+  if (photo && broken !== photo)
+    return (
+      <span className={`mark mark-photo ${className ?? ""}`} data-new={fresh || undefined} data-testid="avatar" data-seed={seed} aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element -- through the Worker, no Next image optimization */}
+        <img src={photo} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(photo)} />
+      </span>
+    );
   return (
     <span className={`mark ${className ?? ""}`} data-new={fresh || undefined} data-testid="avatar" data-seed={seed} aria-hidden>
       <svg viewBox="-1 -1 2 2">

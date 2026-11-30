@@ -154,6 +154,9 @@ export function termMatches(
         return (post.pools ?? []).map(String).includes(arg);
       case "fav":
         return arg === "me" || (ctx.username ?? "").toLowerCase() === arg ? post.stats.is_favorited : false;
+      case "ib":
+        // an Inkbunny artist ("Blacklist this artist" on an Inkbunny post, UX §15): never an e621 one
+        return siteOf(post) === "ib" && (post.tags.artist ?? []).some((t) => t.toLowerCase() === arg);
       default:
         // Unknown metatag: treat as a literal tag (e.g. tags containing colons).
         break;

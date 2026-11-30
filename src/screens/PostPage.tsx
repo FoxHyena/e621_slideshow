@@ -21,7 +21,7 @@ import { StateBlock } from "@/components/State";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import TagActionsOverlay from "@/components/TagTargets";
 import { PostCard } from "@/feed/PostCard";
-import { postPageUrl, searchPosts } from "@/lib/e621/client";
+import { searchPosts } from "@/lib/e621/client";
 import { TAG_CATEGORY_COLORS, type Post } from "@/lib/e621/types";
 import { ago, artists, compact } from "@/lib/feed/format";
 import { mediaHeight, tallCap } from "@/lib/feed/layout";
@@ -37,7 +37,8 @@ import { useStore } from "@/state/store";
 import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from "./actions";
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
-import { e6Number, type PostId } from "@/lib/ib/ids";
+import { e6Id, e6Number, type PostId } from "@/lib/ib/ids";
+import { postLabel, postScreen, sitePostUrl } from "@/nav/postLinks";
 
 const MORE_SHOWN = 6;
 const label = (t: string) => t.replaceAll("_", " ");
@@ -224,7 +225,7 @@ function PostBody({ post }: { post: Post }) {
               now={now}
               hold={hold}
               tagless
-              onOpen={(p) => getNav().push({ screen: { kind: "post", id: e6Number(p.id) }, play: null, view: postParam(p.id) })}
+              onOpen={(p) => getNav().push({ screen: postScreen(p.id), play: null, view: postParam(p.id) })}
               onMenu={() => getNav().openSheet(`post:${post.id}`)}
             />
           ))}
@@ -244,16 +245,16 @@ function PostBody({ post }: { post: Post }) {
 function Gate({ post, now, icon, head, text, children }: { post: Post; now: number; icon: React.ReactNode; head: string; text: string; children?: React.ReactNode }) {
   const by = artists(post)[0];
   return (
-    <article className="post post-gated" aria-label={`Post ${post.id}${by ? ` by ${label(by)}` : ""}`} data-testid="post-gate">
+    <article className="post post-gated" aria-label={`Post ${postLabel(post)}${by ? ` by ${label(by)}` : ""}`} data-testid="post-gate">
       <header className="post-head">
         <div className="post-who">
-          <Avatar seed={by ?? `post:${post.id}`} className="post-avatar" />
+          <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
           <div className="post-idn">
             <span className="post-name">
               <span>{by ? label(by) : "unknown artist"}</span>
             </span>
             <span className="post-when">
-              {ago(post.created_at, now)} · <span className="post-id">#{String(post.id)}</span>
+              {ago(post.created_at, now)} · <span className="post-id">{postLabel(post)}</span>
             </span>
           </div>
         </div>
@@ -279,7 +280,7 @@ function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagH
           <h3 className="info-label">Description</h3>
           {/* e621's DText with its formatting (src/lib/e621/dtext.tsx) */}
           <div className="post-desc" data-testid="post-desc">
-            <DText text={text} onPost={(id) => getNav().push({ screen: { kind: "post", id }, play: null })} />
+            <DText text={text} onPost={(id) => getNav().push({ screen: postScreen(e6Id(id)), play: null })} />
           </div>
         </>
       )}
@@ -340,13 +341,13 @@ function Links({ post }: { post: Post }) {
           <ExternalLink aria-hidden className="row-chev row-ext" />
         </a>
       )}
-      <a className="list-row" href={postPageUrl(e6Number(post.id))} target="_blank" rel="noopener" data-testid="post-e621">
+      <a className="list-row" href={sitePostUrl(post.id)} target="_blank" rel="noopener" data-testid="post-e621">
         <span className="row-well" aria-hidden>
           <ExternalLink />
         </span>
         <span className="row-text">
           <b>Open on e621</b>
-          <small>Post #{String(post.id)}</small>
+          <small>Post {postLabel(post)}</small>
         </span>
         <ChevronRight aria-hidden className="row-chev" />
       </a>
@@ -411,8 +412,8 @@ function MoreFrom({ post }: { post: Post }) {
               key={String(p.id)}
               type="button"
               className="post-more-tile"
-              aria-label={`Post ${p.id}, score ${p.stats.score.total}`}
-              onClick={() => getNav().push({ screen: { kind: "post", id: e6Number(p.id) }, play: null })}
+              aria-label={`Post ${postLabel(p)}, score ${p.stats.score.total}`}
+              onClick={() => getNav().push({ screen: postScreen(p.id), play: null })}
               data-testid="post-more-tile"
               data-post-id={String(p.id)}
             >

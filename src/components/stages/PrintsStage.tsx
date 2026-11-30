@@ -6,7 +6,7 @@ import { aspectOf, focusPrint, rand, sceneDrift, stackLayout, type Drift } from 
 import { Media } from "../Media";
 import type { StageProps } from "../Stage";
 import { useViewportAspect } from "./useViewportAspect";
-import { e6Number, type PostId } from "@/lib/ib/ids";
+import { idSeed, type PostId } from "@/lib/ib/ids";
 
 const STACK = 6;
 const FADE_MS = 700;
@@ -34,7 +34,7 @@ function pickBackground(post: Post, trail: Post[], upcoming: Post[]): Post[] {
     skip.add(p.id);
     pool.push(p);
   }
-  pool.sort((a, b) => rand(e6Number(post.id) ^ e6Number(a.id), 41) - rand(e6Number(post.id) ^ e6Number(b.id), 41)); // P6: e621-only today
+  pool.sort((a, b) => rand(idSeed(post.id) ^ idSeed(a.id), 41) - rand(idSeed(post.id) ^ idSeed(b.id), 41));
   const from = pool.length > 0 ? pool : [post];
   return Array.from({ length: STACK }, (_, i) => from[i % from.length]);
 }
@@ -81,7 +81,7 @@ function SceneLayer({
   const { playback, onReady, onError, currentReady, running } = props;
   const { post } = scene;
   const id = post.id;
-  const seed = e6Number(id); // P6: e621-only today
+  const seed = idSeed(id);
   const d = sceneDrift(seed);
   const stack = stackLayout(seed, scene.bg.map(aspectOf), vp);
   const focus = focusPrint(seed, aspectOf(post), vp);

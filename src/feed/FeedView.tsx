@@ -29,7 +29,9 @@ import { ANCHOR_PREFIX } from "@/lib/storage";
 /** The targets over a held tag come with the first hold (and at idle, src/shell/lazy.ts). */
 const TagActionsOverlay = lazy(tagTargetsChunk);
 import { getSession } from "@/state/session";
-import { e6Number, type PostId } from "@/lib/ib/ids";
+import { idSeed, siteOf, type PostId } from "@/lib/ib/ids";
+import { postLabel } from "@/nav/postLinks";
+import { pictureLoaded } from "@/state/ibFlags";
 
 /** Start the next page this far before the end (UX §5). */
 const PREFETCH_PX = 1500;
@@ -411,9 +413,12 @@ export function FeedView({
         const g = geometry.current;
         if (!el || g.posts.length === 0) return null;
         let i = g.posts.findIndex((p) => p.id === id);
-        // Gone (blacklisted, say): the nearest older post, which only means something newest-first.
-        const newestFirst = g.posts.every((p, k) => k === 0 || e6Number(p.id) < e6Number(g.posts[k - 1].id)); // P6: e621-only today
-        if (i < 0 && newestFirst) i = g.posts.findIndex((p) => e6Number(p.id) < e6Number(id)); // P6: e621-only today
+        // Gone (blacklisted, say): the nearest older post, which only means something newest-first. Within
+        // one site a newer post has the larger number (e621's id, an Inkbunny key's submission), so the
+        // order is read per site, never across a mixed feed (P6 "Scroll restore", O6.9)
+        const site = siteOf(id);
+        const newestFirst = g.posts.every((p, k) => siteOf(p.id) === site && (k === 0 || idSeed(p.id) < idSeed(g.posts[k - 1].id)));
+        if (i < 0 && newestFirst) i = g.posts.findIndex((p) => idSeed(p.id) < idSeed(id));
         if (i < 0) return null;
         const docTop = el.getBoundingClientRect().top + scrollY();
         const r = g.layout.rowOf[i];
@@ -641,6 +646,8 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
   const faved = useStore(favs.store, (s) => favedOf(s, post));
   const count = useStore(favs.store, (s) => favCountOf(s, post));
   const score = post.stats.score.total;
+  // Inkbunny has no score (UX §15)
+  const ib = siteOf(post.id) === "ib";
   // Holding a tile (400 ms) or right-clicking it opens its menu (DESIGN.md "Holding a grid tile"; on a
   // computer, right-click or the menu key). Nothing shows on the tile under the pointer.
   const held = useRef<{ t: ReturnType<typeof setTimeout>; x: number; y: number; done: boolean } | null>(null);
@@ -699,14 +706,14 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
         cancel();
         onMenu();
       }}
-      aria-label={`Post ${post.id}${fresh ? ", new" : ""}, score ${score}, ${count} ${count === 1 ? "favorite" : "favorites"}${faved ? ", favorited" : ""}`}
+      aria-label={`Post ${postLabel(post)}${fresh ? ", new" : ""}${ib ? "" : `, score ${score}`}, ${count} ${count === 1 ? "favorite" : "favorites"}${faved ? ", favorited" : ""}`}
       data-testid="grid-tile"
       data-post-id={post.id}
       data-new={fresh || undefined}
     >
       <span className="tile-art" style={{ height: (style.width as number) || undefined }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
-        {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />}
+        {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => pictureLoaded(post.id, true)} onError={() => pictureLoaded(post.id, false)} />}
         {mediaKind(post) === "video" && (
           <span className="tile-video" aria-hidden>
             <Play />
@@ -714,10 +721,12 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
         )}
       </span>
       <span className="tile-nums" aria-hidden>
-        <span className="tile-up">
-          <ArrowUp />
-          {compact(score)}
-        </span>
+        {!ib && (
+          <span className="tile-up">
+            <ArrowUp />
+            {compact(score)}
+          </span>
+        )}
         <span className="tile-favs" data-on={faved || undefined}>
           <Heart />
           {compact(count)}
