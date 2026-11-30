@@ -61,6 +61,8 @@ e2e in `e2e/`.
 | OW.6 | §7.4 | `/*-secure- … */` unwrapped; `yes` → ok, `mod` → friends-only | worker/test/web.test.ts › unwraps /*-secure- … */; maps the replies | passing |
 | OW.7 | §3, §7.3 | The website session leaves the Worker only sealed (AES-GCM, `JAR_KEY`); `/web/fav` takes only a session it sealed, under 400 days old; no key → 503 | Gate 0 | worker/test/web.test.ts › answers signed-out…for a session it didn't seal…; seals and opens a session…; refuses to run without the sealing key | passing |
 | OW.8 | §3 | Body read capped at 16 KB while streaming; sign-in fails closed without its limiter; any internal error → 502 with CORS | Gate 0 | worker/test/routes.test.ts › caps a chunked body…; fails closed…; a limiter that throws… | passing |
+| OW.9 | §3 | A sign-in carries exactly one `username` and one `password`; the API sign-in body sent on is rebuilt from them; names keyed folded | Gate 0 | worker/test/round2.test.ts › sign-in fields can't be smuggled… (6 tests) | passing |
+| OW.10 | §3, §7.3 | A bad `JAR_KEY` or a missing `SIGNIN_CEILING` → 503 before anything goes upstream; a reseal keeps the first time; `/web/logout` follows only inkbunny.net's own sign-out link | Gate 0 | worker/test/round2.test.ts › fail closed; sessions | passing |
 | OD.3 | §7.3 | Sign-in by `fetch` (no form post); password never in a URL, log or storage; PRODUCT.md principle 4 updated in the same commit | S2 | | open |
 | OD.4 | §7.4 | Heart states: ok, friends-only, signed out, robot check → "Open on Inkbunny" for the visit | S2 | | open |
 | OR.1 | §2 GOAL | Inkbunny off: no Inkbunny chunk downloaded (e2e); first load ≤ 200 KB | every slice | | open |

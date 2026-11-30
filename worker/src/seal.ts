@@ -24,20 +24,32 @@ function keyOf(secret: string): Promise<CryptoKey> {
   return k;
 }
 
+/** Whether the secret is a usable key: checked before any upstream call, so a bad JAR_KEY fails closed (503) instead of after the password went to Inkbunny. */
+export async function keyUsable(secret: string | undefined): Promise<boolean> {
+  if (!secret) return false;
+  try {
+    await keyOf(secret);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const unb64url = (s: string) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
 
-export async function seal(jar: string, secret: string, now = Date.now()): Promise<string> {
+/** `t` is when the session was first sealed; a reseal keeps it, so hearting never extends a stolen blob's life. */
+export async function seal(jar: string, secret: string, t = Date.now()): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyOf(secret), enc.encode(JSON.stringify({ j: jar, t: now }))));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyOf(secret), enc.encode(JSON.stringify({ j: jar, t }))));
   const out = new Uint8Array(iv.length + ct.length);
   out.set(iv);
   out.set(ct, iv.length);
   return b64url(out);
 }
 
-/** The jar inside a blob, or null if it was tampered with, made under another key, or too old. */
-export async function unseal(blob: string, secret: string, now = Date.now()): Promise<string | null> {
+/** The jar inside a blob and when it was first sealed, or null if it was tampered with, made under another key, or too old. */
+export async function unseal(blob: string, secret: string, now = Date.now()): Promise<{ jar: string; t: number } | null> {
   if (!blob || blob.length > SEAL_MAX || !/^[A-Za-z0-9_-]+$/.test(blob)) return null;
   try {
     const raw = unb64url(blob);
@@ -45,7 +57,7 @@ export async function unseal(blob: string, secret: string, now = Date.now()): Pr
     const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, await keyOf(secret), raw.slice(12));
     const { j, t } = JSON.parse(dec.decode(pt)) as { j?: unknown; t?: unknown };
     if (typeof j !== "string" || typeof t !== "number" || now - t > SEAL_MAX_AGE_MS || t > now + 60_000) return null;
-    return j;
+    return { jar: j, t };
   } catch {
     return null;
   }

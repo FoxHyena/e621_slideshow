@@ -170,7 +170,7 @@ describe("who gets in", () => {
 describe("unknown paths, kill switch, rate limits", () => {
   it("404s anything outside the three routes", async () => {
     const { calls, handle } = fakeUpstream();
-    for (const p of ["/", "/web/logout", "/web", "/favicon.ico", "/apix/login.php"]) {
+    for (const p of ["/", "/web/logoutx", "/web", "/favicon.ico", "/apix/login.php"]) {
       expect((await handle(post(p, "x"), env())).status, p).toBe(404);
     }
     expect(calls).toHaveLength(0);

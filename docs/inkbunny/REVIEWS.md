@@ -55,3 +55,25 @@ CSRF, header/cookie injection and caching attacks all fail; material risk is the
 | 20 | OPTIONS ignores `IB_OFF` (obligations, nit) | **Declined**: a preflight does nothing; the request after it gets the 503. |
 
 Tests: 40 → 60, all passing; Worker typecheck clean; `wrangler deploy --dry-run` 17.4 KiB.
+
+## 2026-11-29 — Gate 0, round 2 (the Worker after round 1, commit 0e1ac0c)
+
+Three fresh reviewers: the `security-review` skill (no findings at ≥ 8 confidence); a fresh agent with
+the `code-review` skill at `high`, which also ran the handler in local workerd against a fake upstream;
+a fresh attacker agent. Each finding was checked against the code before acting. Both agents found the
+same material bug, so round 3 is required.
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | Field smuggling: the Worker keyed `form.get("username")` (the first value) but forwarded the raw body; PHP reads the last duplicate and trims leading spaces off field names, so `username=guest&username=victim` passed as a guest, past the per-username limit and the ceiling (code-review, attacker; **material**) | **Fixed**: sign-ins take exactly one `username` and one `password` and nothing else (400 otherwise, before any limiter or upstream call), multipart too; the API sign-in body is rebuilt from them; the username is trimmed and keyed NFKC + lower case; control characters refused. 6 tests |
+| 2 | A malformed `JAR_KEY` fails after the password went to Inkbunny (502), and every heart reads signed-out (code-review, attacker) | **Fixed**: `keyUsable` checked before anything goes upstream on every website route, 503 otherwise. Test with three bad keys × three routes |
+| 3 | A login jar over `JAR_MAX` seals but can never be opened (code-review) | **Fixed**: login answers `changed`; a heart keeps its result and the old session. 2 tests |
+| 4 | Robot check false positives: text naming the hosts, or a challenge script on signed-in pages, read as `robot` and disable hearts for the visit (code-review, attacker) | **Fixed**: markup only (`data-sitekey=`/class attributes, `<script src>` hosts incl. `/cdn-cgi/challenge-platform/`), and never on a signed-in page with a form token. Gate 0 O3 confirms the live sign-in page reads `no` |
+| 5 | The per-username key is spent before the sign-in, so anyone can hold a member's sign-in shut (code-review, attacker) | **Accepted**, in PLAN §3: inherent to limiting per name; signed-in apps and guests unaffected; the limit is per location and per minute |
+| 6 | A stolen sealed session can be kept alive past 400 days by hearting; signing out in the app leaves the website session live on Inkbunny (attacker) | **Fixed**: a reseal keeps the first time `t`; new `/web/logout` follows the page's own `logout_process.php` link (on inkbunny.net only, `&amp;` decoded). 5 tests; TESTING O7 checks live |
+| 7 | IPv4-mapped IPv6 clients all share one key (code-review, attacker; unreachable behind Cloudflare) | **Fixed**: `::ffff:a.b.c.d` → `ip:a.b.c.d` |
+| 8 | Only `LOGIN_LIMIT` fails closed (code-review) | **Fixed** for sign-ins: 503 without `SIGNIN_CEILING` too. `FAV_LIMIT`/`ALL_LIMIT` stay optional: both are declared in `wrangler.jsonc`, and their absence costs volume, not a credential |
+| 9 | Nits: `If-Range` not forwarded; dead `getAll` fallback and a stale tsconfig comment; no test for a future-dated seal or HEAD with an upstream body (code-review) | **Fixed**, each with a test where it applies. The "streams" test's object-identity check is kept as a Node-side proxy; G9 checks streaming live |
+
+Tests: 60 → 78, all passing; Worker typecheck clean; `wrangler deploy --dry-run` builds. The dev page
+(`/dev/ib-check`) also signs out through `/web/logout`.

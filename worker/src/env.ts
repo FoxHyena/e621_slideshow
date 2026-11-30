@@ -3,7 +3,7 @@ export interface RateLimit {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-/** wrangler.jsonc `vars` and `ratelimits`. Sign-in and website routes refuse to run without LOGIN_LIMIT / JAR_KEY. */
+/** wrangler.jsonc `vars` and `ratelimits`. Sign-ins refuse to run without LOGIN_LIMIT and SIGNIN_CEILING, website routes without a usable JAR_KEY. */
 export interface Env {
   ALLOWED_ORIGINS?: string;
   PREVIEW_ORIGIN_RE?: string;
@@ -28,11 +28,10 @@ export const FILES = "https://sf.ib.metapix.net";
 export const IB_REFERER = "https://inkbunny.net/";
 export const UA = "eLicks21-pass-through/1";
 
-/** Every `Set-Cookie` of a response: `getAll` in the Workers runtime, `getSetCookie` elsewhere. */
+/** Every `Set-Cookie` of a response (`getSetCookie`, in workerd and Node alike). */
 export function setCookiesOf(h: Headers): string[] {
-  const x = h as Headers & { getAll?: (name: string) => string[]; getSetCookie?: () => string[] };
+  const x = h as Headers & { getSetCookie?: () => string[] };
   if (typeof x.getSetCookie === "function") return x.getSetCookie();
-  if (typeof x.getAll === "function") return x.getAll("Set-Cookie");
   const one = h.get("Set-Cookie");
   return one ? [one] : [];
 }

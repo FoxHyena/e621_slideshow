@@ -6,15 +6,16 @@
  *   GET  /img/<path>        → https://sf.ib.metapix.net/<path>        (+Referer, ranges, streamed)
  *   POST /web/login         → the website sign-in, for the heart       (returns the session, sealed)
  *   POST /web/fav           → the website's favorite form              (takes the sealed session)
+ *   POST /web/logout        → the website's sign-out link              (takes the sealed session)
  *
  * It stores nothing and logs nothing: no KV, no console, logs off in wrangler.jsonc. Passwords, sids
  * and website cookies pass through in POST bodies and are forgotten.
  */
-import { parseJar } from "./cookies";
+import { JAR_MAX, parseJar } from "./cookies";
 import { FILES, IB, IB_REFERER, UA, type Env, type RateLimit, type Upstream } from "./env";
 import { clientKey, originAllowed, refererOrigin } from "./origins";
-import { seal, unseal } from "./seal";
-import { webFav, webLogin } from "./web";
+import { keyUsable, seal, unseal } from "./seal";
+import { webFav, webLogin, webLogout } from "./web";
 
 export const SCRIPTS = new Set([
   "login",
@@ -29,7 +30,7 @@ export const SCRIPTS = new Set([
 const IMG_PATH = /^(files|thumbnails|usericons)\/[\w./-]+$/;
 /** Inkbunny API and form bodies are a few hundred bytes; 100 ids or 50 hashes stay far under this. */
 export const BODY_MAX = 16 * 1024;
-const IMG_REQUEST = ["Range", "If-None-Match", "If-Modified-Since"];
+const IMG_REQUEST = ["Range", "If-Range", "If-None-Match", "If-Modified-Since"];
 const IMG_RESPONSE = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified", "Cache-Control"];
 const FORM_TYPE = /^(application\/x-www-form-urlencoded|multipart\/form-data)\b/i;
 const SUBMISSION_ID = /^[1-9]\d{0,9}$/;
@@ -40,7 +41,7 @@ const INERT = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": 
 
 type Route = "api" | "img" | "web";
 const routeOf = (path: string): Route | null =>
-  path.startsWith("/api/") ? "api" : path.startsWith("/img/") ? "img" : path === "/web/login" || path === "/web/fav" ? "web" : null;
+  path.startsWith("/api/") ? "api" : path.startsWith("/img/") ? "img" : ["/web/login", "/web/fav", "/web/logout"].includes(path) ? "web" : null;
 /** A redirect to refuse (304 Not Modified is an answer, not a redirect). */
 const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status);
 
@@ -85,9 +86,29 @@ const fieldOf = (form: FormData | null, k: string) => {
   return typeof v === "string" ? v : "";
 };
 
+/**
+ * A sign-in's one username and one password, or null when the form holds anything else (REVIEWS Gate 0
+ * round 2, #1). PHP reads the last of duplicate fields and trims leading spaces off field names, so a
+ * second `username` the Worker didn't key on could dodge the per-username limit. Exactly these two
+ * fields, once each; the username trimmed. The API sign-in's body is rebuilt from them.
+ */
+function credentialsOf(form: FormData | null): { username: string; password: string } | null {
+  if (!form) return null;
+  const names = [...form.keys()];
+  if (names.length !== 2 || form.getAll("username").length !== 1 || form.getAll("password").length !== 1) return null;
+  const u = form.get("username");
+  const password = form.get("password");
+  if (typeof u !== "string" || typeof password !== "string") return null;
+  const username = u.trim();
+  if (!username || username.length > 64 || password.length > 256 || /[\x00-\x1f\x7f]/.test(username)) return null;
+  return { username, password };
+}
+/** The name as the limiter sees it: compatibility-folded, trimmed, case-folded. */
+const foldName = (username: string) => username.normalize("NFKC").trim().toLowerCase();
+
 /** A short hash of a username, so the rate limiter never sees the name itself. */
 async function nameKey(username: string): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(username.toLowerCase())));
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(foldName(username))));
   return `user:${[...d.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
@@ -123,8 +144,10 @@ export function makeHandler(up: Upstream) {
       if (!allowed && !(route === "img" && originAllowed(refererOrigin(req.headers.get("Referer")), env))) return reply(403);
 
       const signIn = path === "/api/login.php" || path === "/web/login";
-      // Fail closed: no sign-in without its limiter, no website route without the sealing key.
-      if ((signIn && !env.LOGIN_LIMIT) || (route === "web" && !env.JAR_KEY)) return json(503, { result: "off" });
+      // Fail closed: no sign-in without its limiters, no website route without a usable sealing key
+      // (checked before anything goes upstream, so a bad key never costs a password round trip).
+      if (signIn && (!env.LOGIN_LIMIT || !env.SIGNIN_CEILING)) return json(503, { result: "off" });
+      if (route === "web" && !(await keyUsable(env.JAR_KEY))) return json(503, { result: "off" });
 
       const who = clientKey(req.headers.get("CF-Connecting-IP"));
       if (env.ALL_LIMIT && (await over(env.ALL_LIMIT, who))) return json(429, { result: "busy" });
@@ -137,22 +160,24 @@ export function makeHandler(up: Upstream) {
       const type = req.headers.get("Content-Type") ?? "";
       const form = route === "web" || signIn ? await formOf(body, type) : null;
 
-      if (signIn && env.LOGIN_LIMIT) {
+      const creds = signIn ? credentialsOf(form) : null;
+      if (signIn) {
+        if (!creds) return json(400, { result: "bad-request" });
         // per client; for a member, also per username (across clients) and all members together
-        const username = fieldOf(form, "username");
-        const member = username !== "" && username.toLowerCase() !== "guest";
-        if (await over(env.LOGIN_LIMIT, who)) return json(429, { result: "busy" });
-        if (member && (await over(env.LOGIN_LIMIT, await nameKey(username)))) return json(429, { result: "busy" });
-        if (member && env.SIGNIN_CEILING && (await over(env.SIGNIN_CEILING, "members"))) return json(429, { result: "busy" });
+        const member = foldName(creds.username) !== "guest";
+        if (await over(env.LOGIN_LIMIT!, who)) return json(429, { result: "busy" });
+        if (member && (await over(env.LOGIN_LIMIT!, await nameKey(creds.username)))) return json(429, { result: "busy" });
+        if (member && (await over(env.SIGNIN_CEILING!, "members"))) return json(429, { result: "busy" });
       }
 
       if (route === "api") {
         const m = /^\/api\/([a-z_]+)\.php$/.exec(path);
         if (!m || !SCRIPTS.has(m[1])) return reply(404);
+        // The sign-in goes up exactly as it was keyed; other scripts' bodies go up untouched.
         const r = await up(`${IB}/api_${m[1]}.php`, {
           method: "POST",
-          headers: { "Content-Type": type || "application/x-www-form-urlencoded", "User-Agent": UA, Accept: "application/json" },
-          body,
+          headers: { "Content-Type": creds ? "application/x-www-form-urlencoded" : type || "application/x-www-form-urlencoded", "User-Agent": UA, Accept: "application/json" },
+          body: creds ? new URLSearchParams(creds).toString() : body,
           redirect: "manual",
         });
         if (isRedirect(r.status)) {
@@ -168,21 +193,25 @@ export function makeHandler(up: Upstream) {
       if (!form) return reply(415);
       const key = env.JAR_KEY as string;
       if (path === "/web/login") {
-        const username = fieldOf(form, "username");
-        const password = fieldOf(form, "password");
-        if (!username || username.length > 64 || !password || password.length > 256) return json(400, { result: "bad-request" });
-        const r = await webLogin(up, username, password);
-        return json(200, r.result === "ok" ? { result: "ok", session: await seal(r.cookie, key) } : r);
+        // creds is non-null here (checked above); the website sign-in needs a real password
+        if (!creds?.password) return json(400, { result: "bad-request" });
+        const r = await webLogin(up, creds.username, creds.password);
+        if (r.result !== "ok") return json(200, r);
+        // a jar the Worker couldn't take back (parseJar's cap) would sign the app out on every heart
+        if (r.cookie.length > JAR_MAX) return json(200, { result: "changed" });
+        return json(200, { result: "ok", session: await seal(r.cookie, key) });
       }
       const id = fieldOf(form, "submission_id");
       const action = fieldOf(form, "action");
-      if (!SUBMISSION_ID.test(id) || (action !== "add" && action !== "remove")) return json(400, { result: "bad-request" });
+      if (path === "/web/fav" && (!SUBMISSION_ID.test(id) || (action !== "add" && action !== "remove"))) return json(400, { result: "bad-request" });
       const opened = await unseal(fieldOf(form, "session"), key);
-      const jar = opened === null ? null : parseJar(opened);
+      const jar = opened === null ? null : parseJar(opened.jar);
       // A session this Worker didn't seal (or one too old): the app asks for a sign-in again.
-      if (!jar) return json(200, { result: "signed-out" });
+      if (!jar || !opened) return json(200, { result: "signed-out" });
+      if (path === "/web/logout") return json(200, await webLogout(up, jar));
       const { cookie, ...r } = await webFav(up, jar, id, action === "add");
-      return json(200, cookie ? { ...r, session: await seal(cookie, key) } : r);
+      // A rotated cookie is resealed with the session's first time, so hearting never extends it.
+      return json(200, cookie && cookie.length <= JAR_MAX ? { ...r, session: await seal(cookie, key, opened.t) } : r);
     } catch {
       // Inkbunny unreachable, a redirect refused, a limiter down. Say nothing more: no message, no log.
       return json(502, { result: "upstream" });

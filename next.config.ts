@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 import type { NextConfig } from "next";
+import { workerOrigin } from "./src/lib/ib/worker";
 
 const isDev = process.env.NODE_ENV === "development";
 // this project's own git only: a copy of the source with no .git inside another repo doesn't take that repo's date
@@ -57,13 +58,17 @@ function buildId(): string {
  * script can't send the API key anywhere but e621. Scripts keep 'unsafe-inline' for Next's inline
  * bootstrap and the link-fragment script (nonces would make every page dynamic; DECISIONS slice 8).
  */
+/** The Inkbunny pass-through (docs/inkbunny/PLAN.md §3): only its origin is added, and only when set. */
+const ibWorker = workerOrigin(process.env.NEXT_PUBLIC_IB_WORKER);
+const ib = ibWorker ? ` ${ibWorker}` : "";
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `connect-src 'self' https://e621.net${isDev ? " ws: wss:" : ""}`,
-  "img-src 'self' data: blob: https://static1.e621.net",
-  "media-src 'self' blob: https://static1.e621.net",
+  `connect-src 'self' https://e621.net${ib}${isDev ? " ws: wss:" : ""}`,
+  `img-src 'self' data: blob: https://static1.e621.net${ib}`,
+  `media-src 'self' blob: https://static1.e621.net${ib}`,
   "font-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",

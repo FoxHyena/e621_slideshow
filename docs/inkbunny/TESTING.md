@@ -24,7 +24,8 @@ Worker URL: _not deployed yet_ (`<W>` below). Run from the repo root. No real ar
 | G13 | Hotlink refused | `curl -H 'Referer: https://example.com/' <W>/img/<path>` | 403 | |
 | G14 | Off-list script | `POST <W>/api/delsubmission.php` | 404 | |
 | G15 | GET refused | `curl <W>/api/login.php` | 405 | |
-| G16 | Login limit | 6 quick guest logins | the 6th or later 429 (approximate, per location) | |
+| G16 | Login limit | 12 quick guest logins | the 11th or later 429 (approximate, per location) | |
+| G17 | Smuggled field | `POST <W>/api/login.php` with `username=guest&username=x&password=` | 400, nothing sent on | |
 
 ## Gate 0 — owner, on the dev page (`/dev/ib-check`)
 
@@ -38,3 +39,4 @@ The owner types; the agent reads only the page's visible result text.
 | O4 | Fav a submission the owner picks | ok | |
 | O5 | Unfav it | ok; owner confirms on inkbunny.net | |
 | O6 | Inbox: first 5 items' field names and time format (P7) | an inbox time field, or the P7 fallback | |
+| O7 | Sign out | website sign-out `ok`, API sign-out `yes`; on inkbunny.net the session is gone | |

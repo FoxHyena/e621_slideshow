@@ -44,6 +44,9 @@ export function refererOrigin(referer: string | null): string | null {
 export function clientKey(ip: string | null): string {
   if (!ip) return "ip:unknown";
   if (!ip.includes(":")) return `ip:${ip}`;
+  // an IPv4-mapped IPv6 address is that IPv4 client
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (mapped) return `ip:${mapped[1]}`;
   const [head, tail = ""] = ip.toLowerCase().split("::");
   const h = head ? head.split(":") : [];
   const t = tail ? tail.split(":") : [];

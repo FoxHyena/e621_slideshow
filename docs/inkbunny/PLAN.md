@@ -57,15 +57,17 @@ The raw API page text is in the analysis scratchpad; re-read the live page
 browser (eLicks21 origin)
   ├─ POST  https://<worker>/api/<script>.php   → https://inkbunny.net/api_<script>.php
   ├─ GET   https://<worker>/img/<path>          → https://sf.ib.metapix.net/<path>  (+Referer, Range)
-  └─ POST  https://<worker>/web/{login,fav}     → inkbunny.net website forms (decision 3, 4)
+  └─ POST  https://<worker>/web/{login,fav,logout} → inkbunny.net website forms (decision 3, 4)
 ```
 
 - **API route**: POST only (GET → 405, so a password can't end up in a URL or a log). Script allowlist:
   `login, logout, search, submissions, watchlist, userrating, search_autosuggest, username_autosuggest`;
   anything else 404 [M: an allowlist rewrite 404'd `api_delsubmission.php`]. Body and content type passed
-  through untouched.
+  through untouched, except `login`: exactly one `username` and one `password`, nothing else (else 400),
+  and the body sent on is rebuilt from those two, so what the limiter keyed is what Inkbunny reads
+  (REVIEWS Gate 0 round 2, #1).
 - **Image route**: path must match `^(files|thumbnails|usericons)/[\w./-]+$` with no `..`. Sets
-  `Referer: https://inkbunny.net/`. Forwards `Range`, `If-None-Match`, `If-Modified-Since`; passes back
+  `Referer: https://inkbunny.net/`. Forwards `Range`, `If-Range`, `If-None-Match`, `If-Modified-Since`; passes back
   status (200/206/304), `Content-Type`, `Content-Length`, `Content-Range`, `Accept-Ranges`, `ETag`,
   `Last-Modified`, `Cache-Control`. Streams the body, never buffers it (CPU budget).
 - **Website routes**: see §7.3 and §7.4.
@@ -84,7 +86,11 @@ browser (eLicks21 origin)
 - **Rate limits**: the Cloudflare Rate Limiting binding (approximate, per location), keyed by the
   client (`CF-Connecting-IP`, IPv6 by its /64): sign-ins (`/api/login.php`, `/web/login`) 10 a minute
   per client and, for members, per username and 60 a minute for all members together; hearts 30 a
-  minute; everything 600 a minute. Sign-in refuses to run without its limiter (DECISIONS round 1). Isolate
+  minute; everything 600 a minute. Usernames are keyed folded (NFKC, trimmed, lower case). Sign-in refuses
+  to run without both its limiters, website routes without a usable `JAR_KEY` (503 before anything goes
+  upstream). Accepted cost (round 2): the per-username key is spent before the password is tried, so
+  someone can hold one member's sign-in shut for a minute at a time, or every member's by filling the
+  ceiling; an already signed-in app is unaffected, guests too. Isolate
   memory is no counter. Inkbunny sees Cloudflare's egress IPs, not users', so a burst from one person
   looks like the Worker: another reason for the limits.
 - **Kill switch**: an env var (`IB_OFF=1`) that makes every route 503. The app treats 503, 429 and
@@ -93,7 +99,9 @@ browser (eLicks21 origin)
 - **Nothing stored**: no KV, no logs of bodies, no `console.log` of requests. Passwords, sids and website
   cookies pass through and are forgotten. The website session reaches the app **sealed** (AES-GCM under
   the Worker secret `JAR_KEY`) and travels back in the POST body, never a URL or a `Cookie` header the
-  browser manages; a stolen blob only hearts, only through the Worker.
+  browser manages; a stolen blob only hearts, only through the Worker. A reseal keeps the blob's first
+  time, so hearting never stretches it past 400 days. Signing out in the app calls `/web/logout`, which
+  follows the page's own sign-out link, so the session ends on Inkbunny too.
 - **App config**: `NEXT_PUBLIC_IB_WORKER` (the Worker origin) is read by the app and by `next.config.ts`,
   which adds that origin, and only that, to `connect-src`, `img-src` and `media-src`. Unset → no Inkbunny
   UI and an unchanged CSP. `form-action 'self'` stays, so sign-in uses `fetch`, never a native form post.

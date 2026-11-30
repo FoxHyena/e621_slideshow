@@ -14,12 +14,15 @@ export const formToken = (html: string): string => {
 /** Signed in: the page offers a sign-out. */
 export const signedIn = (html: string): boolean => /logout_process\.php/.test(html);
 /**
- * A robot check is on the page. The sign-in page always mentions one in a script; these mark a live
- * one: the widget's `data-sitekey` (reCAPTCHA, hCaptcha and Turnstile all use it), their classes, or
- * their script hosts. Bare words like "turnstile" in someone's description don't count.
+ * A robot check is on the page. Only markup counts, never text (REVIEWS Gate 0 round 2): a widget's
+ * `data-sitekey` or class attribute (reCAPTCHA, hCaptcha, Turnstile), or a `<script src>` from their
+ * hosts or Cloudflare's challenge platform. Someone's description that names them doesn't count, and
+ * signed-in pages with a form token are not checked at all.
  */
 export const robotCheck = (html: string): boolean =>
-  /data-sitekey|class=["'][^"']*\b(g-recaptcha|h-captcha|cf-turnstile)\b|recaptcha\/api|hcaptcha\.com\/|challenges\.cloudflare\.com\//i.test(html);
+  /\sdata-sitekey\s*=\s*["']|\sclass\s*=\s*["'][^"']*\b(g-recaptcha|h-captcha|cf-turnstile)\b|<script\b[^>]*\ssrc\s*=\s*["'][^"']*(recaptcha\/api|hcaptcha\.com\/|challenges\.cloudflare\.com\/|\/cdn-cgi\/challenge-platform\/)/i.test(
+    html,
+  );
 /** Inkbunny (or Cloudflare in front of it) asking us to slow down: the app shows "resting". */
 export const busyStatus = (status: number): boolean => status === 429 || status === 503 || status === 502 || (status >= 520 && status <= 530);
 /** The favorite reply is JSON wrapped in `/*-secure- … *\/`. */
@@ -74,9 +77,9 @@ export async function webLogin(up: Upstream, username: string, password: string)
   if (!token) return { result: "changed" };
   const after = await visit(up, "/login_process.php", jar, new URLSearchParams({ token, username, password }));
   if (busyStatus(after.status)) return { result: "busy" };
-  if (robotCheck(after.text)) return { result: "robot" };
   let page = after.text;
   if (!signedIn(page)) {
+    if (robotCheck(page)) return { result: "robot" };
     const check = await visit(up, "/s/1", jar);
     if (busyStatus(check.status)) return { result: "busy" };
     page = check.text;
@@ -93,10 +96,10 @@ export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: 
   const changed = () => (serializeJar(jar) !== before && jar.size ? { cookie: serializeJar(jar) } : {});
   const page = await visit(up, `/s/${submissionId}`, jar);
   if (busyStatus(page.status)) return { result: "busy" };
-  if (robotCheck(page.text)) return { result: "robot" };
-  if (!signedIn(page.text)) return { result: "signed-out" };
+  // a robot check only counts where it blocks us: signed out, or no form to send
+  if (!signedIn(page.text)) return { result: robotCheck(page.text) ? "robot" : "signed-out" };
   const token = formToken(page.text);
-  if (!token) return { result: "changed", ...changed() };
+  if (!token) return robotCheck(page.text) ? { result: "robot" } : { result: "changed", ...changed() };
   const fields = new URLSearchParams({
     token,
     stars: add ? "1" : "",
@@ -110,4 +113,30 @@ export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: 
   if (j?.success === "yes") return { result: "ok", ...changed() };
   if (j?.success === "mod") return { result: "friends-only", ...changed() };
   return { result: robotCheck(r.text) ? "robot" : "refused", ...changed() };
+}
+
+export type LogoutResult = { result: "ok" | "robot" | "changed" | "busy" };
+
+/** The sign-out link on a signed-in page (`logout_process.php`, with its token), on inkbunny.net only. */
+export function logoutLink(html: string): string | null {
+  const href = html.match(/\bhref=["']([^"']*logout_process\.php[^"']*)["']/i)?.[1];
+  if (!href) return null;
+  try {
+    const u = new URL(href.replaceAll("&amp;", "&"), `${IB}/`);
+    return u.origin === IB && u.pathname === "/logout_process.php" ? `${u.pathname}${u.search}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Follow the page's own sign-out link, so the website session ends on Inkbunny too, not just in the app. */
+export async function webLogout(up: Upstream, jar: Jar): Promise<LogoutResult> {
+  const page = await visit(up, "/s/1", jar);
+  if (busyStatus(page.status)) return { result: "busy" };
+  if (!signedIn(page.text)) return { result: robotCheck(page.text) ? "robot" : "ok" };
+  const link = logoutLink(page.text);
+  if (!link) return { result: "changed" };
+  const after = await visit(up, link, jar);
+  if (busyStatus(after.status)) return { result: "busy" };
+  return { result: signedIn(after.text) ? "changed" : "ok" };
 }

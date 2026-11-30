@@ -34,7 +34,7 @@ const fav = async (fields: Record<string, string>) => {
 /** The jar inside a reply's sealed session. */
 const opened = async (r: Response) => {
   const j = (await r.json()) as { result: string; session?: string };
-  return { result: j.result, jar: j.session ? await unseal(j.session, TEST_KEY) : undefined, raw: j };
+  return { result: j.result, jar: j.session ? (await unseal(j.session, TEST_KEY))?.jar : undefined, raw: j };
 };
 
 describe("/web/login", () => {
@@ -89,7 +89,7 @@ describe("/web/login", () => {
     expect((await handle(login({ username: "", password: "x" }), env())).status).toBe(400);
     expect((await handle(login({ username: "a", password: "" }), env())).status).toBe(400);
     expect((await handle(login({ username: "a".repeat(65), password: "x" }), env())).status).toBe(400);
-    expect((await handle(post("/web/login", JSON.stringify({ username: "a", password: "b" }), { "Content-Type": "application/json" }), env())).status).toBe(415);
+    expect((await handle(post("/web/login", JSON.stringify({ username: "a", password: "b" }), { "Content-Type": "application/json" }), env())).status).toBe(400);
     expect(calls).toHaveLength(0);
   });
 });
@@ -185,8 +185,9 @@ describe("helpers", () => {
   it("detects robot checks by their live markers", () => {
     for (const h of [
       '<div class="g-recaptcha">',
-      'data-sitekey="x"',
-      "https://www.google.com/recaptcha/api.js",
+      '<div data-sitekey="x">',
+      '<script src="https://www.google.com/recaptcha/api.js" async>',
+      '<script async src="/cdn-cgi/challenge-platform/h/b/orchestrate/jsch/v1">',
       '<script src="https://js.hcaptcha.com/1/api.js">',
       '<div class="h-captcha">',
       '<div class="cf-turnstile">',
@@ -196,6 +197,10 @@ describe("helpers", () => {
     expect(robotCheck("<script>// no robot check needed</script>")).toBe(false);
     // someone's description mentioning the words isn't a robot check
     expect(robotCheck("<p>my OC rides a turnstile; hcaptcha is annoying</p>")).toBe(false);
+    // text that names the markers, outside any attribute or script src (round 2)
+    expect(robotCheck("<p>see https://www.google.com/recaptcha/api and hcaptcha.com/ and challenges.cloudflare.com/</p>")).toBe(false);
+    expect(robotCheck("<p>data-sitekey=&quot;x&quot;</p>")).toBe(false);
+    expect(robotCheck('<a href="https://www.hcaptcha.com/">hCaptcha</a>')).toBe(false);
     expect(signedIn(page({ signedIn: true }))).toBe(true);
     expect(signedIn(page())).toBe(false);
   });
@@ -260,7 +265,9 @@ describe("helpers", () => {
 
   it("seals and opens a session; refuses a wrong key, a tampered blob and an old one", async () => {
     const s = await seal("a=1", TEST_KEY, 1_000);
-    expect(await unseal(s, TEST_KEY, 2_000)).toBe("a=1");
+    expect(await unseal(s, TEST_KEY, 2_000)).toEqual({ jar: "a=1", t: 1_000 });
+    // sealed in the future (beyond a minute of clock skew)
+    expect(await unseal(s, TEST_KEY, 1_000 - 61_000)).toBeNull();
     expect(await unseal(s, btoa("z".repeat(32)), 2_000)).toBeNull();
     expect(await unseal(s, TEST_KEY, 1_000 + 401 * 24 * 3600 * 1000)).toBeNull();
     expect(await unseal(`${s}x`, TEST_KEY, 2_000)).toBeNull();
