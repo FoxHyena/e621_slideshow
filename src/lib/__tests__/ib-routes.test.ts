@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { e6Id, ibKey } from "@/lib/ib/ids";
-import { matchesParam, paramId, parseRoute, postParam, routeUrl, screenPath } from "@/nav/routes";
+import { isIbResults, matchesParam, paramId, parseRoute, postParam, routeUrl, screenPath } from "@/nav/routes";
 
 const ib = (path: string, search = "") => parseRoute(path, search, true);
 const off = (path: string, search = "") => parseRoute(path, search, false);
@@ -36,6 +36,16 @@ describe("Inkbunny routes (ENGINEERING §5, O6.4)", () => {
     expect(ib("/search", "?site=ib&text=fox").screen).toEqual({ kind: "results", params: "site=ib&text=fox" });
     expect(ib("/search", "?site=ib").screen).toEqual({ kind: "search" });
     expect(ib("/search", "?text=fox").screen).toEqual({ kind: "search" });
+    // tags= is e621's, whatever else is there (S1b round 1, #2)
+    expect(isIbResults("site=ib&text=fox")).toBe(true);
+    expect(isIbResults("site=ib&text=fox&tags=wolf")).toBe(false);
+    expect(isIbResults("tags=wolf")).toBe(false);
+  });
+
+  it("view= opens the viewer only for a value paramId reads back (S1b round 1, #5)", () => {
+    for (const v of ["007", "0", "12345678901", "ib1.01"]) expect(ib("/following", `?view=${v}`).view, v).toBeUndefined();
+    expect(ib("/following", "?view=7").view).toBe("7");
+    expect(off("/following", "?view=7").view).toBe("7");
   });
 
   it("e621's own patterns parse the same with Inkbunny in the build", () => {

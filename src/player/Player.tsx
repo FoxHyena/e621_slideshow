@@ -5,7 +5,7 @@
  * queue (the feed registry's, by history entry), so paging here grows the feed too. All five
  * stages, the timer, preloading and stall skip are today's, moved from the legacy App.
  */
-import { matchesParam, postParam } from "@/nav/routes";
+import { paramId, postParam } from "@/nav/routes";
 import { Heart, Info, Maximize, Minimize, Pause, Play, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { turnMark } from "@/feed/motion";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -96,7 +96,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const sheet = reading ? null : top.sheet;
 
   const wanted = top.route.play ?? "first";
-  const found = wanted === "first" ? (posts.length ? 0 : -1) : posts.findIndex((p) => matchesParam(p, wanted));
+  const wantedId = paramId(wanted);
+  const found = wanted === "first" ? (posts.length ? 0 : -1) : posts.findIndex((p) => p.id === wantedId);
   const index = Math.max(0, found);
   const current: Post | undefined = found >= 0 ? posts[index] : undefined;
 

@@ -16,6 +16,7 @@ describe("the theme comes from the address and the saved chip (UX §14)", () => 
   it("Search, Popular and Results with the site switch on Inkbunny", () => {
     expect(at("/search?site=ib&text=fox")).toBe("ib");
     expect(at("/search?tags=fox")).toBe("e6");
+    expect(at("/search?tags=fox&site=ib&text=x")).toBe("e6");
     expect(at("/search", { searchSite: "ib" })).toBe("ib");
     expect(at("/search")).toBe("e6");
   });

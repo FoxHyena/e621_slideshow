@@ -61,6 +61,8 @@ describe("ibFlags: what the first load knows about Inkbunny (ENGINEERING §2)", 
     expect(JSON.parse(ls.get("e6ss:v1:sources")!)).toEqual({ e6: true, ib: true });
     prefs.setIbOn(false);
     expect(flags.store.get().on).toBe(false);
+    // off leaves nothing behind (S1b round 1, #7)
+    expect(ls.has("e6ss:v1:sources")).toBe(false);
   });
 
   it("refuses a kept name that isn't an Inkbunny name", async () => {

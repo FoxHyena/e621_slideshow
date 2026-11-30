@@ -3,7 +3,9 @@
  * toggle"; DESIGN.md "Keyboard shortcuts"): the sidebar's key handler loads this on the first such key,
  * since the first load is at its budget. `/` and Esc are the sidebar's and the shell's own.
  */
+import { idFrom } from "@/lib/ib/ids";
 import { getNav } from "@/nav/history";
+import { postParam } from "@/nav/routes";
 import { openPaused } from "@/player/intent";
 
 /** What a visible thing is: on screen and not in a screen that is hidden, inert or behind another. */
@@ -48,9 +50,10 @@ export function feedKey(key: string): void {
     return;
   }
   if (key === "enter") {
-    const id = card.dataset.postId;
-    if (!id) return;
+    // data-post-id is the raw id (an Inkbunny key is negative); play= takes its own form
+    const id = idFrom(Number(card.dataset.postId));
+    if (id === null) return;
     openPaused(false);
-    getNav().push({ screen: getNav().current().route.screen, play: id });
+    getNav().push({ screen: getNav().current().route.screen, play: postParam(id) });
   }
 }

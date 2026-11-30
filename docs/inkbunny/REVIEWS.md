@@ -507,3 +507,24 @@ keys and `data-post-id`, and sources.ts row by row: all unchanged or matching §
 | 1 | `byRank` computes the id difference on every compare, not only on ties | accepted: same result, trivial cost |
 | 2 | `readRuns` keeps a stored Inkbunny key | accepted (round 1 #3) |
 | 3 | the ~20 `// P6` `e6Number` reads throw at run time if an Inkbunny post reaches them | carried to S1b: each marked site is handled before Inkbunny posts can reach it |
+
+## Phase 4, S1b: `ibFlags` and prefs, `theme.ts`, the `/ib-*` routes, `postParam`, the import rule (d5ffe17)
+
+Budget: first load 192.1 KB (production build with the test Worker; +1.0 KB on S1a). e2e: 286 passed,
+3 flaky under load (pass alone).
+
+### Round 1 (fresh reviewer, correctness; 2 material, 6 minor)
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** `feedKeys` Enter wrote `play=` from `data-post-id` (the raw id: `-50000` for an Inkbunny card), which `paramId` can't read | fixed: `idFrom` → `postParam` |
+| 2 | **material** (interim) a pasted `/search?site=ib&text=` showed e621's Results, empty-tag, in Inkbunny colours | fixed: `isIbResults` (site=ib, text, no tags) shared by routes, theme and Shell; the Shell shows not found until S1c |
+| 3 | theme read `site=ib` from any results params | fixed by #2's rule: `tags=` is always e621's |
+| 4 | `paramId` built a RegExp per call, called per post in `findIndex` | fixed: hoisted; `paramId` once per lookup in Player and Viewer |
+| 5 | `view=007` opened a viewer that now reads as missing | fixed: `view=` parses only what `paramId` reads back; tests |
+| 6 | two `view: String(pid)` writers (comic pages, e621) bypassed `postParam` | fixed: `postParam(e6Id(pid))` |
+| 7 | `saveIbOn(false)` wrote `{ib:false}` | fixed: off removes the key; test |
+| 8 | `/ib-post/5/1` canonicalises to `/ib-post/5` | accepted: by design (DECISIONS "S1b choices") |
+
+Checks after the fixes: typecheck, lint, 555 unit tests; e2e desktop, goo, nav, settings, viewer and comics
+87 passed, 1 flaky (settings Follow sign-in, 3/3 alone).

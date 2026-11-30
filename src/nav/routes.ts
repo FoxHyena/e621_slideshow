@@ -76,7 +76,9 @@ export function parseRoute(pathname: string, search: string, ib = IB_BUILD): Rou
   // the reader stands over the player or over the screen itself
   if (read) return { screen, play: play || null, read: { pool: +read[1], page: +read[2] } };
   // the player wins if a URL somehow names both
-  const viewed = view !== null && (/^\d+$/.test(view) || (ib && IB_PARAM.test(view)));
+  // only what paramId reads back, and an Inkbunny post only in a build with it
+  const vid = paramId(view);
+  const viewed = vid !== null && (ib || siteOf(vid) === "e6");
   return !play && viewed ? { screen, play: null, view } : { screen, play: play || null };
 }
 
@@ -84,6 +86,13 @@ export function parseRoute(pathname: string, search: string, ib = IB_BUILD): Rou
 const NUM = "[1-9]\\d{0,9}";
 /** An Inkbunny post in `play=` / `view=`: `ib<submission>.<0-based page>`. */
 const IB_PARAM = new RegExp(`^ib(${NUM})\\.(0|[1-9]\\d{0,3})$`);
+const E6_PARAM = new RegExp(`^${NUM}$`);
+
+/** Inkbunny's results (`site=ib&text=…`, ENGINEERING §5), not e621's (`tags=…`). */
+export function isIbResults(params: string): boolean {
+  const q = new URLSearchParams(params);
+  return q.get("site") === "ib" && q.get("text") !== null && q.get("tags") === null;
+}
 
 /** A post's `play=` / `view=` value: e621's number, or `ib<sub>.<page>`. The only writer of the form. */
 export function postParam(id: PostId): string {
@@ -93,12 +102,12 @@ export function postParam(id: PostId): string {
 /** A `play=` / `view=` value back into an id, or null (`first`, a malformed value). */
 export function paramId(param: string | null | undefined): PostId | null {
   if (!param) return null;
-  if (new RegExp(`^${NUM}$`).test(param)) return e6Id(Number(param));
+  if (E6_PARAM.test(param)) return e6Id(Number(param));
   const m = IB_PARAM.exec(param);
   return m ? ibKey(Number(m[1]), Number(m[2])) : null;
 }
 
-/** Whether a `play=` / `view=` value names this post. */
+/** Whether a `play=` / `view=` value names this post. In a loop, take `paramId` once instead. */
 export const matchesParam = (post: { id: PostId }, param: string | null | undefined) => paramId(param) === post.id;
 
 function parseScreen(path: string, parts: string[], params: string, ib: boolean): Screen {
@@ -124,10 +133,8 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
       return parts.length === 1 ? { kind: "features" } : notFound(path);
     case "search": {
       if (parts.length !== 1) return notFound(path);
-      const q = new URLSearchParams(params);
-      // Inkbunny's results: `site=ib&text=…` (ENGINEERING §5); e621's: `tags=…`
-      const ibResults = ib && q.get("site") === "ib" && q.get("text") !== null;
-      return q.get("tags") !== null || ibResults ? { kind: "results", params } : { kind: "search" };
+      const e6Results = new URLSearchParams(params).get("tags") !== null;
+      return e6Results || (ib && isIbResults(params)) ? { kind: "results", params } : { kind: "search" };
     }
     case "favorites":
       return parts.length === 1 ? { kind: "favorites", params } : notFound(path);
@@ -154,7 +161,7 @@ const notFound = (path: string): Screen => ({ kind: "notFound", path });
 
 /** The `/ib-*` screens, or null for any other path. */
 function parseIbScreen(path: string, parts: string[], params: string): Screen | null {
-  const num = (x: string | undefined) => (x !== undefined && new RegExp(`^${NUM}$`).test(x) ? Number(x) : null);
+  const num = (x: string | undefined) => (x !== undefined && E6_PARAM.test(x) ? Number(x) : null);
   switch (parts[0]) {
     case "ib-artist":
       return parts.length === 2 && /^[\w-]+$/.test(parts[1])

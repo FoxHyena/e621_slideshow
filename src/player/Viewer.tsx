@@ -7,7 +7,7 @@
  * does not favorite here); pinch zooms 1 to 5 times, a drag moves a zoomed picture, and a drag down
  * on an unzoomed one closes. On a computer the wheel zooms and Post info stands beside the picture.
  */
-import { matchesParam, paramId } from "@/nav/routes";
+import { paramId, postParam } from "@/nav/routes";
 import { ChevronLeft, ChevronRight, CircleAlert, Download, EyeOff, Heart, Info, Maximize, Minimize, Pause, Play, RefreshCw, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
@@ -38,7 +38,7 @@ import { TimeLeft } from "./timeLeft";
 import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/feed/comics";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
-import { e6Number, idFrom, siteOf } from "@/lib/ib/ids";
+import { e6Id, e6Number, idFrom, siteOf } from "@/lib/ib/ids";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
@@ -77,7 +77,8 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   useStore(reg.generation, (g) => g);
   const feed = reg.bound(base.key);
   useStore(feed?.version ?? reg.generation, (v) => v);
-  const inFeed = feed?.queue.posts.find((p) => matchesParam(p, id)) ?? null;
+  const viewedId = paramId(id);
+  const inFeed = feed?.queue.posts.find((p) => p.id === viewedId) ?? null;
   const creds = useStore(getSession().store, (s) => s.creds);
   const user = creds?.username;
   // the post's page already asked for it (src/feed/postCache.ts): no second ask, no loader
@@ -85,8 +86,7 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   const [fetched, setFetched] = useState<{ id: string; post: Post | null } | null>(null);
   const got = cached ?? (fetched?.id === id ? fetched : null);
   // an Inkbunny post isn't e621's to look up (its own lookup comes with its chunk, S1c)
-  const pid = paramId(id);
-  const onE621 = pid !== null && siteOf(pid) === "e6";
+  const onE621 = viewedId !== null && siteOf(viewedId) === "e6";
   useEffect(() => {
     if (inFeed || got || !onE621) return;
     let live = true;
@@ -239,7 +239,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   /** Go to a page in this viewer's place (Back still closes the viewer). */
   const goTo = (pid: number, from = 0) => {
     enterFrom = from;
-    nav.replace(reading ? { ...top.route, read: { pool: reading.pool, page: pid } } : { ...top.route, view: String(pid) });
+    nav.replace(reading ? { ...top.route, read: { pool: reading.pool, page: pid } } : { ...top.route, view: postParam(e6Id(pid)) });
   };
   const turning = useRef(false);
   const turnTimer = useRef<ReturnType<typeof setTimeout>>(undefined);

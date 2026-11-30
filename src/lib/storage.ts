@@ -196,7 +196,8 @@ export const storage = {
     const s = read<unknown>("sources", null);
     return !!s && typeof s === "object" && (s as { ib?: unknown }).ib === true;
   },
-  saveIbOn: (on: boolean) => write("sources", { e6: true, ib: on }),
+  /** Off removes the key: nothing Inkbunny-related stays for a user who turned it off (ENGINEERING §6). */
+  saveIbOn: (on: boolean) => write("sources", on ? { e6: true, ib: true } : null),
   /** A feed's saved site chip (UX §16), or null. */
   loadFeedChip: (feed: "following" | "favorites"): "e6" | "ib" | "both" | null => {
     const v = read<unknown>(`feed-chip:${feed}`, null);

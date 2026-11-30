@@ -4,7 +4,7 @@
  * a pasted link shows the same colours, never decided by how you got there.
  */
 import { siteOf, type Site } from "@/lib/ib/ids";
-import { paramId, type Route, type Screen } from "@/nav/routes";
+import { isIbResults, paramId, type Route, type Screen } from "@/nav/routes";
 import { feedSite, type ChipFeed, type FeedSite, type SourcesMode } from "@/state/sources";
 
 export interface ThemeInputs {
@@ -38,7 +38,8 @@ function screenTheme(s: Screen, { chips, searchSite, mode }: ThemeInputs): Site 
     case "search":
       return searchSite;
     case "results":
-      return new URLSearchParams(s.params).get("site") === "ib" ? "ib" : "e6";
+      // parsed as results only in a build with Inkbunny (routes.ts), so this needs no build check
+      return isIbResults(s.params) ? "ib" : "e6";
     case "favorites":
       return feedSite("favorites", mode, chips.favorites) === "ib" ? "ib" : "e6";
     case "tab":
