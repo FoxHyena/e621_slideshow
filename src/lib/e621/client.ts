@@ -249,6 +249,54 @@ export async function getPools(ids: number[], creds: Credentials | null, lane: L
   return res as Pool[];
 }
 
+/** One link on an e621 artist entry (e621ng's ArtistUrlBlueprint). */
+export interface ArtistUrlRow {
+  url: string;
+  normalized_url?: string;
+  is_active?: boolean;
+}
+
+/** An e621 artist entry as `/artists.json` sends it (e621ng's ArtistBlueprint; only what we read). */
+export interface ArtistRow {
+  id: number;
+  name: string;
+  is_active?: boolean;
+  urls: ArtistUrlRow[];
+}
+
+const isArtistRow = (r: unknown): r is ArtistRow => {
+  const o = r as Partial<ArtistRow> | null;
+  return !!o && typeof o.id === "number" && typeof o.name === "string" && Array.isArray(o.urls);
+};
+
+/**
+ * e621 artists whose links match `pattern` (PLAN P11), e.g. `*inkbunny.net/shouk*`. e621 matches it
+ * case-blind with `*` as the only wildcard (`_` and `%` are literal), and wraps a pattern with no `*`
+ * in `*…*` itself. The caller builds and validates the pattern. Public, so it goes anonymous: no
+ * sign-in rides along, and the e621 account isn't tied to the Inkbunny names it looks up.
+ * Rows without a readable id, name or link list are dropped; anything but a list is an error.
+ */
+export async function getArtistsByUrl(
+  pattern: string,
+  opts: { limit?: number; signal?: AbortSignal; lane?: Lane } = {},
+): Promise<ArtistRow[]> {
+  if (!pattern) return [];
+  const res = await request<unknown>("/artists.json", {
+    params: { "search[url_matches]": pattern, limit: Math.min(Math.max(1, opts.limit ?? 100), 320) },
+    creds: null,
+    anonymous: true,
+    signal: opts.signal,
+    lane: opts.lane ?? "bg",
+  });
+  if (!Array.isArray(res)) throw new E621Error("e621 sent something that isn't a list of artists", 0);
+  return res.filter(isArtistRow).map((r) => ({
+    id: r.id,
+    name: r.name,
+    is_active: r.is_active,
+    urls: r.urls.filter((u): u is ArtistUrlRow => !!u && typeof (u as ArtistUrlRow).url === "string"),
+  }));
+}
+
 export async function autocompleteTags(
   prefix: string,
   creds: Credentials | null,
