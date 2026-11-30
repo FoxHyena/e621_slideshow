@@ -214,7 +214,7 @@ How a reply is read: the server's own replies are either empty (a status only) o
   saved chip for Following and Favorites (UX §14's table), before the view-transition snapshot
   (`src/nav/transition.ts:23`), never from a lazy screen's effect, so a screen never first appears in
   the wrong colours and a reload shows the same ones. A pure function `themeFor(route, chip)` decides;
-  a unit test walks UX §14's table. The app mark keeps a literal gold (not `--color-gold`).
+  a unit test walks UX §14's table. The app mark keeps literal colours where it is the logo (sidebar, Settings) and reads the tokens where it ends a feed or marks "caught up" (`FeedView.tsx:491,555`), via a prop. `--color-panel-2` (the comic page placeholder) is overridden too.
   `themeColor` (`layout.tsx:29`) stays e621's in the static metadata; the Shell updates the `<meta
   name="theme-color">` content at the same moment it sets `data-site`.
 - **Set on `.shell` itself** (`Shell.tsx:255`), from the top entry (the overlay if any, else `cur`):

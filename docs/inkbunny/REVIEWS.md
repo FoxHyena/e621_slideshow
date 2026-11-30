@@ -374,3 +374,26 @@ service worker, negative fav keys, the e2e env. All taken; ENGINEERING.md v4.
 | 10 | iOS status bar shows the ground; 12 literal link blues missing | **Fixed** §8b: accepted (UX "whole screen"); the literals added to S1's list |
 | 11 | No keys for chips and the search site; history has no site; `/settings/sources` not a section | **Fixed** §6 keys, §2 `SETTINGS_SECTIONS` |
 | 12 | The chunk marker only catches index imports; no home for inkbunny.net links | **Fixed** §3: an ESLint `no-restricted-imports` rule; `ibPageUrl`/`ibArtistUrl` in `ids.ts` |
+
+## Phase 3, round 3: UX (fresh agent, UX.md v4)
+
+16 findings (3 material, 13 minor). Contrast figures in §14 recomputed and confirmed. All taken; UX.md v5.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | Reading only had three lifetimes (§1 reloads survive, §9 "until the tab closes", §2 "this visit") | **Fixed**: §1's rule everywhere; ends when a sign-in gets a website session; no Try again |
+| 2 | The site chip decided in five places, differently | **Fixed**: one chip rule in §16 (Favorites whenever Inkbunny is on; Following only when both are signed in); the other sentences point there |
+| 3 | §7's "only source on" landing can't happen and differs from §16; e621 following no one in Both | **Fixed**: §7 defers to §16; e621's first-run card becomes a row in Both |
+| 4 | Three strings for one refusal; two toasts from a heart's Sign in | **Fixed**: one string per cause; the "(public)" toast replaces the sign-in toast |
+| 5 | `panel-2` (comic placeholder) missing | **Fixed**: `#262c2d` |
+| 6 | The app mark's gold on feed ends and the caught-up divider | **Fixed**: logo uses keep its colours; feed marks take the screen's accent (ENGINEERING §8b) |
+| 7 | Footnote order: site first vs "Updated" first | **Fixed**: badge, then site |
+| 8 | Cap "600 pictures" vs "counts posts" | **Fixed**: 600 posts |
+| 9 | Remember undefined | **Fixed**: a switch starting from e621's; off = this tab's memory, as e621 |
+| 10 | Sources: no row when not set up; a disabled switch; the busy footnote's trigger | **Fixed** |
+| 11 | Both's order silently changes the sort key | **Fixed**: "Recently favorited" vs "Newest uploads" |
+| 12 | Viewer from a Both slideshow flips | **Fixed**: the viewer keeps the player's theme |
+| 13 | A chip tap recolours the tab bar under the finger | **Accepted**, stated in §14, and put to the owner on the screens page |
+| 14 | Sky and heart below 4.5 on raised-hi | **Fixed**: a "no sky or heart text" note |
+| 15 | rating-q yellow beside green | **Kept**, reason stated |
+| 16 | Watch hidden in the menu | **Fixed**: a quiet "Watch on Inkbunny ↗" pill where Follow sits |
