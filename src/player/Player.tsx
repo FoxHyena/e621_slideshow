@@ -328,7 +328,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (t - lastTap.current < DOUBLE_TAP_MS) {
       clearTimeout(tapTimer.current);
       lastTap.current = 0;
-      setBurst((b) => b + 1);
+      // an Inkbunny heart can't land yet (UX §9): no burst for it
+      if (current && siteOf(current.id) === "e6") setBurst((b) => b + 1);
       if (current && !favedOf(favs.store.get(), current)) favorite(current);
       return;
     }

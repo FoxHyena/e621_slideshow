@@ -691,3 +691,16 @@ Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, 939dd9
 | 6 | the stages and scroll restore were untested | fixed: every style renders an Inkbunny slide; `nearestOlder` (lib/feed/order.ts) tested per site and mixed; mutations caught |
 | 7 | the SW test never checked that a reload of an Inkbunny screen still gets the shell | fixed: two cases |
 | 8 | the post page's row said "Open on e621" for an Inkbunny post | fixed: by site |
+
+### Round 2 (fresh reviewer, `git diff 75d84e6~1..939dd96`)
+
+No e621 regression found (texts, names and celebration compared old against new).
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **material** the player's double tap still burst on an Inkbunny slide | fixed: e621 only, as the card and viewer |
+| 2 | `heartLands` had no test | fixed: e621 signed out/in, Inkbunny; a mutation dropping the site check fails it |
+| 3 | `nearestOlder` read a feed with two pages of one submission as unordered | fixed: an Inkbunny post's age is its submission (`<=`); test |
+| 4 | the tile, ⋯ menu and Post info aren't rendered by a test | left: they need the screen context; S1f's e2e opens them on an Inkbunny feed |
+| 5 | an avatar that failed before React listened kept the broken picture | fixed: checked on mount |
+| 6 | Post info's held artist chip still blacklists the bare name | left for S1f's tag holds by site (DECISIONS) |

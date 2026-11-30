@@ -99,6 +99,16 @@ describe("hearts, pictures, sheets and seeds", () => {
     expect(add).not.toHaveBeenCalled();
   });
 
+  it("a heart's celebration plays only where it lands: e621, signed in (S1e round 2, #2)", async () => {
+    browserish();
+    const { heartLands } = await import("@/state/favs");
+    const { getSession } = await import("@/state/session");
+    expect(heartLands(e6)).toBe(false);
+    getSession().store.set((s) => ({ ...s, creds: { username: "x", apiKey: "y" } as never }));
+    expect(heartLands(e6)).toBe(true);
+    expect(heartLands(ib)).toBe(false);
+  });
+
   it("only Inkbunny pictures count toward the trouble probe (ENGINEERING §4)", async () => {
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 });
     const flags = await import("@/state/ibFlags");
@@ -214,6 +224,9 @@ describe("scroll restore's nearest older post, per site (O6.9)", () => {
     // (one whose numbers happen to fall, too: an Inkbunny key's size isn't an e621 id)
     expect(nearestOlder([k(30), e(20), e(10)], ids.e6Id(25))).toBe(-1);
     expect(nearestOlder([k(30), k(20)], ids.e6Id(25))).toBe(-1);
+    // pages of one submission share its age (a multi-page post's pages, S1e round 2, #3)
+    const kp = (sub: number, page: number) => ({ id: ids.ibKey(sub, page) });
+    expect(nearestOlder([kp(30, 0), kp(30, 1), kp(20, 0), kp(20, 1)], ids.ibKey(25))).toBe(2);
     // and an unordered list says nothing either
     expect(nearestOlder([e(10), e(30)], ids.e6Id(25))).toBe(-1);
   });

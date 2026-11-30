@@ -17,7 +17,18 @@ export default function Avatar({ seed, className, fresh = false, photo }: { seed
     return (
       <span className={`mark mark-photo ${className ?? ""}`} data-new={fresh || undefined} data-testid="avatar" data-seed={seed} aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element -- through the Worker, no Next image optimization */}
-        <img src={photo} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(photo)} />
+        <img
+          ref={(el) => {
+            // one that failed before React could listen (a cached 404) falls back too
+            if (el?.complete && el.naturalWidth === 0) setBroken(photo);
+          }}
+          src={photo}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setBroken(photo)}
+        />
       </span>
     );
   return (
