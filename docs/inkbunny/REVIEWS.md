@@ -333,3 +333,22 @@ ENGINEERING.md v3.
 | 13 | A second lazy door from `favs`; `worker.ts` first-load not listed | **Fixed** §3: one door, `ibFlags`, measured with the env set |
 | 14 | bigStorage has no TTL or prefix; `ib-seen` in session storage makes every visit a first sign-in | **Fixed** §6 |
 | 15 | Post cache keyed by the e621 user | **Fixed** §6 |
+
+## Phase 3, round 2: UX (fresh UX agent, UX.md v3)
+
+11 findings (7 material, 4 minor, the minors bundling several small ones). All taken; UX.md v4,
+ENGINEERING §8b aligned.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | The scope rule ("feed or route") contradicts its own table and changes on reload | **Fixed**: the theme comes from the URL and the saved chip; every `/ib-*` route and Inkbunny post page is Inkbunny; only Both stays e621 |
+| 2 | Gold current tab beside green content makes two accents; scrim, header, Play, divider, focus ring missing | **Fixed**: the whole screen follows, tab bar included, except the app mark; `theme-color` updated at runtime; tokens added |
+| 3 | A sign-in sheet over another site's screen hides which site gets the password | **Fixed**: sign-in sheets always wear their own site's theme and name the site |
+| 4 | Both's "missing" row ignores the five causes and signed-out | **Fixed**: the row comes from §12's table, plus "Inkbunny signed you out · Sign in" |
+| 5 | Both's first paint waits on the slower site | **Fixed**: e621 keeps its saved first page; Inkbunny gets 1.5 s, then arrives behind the new-posts pill |
+| 6 | Off while signed in leaves no way to sign out | **Fixed**: "Signed in as x · Sign out" under the switch |
+| 7 | Cold links with Inkbunny off: footnote sends you to Settings; keywords and back undefined | **Fixed**: an inline switch with an Undo toast; keywords and sign-in turn it on with the toast; back goes to Following |
+| 8 | Reading only: when it ends, Try again can't work without the password, toasts double, player and F key undefined | **Fixed**: lasts while there's no website session; "Sign in again" opens the sheet; one toast; player and F follow; the Sign in action finishes the heart |
+| 9 | "Marked as seen here", Mark all in Both, zero watches, nag rows, chip memory | **Fixed**: "on this device"; one Both toast; a zero-watches state; "Not now" for 30 days; chip per screen |
+| 10 | No way to watch; the bridge and favorites feeding For You undisclosed | **Fixed**: "Watch on Inkbunny ↗" in the menu; §17 |
+| 11 | Avatar fallback, deleted post, single-page comic, cap counts, "Four causes", "Hide this artist", Content labels, plum contrast | **Fixed**: §3, §11, §6, §12, §15; fav-on `#432049` (heart 6.0, on/off 1.33), danger `#f3a5a5` (5.2) |

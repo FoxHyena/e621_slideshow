@@ -177,12 +177,15 @@ How a reply is read: the server's own replies are either empty (a status only) o
   `:6326`, shadows at `:1145, 1456, 2606, 4048, 4152, 4702, 4760, 4860-4875`, glows `:254, 306-309`)
   become token mixes, e.g. `color-mix(in srgb, var(--color-ground) 86%, transparent)`. e621 renders
   the same (a screenshot diff at 375 and 1280 proves it).
-- **Where it's set**: the Shell sets `data-site` on the content region synchronously from the route
-  kind (and the saved chip for Following and Favorites) before the view-transition snapshot
+- **Where it's set**: the Shell sets `data-site` on its root (content and tab bar alike) synchronously
+  from the URL (every `/ib-*` route, an Inkbunny post page, a Search or Popular with `site=ib`) and the
+  saved chip for Following and Favorites (UX §14's table), before the view-transition snapshot
   (`src/nav/transition.ts:23`), never from a lazy screen's effect, so a screen never first appears in
-  the wrong colours. The tab bar, status bar and app mark sit outside it (UX §14), so `themeColor`
-  (`layout.tsx:29`) stays. Sheets and toasts portalled outside take `data-site` from the screen that
-  opens them.
+  the wrong colours and a reload shows the same ones. A pure function `themeFor(route, chip)` decides;
+  a unit test walks UX §14's table. The app mark keeps a literal gold (not `--color-gold`).
+  `themeColor` (`layout.tsx:29`) stays e621's in the static metadata; the Shell updates the `<meta
+  name="theme-color">` content at the same moment it sets `data-site`. Sign-in sheets set their own
+  site's `data-site`; other sheets and toasts portalled outside take it from the screen that opens them.
 - **No colour animation**: unregistered custom properties don't animate, and registering them (plus a
   document-wide transition) restyles every frame. A chip tap recolours with the content swap's own
   transition; UX §14 says so.
