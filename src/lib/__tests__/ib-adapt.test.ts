@@ -103,6 +103,18 @@ describe("adaptSubmission: one field at a time (PLAN P5, O5.1)", () => {
     expect(one().ib!.pages).toBeUndefined();
   });
 
+  it("hashes: the four of the page's file, lowercased; only clean ones; each page its own (PLAN P9, P10)", () => {
+    const a = "A".repeat(32);
+    const b = "b".repeat(32);
+    const f = (n: number, over = {}) => file(n, { full_file_md5: a, initial_file_md5: ` ${b} `, large_file_md5: "not a hash", small_file_md5: null, ...over });
+    expect(one({ files: [f(0)] }).ib!.md5).toEqual({ full: a.toLowerCase(), initial: b });
+    expect(one({ files: [file(0)] }).ib!.md5).toBeUndefined(); // the fixture's md5 isn't a hash: nothing is carried
+    const c = "c".repeat(32);
+    const pages = one({ files: [f(0), f(1, { full_file_md5: c })], pagecount: "2" }).ib!.pages!;
+    expect(pages.map((q) => q.ib!.md5!.full)).toEqual([a.toLowerCase(), c]);
+    expect(pages[0].files.meta.md5).toBe(a); // e621-shaped field untouched
+  });
+
   it("refuses what isn't a submission", () => {
     expect(adapt.adaptSubmission(submission(1, { submission_id: "0" }))).toBeNull();
     expect(adapt.adaptSubmission(submission(1, { submission_id: "12x" }))).toBeNull();
