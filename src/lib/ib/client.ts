@@ -142,21 +142,30 @@ type Reply = Record<string, unknown>;
 /** One POST to the app's own route, read through the error map (ENGINEERING §7). */
 async function post(script: string, fields: Record<string, string>, signal?: AbortSignal): Promise<Reply> {
   await paced(signal);
+  // one controller for the caller's signal and the timeout, without AbortSignal.any (Safari before 17.4
+  // has none, and a call with no timeout would hold the lane for good: S1d round 2, #1); it covers the
+  // body too
+  const ac = new AbortController();
+  const onAbort = () => ac.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(() => ac.abort(), IB_TIMEOUT_MS);
   let res: Response;
+  let text: string;
   try {
-    const timeout = AbortSignal.timeout?.(IB_TIMEOUT_MS);
-    const any = signal && timeout && "any" in AbortSignal ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
     res = await fetch(`${IB_API}/api/${script}.php`, {
       method: "POST",
       body: new URLSearchParams(fields),
-      signal: any,
+      signal: ac.signal,
       credentials: "same-origin",
     });
+    text = await res.text();
   } catch (e) {
-    if (isIbAbort(e) && signal?.aborted) throw e;
+    if (signal?.aborted) throw isIbAbort(e) ? e : abortError();
     throw fail("unreachable");
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
   }
-  const text = await res.text().catch(() => "");
   let json: unknown = null;
   try {
     json = text ? JSON.parse(text) : null;

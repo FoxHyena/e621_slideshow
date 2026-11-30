@@ -139,7 +139,11 @@ export class IbQueue implements SlideQueue {
   }
 
   private accept(post: Post): boolean {
-    if (!this.opts.ratings[post.rating]) return false;
+    if (!this.opts.ratings[post.rating]) {
+      // seen, so an expired search passes over it like the rest (S1d round 2, #2)
+      this.seen.add(post.id);
+      return false;
+    }
     return acceptPost(post, { seen: this.seen, media: this.opts.media, rules: this.rules, ctx: this.opts.ctx ?? {}, stats: this.stats });
   }
 
@@ -163,6 +167,8 @@ export class IbQueue implements SlideQueue {
         try {
           found = await this.search(call);
         } catch (e) {
+          // a cancelled refill leaves the paging to the one after it (S1d round 2, #3)
+          if (signal.aborted) return;
           // the search expired: once per refill, search again from the top; `seen` skips what was shown
           if (e instanceof IbError && e.kind === "rid" && !researched) {
             researched = true;

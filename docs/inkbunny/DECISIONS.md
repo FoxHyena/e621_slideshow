@@ -200,4 +200,9 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   its posts again. Accepted: 600 is a guard against runaway reading, not an exact count.
 - **A queue from an older account epoch fetches nothing**; its terminal "account changed" state (ENGINEERING
   §4) lands with S2's sign-in, the first thing that bumps the epoch.
+- **A negated e621-only term never hits an Inkbunny post either** (S1d round 2, #5): `fox -score:>5` hides
+  every Inkbunny fox, as the rule's other words say. "Never matches" is the one rule, both ways.
+- **The lane's timeout needs no `AbortSignal.any`** (Safari before 17.4): one controller joins the caller's
+  signal and a 20 s timer, and covers the body. The e621 lane has the same gap (`client.ts:102-107`):
+  a follow-up outside this goal.
 

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 /** The Inkbunny lane (ENGINEERING §4, §7; O1.1, O3.1, O12.1, O12.3). A fake of the app's own /ib routes. */
 type Handler = (script: string, f: Record<string, string>) => Response | Promise<Response>;
@@ -145,6 +145,33 @@ describe("the Inkbunny lane", () => {
     const r = await Promise.all([outcome(lane.ibCall("search", {})), settle()]).then(([x]) => x);
     expect("err" in r && (r.err as InstanceType<typeof lane.IbError>).kind).toBe("signed-out");
     expect(sent.map((s) => s.script)).toEqual(["search"]);
+  });
+
+  it("a call that never answers times out at 20 s, even without AbortSignal.any, and the lane goes on (S1d round 2, #1)", async () => {
+    ss.set("e6ss:v1:ib-guest", "g");
+    live.add("g");
+    // as on Safari before 17.4
+    const any = AbortSignal.any;
+    // @ts-expect-error: removed for this test
+    delete AbortSignal.any;
+    onTestFinished(() => void (AbortSignal.any = any));
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      sent.push({ url, script: "search", fields: {}, at: Date.now() });
+      // only the first one hangs
+      if (sent.length > 1) return Promise.resolve(json({ sid: "g", submissions: [] }));
+      return new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+    });
+    const ac = new AbortController();
+    const first = outcome(lane.ibCall("search", {}, { signal: ac.signal }));
+    const second = lane.ibCall("search", {});
+    await vi.advanceTimersByTimeAsync(lane.IB_TIMEOUT_MS - 100);
+    expect(sent).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(110);
+    const r = await first;
+    expect("err" in r && (r.err as InstanceType<typeof lane.IbError>).kind).toBe("unreachable");
+    await vi.advanceTimersByTimeAsync(1100);
+    await second;
+    expect(sent).toHaveLength(2);
   });
 
   it("an aborted call leaves the line and is never sent", async () => {

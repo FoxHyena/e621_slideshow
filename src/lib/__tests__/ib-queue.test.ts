@@ -90,6 +90,28 @@ describe("IbQueue", () => {
     expect(q.stats.blacklisted).toBe(10);
   });
 
+  it("every e621-only metatag is passed over on an Inkbunny post that would otherwise match it", async () => {
+    const { blacklistedBy } = await import("@/lib/query/blacklist");
+    const { e6Id } = await import("@/lib/ib/ids");
+    const post = { ...ib.adaptSubmission(submission(1000))!, pools: [1], flags: { pending: true }, uploader_id: 0 };
+    for (const r of ["id:1000", "score:>=0", "filesize:<=1", "status:pending", "user:some_artist", "uploader:some_artist", "username:some_artist", "userid:0", "pool:1"]) {
+      const rules = parseBlacklist(r);
+      expect(blacklistedBy(rules, post), `${r} on Inkbunny`).toBeFalsy();
+      // the same post as e621's: each one does hide it, so the guard is what spares it
+      expect(blacklistedBy(rules, { ...post, id: e6Id(1000) }), `${r} on e621`).toBeTruthy();
+    }
+  });
+
+  it("posts the ratings drop are passed over after an expired search too (S1d round 2, #2)", async () => {
+    const q = queue(fake(1000, { expireAt: 6, rating: (i) => (i % 2 ? "2" : "0") }), undefined, { ratings: { s: true, q: true, e: false } });
+    for (let i = 0; i < 5; i++) await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(250);
+    const before = calls.length;
+    await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(300);
+    expect(calls.slice(before).filter((c) => c.script === "submissions")).toHaveLength(1);
+  });
+
   it("an expired search (error 4) is searched again from the top, and nothing shows twice (O7.4)", async () => {
     const q = queue(fake(300, { expireAt: 2 }));
     await q.ensure(0);
@@ -112,14 +134,24 @@ describe("IbQueue", () => {
     expect(calls.filter((c) => c.script === "search").map((c) => c.fields.page)).toEqual(["1", "1"]);
   });
 
-  it("a cancel between the search and its details loses nothing", async () => {
-    const call = fake(150);
-    const q = queue(call);
+  it("a cancel while the details are on their way loses nothing: the next refill asks for the same page", async () => {
+    const inner = fake(150);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const call = vi.fn(async (script: string, fields: Record<string, string>, o?: unknown) => {
+      if (script === "submissions" && call.mock.calls.filter((c) => c[0] === "submissions").length === 1) await gate;
+      return inner(script, fields, o as never);
+    });
+    const q = queue(call as never);
     const p = q.ensure(0);
+    await vi.waitFor(() => expect(call.mock.calls.some((c) => c[0] === "submissions")).toBe(true));
     q.cancel();
+    release();
     await p;
+    expect(q.posts).toHaveLength(0);
     await q.ensure(0);
     expect(subs(q.posts)[0]).toBe(1000);
+    expect(calls.filter((c) => c.script === "search").map((c) => c.fields.page ?? "")).toEqual(["1", "1"]);
   });
 
   it("one odd submission is dropped alone, never the page (S1d round 1, #2)", async () => {
@@ -159,11 +191,23 @@ describe("IbQueue", () => {
   });
 
   it("an error keeps the posts and names its cause; Try again clears it", async () => {
-    const q = queue(fake(10, { fail: new ib.IbError("Inkbunny asked us to slow down", "busy") }));
+    const inner = fake(250);
+    let fail = false;
+    const call = vi.fn(async (script: string, fields: Record<string, string>) => {
+      if (fail) throw new ib.IbError("Inkbunny asked us to slow down", "busy");
+      return inner(script, fields);
+    });
+    const q = queue(call as never);
     await q.ensure(0);
-    expect([q.error, q.cause]).toEqual(["Inkbunny asked us to slow down", "busy"]);
+    expect(q.posts).toHaveLength(100);
+    fail = true;
+    await q.ensure(95);
+    expect([q.error, q.cause, q.posts.length]).toEqual(["Inkbunny asked us to slow down", "busy", 100]);
     q.retry();
     expect([q.error, q.cause]).toEqual([null, null]);
+    fail = false;
+    await q.ensure(95);
+    expect(q.posts).toHaveLength(200);
   });
 
   it("made before a sign-in or sign-out, it fetches nothing after", async () => {
