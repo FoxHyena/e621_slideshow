@@ -95,6 +95,9 @@ Sheets (bottom sheets on phone, popovers on desktop; each adds a history entry, 
   `history.go(-n)` racing the next push), then shows that tab's root. Leaving Following adds one entry;
   switching between other tabs replaces it. Back at a tab root → Following; Back at Following leaves.
 - **Tab tap (current tab):** on a pushed screen → pops to the tab root; at the root → scrolls to top.
+- **Back to top** (owner, 2026-11-30): more than three screens down, a round arrow button shows at the
+  bottom right, on Play's line. Pressing it scrolls to the top. It hides and returns with Play. See
+  DESIGN.md "Back to top".
 - **Pushed screens** push. Each has ‹ Back top-left. The tab bar stays visible on pushed screens (so a
   tab tap is always a thumb-reachable way out), except on Search (keyboard) and in the player.
 - **Refinements replace:** editing a Results query from its pill, changing a filter, narrowing by
@@ -134,7 +137,8 @@ Sheets (bottom sheets on phone, popovers on desktop; each adds a history entry, 
   scroll down and return on scroll up.
 - **Bottom stack** (bottom to top, each above `env(safe-area-inset-bottom)`): tab bar → Play button
   (56 px gold circle with ▶, left edge at 16, above the bar (v6, DESIGN.md); a small count badge shows how many new
-  posts it plays; owner, 2026-11-25 visual sign-off) → toasts (above it). It fades while scrolling down;
+  posts it plays; owner, 2026-11-25 visual sign-off) → toasts (until 2026-11-30 above it; now on Play's line, centred on
+  the screen, between Play and the back-to-top arrow: DESIGN.md "Toast"). It fades while scrolling down;
   "Play from this post" is always in each card's ⋯ menu, so a hidden button never blocks anything. Feeds
   get bottom padding so the last card's ♥ row clears it. The offline banner and new-posts pill sit
   under the header at the top. The PTR spinner sits under the header. On Search, with the keyboard up,
@@ -183,7 +187,7 @@ Every feed screen shares one layout: **header** (title, actions on the right), *
   (the time and number line, the empty part) opens the post page `/post/<id>`. On the post page that
   part does nothing. The name's target is 28 tall; see DESIGN.md "Post panel", Header.
 - **[+ Follow]** on For You, Results and Favorites cards for artists you don't follow. Tap → wiggle,
-  becomes a small **✓** in place (no reflow), toast "Following artist_x · Undo". Tapping ✓ unfollows
+  becomes a small **✓** in place (no reflow), toast "Following artist_x" with Undo (a round arrow button since 2026-11-30). Tapping ✓ unfollows
   with the same toast. At 500: toast "e621 allows 500 follows". On failure: rolls back, toast with the reason.
 - **Media taps** (media has `touch-action: manipulation`, no selection, no callout):
   - **Single tap** (after a 200 ms double-tap guard, media only): images open the player **paused** on

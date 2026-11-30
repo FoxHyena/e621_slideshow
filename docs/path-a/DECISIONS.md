@@ -2804,3 +2804,43 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - The header keeps the post header's 12 between the name and Follow (it had 8).
 - **Tests:** `e2e/artists.spec.ts` measures the card (228), the collage (164, the left picture twice as
   wide and full height), the header (36) and the slot (292).
+
+## 2026-11-30 — Back to top: the button, at the right, with toasts on the same line (owner: "Lock it")
+- The owner asked: "Also should design a "back to top" button for when we've scrolled down pretty
+  far". Drawn three ways: a pill under the top bar, a round button, the current tab turning into
+  "Top".
+- The owner: "B, but it should be on the right side, and we should ensure any popups appear inline
+  between the play/up button". So the bottom of a feed is one row on Play's centre line: Play at
+  the left, the arrow at the right, a toast between them.
+- I read "popups" as toasts. The new-posts pill stays under the top bar. I said so before the lock.
+- Mine: the arrow's look (44, Raised Navy, 3 lip, floating shadow), 16 from the side, showing past
+  three screens, hiding with Play, and the glide that starts two screens down at most.
+- This moves every toast in the app. It was 168 from the bottom over Play and 112 with no Play. It
+  is now centred 128 from the bottom on every screen with the tab bar.
+- My first drawing centred the toast in the room between the buttons and had the arrow step aside
+  for a long one. The owner's next message replaced that; see the next entry.
+
+## 2026-11-30 — The toast is narrower, centred, wraps, and Undo is a glyph (owner: "Lock it")
+- The owner, of the long toast: "Is there any way we can make the toast's width a little smaller so
+  it looks centered? Maybe sub undo for icon and think about ways to wrap text that look nice?"
+- Drawn, then asked "Lock the back-to-top row with this toast?", the owner: "Lock it".
+- The owner's: narrower, centred, an icon for Undo, a wrap that looks nice.
+- Mine, each told to the owner before the lock:
+  - Centred on the screen, not on the gap between the buttons. Play is bigger than the arrow, so
+    the widest toast is 8 from Play and 20 from the arrow. In return it never moves when the arrow
+    comes or goes.
+  - The cap: the screen less 160 (215 at 375), 320 at most.
+  - The wrap: two lines of even length, a name or tag never broken, "…" after that. The toast is
+    as wide as its longest line, which the build has to measure.
+  - Reload and Open became glyphs too, so the toast has one kind of button. The update toast's mark
+    changed from the refresh arrows to the download arrow.
+  - The tallest toast is four lines: "Couldn't follow dune jackal" over its two-line reason.
+- What the owner had as pictures: the long toast on a phone with the arrow, every toast in its new
+  shape, and the widest toast beside Play. Earlier the same day: the row on a computer.
+- What the owner had only in the mock, not as a picture sent: the viewer's two toasts with the Open
+  glyph, and the live phone.
+- "A message is one line with an ellipsis" (2026-11-27) is replaced. So is the word "Undo" in a
+  capsule. The ring the owner picked on 2026-11-26 stays, as a circle.
+- Measured in the mock: all 29 toasts centred on the screen, none cut off; the three glyphs sit
+  within 0.15 of their wells' centres by outline (the refresh arrows' ink is 0.5 right and 0.5 up,
+  left as it is: its circle is centred).

@@ -166,6 +166,26 @@ You asked for a check on component drift. The full list is `docs/path-a/DRIFT-AU
 5. **The spec's stale sentences are corrected** (Media menu, chrome glass, Tune's list of parts, the
    player's tap).
 
+## Picked (2026-11-30, back to top and the toast)
+
+You asked for a "back to top" button. Of three drawn ways you picked the button ("B, but it should
+be on the right side, and we should ensure any popups appear inline between the play/up button"),
+then asked for a smaller, centred toast with an icon for Undo, and locked both ("Lock it"). Drawn in
+the mock, "Back to top".
+
+1. **One row at the bottom of a feed:** Play at the left, a round arrow at the right, a toast
+   between them. The arrow shows once you are more than three screens down.
+2. **Every toast moved** onto that line, centred on the screen. It used to float over Play.
+3. **A toast is narrower:** the screen less 160 at most (215 on a 375 phone). Longer words wrap to
+   two even lines and never split a name.
+4. **Undo is a round button with an arrow.** The ring you picked stays, as a circle.
+5. **Mine, told to you before the lock:** Reload and Open are glyphs too; the update toast's mark
+   is now a download arrow; the toast is centred on the screen, so it is 8 from Play and 20 from
+   the arrow at its widest; the tallest toast is four lines.
+
+Still open from the same day, drawn and waiting for your pick: the link previews for a comic and
+for the features page, and how the sidebar's tabs follow the wheel.
+
 ## Picked (2026-11-28, the features page)
 
 You asked for a features overview page. Of three drawn ways you picked the list ("Actually let's go
