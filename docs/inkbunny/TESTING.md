@@ -106,3 +106,16 @@ On a Vercel preview of this branch (so the requests leave from Vercel, as in pro
 | O5 | Unfav it | ok; owner confirms on inkbunny.net | **pass**: ok, and the owner saw the heart come and go on inkbunny.net |
 | O6 | Inbox: first 5 items' field names and time format (P7) | an inbox time field, or the P7 fallback | **pass**: `api_search` with `unread_submissions=yes` gives `unread_datetime` (`YYYY-MM-DD hh:mm:ss.ffffff+00`, fraction 4–6 digits) and `unread_datetime_usertime` (`DD Mon YYYY hh:mm CET`, the account's zone) on every item; `updated` is null. `api_submissions` has no unread time. 5 of 5 items |
 | O7 | Sign out | website sign-out `ok`, API sign-out `yes`; on inkbunny.net the session is gone | **pass**: website `ok` (the token post, then a page whose marker says no), API `success`, nothing held |
+
+### Third deploy (version 6d3e1003, 2026-11-30): pictures only
+
+The owner said "Yes, deploy both": `npx wrangler deploy` (b5a2ded, 7.57 KiB; bindings `ALL_LIMIT` and the
+four vars), then `npx wrangler secret delete JAR_KEY`; `wrangler secret list` is now `[]`. Live checks,
+paced over 1 s, from home: one guest `api_search` (1 result) for real paths, nothing saved.
+
+| Check | Result |
+|---|---|
+| Thumbnail, HEAD, `Origin` = production | **pass**: 200 `image/jpeg`, `Access-Control-Allow-Origin` echoed |
+| Full file, 1 byte, `Referer` = production (goes through the storage redirect) | **pass**: 206 `bytes 0-0/2169941`, Inkbunny's `max-age` kept |
+| Hotlink (`Referer` elsewhere) | **pass**: 403 |
+| Old `POST /api/search.php`, `POST /web/login` | **pass**: 404 both |

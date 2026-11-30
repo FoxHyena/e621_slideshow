@@ -373,7 +373,6 @@ and property test stand.
 ## Worker notes
 
 The Worker's code is stripped to `/img/` only (d0f1c35; the API and website routes, the sealing key and
-the sign-in limiters gone; 38 tests, two review rounds). The deployed version (9bb4db01) still serves the old routes until
-the owner's deploy yes; after it, `npx wrangler secret delete JAR_KEY` removes the unused secret. Deploying it is the
+the sign-in limiters gone; 38 tests, two review rounds). Deployed as 6d3e1003 (2026-11-30); `JAR_KEY` deleted. Deploying it is the
 owner's yes (§8). Cloudflare facts used are in REVIEWS Gate 0 and the Worker's own
 comments.
