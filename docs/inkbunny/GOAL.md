@@ -173,15 +173,10 @@ Don't start a phase until the previous gate is met. Record each gate in STATE.md
    docs (wrangler, CORS, rate limiting, env vars, streaming).
 2. Re-grep every call site in PLAN P6: paths move. Record the current list in ENGINEERING.md.
 3. Write `OBLIGATIONS.md` from PLAN §5.
-4. **Ask the owner in one batch** (the question tool if you have one, ≤ 4 per call, recommendation
-   first; otherwise write them in QUESTIONS.md and ask in chat):
-   - Decision 5: first sign-in, last 7 days New? (recommended yes)
-   - The Worker's address: a `workers.dev` name, or a subdomain of their domain (e.g.
-     `ib.cumdump.dog`, which needs the domain on Cloudflare)?
-   - Where the Inkbunny sign-in lives: Settings › Account under e621 (recommended), or its own row.
-   - The allowed origins: production, localhost 3630/3640, Vercel previews of this project (recommended
-     yes), and their phone's LAN origin for the final test (they tell you the address).
-   Keep working on unblocked reading meanwhile. Log answers in QUESTIONS.md and DECISIONS.md.
+4. **The owner answered the Phase 1 batch early** (QUESTIONS.md Q1–Q4, DECISIONS.md 2026-11-29): 7 days
+   New; `workers.dev` for now; Inkbunny sign-in on its own Settings row; allowed origins include
+   previews and private LAN addresses on 3640. Ask only what your reading turns up that PLAN.md, the code
+   or those answers don't settle (the question tool if you have one, otherwise QUESTIONS.md and chat).
 
 **Gate:** questions answered, OBLIGATIONS.md written.
 
@@ -317,7 +312,7 @@ For **every slice**:
    redeploy it, OBLIGATIONS.md status, known gaps, test plan. Don't merge.
 6. Run `NEXT_PUBLIC_IB_WORKER=<worker> pnpm build` (the `prod` launch config runs `pnpm start` with no
    build), then start `prod` and give the owner the local URL, a 5-step try-it list, and how to open it
-   on their phone over the LAN (their LAN origin must already be in `ALLOWED_ORIGINS`; if it isn't,
+   on their phone over the LAN at `http://<ipconfig getifaddr en0>:3640` (covered by `LAN_ORIGIN_RE`; if it isn't,
    that's a Worker config change and needs their yes).
 
 ---

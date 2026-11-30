@@ -1,0 +1,14 @@
+# Questions
+
+## Q1–Q4 — answered 2026-11-29 (the Phase 1 batch, asked early)
+
+| id | Question | Answer |
+|---|---|---|
+| Q1 | First sign-in with 1,911 unread: what counts as New? | **Last 7 days are New**; older sits below the caught-up divider. |
+| Q2 | The Worker's address | **`workers.dev` for now.** The owner prefers a subdomain of their own domain later (a follow-up: move or forward to a new domain; needs the domain's DNS on Cloudflare). Keep the Worker origin in one env var so the switch is config only. |
+| Q3 | Where Inkbunny sign-in lives | **Its own row in Settings** (not under e621 in Account). |
+| Q4 | Allowed origins | **Production, localhost 3630/3640, Vercel previews of this project, and the LAN.** The phone opens the Mac's server, so the LAN origin is the Mac's (192.168.1.21 on 2026-11-29). It can change with DHCP, so allow any private IPv4 origin on port 3640 (`LAN_ORIGIN_RE`, e.g. `^http://(192\.168|10|172\.(1[6-9]|2\d|3[01]))\.[\d.]+:3640$`). Check it with `ipconfig getifaddr en0` at Phase 6. |
+
+## Open
+
+- Q5 (follow-up, not blocking): move the Worker to a subdomain of the owner's domain.

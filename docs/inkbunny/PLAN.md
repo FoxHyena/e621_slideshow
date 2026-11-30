@@ -70,8 +70,8 @@ browser (eLicks21 origin)
   `Last-Modified`, `Cache-Control`. Streams the body, never buffers it (CPU budget).
 - **Website routes**: see §7.3 and §7.4.
 - **Allowed origins** come from Worker env, not code: `ALLOWED_ORIGINS` (production, `localhost:3630`,
-  `localhost:3640`, and the owner's LAN origin for the phone test, e.g. `http://192.168.x.x:3640`) plus an
-  optional `PREVIEW_ORIGIN_RE` for this project's Vercel previews.
+  `localhost:3640`) plus `PREVIEW_ORIGIN_RE` for this project's Vercel previews and `LAN_ORIGIN_RE` for private
+  IPv4 origins on port 3640 (the phone test opens the Mac's server; QUESTIONS Q4).
 - **Who gets in**: allow if `Origin` is allowed; else if the `Referer`'s origin is allowed (`<img>` and
   `<video>` send a Referer but no Origin); else 403. API and web routes require an allowed `Origin`.
   Responses echo `Access-Control-Allow-Origin` for an allowed origin only (the image route too, since
@@ -313,8 +313,8 @@ budget is the owner's call, asked in QUESTIONS.md, never assumed. Measure after 
    sign-in or fav, hearts fall back to "Open on Inkbunny" for the visit; the app never works around it.
    Cross-posted art (P10) can favorite on both sites: the heart does e621, a second control does Inkbunny
    (decided: Inkbunny favorites are public, so a heart shouldn't silently post to both).
-5. **First sign-in with 1,911 unread** (recommended, not yet confirmed): the last 7 days are New,
-   older sits below the caught-up divider. Ask in Phase 1.
+5. **First sign-in with 1,911 unread** (confirmed 2026-11-29): the last 7 days are New,
+   older sits below the caught-up divider.
 
 ## 8. Build order
 
