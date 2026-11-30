@@ -475,6 +475,8 @@ appends to it as it goes (the feed grows too).
 
 The builder passed on the owner's "Yes, comics part two". The owner then made two calls, quoted below.
 The rest is the designer's. Sizes are in DESIGN.md, "A post on its own".
+A comic's link shows a preview card with its first page (owner-locked 2026-11-30): DESIGN.md, "A
+comic's link preview".
 
 - **The comic's page:** Back, Share and ⋯ ("Refresh", "Read from page 1"); the name; "A comic · 12
   pages · last page 3h ago"; the artist with Follow; the description (4 lines, "Show all"); every page
@@ -505,6 +507,8 @@ The rest is the designer's. Sizes are in DESIGN.md, "A post on its own".
 
 Owner: "I'd love to design a features overview page"; of three drawn ways, "Actually let's go with
 the list". DESIGN.md, "The features page", has the rows and their words.
+The page's link shows a preview card, one fixed drawn picture (owner-locked 2026-11-30): DESIGN.md,
+"The features page", "The link's preview".
 
 - A pushed screen, signed out or in. Reached from the landing card ("See what it does") and from
   Settings › App › About ("What's inside"). Back returns to where you came from.

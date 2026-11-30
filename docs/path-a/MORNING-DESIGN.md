@@ -183,8 +183,14 @@ the mock, "Back to top".
    is now a download arrow; the toast is centred on the screen, so it is 8 from Play and 20 from
    the arrow at its widest; the tallest toast is four lines.
 
-Still open from the same day, drawn and waiting for your pick: the link previews for a comic and
-for the features page, and how the sidebar's tabs follow the wheel.
+6. **Link previews, locked by you ("Lock them").** A comic's link shows its name, "A comic on e621
+   · 12 pages · by mossy otter" and its first page. The features page's link shows "What's inside
+   eLicks21" and one drawn card: Goo, the wordmark, seven glyphs.
+7. **Mine in those, told to you before the lock:** a comic's first page shows whatever its rating
+   (your "Picture" for posts, carried over); Goo is on the features card; every word.
+
+Still open from the same day, drawn and waiting for your pick: how the sidebar's tabs follow the
+wheel.
 
 ## Picked (2026-11-28, the features page)
 

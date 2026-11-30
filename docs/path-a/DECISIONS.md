@@ -2844,3 +2844,22 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - Measured in the mock: all 29 toasts centred on the screen, none cut off; the three glyphs sit
   within 0.15 of their wells' centres by outline (the refresh arrows' ink is 0.5 right and 0.5 up,
   left as it is: its circle is centred).
+
+## 2026-11-30 — Link previews for a comic and for the features page (owner: "Lock them")
+- From the owner's pasted list of things that "need a design first": "Link previews for comic pages
+  and the features page. Sharing a link to either gives no picture card. Neither has been drawn
+  yet." Drawn as three cards. Asked which open design to pick next, the owner: "Link previews".
+  Shown the three cards with my calls listed, and asked "Lock the three link previews as drawn?",
+  the owner: "Lock them".
+- Both follow the post's card: the site's name, a title, one line, a picture.
+- Mine, each told to the owner before the lock:
+  - A comic's picture is its first page, whatever its rating. The owner picked "Picture" for a
+    post's link on 2026-11-27; carrying it to a comic is my reading, not a second pick.
+  - Goo is on the features card. She is the mascot there, not the app icon.
+  - Every word in the titles and lines.
+- A comic whose first page e621 hides from signed-out visitors gets the post's drawn card with the
+  comic's name. That is the post card's exception, unchanged.
+- Not drawn, and said so: a card for the app's front page.
+- Not checked, and said so: the pictures in the mock are stand-ins, and nobody has confirmed that
+  e621 lets the app fetch a comic's name and first page for a preview. The features card needs
+  nothing from e621.
