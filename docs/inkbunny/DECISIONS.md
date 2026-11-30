@@ -56,3 +56,15 @@ the heart favorites on Inkbunny) are in PLAN.md §7.
 - **The Worker's review closes after round 4** with round 4's two material findings fixed and tested
   (REVIEWS round 4). Owner's words: "Yes to both" (close the review, and deploy). The same message is
   the yes for exactly one `wrangler deploy` (GOAL §4: one yes covers one deploy).
+
+## 2026-11-29 — Q8: the API and website routes try a Vercel Function (owner)
+
+- **Owner's words: "Try a Vercel Function"** (QUESTIONS Q8, option 1). Inkbunny ends any session used
+  through the Cloudflare Worker (TESTING, second deploy), so the API and website routes can't stay there.
+- **First a test, before any port**: a throwaway GET route, `/dev/ib-probe`, that takes no input and
+  answers only on a preview deploy (behind Vercel's sign-in) and in development. One guest sign-in,
+  three searches 1.5 s apart, one website page, sign-out; statuses, error codes and timings only.
+  If Inkbunny ends those sessions too, stop and ask again.
+- **Pictures stay on the Worker** for now: they need no session, and they worked there.
+- Cost if it holds: decision 1 ("a Cloudflare Worker") gives way for the API and website routes; PLAN §3
+  and the review gates move with the code. Rejected: anything to hide that requests come from Cloudflare.

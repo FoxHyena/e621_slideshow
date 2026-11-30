@@ -15,21 +15,13 @@
 |---|---|---|
 | Q7 | Round 4 (the last GOAL allows) found two material problems, both fixed with tests: close the Worker review, or run a fifth round? | **Close it** (owner, in chat: "Yes to both", which also approved the first deploy). |
 
+## Q8 — answered 2026-11-29
+
+| id | Question | Answer |
+|---|---|---|
+| Q8 | Inkbunny ends any session used through the Cloudflare Worker: where do the API and website routes run? (Options: a Vercel Function in this app, tested from a preview first; pause Inkbunny; something of the owner's own.) | **Try a Vercel Function** (owner, in chat). Test from a preview first; pictures stay on the Worker. DECISIONS 2026-11-29 Q8. |
+
 ## Open
-
-- **Q8 (blocking)**: Inkbunny ends any session used through the Cloudflare Worker (TESTING, second
-  deploy). Guest browsing, Following and the heart all need a session, so the Worker can't carry the API
-  or the website routes. Pictures need no session and work through it. Options:
-  1. **(recommended)** Keep the Worker for pictures only; move the API and website routes to a Vercel
-     Function in this app (Node runtime, the same code moved over; the app is already on Vercel). First a
-     test from a preview deploy: one guest sign-in and three searches, paced. If Inkbunny ends those
-     sessions too, stop and come back here. Cost: the app gains its first server route; Hobby limits are
-     far above one user's use.
-  2. Pause Inkbunny: leave the Worker deployed with `IB_OFF=1` (or delete it) until there is another way.
-  3. Something of the owner's own (a home server, a VPS). Out of this goal's scope as written.
-
-  Not an option: anything to hide that the requests come from Cloudflare. Inkbunny chose to treat them
-  this way.
 
 - Q5 (follow-up, not blocking): move the Worker to a subdomain of the owner's domain. It would also allow
   a Cloudflare WAF rate rule in front of the Worker, which `workers.dev` can't have (REVIEWS round 1 #18).
