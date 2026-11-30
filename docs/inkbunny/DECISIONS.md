@@ -68,3 +68,15 @@ the heart favorites on Inkbunny) are in PLAN.md §7.
 - **Pictures stay on the Worker** for now: they need no session, and they worked there.
 - Cost if it holds: decision 1 ("a Cloudflare Worker") gives way for the API and website routes; PLAN §3
   and the review gates move with the code. Rejected: anything to hide that requests come from Cloudflare.
+
+## 2026-11-30 — Inkbunny views wear Inkbunny's colours (owner)
+
+- Owner: "if we have an Inkbunny-specific mode I'd like it to be styled like our existing components but
+  themed like Inkbunny." So: screens showing only Inkbunny swap the colour tokens for Inkbunny's (Tango
+  greys, its nav green as the one accent); components, sizes and motion stay. Mixed (Both) screens stay
+  e621-themed. UX §14, ENGINEERING §8b. Replaces UX v1's "no new visual language", which GOAL Phase 3
+  asked for; the owner's word wins. Rejected: per-post colour in mixed feeds (noisy; the quiet footnote
+  stays).
+- Gate 0 facts carried into the drafts: API and website routes on Vercel, Worker for pictures only;
+  `unread_datetime` is the inbox time (P7); picture hosts are regional mirrors.
+

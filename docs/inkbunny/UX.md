@@ -1,7 +1,8 @@
 # Inkbunny: UX
 
-Draft v1, 2026-11-29 (Phase 3). The new and changed screens, every state. Reuses the v6 parts in
-DESIGN.md (post panel, chips, sheets, list rows, the state block, toasts); **no new visual language**.
+Draft v2, 2026-11-30 (Phase 3, after Gate 0). The new and changed screens, every state. Reuses the v6
+parts in DESIGN.md (post panel, chips, sheets, list rows, the state block, toasts); **no new
+components**. Inkbunny-only views wear Inkbunny's colours on those same parts (§14; owner, 2026-11-30).
 Engineering references are to `ENGINEERING.md` §n. Wireframes are ASCII here; the owner sees them as a
 published page before Phase 4.
 
@@ -9,16 +10,20 @@ published page before Phase 4.
 
 1. **Off means invisible.** Until Inkbunny is turned on in Settings › Sources (or an Inkbunny link is
    opened), nothing in the app mentions it and no Inkbunny code loads.
-2. **Which site, quietly, always.** Once Inkbunny is on, every post says where it's from in the post
+2. **Inkbunny views look like Inkbunny.** A screen showing only Inkbunny wears the Inkbunny theme
+   (§14): the same components, Inkbunny's greys and green in place of e621's navies and gold. Mixed
+   screens (Both, the Settings root) stay e621-themed.
+3. **Which site, quietly, always.** Once Inkbunny is on, every post says where it's from in the post
    panel's footnote line, first word, muted: "**Inkbunny** · 2h ago · #3812345" or "**e621** · 2h ago ·
    #4512345". Inkbunny artists also wear their real avatar (a 36 photo disc in the mark's place) where
    e621 artists wear their Bends mark. With only e621 on, the footnote is unchanged.
-3. **One site per search.** Search has a site switch (segmented, "e621 · Inkbunny") only when both are
+4. **One site per search.** Search has a site switch (segmented, "e621 · Inkbunny") only when both are
    on. The three-way chip (**e621 · Inkbunny · Both**) is only on Following and Favorites, only when both
    are on (PLAN §4).
-4. **Honest about Inkbunny** (principle 3): when it's resting, blocks guests, or asks for a robot check,
+5. **Honest about Inkbunny** (principle 3): when it's resting, blocks guests, or asks for a robot check,
    say so in plain words and offer "Open on Inkbunny".
-5. **The password passes through, once.** The sign-in sheet says so in one line (decision 3).
+6. **The password passes through, once.** The sign-in sheet says so in one line (decision 3). Since
+   Q8 it passes through this app's own server (Vercel), not the Cloudflare Worker.
 
 ## 1. Settings › Sources (new row and page)
 
@@ -40,7 +45,8 @@ value "e621" / "e621, Inkbunny". The page:
   group. Turning it off hides Inkbunny everywhere; a signed-in Inkbunny account stays signed in (off is
   not sign-out) and says so: "Still signed in to Inkbunny. Sign out to forget it."
 - **Inkbunny sign-in is its own row here** (Q3), not under the e621 account row.
-- Worker not configured (`NEXT_PUBLIC_IB_WORKER` unset): the Inkbunny row isn't shown at all.
+- Inkbunny not set up on this site (`NEXT_PUBLIC_IB_WORKER` unset, as in production before launch):
+  the Inkbunny row isn't shown at all.
 
 | State | Shows |
 |---|---|
@@ -58,13 +64,15 @@ A titled sheet (DESIGN "Sheets with a title"): "Sign in to Inkbunny".
   ① Turn on "Enable API Access" in your Inkbunny account settings ↗
   Username  [               ]
   Password  [ ••••••••      ]   (type=password, show/hide eye)
-  🛡 Your password goes to Inkbunny through our pass-through, once, and isn't kept.
+  🛡 Your password goes to Inkbunny through this app's server, once, and isn't kept.
   [ Remember on this device ]  (follows the e621 Remember setting; a switch)
   [          Sign in          ]   gold
 ```
 
-- One fetch (never a form post): API login, then the website login (ENGINEERING §2). The button shows
-  the busy dots; the sheet can't be dismissed by a drag while it's busy.
+- Fetches, never a form post: API login, then the website login (ENGINEERING §2). The button shows
+  the busy dots; the sheet can't be dismissed by a drag while it's busy. Inkbunny slows repeated
+  sign-ins (up to ~18 s seen live), so after 5 s a muted line under the button says "Inkbunny can take
+  a little while to sign in."
 - **Errors** sit under the fields in the field-error style:
   - error 0: "Inkbunny didn't accept that. Check the password, that Enable API Access is on, and any
     Allowed IP Range in your settings."
@@ -213,3 +221,42 @@ same block with "You've seen a lot from Inkbunny this visit. More next time."
 - `/ib-post/<sub>[/<page>]`, `/ib-comic/<sub>`, `/ib-artist/<name>` open even with Inkbunny off (they
   load the chunk); a footnote under the post offers "Turn on Inkbunny in Sources".
 - The userscript and every e621 link keep working unchanged.
+
+## 14. The Inkbunny theme (owner, 2026-11-30)
+
+"If we have an Inkbunny-specific mode, styled like our existing components but themed like Inkbunny."
+
+**Where it applies:** any screen that shows only Inkbunny: the Inkbunny artist page and its
+favorites; Search, Popular and Results with the site switch on Inkbunny; Following and Favorites with
+the chip on Inkbunny (or Inkbunny as the only source on); an Inkbunny post page and comic; the player
+and viewer playing those feeds; the Inkbunny sign-in sheet and the Inkbunny account group in Sources.
+The tab bar and the status bar colour follow the screen. **Both** and every e621 screen keep the e621
+theme; there an Inkbunny post shows only the quiet "Inkbunny" footnote (rule 3).
+
+**What changes:** colour tokens only. Every component, size, radius, lip, motion and icon stays. The
+palette is Inkbunny's own (Tango, read from `inkbunny.net/css82/global.rev35.min.css`): its nav green
+`#73d216` and title green `#4e9a06`, its dark panels `#2e3436` / `#555753`, its light greys.
+
+| Token (globals.css) | e621 | Inkbunny | Contrast note |
+|---|---|---|---|
+| ground | `#020f23` | `#1b1f20` | fg 16.6 |
+| well | `#0a1d3b` | `#232829` | |
+| panel | `#152f56` | `#2e3436` (Aluminium 6) | fg 12.6, muted 6.6 |
+| bar / raised | `#1a3660` / `#1f3c67` | `#353c3e` / `#3b4245` | muted 5.4 on raised |
+| raised-hi | `#2b4d80` | `#555753` (Aluminium 5) | a fill only, no small text (muted 3.8) |
+| link | `#b4c7d9` | `#d3d7cf` (Aluminium 2) | 8.7 on panel |
+| muted | `#a0adc1` | `#babdb6` (Aluminium 3) | 6.6 on panel |
+| gold (the one accent) | `#e8c446` | `#73d216` (Chameleon 1) | ink on it 8.7 |
+| on-gold | `#020f23` | `#1b1f20` | |
+| lip-gold | `#a8871f` | `#4e9a06` (Chameleon 2) | |
+| lip-navy | `#0a1b38` | `#161a1b` | |
+| meaning colours (heart, danger, fav) | as e621 | unchanged | one meaning, one colour across sites |
+| tag colours | e621 categories | keywords use `link`; the artist row keeps `tag-artist` | Inkbunny keywords have no categories |
+
+Still one accent per screen (DESIGN's rule): green plays gold's part. Inkbunny's orange (`#f57900`,
+its watch links) and link blue (`#3465a4`, 2.6:1 on dark) are not used.
+
+**Moving between themes:** the theme is the screen's, so it changes with the screen's own transition
+(no extra animation). Switching the Following chip e621 ⇄ Inkbunny cross-fades the tokens over 200 ms
+(`duration-200`, reduced motion: instant).
+
