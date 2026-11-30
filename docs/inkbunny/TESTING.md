@@ -100,7 +100,7 @@ On a Vercel preview of this branch (so the requests leave from Vercel, as in pro
 | # | Check | Expect | Result |
 |---|---|---|---|
 | O1 | API sid obtained | yes | **pass** (2026-11-30, preview mzt2980o1) |
-| O2 | Website session obtained | yes (or robot check → DECISIONS fallback) | first try `off`: `IB_JAR_KEY` wasn't set on Vercel yet (as designed: fails closed before the password leaves); retry after the key |
+| O2 | Website session obtained | yes (or robot check → DECISIONS fallback) | first try `off`: `IB_JAR_KEY` wasn't set on Vercel yet (as designed: fails closed before the password leaves). Second try (preview j12x6vpch, key set): **`changed`**. The sign-in form from home matches the code (one token, username, password, no robot widget), so the post-sign-in page failed `signedIn`. Suspect: `signedIn` and `logoutLink` need an `href` to `logout_process.php` (REVIEWS Gate 0 round 3 #3), never checked on a real signed-in page; e6-sync matches the bare name and signs out by POSTing the token, which suggests a form, not a link. To settle: look at a signed-in page's sign-out control |
 | O3 | Robot check | no | no (first try; recheck with O2) |
 | O4 | Fav a submission the owner picks | ok | |
 | O5 | Unfav it | ok; owner confirms on inkbunny.net | |
