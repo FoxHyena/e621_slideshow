@@ -7,10 +7,9 @@ Worker: https://elicks21-ib.oreothehyena.workers.dev (second deploy 2026-11-29, 
 ## Next step
 Gate 0 is met for everything but production: from a Vercel preview, the guest checks (G1–G5) and the
 owner's sign-in, heart, un-heart and sign-out (O1–O7) all pass through the app's `/ib` routes
-(TESTING). P7 is settled: the inbox time field is `unread_datetime`. Now in **Phase 3**: drafts v2 of
+(TESTING). P7 is settled: the inbox time field is `unread_datetime`. Phase 3: drafts v2 of
 ENGINEERING.md and UX.md (09baedc; new: UX §14, the Inkbunny theme, the owner's ask) went through the four
-allowed rounds (now UX v6, ENGINEERING v6). Waiting on the owner's OK of a published Artifact with the flows and
-wireframes for the owner's OK.
+allowed rounds (now UX v7, ENGINEERING v6). The owner OK'd the screens page (no public notice on hearts). **Phase 3 is done; Phase 4 (S1 Guest) is next**, starting with the Worker strip (its review rounds, then the owner's deploy yes).
 
 Lessons from the live run, already in the code: Inkbunny's own `general-loggedin` input tells signed
 in from out (the sign-out is a script, not a link); picture hosts are regional mirrors (`va.` from
@@ -27,7 +26,7 @@ Worker; the deferred minors in REVIEWS.
 ## Checklist
 - [x] Phase 1: read PLAN, code, e6-sync, CF docs; re-grep P6 (ENGINEERING.md); OBLIGATIONS.md. Gate met 2026-11-29: no new questions.
 - [x] Gate 0 (production steps remain, Phase 6): [x] Worker written + 60 tests (0e1ac0c); [x] round 1 (20 findings, REVIEWS.md); [x] round 2 (9 findings, 1 material, fixed; 78 tests); [x] dev page; [x] round 3 (12 findings, 2 material status bugs, fixed; 91 tests); [x] round 4 (8 findings, 2 material, fixed; 99 tests) — closed by the owner (Q7); [x] owner `wrangler login` + `JAR_KEY` secret; [x] first deploy (Q7 closed, owner yes); [x] live checks G1–G17 run: G4, G7–G9 (screen), G12–G15, G17 pass; G1–G3 flaky (empty 200s), G6 full file 302 → fix written; fix round 1 (9 findings, 1 material, fixed; 112 tests); [x] fix round 2 (9 findings, 1 material, fixed; 124 tests); [x] fix round 3 (10 findings, 4 material, 8 fixed, 2 accepted; 136 tests); [x] fix round 4 (clean; minors deferred); [x] second deploy (9bb4db01, owner yes); [x] live checks found Inkbunny ends sessions used through the Worker (Q8); [x] Q8: Vercel Function, preview test passed; [x] port written (src/server/ib, /ib routes; 122 tests); [x] port review round 1 (security none; 12 minors, fixed; d182925); [x] port review round 2 (3 material, fixed); [x] port review round 3 (clean; minors deferred); [x] preview guest checks (G1–G5 pass from Vercel; Origin check holds on previews; 4129bee); [x] owner sign-in on the preview: O1 pass, O6 pass (P7: `unread_datetime`), O2 `off` (no key yet); [x] IB_JAR_KEY on Vercel; [x] website sign-in fixed to Inkbunny's marker (fda80b5, eb402ac; reviewed clean); [x] O1–O7 all pass from the preview; [x] P7 field settled (`unread_datetime`); [ ] before production: Q9, IB_ON=1, the owner's yes
-- [ ] Phase 3: [x] drafts v2 (09baedc); [x] round 1 (UX 15, Plan 15, all fixed; 41d2957); [x] round 2 (UX 11, 7 material; Plan 12, 7 material; all fixed; c552ff7, e056854); [x] round 3 (UX 16, 3 material; Plan 19, 8 material; all fixed); [x] round 4, final (UX 10, 3 material; Plan 6, 2 material; all fixed; UX v6, ENGINEERING v6); [ ] owner OK on the screens Artifact
+- [x] Phase 3: [x] drafts v2 (09baedc); [x] round 1 (UX 15, Plan 15, all fixed; 41d2957); [x] round 2 (UX 11, 7 material; Plan 12, 7 material; all fixed; c552ff7, e056854); [x] round 3 (UX 16, 3 material; Plan 19, 8 material; all fixed); [x] round 4, final (UX 10, 3 material; Plan 6, 2 material; all fixed; UX v6, ENGINEERING v6); [x] owner OK on the screens Artifact (1 and 2 OK; 3 dropped: no public notice on hearts; DECISIONS 2026-11-30)
 - [ ] S1 Guest (obligations: P1, P4, P5, P6, P12)
 - [ ] S2 Signed in (P3, P7, decisions 3–5)
 - [ ] S3 Bridge (P9 linking, P10, P11)

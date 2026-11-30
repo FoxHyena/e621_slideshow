@@ -80,3 +80,16 @@ the heart favorites on Inkbunny) are in PLAN.md §7.
 - Gate 0 facts carried into the drafts: API and website routes on Vercel, Worker for pictures only;
   `unread_datetime` is the inbox time (P7); picture hosts are regional mirrors.
 
+
+## 2026-11-30 — Phase 3 screens OK (owner)
+
+On the screens page (https://claude.ai/artifact/64bFp3AxWvnmU6dEcHRLb9), the owner answered "ok 1, 2"
+and, on 3: "Don't need notice for 3 though, users will already be familiar with inkbunny".
+
+- **1. The whole screen follows the theme, tab bar included** (the logo keeps its gold; a chip tap
+  recolours at once). OK.
+- **2. e621 can't be switched off.** OK.
+- **3. No "(public)" notice on the first Inkbunny heart.** A heart behaves as e621's: no toast on
+  success. Why: Inkbunny users already know their favorites are public. Rejected: the first-heart-of-a-
+  visit "Favorited on Inkbunny (public) · Undo" toast (UX round 1 #14). UX v7 §9, ENGINEERING §6 (the
+  `ib-public-noted` key gone), §7.

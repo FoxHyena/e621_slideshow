@@ -160,7 +160,6 @@ step pages; the player's skip-forward and Shift+→ go to the next post (UX §6)
 | `feed-chip:following`, `feed-chip:favorites` (in prefs) | `"e6" \| "ib" \| "both"` | always; read at first paint by `themeFor` |
 | `search-site` (in prefs) | `"e6" \| "ib"` | always; read by `themeFor` |
 | `ib-older-note:<user>` | the one-time "Older unread posts… below" footnote shown (UX §7) | localStorage |
-| `ib-public-noted` | the visit's first heart said "(public)" (UX §9) | session storage (a visit = a tab) |
 | `ib-nag-until` (in prefs) | the "Sign in to Inkbunny" rows' "Not now", 30 days (UX §10, §16) | always |
 | Recent and Saved searches (`storage.ts:46-58`, `prefs.ts:113`) | entries gain `site`; old entries read as `"e6"` | as today |
 | `newOnFollowing` (`state/following.ts:225,242`) | becomes `{ site, user, count, more }` per site; the title count and the sidebar badge (`Sidebar.tsx:68`) sum the sites `sourcesMode` shows | as today |
@@ -203,7 +202,7 @@ How a reply is read: the server's own replies are either empty (a status only) o
 | `changed` | `/web/*` | "Reading only", with UX §2's line "Inkbunny's website changed, so hearts open Inkbunny for now." (live 2026-11-30: one did; the server now reads Inkbunny's own `general-loggedin` field) |
 | picture failures (§4) | Worker | by the probe's status |
 | the per-visit cap (600 posts) | `IbQueue` | UX §12 row 5; the player at the cap shows its end card |
-| a heart while signed out, then the toast's Sign in | `favs` | `favs` keeps the one pending heart; a successful sign-in toggles it, and its "(public)" toast replaces the sign-in toast (UX §9); a sign-in that ends in Reading only drops the pending heart (UX §2) |
+| a heart while signed out, then the toast's Sign in | `favs` | `favs` keeps the one pending heart; a successful sign-in toggles it, under the sign-in toast alone (UX §9); a sign-in that ends in Reading only drops the pending heart (UX §2) |
 | guest-blocked / friends-only submission | adapt | dropped from feeds (url null); a direct link shows "Sign in to Inkbunny to see this" |
 
 **How a cause reaches the screen**: `SlideQueue.error` is a bare string today (`lib/slideshow/queue.ts:40`),

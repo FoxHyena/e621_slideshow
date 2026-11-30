@@ -1,6 +1,6 @@
 # Inkbunny: UX
 
-Draft v6, 2026-11-30 (Phase 3, after review rounds 1–4). The new and changed screens, every state. Reuses the v6
+Draft v7, 2026-11-30 (Phase 3, after review rounds 1–4 and the owner's OK). The new and changed screens, every state. Reuses the v6
 parts in DESIGN.md (post panel, chips, sheets, list rows, the state block, toasts); **no new
 components**. Inkbunny-only views wear Inkbunny's colours on those same parts (§14; owner, 2026-11-30).
 Engineering references are to `ENGINEERING.md` §n. Wireframes are ASCII here; the owner sees them as a
@@ -107,7 +107,7 @@ A titled sheet (DESIGN "Sheets with a title"): "Sign in to Inkbunny".
   open (credentials are where site identity matters most, PRODUCT principle 4). The e621 sign-in sheet is
   e621-themed even over an Inkbunny screen. Every other sheet takes the theme of the screen under it.
 - One toast after sign-in: "Signed in to Inkbunny as someone", or one of the two Reading only toasts
-  above. A sign-in started from a heart's toast replaces it with that heart's "(public)" toast (§9).
+  above. A sign-in started from a heart's toast also does that heart, with no second toast (§9).
 - **Remember off**: the Inkbunny sign-in lives in this tab's memory only, as e621's does; a reload
   signs you out of Inkbunny (Sources shows "Sign in to Inkbunny", no Reading only).
 
@@ -220,9 +220,8 @@ label changes with the chip so the switch is never silent.
 
 ## 9. The heart on an Inkbunny post
 
-The same fav pill, same goo. It favorites **on Inkbunny**, where favorites are public, so the first
-heart of a visit (a tap or a double tap) shows "Favorited on Inkbunny (public) · Undo". The cross-post
-"Inkbunny ♡" pill says the same.
+The same fav pill, same goo. It favorites **on Inkbunny**. Like e621's heart, a successful heart shows
+no toast: Inkbunny users already know their favorites are public there (owner, 2026-11-30).
 
 | State | Heart does |
 |---|---|
@@ -237,8 +236,8 @@ heart of a visit (a tap or a double tap) shows "Favorited on Inkbunny (public) �
 
 Faving any page of a multi-page submission lights the heart on every page (favorites are per
 submission). The player's heart and the `F` key behave the same; in Reading only they open the post on
-Inkbunny in a new tab (and the first of a visit shows the cause line), as the pill does. A "Sign in" toast action does the tapped heart after a successful sign-in; its "(public)" toast
-replaces the sign-in toast (one toast).
+Inkbunny in a new tab (and the first of a visit shows the cause line), as the pill does. A "Sign in" toast action does the tapped heart after a successful sign-in, under the one sign-in
+toast.
 
 ## 10. Both (S4)
 
