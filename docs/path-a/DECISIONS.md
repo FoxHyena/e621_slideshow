@@ -2371,7 +2371,7 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   - The reader is the viewer in a reading mode, in the player's chunk. It shares the viewer's pinch,
     sideways turns and drag down. On a computer, ← and → turn pages and Space plays.
 - **Not built:** the comic page's link preview (not drawn), and the comic page's Play stepping aside on
-  scroll.
+  scroll (built 2026-11-30, below).
 - **Mine, for the budget:** the first load came to 200.1 KB.
   - The reader's URL went from two params to one.
   - The post page and the comic's page share one lazy slot.
@@ -2753,3 +2753,13 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   that couldn't load (offline, a deploy since) threw into the Shell, which has no error boundary, and
   blanked the app. The Shell now fetches the chunk itself; a failure leaves toasts waiting and the next
   toast tries again. Left: a toast in the first moment shows once the Toaster is up, a beat late.
+
+
+## 2026-11-30 — The comic page's Play steps aside (builder)
+
+- **Owner:** "Yes, build it." DESIGN.md "Comics, part two" puts the gold Play on the comic's page
+  "where every feed has it"; it stayed put while you scrolled (noted as not built, 2026-11 above).
+- **Change:** the comic page's Play uses the feeds' own step-aside (`useStepAside` in
+  `src/screens/feedParts.tsx`, now exported): while you scroll down it fades and drops away, out of the
+  tab order too, and it comes back when you scroll up or rest for a second. No new CSS or tokens.
+- **Test:** `e2e/comics.spec.ts` "Play steps aside while you scroll down…"; it fails without the change.
