@@ -72,7 +72,8 @@ retry and checks again live. Outcome: the API and website routes move to Vercel 
 
 ## Gate 0 — owner, on the dev page (`/dev/ib-check`)
 
-The owner types; the agent reads only the page's visible result text.
+On a Vercel preview of this branch (so the requests leave from Vercel, as in production; Q8), with
+`IB_JAR_KEY` set for Preview. The owner types; the agent reads only the page's visible result text.
 
 | # | Check | Expect | Result |
 |---|---|---|---|

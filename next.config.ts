@@ -58,7 +58,7 @@ function buildId(): string {
  * script can't send the API key anywhere but e621. Scripts keep 'unsafe-inline' for Next's inline
  * bootstrap and the link-fragment script (nonces would make every page dynamic; DECISIONS slice 8).
  */
-/** The Inkbunny pass-through (docs/inkbunny/PLAN.md §3): only its origin is added, and only when set. */
+/** The Inkbunny picture Worker (docs/inkbunny/PLAN.md §3): its origin for pictures only, and only when set. */
 const ibWorker = workerOrigin(process.env.NEXT_PUBLIC_IB_WORKER);
 const ib = ibWorker ? ` ${ibWorker}` : "";
 
@@ -66,7 +66,8 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `connect-src 'self' https://e621.net${ib}${isDev ? " ws: wss:" : ""}`,
+  // not the Worker: the API and website calls are same-origin (/ib), only pictures come from it
+  `connect-src 'self' https://e621.net${isDev ? " ws: wss:" : ""}`,
   `img-src 'self' data: blob: https://static1.e621.net${ib}`,
   `media-src 'self' blob: https://static1.e621.net${ib}`,
   "font-src 'self'",

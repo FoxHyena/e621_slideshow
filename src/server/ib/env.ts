@@ -63,19 +63,26 @@ export async function inTime<T>(
     clearTimeout(timer);
   }
 }
+/** A website page larger than this is not read on (REVIEWS port round 2, attacker m4): busy. */
+export const PAGE_MAX = 2 << 20;
+/** How long a streamed API answer may take in all, however slowly the client reads it. */
+export const STREAM_MS = 20_000;
 /**
  * An answer's text, read within `ms` (Busy 503 otherwise). On a timeout the body is cancelled, so a
  * trickled answer doesn't keep its connection open on a warm instance (REVIEWS port round 1, #6).
  */
-export async function textInTime(r: Response, ms = FIRST_CHUNK_MS): Promise<string> {
+export async function textInTime(r: Response, ms = FIRST_CHUNK_MS, max = PAGE_MAX): Promise<string> {
   if (!r.body) return "";
   const reader = r.body.getReader();
   const dec = new TextDecoder();
   let text = "";
+  let n = 0;
   const all = async () => {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) return text + dec.decode();
+      n += value.byteLength;
+      if (n > max) throw new Busy(503);
       text += dec.decode(value, { stream: true });
     }
   };
@@ -115,6 +122,7 @@ const ZERO_CHUNKS_MAX = 8;
 export async function nonEmpty(
   body: ReadableStream<Uint8Array> | null,
   ms = FIRST_CHUNK_MS,
+  total = STREAM_MS,
 ): Promise<ReadableStream<Uint8Array> | null> {
   if (!body) return null;
   const reader = body.getReader();
@@ -140,16 +148,31 @@ export async function nonEmpty(
   }
   if (first.done) return null;
   const head = first.value;
+  // The rest within `total` in all, however slowly Inkbunny sends or the client reads (REVIEWS port
+  // round 2, both reviewers): then the stream errors and the upstream body is cancelled, so the
+  // function never waits out `maxDuration`.
+  let end: ReturnType<typeof setTimeout> | undefined;
   return new ReadableStream<Uint8Array>({
     start(c) {
       c.enqueue(head);
+      end = setTimeout(() => {
+        try {
+          c.error(new Busy(503));
+        } catch {
+          // already closed
+        }
+        reader.cancel().catch(() => undefined);
+      }, total);
     },
     async pull(c) {
       const { done, value } = await reader.read();
-      if (done) c.close();
-      else c.enqueue(value);
+      if (done) {
+        clearTimeout(end);
+        c.close();
+      } else c.enqueue(value);
     },
     cancel(reason) {
+      clearTimeout(end);
       return reader.cancel(reason);
     },
   });

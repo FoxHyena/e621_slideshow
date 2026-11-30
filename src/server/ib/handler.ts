@@ -82,7 +82,8 @@ const isRedirect = (status: number) =>
 
 /**
  * The request body, read with a running count so a chunked body can't be buffered past BODY_MAX, and
- * each chunk within 10 s (`inTime`: Busy 503), so a trickled body can't hold the function.
+ * all of it within 10 s (`inTime`: Busy 503; the body is cancelled), so a trickled body can't hold
+ * the function (REVIEWS port round 2, attacker M1).
  */
 async function bodyOf(req: Request): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(req.headers.get("Content-Length") ?? 0);
@@ -91,15 +92,25 @@ async function bodyOf(req: Request): Promise<Uint8Array<ArrayBuffer> | null> {
   const reader = req.body.getReader();
   const chunks: Uint8Array[] = [];
   let n = 0;
-  for (;;) {
-    const { done, value } = await inTime(reader.read());
-    if (done) break;
-    n += value.byteLength;
-    if (n > BODY_MAX) {
-      await reader.cancel();
-      return null;
+  const all = async (): Promise<boolean> => {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return true;
+      n += value.byteLength;
+      if (n > BODY_MAX) return false;
+      chunks.push(value);
     }
-    chunks.push(value);
+  };
+  let whole: boolean;
+  try {
+    whole = await inTime(all());
+  } catch (e) {
+    void reader.cancel().catch(() => undefined);
+    throw e;
+  }
+  if (!whole) {
+    await reader.cancel().catch(() => undefined);
+    return null;
   }
   const out = new Uint8Array(n);
   let at = 0;

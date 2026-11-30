@@ -152,7 +152,10 @@ Function it keeps it (TESTING, Q8 test). So:
     Cloudflare's (each instance counts on its own), still failing closed. A shared store is QUESTIONS Q9.
   - The sealing key: server env `IB_JAR_KEY` (never `NEXT_PUBLIC_`); without a usable key the website
     routes answer 503, as before. Setting it on Vercel is an owner step.
-  - Kill switch: server env `IB_OFF=1`.
+  - Kill switch: server env `IB_OFF=1`. Production is also off until server env `IB_ON=1` (the owner
+    sets it at launch), so merging doesn't open the routes there.
+  - Time: the request body within 10 s in all; a streamed API answer within 20 s after its first
+    chunk; website pages within 10 s and 2 MB.
   - No 10 ms CPU limit. A whole-request deadline instead (handler.ts `SOFT_MS`/`HARD_MS`): no new
     fetch after 45 s unless a form was posted, none at all after 270 s; `maxDuration` 300 s is above
     that plus one fetch in flight, so the app always gets `{result:"busy"}`, never a bare 504.

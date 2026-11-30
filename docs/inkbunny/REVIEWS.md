@@ -225,3 +225,27 @@ material, 6 minor). Merged where they overlap. Fixed anyway, since the port isn'
 | 9 | The in-memory limits count per function instance, so they scale with how many instances run (attacker) | **Owner question**: QUESTIONS Q9 |
 
 A second round follows (GOAL §4: at least two).
+
+## 2026-11-30 — Port to Vercel, round 2 (commit d182925)
+
+Fresh reviewers on f11e66d..d182925: the `security-review` skill (no findings), a `code-review` high
+agent (2 rated important, 5 minor), an attacker agent (2 material, 7 minor; round-1 fixes confirmed).
+Merged where they overlap.
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | A request body dripped a byte every 9 s passed the per-chunk 10 s limit, so one request held a function for 300 s; 600 a minute per IP (attacker **material**, code-review) | **Fixed**: the whole body within 10 s, then 503 busy and the body cancelled. Test |
+| 2 | A streamed API answer had no total time limit: a slow Inkbunny or a slow-reading client held the function to `maxDuration`, and the app got a cut-off body (attacker **material**, code-review important) | **Fixed**: the rest of the stream within 20 s in all (`STREAM_MS`), then it errors and the upstream body is cancelled. 2 tests |
+| 3 | The routes would go live in production on merge, before the owner's yes (code-review important) | **Fixed**: in production the routes answer `off` until server env `IB_ON=1`; the kill switch still wins. Test |
+| 4 | Website page text had no size cap (attacker) | **Fixed**: over 2 MB is busy. Test |
+| 5 | A timed-out request body read wasn't cancelled (attacker) | **Fixed** with #1 |
+| 6 | The page CSP still let scripts `connect` to the Worker, though calls are now same-origin (code-review) | **Fixed**: the Worker stays in `img-src`/`media-src` only |
+| 7 | `Origin` is compared with `req.url`'s origin; if Vercel reported another scheme or host, every POST would be 403 (code-review) | **Check live**: the preview guest checks POST from a real browser; a 403 there points here |
+| 8 | When the limiter is full of live keys (10,000 IPv6 /64s in a minute), every new client is refused (both) | **Accepted**: the fail-closed trade-off of round 1; e621 unaffected. With Q9 |
+| 9 | Ten sign-ins a minute for a member's name (wrong passwords too) keep that name locked out; six IPs fill the members ceiling (attacker) | **Accepted, recorded**: per-name limits are the design; with Q9 (a WAF rule would sit in front) |
+| 10 | In-memory limits scale with instance count (attacker) | **Owner question**: Q9 |
+| 11 | A stolen sealed session is limited per IP only (attacker) | **Deferred**: a per-session limit, keyed on a hash of the blob |
+| 12 | After the password post, an error (timeout, refused redirect) orphans the new website session (code-review; carried over from the Worker) | **Deferred**: as Worker round 4 #2, self-healing; the deadline makes it slightly likelier |
+| 13 | Pin Vercel's `x-real-ip` behaviour; a proxy in front of Vercel would break it (attacker) | **Recorded**: client.ts says so; production is direct to Vercel |
+
+Round 2 had material findings, so a third round follows.

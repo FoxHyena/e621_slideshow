@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clientIp } from "../client";
-import { Busy, textInTime } from "../env";
+import { Busy, nonEmpty, textInTime } from "../env";
 import { HARD_MS, SOFT_MS } from "../handler";
 import { KEYS_MAX, memoryLimiter } from "../limiter";
 import { serverEnv } from "../server-env";
@@ -49,6 +49,31 @@ describe("server settings", () => {
     process.env.IB_JAR_KEY = before.key;
     if (before.off === undefined) delete process.env.IB_OFF;
     if (before.key === undefined) delete process.env.IB_JAR_KEY;
+  });
+});
+
+describe("production stays off until IB_ON=1", () => {
+  const keep = { env: process.env.VERCEL_ENV, on: process.env.IB_ON, off: process.env.IB_OFF };
+  afterEach(() => {
+    for (const [k, v] of [["VERCEL_ENV", keep.env], ["IB_ON", keep.on], ["IB_OFF", keep.off]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  it("off in production without IB_ON; on with it; previews as configured", () => {
+    delete process.env.IB_OFF;
+    process.env.VERCEL_ENV = "production";
+    delete process.env.IB_ON;
+    expect(serverEnv().IB_OFF).toBe("1");
+    process.env.IB_ON = "1";
+    expect(serverEnv().IB_OFF).toBeUndefined();
+    process.env.IB_OFF = "1";
+    expect(serverEnv().IB_OFF).toBe("1"); // the kill switch still wins
+    delete process.env.IB_OFF;
+    delete process.env.IB_ON;
+    process.env.VERCEL_ENV = "preview";
+    expect(serverEnv().IB_OFF).toBeUndefined();
   });
 });
 
@@ -147,5 +172,61 @@ describe("an answer's text", () => {
     expect(err).toBeInstanceOf(Busy);
     await Promise.resolve();
     expect(cancelled).toBe(true);
+  });
+});
+
+describe("nothing holds the function (REVIEWS port round 2)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("a request body trickled past 10 s in all is busy, and cancelled", async () => {
+    vi.useFakeTimers();
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull: (c) => new Promise<void>((done) => setTimeout(() => (c.enqueue(new TextEncoder().encode("a")), done()), 9_000)),
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const req = new Request("https://e621.cumdump.dog/ib/api/search.php", {
+      method: "POST",
+      body,
+      headers: { Origin: "https://e621.cumdump.dog", "Content-Type": "application/x-www-form-urlencoded" },
+      duplex: "half",
+    } as RequestInit);
+    const { calls, handle } = fakeUpstream();
+    const out = handle(req, env());
+    await vi.advanceTimersByTimeAsync(10_001);
+    const r = await out;
+    expect(r.status).toBe(503);
+    expect(await result(r)).toBe("busy");
+    expect(calls).toHaveLength(0);
+    expect(cancelled).toBe(true);
+  });
+
+  it("a streamed API answer errors after its total time, and the upstream body is cancelled", async () => {
+    let cancelled = false;
+    const up = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode("{"));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const s = (await nonEmpty(up, 1_000, 30))!;
+    const reader = s.getReader();
+    expect((await reader.read()).value).toEqual(new TextEncoder().encode("{"));
+    expect(await reader.read().catch((e: unknown) => e)).toBeInstanceOf(Busy);
+    expect(cancelled).toBe(true);
+  });
+
+  it("a streamed answer that finishes in time is untouched", async () => {
+    const s = (await nonEmpty(new Response("{\"ok\":1}").body, 1_000, 30))!;
+    expect(await new Response(s).text()).toBe('{"ok":1}');
+  });
+
+  it("a website page over the size cap is busy", async () => {
+    expect(await textInTime(new Response("x".repeat(100)), 1_000, 50).catch((e: unknown) => e)).toBeInstanceOf(Busy);
+    expect(await textInTime(new Response("x".repeat(50)), 1_000, 50)).toBe("x".repeat(50));
   });
 });
