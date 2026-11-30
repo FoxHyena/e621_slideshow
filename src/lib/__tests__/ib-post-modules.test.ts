@@ -104,6 +104,8 @@ describe("hearts, pictures, sheets and seeds", () => {
     const { heartLands } = await import("@/state/favs");
     const { getSession } = await import("@/state/session");
     expect(heartLands(e6)).toBe(false);
+    const before = getSession().store.get();
+    onTestFinished(() => getSession().store.set(() => before));
     getSession().store.set((s) => ({ ...s, creds: { username: "x", apiKey: "y" } as never }));
     expect(heartLands(e6)).toBe(true);
     expect(heartLands(ib)).toBe(false);
@@ -111,6 +113,7 @@ describe("hearts, pictures, sheets and seeds", () => {
 
   it("only Inkbunny pictures count toward the trouble probe (ENGINEERING §4)", async () => {
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 });
+    onTestFinished(() => void vi.unstubAllGlobals());
     const flags = await import("@/state/ibFlags");
     flags.resetIbFlags();
     const trouble = vi.fn();
@@ -119,7 +122,6 @@ describe("hearts, pictures, sheets and seeds", () => {
     expect(trouble).not.toHaveBeenCalled();
     for (let i = 0; i < 3; i++) flags.pictureLoaded(ib.id, false);
     expect(trouble).toHaveBeenCalledTimes(1);
-    vi.unstubAllGlobals();
   });
 
   it("a ⋯ sheet's name carries an Inkbunny id and reads back", async () => {
@@ -227,6 +229,10 @@ describe("scroll restore's nearest older post, per site (O6.9)", () => {
     // pages of one submission share its age (a multi-page post's pages, S1e round 2, #3)
     const kp = (sub: number, page: number) => ({ id: ids.ibKey(sub, page) });
     expect(nearestOlder([kp(30, 0), kp(30, 1), kp(20, 0), kp(20, 1)], ids.ibKey(25))).toBe(2);
+    // a gone page's nearest is its own submission's next page (round 3, #2)
+    expect(nearestOlder([kp(30, 0), kp(30, 2), kp(20, 0)], ids.ibKey(30, 1))).toBe(1);
+    // e621's ids stay strictly ordered: a repeated id reads as unordered, as before
+    expect(nearestOlder([e(30), e(30), e(10)], ids.e6Id(20))).toBe(-1);
     // and an unordered list says nothing either
     expect(nearestOlder([e(10), e(30)], ids.e6Id(25))).toBe(-1);
   });

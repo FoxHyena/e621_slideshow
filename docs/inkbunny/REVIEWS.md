@@ -704,3 +704,18 @@ No e621 regression found (texts, names and celebration compared old against new)
 | 4 | the tile, ⋯ menu and Post info aren't rendered by a test | left: they need the screen context; S1f's e2e opens them on an Inkbunny feed |
 | 5 | an avatar that failed before React listened kept the broken picture | fixed: checked on mount |
 | 6 | Post info's held artist chip still blacklists the bare name | left for S1f's tag holds by site (DECISIONS) |
+
+### Round 3 (fresh reviewer, `git diff 75d84e6~1..db05b56`): clean
+
+0 material; full unit run 633. Checked and fine: the Avatar ref callback (no render loop, a cached 404
+falls back, a new photo retries); `heartLands` equals the old creds check for e621 in every caller;
+the remaining `e6Number` uses are behind e621-only screens or `comic`; `postLinks` round-trips.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | `nearestOlder` read a repeated e621 id as ordered (`<=`), unlike before | fixed: strict for e621, `<=` for Inkbunny pages only; test |
+| 2 | a gone Inkbunny page skipped past its own submission's later pages | fixed: its next page first; test |
+| 3 | the `heartLands` test left a fake e621 sign-in in the session | fixed: restored after the test |
+| 4 | a failing assertion would leak the `localStorage` stub | fixed: unstubbed in `onTestFinished` |
+| 5 | an SVG avatar with no size could read as broken | left: Inkbunny's avatars are raster |
+| 6 | Post info's held artist chip blacklisted the bare name on an Inkbunny post | fixed: `ib:<name>`, as the ⋯ menu |

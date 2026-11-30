@@ -246,7 +246,11 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const label = postLabel(post);
   const why = useWhy(post, forYou);
   const act = async (tag: string, action: TagAction) => {
-    if (action === "blacklist") return blacklistLine(tag);
+    if (action === "blacklist") {
+      // an Inkbunny artist's line is `ib:<name>`, as the ⋯ menu's (UX §15; S1e round 3, #6)
+      if (site === "ib" && artists(post).includes(tag)) return blacklistLine(`ib:${tag}`, `${tag.replaceAll("_", " ")} (Inkbunny)`);
+      return blacklistLine(tag);
+    }
     if (action === "pin") {
       if (getRec().store.get().overrides.pinned.includes(tag)) return void toast(`${tag.replaceAll("_", " ")} is already pinned`);
       getRec().togglePin(tag);
