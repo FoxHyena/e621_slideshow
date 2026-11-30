@@ -70,6 +70,28 @@ Through the Cloudflare Worker the same sid would have died on first use. From Ve
 the session, with no empty answers or slow sign-in in this run. One run, so the port keeps the empty-200
 retry and checks again live. Outcome: the API and website routes move to Vercel (DECISIONS Q8).
 
+### Preview guest run: the app's `/ib` routes from Vercel (4129bee, 2026-11-30)
+
+The dev page's "Guest checks" button on preview `e621slideshow-mzt2980o1` (Vercel, behind Vercel
+Authentication), pressed once by the agent. Paced 1.2 s, guest sid only, signed out at the end. Result
+text only.
+
+| # | Result |
+|---|---|
+| G1 guest sid (P2) | **pass**: yes, 945 ms |
+| G2 adult on | **pass**: HTTP 200, no error |
+| G3 search, 5 per page | **pass**: HTTP 200, no error, 5 results |
+| G4 made-up sid | **pass**: `error_code` 2 |
+| G5 file hosts | **`va.ib.metapix.net`** only (from home earlier: `sf.`; full files redirect to `tx1.`) |
+| guest sign-out | **pass**: `success` |
+
+- The Origin check holds on a Vercel preview: a same-origin fetch got through (no 403; REVIEWS port
+  round 2 #7 settled for previews; LAN still unchecked).
+- File hosts are regional mirrors: Inkbunny names the one near the asker. The Worker fetches every
+  `/img/<path>` from `sf.` and follows redirects within `*.ib.metapix.net`, so the P5 adapter must keep
+  only the path and accept any `*.ib.metapix.net` host. Whether `sf.` serves every path a `va.` URL
+  names is not yet checked live: do it in the next G6 run.
+
 ## Gate 0 — owner, on the dev page (`/dev/ib-check`)
 
 On a Vercel preview of this branch (so the requests leave from Vercel, as in production; Q8), with

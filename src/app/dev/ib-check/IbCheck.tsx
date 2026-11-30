@@ -149,7 +149,7 @@ export function IbCheck() {
   };
 
   /**
-   * TESTING G1–G4 from where this page is served (on a preview: from Vercel, as production will). A guest
+   * TESTING G1–G5 from where this page is served (on a preview: from Vercel, as production will). A guest
    * sid only, paced 1.2 s apart, signed out at the end. Shows result codes, counts and file host names.
    */
   const guestChecks = async () => {

@@ -268,3 +268,12 @@ the next change to these files, which gets its own rounds, so what the owner tes
 | 7 | A self-hosted production build (no `VERCEL_ENV`) is open by default (attacker) | **Deferred**: production is Vercel; default closed unless dev or preview next time |
 | 8 | The 10 s body window is generous for 16 KB (attacker) | **Deferred**: 2–3 s next time |
 | 9 | An unknown script is refused only after the body is read (attacker) | **Deferred**: check SCRIPTS first next time |
+
+## Dev page guest button (commit 4129bee), one code reviewer
+
+Clean for the handler (every request accepted), for what the page shows (codes, counts, host names) and
+for the buttons' states. Minors, accepted for a throwaway page (deleted in Phase 6):
+1. The guest sid lives only in the run; if its final sign-out fails, Sign out can't retry it. The page
+   shows the sign-out result, so a failure is visible; a guest sid carries no account.
+2. Closing the tab mid-run leaves the guest sid until Inkbunny expires it. Same reasoning.
+3. The doc comment said G1–G4; the button runs G1–G5 (fixed).
