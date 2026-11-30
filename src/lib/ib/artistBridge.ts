@@ -17,7 +17,8 @@ export const ARTIST_CACHE_CAP = 500;
 export const ARTIST_PAGE = 100;
 
 const PREFIX = "e6ss:v1:ib-artist-bridge:";
-const INDEX_KEY = "e6ss:v1:ib-artist-bridge-index";
+export const ARTIST_INDEX_KEY = "e6ss:v1:ib-artist-bridge-index";
+export const ARTIST_LOCK = "e6ss:ib-artist-bridge";
 
 /** The part of an e621 artist row this reads (`getArtistsByUrl`'s rows in the e621 client). */
 export interface ArtistRow {
@@ -30,11 +31,19 @@ export interface ArtistRow {
 /** Asks e621 for artists whose links match a wildcard pattern, `limit` rows: the e621 client's call, in its lane. */
 export type ArtistSearch = (pattern: string, opts: { limit: number; signal?: AbortSignal }) => Promise<ArtistRow[]>;
 
+export interface ArtistCandidate {
+  id: number;
+  name: string;
+}
+
 export type ArtistBridge =
   /** e621 lists this artist with the Inkbunny link: a confirmed match */
   | { kind: "match"; name: string; id: number }
-  /** no link found; a same-name artist might be the same person: the user must confirm before it is used */
-  | { kind: "guess"; name: string; needsConfirm: true }
+  /**
+   * no single artist is known to be this one; the same-name tag might be, and the user must confirm before it
+   * is used. `candidates`: several e621 artists link to this Inkbunny name and none is named like it.
+   */
+  | { kind: "guess"; name: string; needsConfirm: true; candidates?: ArtistCandidate[] }
   /** not a name Inkbunny allows, so nothing was asked */
   | { kind: "invalid" }
   /** e621 couldn't be asked (an error): nothing cached, ask again after a minute */
@@ -50,18 +59,22 @@ export const urlPattern = (name: string): string | null => (validIbName(name) ? 
 /** An e621 tag name: no whitespace, comma or `*`, and no leading `-`, `~` or `:` (it goes into queries and blacklists). */
 export const validE6TagName = (s: unknown): s is string => typeof s === "string" && /^[^\s,*]+$/.test(s) && !/^[-~:]/.test(s);
 
+const posInt = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+const validCandidate = (c: unknown): c is ArtistCandidate => !!c && typeof c === "object" && posInt((c as ArtistCandidate).id) && validE6TagName((c as ArtistCandidate).name);
+
 interface Cached {
   at: number;
-  /** null: asked, and e621 has no such artist */
-  data: { hit: { id: number; name: string } | null };
+  /** `hit` null: asked, and no single artist is this one; `candidates`: several link to it (an ambiguous miss, cached too) */
+  data: { hit: ArtistCandidate | null; candidates?: ArtistCandidate[] };
 }
 
-/** A cached value read back: anything not of this shape is a miss. */
+/** A cached value read back: anything not of this shape, or older than a week, is a miss. */
 function readCached(v: unknown, now: number): Cached | null {
   const c = v as Cached | null | undefined;
   if (!c || typeof c !== "object" || typeof c.at !== "number" || !c.data || typeof c.data !== "object") return null;
-  const hit = c.data.hit;
-  if (hit !== null && !(hit && typeof hit === "object" && typeof hit.id === "number" && Number.isFinite(hit.id) && validE6TagName(hit.name))) return null;
+  const { hit, candidates } = c.data;
+  if (hit !== null && !validCandidate(hit)) return null;
+  if (candidates !== undefined && !(Array.isArray(candidates) && candidates.length <= 20 && candidates.every(validCandidate))) return null;
   const age = now - c.at;
   return age >= 0 && age < ARTIST_TTL_MS ? c : null;
 }
@@ -72,51 +85,105 @@ function linkIsFor(url: string, name: string): boolean {
   return !!m && m[1].toLowerCase() === name.toLowerCase();
 }
 
-/** The links of an artist row: e621's normalized form when it has one (lowercase host, one trailing slash), else the raw one. */
+/** The live links of an artist row: e621's normalized form when it has one (lowercase host, one trailing slash), else the raw one. */
 function linksOf(a: ArtistRow): string[] {
   const urls = Array.isArray(a.urls) ? a.urls : [];
-  return urls.map((u) => u?.normalized_url || u?.url).filter((u): u is string => typeof u === "string" && !!u);
+  return urls.filter((u) => u && u.is_active !== false).map((u) => u.normalized_url || u.url).filter((u): u is string => typeof u === "string" && !!u);
 }
+
+type Pick = { row: ArtistRow } | { ambiguous: ArtistRow[] } | null;
+const lower = (s: string) => s.toLowerCase();
+const stripArtist = (s: string) => lower(s).replace(/_\(artist\)$/, "");
 
 /**
  * The row whose link is really this artist's. A wildcard also finds `inkbunny.net/shouk2`, so each row's
- * links are checked; a row with no readable links never counts (fail closed). With several rows linking
- * to the name, the one named like the Inkbunny artist wins; with none named so, there is no match.
+ * links are checked; a row with no live link never counts (fail closed), nor does an inactive artist.
+ * With several rows linking to the name: the one named exactly like the Inkbunny artist, else the one
+ * named so but for a trailing `_(artist)`; still more than one → ambiguous, with the candidates.
  */
-function pick(rows: ArtistRow[], name: string): ArtistRow | null {
-  const linked = rows.filter((a) => a && typeof a.id === "number" && validE6TagName(a.name) && linksOf(a).some((u) => linkIsFor(u, name)));
-  if (linked.length === 1) return linked[0];
-  return linked.find((a) => a.name.toLowerCase() === name.toLowerCase()) ?? null;
+function pick(rows: ArtistRow[], name: string): Pick {
+  const linked = rows.filter((a) => a && a.is_active !== false && posInt(a.id) && validE6TagName(a.name) && linksOf(a).some((u) => linkIsFor(u, name)));
+  if (linked.length === 0) return null;
+  if (linked.length === 1) return { row: linked[0] };
+  const exact = linked.filter((a) => lower(a.name) === lower(name));
+  if (exact.length === 1) return { row: exact[0] };
+  const stripped = linked.filter((a) => stripArtist(a.name) === lower(name));
+  if (exact.length === 0 && stripped.length === 1) return { row: stripped[0] };
+  return { ambiguous: linked.slice(0, 20) };
 }
 
-const guess = (name: string): ArtistBridge => ({ kind: "guess", name: name.toLowerCase(), needsConfirm: true });
-const fromHit = (hit: { id: number; name: string } | null, name: string): ArtistBridge => (hit ? { kind: "match", id: hit.id, name: hit.name } : guess(name));
+const guess = (name: string, candidates?: ArtistCandidate[]): ArtistBridge => ({ kind: "guess", name: lower(name), needsConfirm: true, ...(candidates?.length ? { candidates } : {}) });
+const fromData = (d: Cached["data"], name: string): ArtistBridge => (d.hit ? { kind: "match", id: d.hit.id, name: d.hit.name } : guess(name, d.candidates));
 
-// ---- the cache's index: oldest first, capped; writes go one at a time so the list isn't lost ----
+// ---- the cache: a memory layer (so a second card needn't wait for the disk), bigStorage, and its index ----
+const memory = new Map<string, Cached>();
 let writes: Promise<unknown> = Promise.resolve();
+
+/** Runs `fn` alone across tabs when the browser has Web Locks, else alone in this tab. */
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  return locks?.request ? (locks.request(ARTIST_LOCK, fn) as Promise<T>) : fn();
+}
+
+/**
+ * Stores an entry and its place in the index (oldest first, `ARTIST_CACHE_CAP` long at most; the oldest
+ * go). An index that can't be read evicts nothing and isn't rewritten (rewriting it would orphan the
+ * entries it lists); one that isn't a list is started afresh, again without evicting.
+ */
 function remember(key: string, entry: Cached): Promise<void> {
-  const run = async () => {
-    const raw = await bigStorage.get<unknown>(INDEX_KEY);
-    const index = (Array.isArray(raw) ? raw : []).filter((k): k is string => typeof k === "string" && k !== key);
-    index.push(key);
-    const dropped = index.splice(0, Math.max(0, index.length - ARTIST_CACHE_CAP));
-    await bigStorage.set(key, entry);
-    await bigStorage.set(INDEX_KEY, index);
-    for (const k of dropped) await bigStorage.del(k);
-  };
+  const run = () =>
+    exclusive(async () => {
+      const r = await bigStorage.getChecked<unknown>(ARTIST_INDEX_KEY);
+      await bigStorage.set(key, entry);
+      if (!r.ok) return;
+      const known = Array.isArray(r.value) ? r.value.filter((k): k is string => typeof k === "string" && k.startsWith(PREFIX) && k !== key) : [];
+      const index = r.value === undefined || Array.isArray(r.value) ? [...known, key] : [key];
+      const dropped = r.value === undefined || Array.isArray(r.value) ? index.splice(0, Math.max(0, index.length - ARTIST_CACHE_CAP)) : [];
+      await bigStorage.set(ARTIST_INDEX_KEY, index);
+      for (const k of dropped) await bigStorage.del(k);
+    });
   const next = writes.then(run, run);
   writes = next.catch(() => undefined);
   return next.catch(() => undefined);
 }
 
-// ---- one ask per artist at a time, and a short memory of "couldn't ask" ----
-const inFlight = new Map<string, Promise<ArtistBridge>>();
+/** Tests: resolves when the cache writes started so far are done. */
+export const artistCacheIdle = (): Promise<void> => writes.then(() => undefined);
+
+function keep(key: string, entry: Cached) {
+  memory.set(key, entry);
+  while (memory.size > ARTIST_CACHE_CAP) memory.delete(memory.keys().next().value as string);
+  void remember(key, entry); // not waited for: the answer doesn't depend on the disk
+}
+
+async function lookup(key: string, now: number): Promise<Cached | null> {
+  const mem = memory.get(key);
+  if (mem && readCached(mem, now)) return mem;
+  memory.delete(key);
+  const raw = await bigStorage.get<unknown>(key);
+  if (raw === undefined) return null;
+  const c = readCached(raw, now);
+  if (!c) void bigStorage.del(key); // expired, or not of this shape
+  else memory.set(key, c);
+  return c;
+}
+
+// ---- one ask per artist at a time, shared by whoever wants it ----
+interface Shared {
+  promise: Promise<ArtistBridge>;
+  ctl: AbortController;
+  waiters: number;
+  done: boolean;
+}
+const inFlight = new Map<string, Shared>();
 const unavailableUntil = new Map<string, number>();
 
-/** Tests: forget what's in flight and what failed. */
+/** Tests: forget what's in flight, in memory and what failed. */
 export function resetArtistBridge() {
+  for (const s of inFlight.values()) s.ctl.abort();
   inFlight.clear();
   unavailableUntil.clear();
+  memory.clear();
   writes = Promise.resolve();
 }
 
@@ -126,24 +193,31 @@ export interface ArtistBridgeOptions {
   now?: () => number;
 }
 
-async function ask(name: string, search: ArtistSearch, key: string, now: () => number, signal?: AbortSignal): Promise<ArtistBridge> {
+const abortError = () => new DOMException("The request was cancelled", "AbortError");
+
+async function ask(name: string, search: ArtistSearch, key: string, now: () => number, signal: AbortSignal): Promise<ArtistBridge> {
   try {
     const run = async (pattern: string) => {
       const rows: unknown = await search(pattern, { limit: ARTIST_PAGE, signal });
       if (!Array.isArray(rows)) throw new Error("not a list of artists");
       return rows as ArtistRow[];
     };
-    let rows = await run(`*inkbunny.net/${name}*`);
-    let row = pick(rows, name);
-    // a full page may hold other artists ahead of the real one: ask exactly for this name's link before calling it a miss
-    for (const pattern of rows.length >= ARTIST_PAGE && !row ? [`*inkbunny.net/${name}`, `*inkbunny.net/${name}/`] : []) {
-      rows = await run(pattern);
-      row = pick(rows, name);
-      if (row) break;
+    const rows = await run(`*inkbunny.net/${name}*`);
+    let found = pick(rows, name);
+    // a full page may hold other artists ahead of the real one; so does a lone row that isn't named like the artist
+    const sameName = found && "row" in found && stripArtist(found.row.name) === lower(name);
+    if (rows.length >= ARTIST_PAGE && !sameName) {
+      for (const pattern of [`*inkbunny.net/${name}`, `*inkbunny.net/${name}/`]) {
+        const precise = pick(await run(pattern), name);
+        if (precise) {
+          found = precise;
+          break;
+        }
+      }
     }
-    const hit = row ? { id: row.id, name: row.name } : null;
-    await remember(key, { at: now(), data: { hit } });
-    return fromHit(hit, name);
+    const data: Cached["data"] = !found ? { hit: null } : "row" in found ? { hit: { id: found.row.id, name: found.row.name } } : { hit: null, candidates: found.ambiguous.map((a) => ({ id: a.id, name: a.name })) };
+    keep(key, { at: now(), data });
+    return fromData(data, name);
   } catch (e) {
     if (isAbort(e)) throw e;
     unavailableUntil.set(key, now() + UNAVAILABLE_MS);
@@ -151,35 +225,55 @@ async function ask(name: string, search: ArtistSearch, key: string, now: () => n
   }
 }
 
+function start(name: string, search: ArtistSearch, key: string, now: () => number): Shared {
+  const ctl = new AbortController();
+  const shared: Shared = { ctl, waiters: 0, done: false, promise: undefined as never };
+  shared.promise = (async () => {
+    const cached = await lookup(key, now());
+    return cached ? fromData(cached.data, name) : ask(name, search, key, now, ctl.signal);
+  })();
+  const settle = () => {
+    shared.done = true;
+    if (inFlight.get(key) === shared) inFlight.delete(key);
+  };
+  shared.promise.then(settle, settle);
+  inFlight.set(key, shared);
+  return shared;
+}
+
+/** Waits for the shared ask, leaving on this caller's own abort; the ask itself stops only when every waiter has left. */
+async function wait(shared: Shared, signal?: AbortSignal): Promise<ArtistBridge> {
+  if (signal?.aborted) throw abortError();
+  shared.waiters++;
+  let onAbort: (() => void) | undefined;
+  const left = new Promise<never>((_, reject) => signal?.addEventListener("abort", (onAbort = () => reject(abortError())), { once: true }));
+  try {
+    return await Promise.race([shared.promise, left]);
+  } finally {
+    if (onAbort) signal?.removeEventListener("abort", onAbort);
+    if (--shared.waiters === 0 && !shared.done) shared.ctl.abort();
+  }
+}
+
 /**
  * Looks one Inkbunny artist up on e621. A week's cache, hits and misses alike, is read first (a value of
- * the wrong shape is a miss); one ask per artist is in flight at a time; an error or an abort is never
- * cached, and an error is not retried for a minute. An abort throws (AbortError); an e621 error, or a
- * reply that isn't a list, gives `unavailable`.
+ * the wrong shape is a miss); one ask per artist is in flight at a time, and it stops only when every
+ * caller waiting on it has aborted; an error or an abort is never cached, and an error is not retried for
+ * a minute. A caller's own abort throws (AbortError); an e621 error, or a reply that isn't a list, gives
+ * `unavailable`.
  */
 export async function bridgeArtist(name: string, search: ArtistSearch, opts: ArtistBridgeOptions = {}): Promise<ArtistBridge> {
   if (!validIbName(name)) return { kind: "invalid" };
   const now = opts.now ?? Date.now;
-  const key = PREFIX + name.toLowerCase();
-
-  const shared = inFlight.get(key);
-  if (shared) {
+  const key = PREFIX + lower(name);
+  for (let attempt = 0; ; attempt++) {
+    if (opts.signal?.aborted) throw abortError();
+    if ((unavailableUntil.get(key) ?? 0) > now()) return { kind: "unavailable" };
     try {
-      return await shared;
+      return await wait(inFlight.get(key) ?? start(name, search, key, now), opts.signal);
     } catch (e) {
-      if (!isAbort(e) || opts.signal?.aborted) throw e; // the first caller left; this one is still here: ask on
+      // the shared ask was stopped by others leaving while this caller stayed: look again, don't start a crowd
+      if (!isAbort(e) || opts.signal?.aborted || attempt >= 2) throw e;
     }
-  }
-  if ((unavailableUntil.get(key) ?? 0) > now()) return { kind: "unavailable" };
-
-  const task = (async () => {
-    const cached = readCached(await bigStorage.get<unknown>(key), now());
-    return cached ? fromHit(cached.data.hit, name) : ask(name, search, key, now, opts.signal);
-  })();
-  inFlight.set(key, task);
-  try {
-    return await task;
-  } finally {
-    if (inFlight.get(key) === task) inFlight.delete(key);
   }
 }

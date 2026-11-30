@@ -173,6 +173,16 @@ describe("O10.1: md5: lookup, ≤ 100 hashes a request, in the e621 lane", () =>
     expect(spy.mock.calls.every((c) => c[2] === 320 && md5Of(c[0]).length <= 100)).toBe(true);
   });
 
+  it("item 5 · a reply cut off at 320 doesn't count its unmatched hashes as 'not on e621'", async () => {
+    const list = posts(5);
+    search = vi.spyOn(client, "searchPosts").mockResolvedValue(Array.from({ length: 320 }, (_, i) => e6Post(1000 + i, hex(50000 + i))));
+    const { matches, failed } = await lookupOnE621(list, { creds: null });
+    expect(matches.size).toBe(0);
+    expect(list.every((p) => failed.has(p.id))).toBe(true);
+    search.mockResolvedValue([]);
+    expect((await lookupOnE621(list, { creds: null })).failed.size).toBe(0);
+  });
+
   it("an aborted signal throws even when there is nothing to ask", async () => {
     const ctl = new AbortController();
     ctl.abort();
@@ -296,6 +306,13 @@ describe("Inkbunny favorites into For You, through matched e621 posts only (S3)"
     expect(forYouIdsFromIbFavorites([a, b, c, d], matches)).toEqual([e6Id(30), e6Id(10)]);
     expect(forYouIdsFromIbFavorites([b], matches)).toEqual([]);
     expect(forYouIdsFromIbFavorites([a], new Map())).toEqual([]);
+  });
+
+  it("item 7 · an e621 post whose id isn't a positive whole number gives nothing", () => {
+    const [a] = posts(1);
+    const odd = (id: number) => ({ ...e6Post(1, hex(100)), id }) as never as Post;
+    for (const id of [0, -4, 1.5, Number.NaN]) expect(forYouIdsFromIbFavorites([a], new Map<Post["id"], Post>([[a.id, odd(id)]]))).toEqual([]);
+    expect(bridgePost(a, odd(2.5))).toBeNull();
   });
 
   it("never lets an Inkbunny id through, whatever the map holds", () => {

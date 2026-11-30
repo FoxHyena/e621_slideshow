@@ -79,6 +79,8 @@ export async function lookupOnE621(posts: Post[], opts: LookupOptions): Promise<
       for (const h of batch) failedHashes.add(h);
       continue; // this batch's posts stay unmatched
     }
+    // a full reply may have cut matches off: those hashes aren't known to be "not on e621"
+    if (found.length >= RESULT_LIMIT) for (const h of batch) failedHashes.add(h);
     for (const e6 of found) {
       const md5 = typeof e6?.files?.meta?.md5 === "string" ? e6.files.meta.md5.toLowerCase() : "";
       if (md5 && wholeId(e6)) byHash.set(md5, [...(byHash.get(md5) ?? []), e6]);
@@ -130,13 +132,13 @@ function merge(ibPost: Post, e621Post: Post): Post {
  * carries e621's tags. A pairing that isn't an Inkbunny post with an e621 one returns null.
  */
 export function bridgePost(ibPost: Post, e621Post: Post, pageMatches?: ReadonlyMap<PostId, Post>): BridgedPost | null {
-  if (!ibPost.ib || !isIb(ibPost.id) || isIb(e621Post.id)) return null;
+  if (!ibPost.ib || !isIb(ibPost.id) || !wholeId(e621Post)) return null;
   const post = merge(ibPost, e621Post);
   const pages = ibPost.ib.pages;
   if (pages) {
     const joined = pages.map((pg) => {
       const m = pg.id === ibPost.id ? e621Post : pageMatches?.get(pg.id);
-      return m && !isIb(m.id) ? merge(pg, m) : pg;
+      return m && wholeId(m) ? merge(pg, m) : pg;
     });
     post.ib = { ...post.ib!, pages: joined };
   }
@@ -160,7 +162,7 @@ export function forYouIdsFromIbFavorites(favorites: Post[], matches: ReadonlyMap
   const out = new Set<E6Id>();
   for (const f of favorites) {
     const m = isIb(f.id) ? matches.get(f.id) : undefined;
-    if (m && !isIb(m.id)) out.add(m.id);
+    if (m && wholeId(m)) out.add(m.id as E6Id);
   }
   return [...out];
 }
