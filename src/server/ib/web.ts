@@ -11,14 +11,28 @@ export const formToken = (html: string): string => {
   const tag = html.match(/<input\b[^>]*\bname=["']token["'][^>]*>/i)?.[0] ?? "";
   return tag.match(/\bvalue=["']([0-9a-f]{32,})["']/i)?.[1] ?? "";
 };
-/** Signed in: the page links to a sign-out (a link, not the bare words in someone's text). */
-export const signedIn = (html: string): boolean =>
-  /\bhref\s*=\s*["'][^"']*logout_process\.php/i.test(html);
-/** Signed out, for certain: a normal page (2xx) that links to the sign-in form. */
+/**
+ * The page's own sign-in state: every Inkbunny page carries `<input type='hidden' id='general-loggedin'
+ * value='yes'|'no'>` in its header, which Inkbunny's header.js reads. Markup, never someone's text
+ * (descriptions are BBCode, so they can't make an input); the header's comes first. Null when absent.
+ * (Live 2026-11-30: the signed-in page's Logout is `href="#"` with a script and a confirm, so the old
+ * test for an `href` to logout_process.php never matched; TESTING O2.)
+ */
+export const loggedInMarker = (html: string): string | null => {
+  const tag = html.match(/<input\b[^>]*\bid=["']general-loggedin["'][^>]*>/i)?.[0];
+  return tag?.match(/\bvalue=["']([a-z]*)["']/i)?.[1]?.toLowerCase() ?? null;
+};
+/** Signed in: Inkbunny's own marker says yes, or (an older page shape) it links to a sign-out. */
+export const signedIn = (html: string): boolean => {
+  const m = loggedInMarker(html);
+  return m !== null ? m === "yes" : /\bhref\s*=\s*["'][^"']*logout_process\.php/i.test(html);
+};
+/** Signed out, for certain: a normal page (2xx) whose marker says no, or that links to the sign-in form. */
 export const signedOutPage = (p: Page): boolean =>
   p.status >= 200 &&
   p.status < 300 &&
-  /\bhref\s*=\s*["'][^"']*login\.php/i.test(p.text);
+  (loggedInMarker(p.text) === "no" ||
+    (loggedInMarker(p.text) === null && /\bhref\s*=\s*["'][^"']*login\.php/i.test(p.text)));
 /**
  * A robot check is on the page. Only markup counts, never text (REVIEWS Gate 0 round 2): a widget's
  * `data-sitekey` or class attribute (reCAPTCHA, hCaptcha, Turnstile), or a `<script src>` from their
@@ -267,7 +281,7 @@ export async function webFav(
 
 export type LogoutResult = { result: "ok" | "robot" | "changed" | "busy" };
 
-/** The sign-out link on a signed-in page (`logout_process.php`, with its token), on inkbunny.net only. */
+/** A sign-out link on a signed-in page (`logout_process.php`, with its token), on inkbunny.net only; today's pages have none (a script posts the token). */
 export function logoutLink(html: string): string | null {
   const href = html.match(
     /\bhref=["']([^"']*logout_process\.php[^"']*)["']/i,
@@ -292,10 +306,15 @@ export async function webLogout(up: Upstream, jar: Jar): Promise<LogoutResult> {
     return {
       result: robot(page) ? "robot" : signedOutPage(page) ? "ok" : "changed",
     };
+  // A sign-out link if the page has one; else what Inkbunny's own Logout script sends (and e6-sync
+  // does): the page's form token, posted to logout_process.php.
   const link = logoutLink(page.text);
-  if (!link) return { result: "changed" };
+  const token = link ? "" : formToken(page.text);
+  if (!link && !token) return { result: "changed" };
   // Not repeated on an empty answer: the first may have ended the session; the app asks again.
-  const after = await visit(up, link, jar, undefined, "text/html", false);
+  const after = link
+    ? await visit(up, link, jar, undefined, "text/html", false)
+    : await visit(up, "/logout_process.php", jar, new URLSearchParams({ token }));
   if (busy(after)) return { result: "busy" };
   if (robot(after)) return { result: "robot" };
   return {
