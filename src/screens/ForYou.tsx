@@ -35,7 +35,7 @@ import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
 import type { Route } from "@/nav/routes";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { onFeedTag } from "./actions";
 import { FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, useFeed, useShownFeed } from "./feedParts";
 import { ErrorPanel, quietEmpty, StateBlock } from "@/components/State";

@@ -8,7 +8,7 @@
  */
 import { ArrowUp, Heart, MoreHorizontal, Play } from "lucide-react";
 import { TOAST_ICONS } from "@/shell/toastLook";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { memo, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import type { Post } from "@/lib/e621/types";
 import { mediaKind, TAG_CATEGORY_COLORS } from "@/lib/e621/types";

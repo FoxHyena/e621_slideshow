@@ -8,7 +8,7 @@
 import { Heart, Info, Maximize, Minimize, Pause, Play, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { turnMark } from "@/feed/motion";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { postPageUrl } from "@/lib/e621/client";
 import { mediaKind, type Post } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";

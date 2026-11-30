@@ -6,7 +6,7 @@
  */
 import { addFavorite, E621Error, removeFavorite, type Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { getSession } from "./session";
 import { createStore, type Store } from "./store";
 

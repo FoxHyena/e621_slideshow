@@ -7,7 +7,7 @@
  */
 import { ChevronDown, Link2, X } from "lucide-react";
 import { Component, lazy, Suspense, type ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { dateLabel, DEFAULT_FILTERS, isDefaultFilters, mediaLabel, scoreLabel, sortLabel, type Filters } from "@/lib/feed/filters";
 import { getNav } from "@/nav/history";
 import { useScreen } from "@/shell/context";

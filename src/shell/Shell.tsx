@@ -5,7 +5,7 @@
  * pushed screens of the current history stack, each inside <Activity> so a hidden screen
  * keeps its state, and owns the tab bar, focus, scroll offsets and push/back motion.
  */
-import { Activity, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Activity, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { boot } from "@/nav/boot";
 import { installEdgeSwipe } from "@/nav/edgeSwipe";
 import { focusScreen, restoreFocus, trackOpeners } from "@/nav/focus";
@@ -16,8 +16,7 @@ import { activeTab, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
-import { Toaster, toast } from "sonner";
-import { TOAST_CLASSES, TOAST_ICONS } from "./toastLook";
+import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
@@ -121,6 +120,29 @@ export default function Shell() {
   // what each press came from, for a popover to hang from (DESIGN.md "On a computer")
   useEffect(() => watchPresses(), []);
   useEffect(() => prefetchScreens(), []);
+  // Sonner and the Toaster, out of the first load (src/shell/toast.ts): once the page is idle, or at
+  // the first toast if that is sooner. Fetched here rather than with lazy(): a chunk that can't come
+  // (offline, a deploy since) leaves toasts waiting, and the next toast tries again, instead of
+  // throwing into the Shell.
+  const [Toasts, setToasts] = useState<ComponentType | null>(null);
+  useEffect(() => {
+    let loading = false;
+    const go = () => {
+      if (loading) return;
+      loading = true;
+      import("./Toasts").then(
+        (m) => setToasts(() => m.default),
+        () => void (loading = false),
+      );
+    };
+    const stop = onToastWanted(go);
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(go, { timeout: 3000 });
+      return () => (stop(), cancelIdleCallback(id));
+    }
+    const t = setTimeout(go, 1500);
+    return () => (stop(), clearTimeout(t));
+  }, []);
   // The service worker, the update toast and the install offer: once the page is idle, in their own
   // chunk (the browser's install offer is held from the first moment by an inline script).
   useEffect(() => {
@@ -295,18 +317,7 @@ export default function Shell() {
           <Viewer key={cur.key} base={cur} top={overlay} />
         </Suspense>
       )}
-      {/* DESIGN.md "Toast": one at a time, a mark, the words, at most one way back; 4 s, 6 s with an action */}
-      <Toaster
-        position="bottom-center"
-        theme="dark"
-        duration={4000}
-        visibleToasts={1}
-        offset={{ bottom: "var(--toast-bottom)" }}
-        mobileOffset={{ bottom: "var(--toast-bottom)" }}
-        style={{ "--width": "min(600px, calc(100vw - 32px))" } as React.CSSProperties}
-        icons={TOAST_ICONS}
-        toastOptions={{ unstyled: true, classNames: TOAST_CLASSES }}
-      />
+      {Toasts && <Toasts />}
     </div>
   );
 }

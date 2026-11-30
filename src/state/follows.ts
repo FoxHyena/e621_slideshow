@@ -14,7 +14,7 @@ import { E621Error, getSubscriptions, subscribe, unsubscribe, type Credentials, 
 import { storage } from "@/lib/storage";
 import { openSignIn } from "@/screens/actions";
 import { createElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import Avatar from "@/components/Avatar";
 import { actionLook } from "@/shell/toastLook";
 import { getSession } from "./session";
