@@ -5,7 +5,7 @@
  */
 import { siteOf, type Site } from "@/lib/ib/ids";
 import { isIbResults, paramId, type Route, type Screen } from "@/nav/routes";
-import { feedSite, type ChipFeed, type FeedSite, type SourcesMode } from "@/state/sources";
+import { feedSite, ibShown, type ChipFeed, type FeedSite, type SourcesMode } from "@/state/sources";
 
 export interface ThemeInputs {
   /** The saved site chips (prefs) */
@@ -36,7 +36,8 @@ function screenTheme(s: Screen, { chips, searchSite, mode }: ThemeInputs): Site 
     case "ibComic":
       return "ib";
     case "search":
-      return searchSite;
+      // a saved Inkbunny Search falls back to e621 while Inkbunny is off (UX §1)
+      return searchSite === "ib" && ibShown(mode) ? "ib" : "e6";
     case "results":
       // parsed as results only in a build with Inkbunny (routes.ts), so this needs no build check
       return isIbResults(s.params) ? "ib" : "e6";

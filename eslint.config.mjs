@@ -6,7 +6,8 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   // Inkbunny stays in its lazy chunk (docs/inkbunny/ENGINEERING.md §3): outside it, only the first-load
-  // parts may be imported, or a static import would ship Inkbunny code in e621's chunks.
+  // parts may be imported, or a static import would ship Inkbunny code in e621's chunks. It matches the
+  // `@/` aliases, which is how this codebase imports across folders.
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/lib/ib/**", "src/state/ib*.ts", "src/shell/lazy.ts", "src/server/ib/**", "src/app/ib/**", "src/app/dev/ib-check/**", "src/**/__tests__/**"],

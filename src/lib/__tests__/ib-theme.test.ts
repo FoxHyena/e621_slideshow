@@ -18,6 +18,9 @@ describe("the theme comes from the address and the saved chip (UX §14)", () => 
     expect(at("/search?tags=fox")).toBe("e6");
     expect(at("/search?tags=fox&site=ib&text=x")).toBe("e6");
     expect(at("/search", { searchSite: "ib" })).toBe("ib");
+    // Inkbunny turned off after Search was on it: e621 (UX §1; S1b round 2, #1)
+    expect(at("/search", { searchSite: "ib", mode: 4 })).toBe("e6");
+    expect(at("/search", { searchSite: "ib", mode: 1 })).toBe("e6");
     expect(at("/search")).toBe("e6");
   });
 

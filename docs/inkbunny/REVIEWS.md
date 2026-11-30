@@ -528,3 +528,13 @@ Budget: first load 192.1 KB (production build with the test Worker; +1.0 KB on S
 
 Checks after the fixes: typecheck, lint, 555 unit tests; e2e desktop, goo, nav, settings, viewer and comics
 87 passed, 1 flaky (settings Follow sign-in, 3/3 alone).
+
+### Round 2 (fresh reviewer, correctness; 1 material, 4 minor)
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** Search home kept Inkbunny colours from a saved `search-site` after Inkbunny was turned off (UX §1: Search falls back to e621) | fixed: `ibShown(mode)` gate; tests for rows 1 and 4 |
+| 2 | `view=0` / `007` / 11+ digits no longer open a viewer | accepted: round 1 #5, intended; no real id looks like that |
+| 3 | the import rule matches `@/` aliases only | accepted: noted in eslint.config.mjs; the codebase imports across folders by alias |
+| 4 | `ibFlags.on` differs between SSR (false) and the client | carried to S1c: the Shell wiring reads it with a server snapshot (STATE) |
+| 5 | bare `/ib-post` gets Next's 404, not the Shell's | accepted: cosmetic |
