@@ -178,6 +178,6 @@ describe("layoutRows", () => {
     const { layoutRows, ROW } = await import("../../feed/layout");
     const l = layoutRows([{ kind: "divider" }, { kind: "suggest" }], [], 343);
     expect(l.heights).toEqual([ROW.divider, ROW.suggest]);
-    expect(ROW.suggest).toBe(217);
+    expect(ROW.suggest).toBe(292);
   });
 });

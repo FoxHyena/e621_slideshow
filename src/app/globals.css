@@ -5948,18 +5948,25 @@ li[data-state="done"] .first-step-n svg,
   background: var(--color-panel);
   box-shadow: var(--inset-shadow-lit), var(--inset-shadow-lit-b);
 }
+/* DESIGN.md "Artist collage": one tall picture left (2fr), two stacked right (1fr), 3 apart, 164 tall,
+   16 radius (8 inside the card's 24), a 1 px dark rim. */
 .sugg-tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
   width: 100%;
+  height: 164px;
   overflow: hidden;
   border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(2, 15, 35, 0.6);
 }
 .sugg-tile {
-  aspect-ratio: 1;
+  min-height: 0;
   background: var(--color-well);
-  box-shadow: var(--shadow-sunk);
+}
+.sugg-tile:first-child {
+  grid-row: 1 / 3;
 }
 .sugg-tile img {
   display: block;
@@ -5967,11 +5974,13 @@ li[data-state="done"] .first-step-n svg,
   height: 100%;
   object-fit: cover;
 }
+/* the post header (36: name 20, footnote 16), 8 under the collage and 4 above the card's edge */
 .sugg-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 0 0 0;
+  gap: 12px;
+  height: 36px;
+  margin: 8px 0 4px;
 }
 /* an artist card's ⋯ stays inside the card's 8 padding, as a post's does (a list row's keeps its pull) */
 .sugg-head .row-more {
@@ -5983,7 +5992,6 @@ li[data-state="done"] .first-step-n svg,
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 0 0 0 4px;
   text-align: left;
 }
 .sugg-who:focus-visible {
@@ -6095,7 +6103,7 @@ li[data-state="done"] .first-step-n svg,
 .feed-sugg-done {
   display: grid;
   place-items: center;
-  height: 153px;
+  height: 228px;
   padding: 0 24px;
   border-radius: var(--radius-panel);
   background: var(--color-panel);

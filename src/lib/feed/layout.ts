@@ -140,10 +140,11 @@ export function gridRange(g: GridLayout, scrollTop: number, viewport: number, ov
 
 /**
  * "Artists you might like" (UX.md, Following): a 44 header with its 12 below, then a row of 296
- * cards (8, three square tiles across 280 with 4 between, 8, the name and count's two lines at 38,
- * 8) and 8 under them for their lit edge: 217, measured in e2e/artists.spec.ts.
+ * artist cards (DESIGN.md: 8, the 164 collage, 8, the 36 post header, 4, 8) and 8 under them for
+ * their lit edge (with the 16 between rows, the 24 the design puts under the row): 292, measured in
+ * e2e/artists.spec.ts.
  */
-const SUGGEST_ROW = 44 + 12 + Math.ceil(8 + (280 - 2 * 4) / 3 + 8 + 38 + 8) + 8;
+const SUGGEST_ROW = 44 + 12 + (8 + 164 + 8 + 36 + 4 + 8) + 8;
 
 /** Fixed heights of the rows between cards (ENGINEERING.md §5), pinned in CSS too. */
 export const ROW = { divider: 120, more: 48, suggest: SUGGEST_ROW } as const;

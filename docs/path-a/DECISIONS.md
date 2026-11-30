@@ -2786,3 +2786,21 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Not built:** tapping a tile opens the artist page, not at that post.
 - **Tests:** `withSuggestions` and `ROW.suggest` units in `src/lib/following/__tests__/following.test.ts`;
   `e2e/artists.spec.ts` "Following: Artists you might like…", "…a short list…" and "…No posts yet…".
+
+## 2026-11-30 — The artist card matches DESIGN.md (builder)
+
+- **Owner:** asked whether the artist card was in spec (it wasn't), then "yes" to fixing it.
+- **Was:** three square tiles in a row (4 apart, each sunk), a 38 header from the list rows' text, the
+  name 4 in from the mark's edge.
+- **Now (DESIGN.md "Artist collage" and "Artist card", feed-v6 `.acard6`):** the collage, one tall
+  picture left (2fr) and two stacked right (1fr), 3 apart, 164 tall, 16 radius, a 1 px dark rim; 8 below
+  it the post header (36: the 36 mark, the name in headline at 20, the footnote at 16, Follow), 4 under
+  it. The card is 228 tall. Both places get it: Artists › Suggested (with its ⋯) and the Following feed's
+  row. The feed's slot is now 292 (`ROW.suggest`); the row keeps 8 under the cards, and with the 16
+  between rows that is the design's 24.
+- **The tall picture uses the sample, not the preview:** at ~185 × 164 a 150 px preview blurs. Only a
+  real sample (`has_sample`): without one, `sample` is the original file (a whole PNG, a moving GIF), so
+  the preview. The two small ones stay previews (UX.md: suggestions use preview images).
+- The header keeps the post header's 12 between the name and Follow (it had 8).
+- **Tests:** `e2e/artists.spec.ts` measures the card (228), the collage (164, the left picture twice as
+  wide and full height), the header (36) and the slot (292).
