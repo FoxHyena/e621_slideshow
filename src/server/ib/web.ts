@@ -4,7 +4,7 @@
  * star buttons on a submission page send. A robot check is detected and reported, never worked around.
  */
 import { JAR_MAX, absorb, serializeJar, type Jar } from "./cookies";
-import { IB, UA, inTime, pause, setCookiesOf, type Upstream } from "./env";
+import { IB, UA, pause, setCookiesOf, textInTime, type Upstream } from "./env";
 
 /** The form token every Inkbunny page carries (`<input name="token" value="<32+ hex>">`). */
 export const formToken = (html: string): string => {
@@ -112,9 +112,9 @@ export async function visit(
       if (r.status !== 307 && r.status !== 308) body = undefined;
       continue;
     }
-    const text = await inTime(r.text());
+    const text = await textInTime(r);
     // Inkbunny sometimes answers a request from Cloudflare with an empty 200 (see API_TRIES in
-    // index.ts). Tried again as it was; the sign-in's password post never is (`repeatable` false).
+    // handler.ts). Tried again as it was; the sign-in's password post never is (`repeatable` false).
     if (
       r.status === 200 &&
       text === "" &&
@@ -166,7 +166,7 @@ export async function webLogin(
     if (busy(page)) return { result: "busy" };
   }
   if (signedIn(page.text) && jar.size) {
-    // A jar the Worker couldn't take back (parseJar's cap): end that session rather than orphan it.
+    // A jar the app couldn't take back (parseJar's cap): end that session rather than orphan it.
     if (serializeJar(jar).length > JAR_MAX) {
       await webLogout(up, jar).catch(() => undefined);
       return { result: "changed" };

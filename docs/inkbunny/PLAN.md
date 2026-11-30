@@ -153,7 +153,12 @@ Function it keeps it (TESTING, Q8 test). So:
   - The sealing key: server env `IB_JAR_KEY` (never `NEXT_PUBLIC_`); without a usable key the website
     routes answer 503, as before. Setting it on Vercel is an owner step.
   - Kill switch: server env `IB_OFF=1`.
-  - No 10 ms CPU limit; `maxDuration` 60 s covers the worst case of retries and timeouts.
+  - No 10 ms CPU limit. A whole-request deadline instead (handler.ts `SOFT_MS`/`HARD_MS`): no new
+    fetch after 45 s unless a form was posted, none at all after 270 s; `maxDuration` 300 s is above
+    that plus one fetch in flight, so the app always gets `{result:"busy"}`, never a bare 504.
+  - One catch-all route (`src/app/ib/[...path]`), so every path shares one set of limiters.
+  - Client address: Vercel's `x-real-ip`, else the first `x-forwarded-for`, used only if it parses
+    as an IP (production's domain points straight at Vercel, so these can't be forged there).
 - **Unchanged**: script allowlist, body cap, the rebuilt sign-in body and its three limiters, the sealed
   website session, redirects followed only on inkbunny.net, empty-200 retries and their charging, the
   10 s header and page limits, and every result rule.

@@ -1,9 +1,9 @@
 /**
  * The website session, sealed (REVIEWS Gate 0 round 1, attacker #1). Inkbunny's session cookie is
  * HttpOnly on inkbunny.net and opens the whole account; the app must keep something in browser
- * storage, so it keeps this instead: the cookie jar AES-GCM-encrypted under a Worker secret
- * (`JAR_KEY`, 32 random bytes, base64). Stateless, nothing stored. A stolen blob works only through
- * this Worker, and the Worker only hearts with it.
+ * storage, so it keeps this instead: the cookie jar AES-GCM-encrypted under a server secret
+ * (`IB_JAR_KEY`, 32 random bytes, base64). Stateless, nothing stored. A stolen blob works only through
+ * this app's /ib routes, and they only heart with it.
  */
 const enc = new TextEncoder();
 /** Binds every blob to this one use, so nothing else ever sealed under JAR_KEY opens as a session. */

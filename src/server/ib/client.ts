@@ -1,12 +1,14 @@
+import { isIP } from "node:net";
+
 /**
  * The client's address as Vercel reports it: `x-real-ip`, else the first `x-forwarded-for`. Vercel
- * sets both and overwrites what a client sends; on a self-hosted server (the LAN phone test) they are
- * whatever the client says, which only matters for the rate limits.
+ * sets both and overwrites what a client sends (e621.cumdump.dog points straight at Vercel, no other
+ * proxy). On a self-hosted server (the LAN phone test) they are whatever the client says, which only
+ * matters for the rate limits; anything that isn't an IP address counts as no address.
  */
 export function clientIp(h: Headers): string | null {
-  const real = h.get("x-real-ip")?.trim();
-  if (real) return real;
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+  const ip = h.get("x-real-ip")?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+  return isIP(ip) ? ip : null;
 }
 
 /**

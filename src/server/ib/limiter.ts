@@ -1,7 +1,11 @@
 import type { RateLimit } from "./env";
 
-/** Keys kept at most; past this the oldest window is dropped first (a burst of keys can't grow memory). */
-const KEYS_MAX = 10_000;
+/**
+ * Keys kept at most, so a burst of new keys can't grow memory. When full of live windows, a new key is
+ * refused (fail closed) rather than dropping a live window, which would reset its count (REVIEWS port
+ * round 1: an attacker with many IPv6 /64s could otherwise reset a username's limit).
+ */
+export const KEYS_MAX = 10_000;
 
 /**
  * A fixed-window limiter in this function instance's memory (PLAN §3b): `limit` of each key per
@@ -22,8 +26,7 @@ export function memoryLimiter(
         windows.delete(key);
         if (windows.size >= KEYS_MAX) {
           for (const [k, v] of windows) if (v.until <= t) windows.delete(k);
-          while (windows.size >= KEYS_MAX)
-            windows.delete(windows.keys().next().value as string);
+          if (windows.size >= KEYS_MAX) return { success: false };
         }
         w = { count: 0, until: t + periodMs };
         windows.set(key, w);

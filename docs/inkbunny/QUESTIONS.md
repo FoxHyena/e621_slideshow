@@ -26,6 +26,8 @@
 - **Q9 (not blocking tonight; before production)**: where the app's rate limits live. Vercel has no
   Rate Limiting binding, so the port counts in memory per function instance (PLAN §3b): fine for one
   user, weak against someone hammering sign-ins (Inkbunny's own sign-in slowdown also applies).
+  Each instance counts on its own, so the real limits grow with how many instances Vercel runs (port
+  review round 1).
   Options: (1) accept in-memory for now; (2) a Vercel WAF rate-limit rule on `/ib/api/login.php` and
   `/ib/web/*` (a project Firewall setting the owner adds); (3) a shared store from the Vercel
   Marketplace (e.g. Upstash Redis) behind the same interface. Recommendation: (2) for sign-ins, with

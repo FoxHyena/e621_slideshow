@@ -1,5 +1,5 @@
 /**
- * A website session's cookies, held for one request only. The app keeps the jar sealed (src/seal.ts),
+ * A website session's cookies, held for one request only. The app keeps the jar sealed (seal.ts),
  * in a POST body, never a `Cookie` header the browser manages, and sends it back with each heart.
  */
 export type Jar = Map<string, string>;

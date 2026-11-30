@@ -17,6 +17,7 @@ import {
   Busy,
   IB,
   UA,
+  inTime,
   nonEmpty,
   patient,
   pause,
@@ -66,11 +67,23 @@ const routeOf = (path: string): Route | null =>
  * an empty answer to it is "busy", and the app's next sign-out finds the sid already gone or not.
  */
 export const API_TRIES = 3;
+/**
+ * How long a request may keep starting new fetches upstream (REVIEWS port round 1, code review #4).
+ * Before a website form is posted: SOFT_MS, then busy, so nothing is left half done. After: the
+ * follow-ups that finish a sign-in or heart run until HARD_MS. Each fetch already in flight can take
+ * 10 s for headers and 10 s for its body more, so the route's `maxDuration` (300 s) is never reached:
+ * the app gets `{result:"busy"}`, never the platform's bare 504.
+ */
+export const SOFT_MS = 45_000;
+export const HARD_MS = 270_000;
 /** A redirect to refuse (304 Not Modified is an answer, not a redirect). */
 const isRedirect = (status: number) =>
   [301, 302, 303, 307, 308].includes(status);
 
-/** The request body, read with a running count so a chunked body can't be buffered past BODY_MAX. */
+/**
+ * The request body, read with a running count so a chunked body can't be buffered past BODY_MAX, and
+ * each chunk within 10 s (`inTime`: Busy 503), so a trickled body can't hold the function.
+ */
 async function bodyOf(req: Request): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(req.headers.get("Content-Length") ?? 0);
   if (declared > BODY_MAX) return null;
@@ -79,7 +92,7 @@ async function bodyOf(req: Request): Promise<Uint8Array<ArrayBuffer> | null> {
   const chunks: Uint8Array[] = [];
   let n = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await inTime(reader.read());
     if (done) break;
     n += value.byteLength;
     if (n > BODY_MAX) {
@@ -251,9 +264,12 @@ export function makeHandler(up: Upstream) {
       // charged but always run, so a sign-in or heart that took is finished, not lost (REVIEWS Gate 0
       // live fix, round 3); visit's HOPS and EMPTY_RETRIES bound them. Headers later than 10 s: busy.
       const timed = patient(up);
+      const started = Date.now();
       let fetches = 0;
       let posted = false;
       const metered: Upstream = async (url, init) => {
+        const spent = Date.now() - started;
+        if (spent > HARD_MS || (spent > SOFT_MS && !posted)) throw new Busy(503);
         if (
           fetches++ > 0 &&
           env.ALL_LIMIT &&

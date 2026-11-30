@@ -1,11 +1,11 @@
-/** A rate limiter, shaped like the Cloudflare Rate Limiting binding the Worker uses (limiter.ts). */
+/** A rate limiter, shaped like the Cloudflare Rate Limiting binding (the in-memory one is limiter.ts). */
 export interface RateLimit {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
 /**
  * The pass-through's settings: server env (never `NEXT_PUBLIC_`) and its four limiters
- * (`serverEnv` in env-server.ts). Sign-ins refuse to run without LOGIN_LIMIT and SIGNIN_CEILING,
+ * (`serverEnv` in server-env.ts). Sign-ins refuse to run without LOGIN_LIMIT and SIGNIN_CEILING,
  * website routes without a usable JAR_KEY.
  */
 export interface Env {
@@ -61,6 +61,29 @@ export async function inTime<T>(
     ]);
   } finally {
     clearTimeout(timer);
+  }
+}
+/**
+ * An answer's text, read within `ms` (Busy 503 otherwise). On a timeout the body is cancelled, so a
+ * trickled answer doesn't keep its connection open on a warm instance (REVIEWS port round 1, #6).
+ */
+export async function textInTime(r: Response, ms = FIRST_CHUNK_MS): Promise<string> {
+  if (!r.body) return "";
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let text = "";
+  const all = async () => {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return text + dec.decode();
+      text += dec.decode(value, { stream: true });
+    }
+  };
+  try {
+    return await inTime(all(), ms);
+  } catch (e) {
+    void reader.cancel().catch(() => undefined);
+    throw e;
   }
 }
 /**

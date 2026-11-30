@@ -205,3 +205,23 @@ deployed is the code reviewed.
 | 6 | `webLogout` says ok for a 2xx page without a sign-out link after following it (attacker) | **Deferred**: `/s/1` is checked first; re-check `/s/1` next time |
 | 7 | ALL_LIMIT and FAV_LIMIT fail open if their binding goes missing (attacker) | **Deferred**: both bound in wrangler.jsonc; fail closed next time |
 | 8 | `..` inside a file name (`a..b.png`) and `( ) ' ~ + ,` are refused (attacker) | **Watch**: only if a picture fails live |
+
+## 2026-11-30 — Port to Vercel, round 1 (commit 5960cbf)
+
+Fresh reviewers on f11e66d..5960cbf (PLAN §3b, the `/ib` routes in the app): the `security-review`
+skill (no findings), a `code-review` high agent (6 minor, none material), an attacker agent (nothing
+material, 6 minor). Merged where they overlap. Fixed anyway, since the port isn't deployed yet.
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | Two route files (`api/[script]`, `web/[action]`) each had their own limiters, so every limit was doubled (both) | **Fixed**: one catch-all route `src/app/ib/[...path]` |
+| 2 | The limiter's 10,000-key cap dropped the oldest live window, so a flood of new keys (many IPv6 /64s) reset a username's or the members' count (both) | **Fixed**: full of live windows, a new key is refused (fails closed). Test |
+| 3 | `x-real-ip` / `x-forwarded-for` are whatever the client says off Vercel; all clients without them share `ip:unknown` (both) | **Fixed in part**: only a value that parses as an IP counts (`isIP`). Production's domain points straight at Vercel (checked: CNAME to Vercel, `server: Vercel`), which sets both headers. Kept: the shared `ip:unknown` bucket, only reachable off Vercel. Tests |
+| 4 | `maxDuration` 60 s didn't cover the worst case (several visits × hops × 10 s + 10 s): the platform's bare 504 instead of `busy`, a sign-in or heart half done (code-review) | **Fixed**: a whole-request deadline. No new fetch after 45 s unless a form was posted, none after 270 s; `maxDuration` 300 s. 3 tests |
+| 5 | A trickled request body had no time limit (attacker) | **Fixed**: each chunk within 10 s (`inTime`), else 503 busy |
+| 6 | A timed-out page body wasn't cancelled, so its connection stayed open on a warm instance (code-review) | **Fixed**: `textInTime` reads the body itself and cancels it on timeout. 2 tests |
+| 7 | The Q8 probe route could be abused on a preview without Vercel Authentication (attacker) | **Fixed**: deleted (its test is done) |
+| 8 | Comments still said "Worker secret", `env-server.ts`, `index.ts`, `src/seal.ts` (code-review) | **Fixed** |
+| 9 | The in-memory limits count per function instance, so they scale with how many instances run (attacker) | **Owner question**: QUESTIONS Q9 |
+
+A second round follows (GOAL §4: at least two).
