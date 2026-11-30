@@ -249,3 +249,22 @@ Merged where they overlap.
 | 13 | Pin Vercel's `x-real-ip` behaviour; a proxy in front of Vercel would break it (attacker) | **Recorded**: client.ts says so; production is direct to Vercel |
 
 Round 2 had material findings, so a third round follows.
+
+## 2026-11-30 — Port to Vercel, round 3 (commit 1d43cff; clean)
+
+Fresh reviewers on f11e66d..1d43cff: the `security-review` skill (no findings), a `code-review` high
+agent (6 minor, none material), an attacker agent (nothing material, 3 minor; the round-2 fixes
+confirmed). **No material finding: the port's review is closed** (GOAL §4). The minors are left for
+the next change to these files, which gets its own rounds, so what the owner tests is what was reviewed.
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | Limiter full of live keys refuses every new client; the expired-key scan runs on each new key at the cap (code-review) | **Accepted** (round 2 #8), with Q9 |
+| 2 | A website sign-in that took, then a failed `/s/1` follow-up, loses the new session (code-review) | **Deferred** (round 2 #12) |
+| 3 | Nothing in code makes Q9 come before production (code-review) | **Recorded**: STATE makes a Q9 answer a condition for setting `IB_ON=1` |
+| 4 | `Origin` vs `req.url` on a LAN or proxied server (code-review) | **Check live** (round 2 #7): the preview checks, and the phone test on LAN |
+| 5 | `maxDuration` 300 may be above the plan's cap (code-review) | **Checked**: the d182925 and 1d43cff previews built and deployed with it |
+| 6 | `/dev/ib-check` and working `/ib` routes on every preview, gated by Vercel Authentication only (code-review) | **Accepted until Phase 6**, which deletes the page; previews stay protected |
+| 7 | A self-hosted production build (no `VERCEL_ENV`) is open by default (attacker) | **Deferred**: production is Vercel; default closed unless dev or preview next time |
+| 8 | The 10 s body window is generous for 16 KB (attacker) | **Deferred**: 2–3 s next time |
+| 9 | An unknown script is refused only after the body is read (attacker) | **Deferred**: check SCRIPTS first next time |

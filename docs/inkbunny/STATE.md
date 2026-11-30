@@ -6,7 +6,7 @@ Worker: https://elicks21-ib.oreothehyena.workers.dev (second deploy 2026-11-29, 
 
 ## Next step
 The port is written and reviewed (PLAN §3b): `src/server/ib/` behind one same-origin route,
-`POST /ib/...` (`src/app/ib/[...path]`). Rounds 1 and 2 fixed; round 3 under way. After the rounds,
+`POST /ib/...` (`src/app/ib/[...path]`). Reviewed: rounds 1 and 2 fixed, round 3 clean (1d43cff; REVIEWS). After the rounds,
 the owner's morning steps below. Nothing goes to production before Phase 6 without the owner's yes.
 
 ### Owner's morning steps (about 15 minutes)
@@ -26,11 +26,12 @@ the owner's morning steps below. Nothing goes to production before Phase 6 witho
    the browser pane first (no password involved).
 
 Later, at launch (Phase 6, not now): production stays off until `IB_ON=1` is set on Vercel for
-Production; that's the owner's switch along with the merge.
+Production; that's the owner's switch along with the merge, and only after Q9 is answered and done.
+If a preview check answers 403, the first suspect is the Origin check (REVIEWS port round 2 #7).
 
 ## Checklist
 - [x] Phase 1: read PLAN, code, e6-sync, CF docs; re-grep P6 (ENGINEERING.md); OBLIGATIONS.md. Gate met 2026-11-29: no new questions.
-- [ ] Gate 0: [x] Worker written + 60 tests (0e1ac0c); [x] round 1 (20 findings, REVIEWS.md); [x] round 2 (9 findings, 1 material, fixed; 78 tests); [x] dev page; [x] round 3 (12 findings, 2 material status bugs, fixed; 91 tests); [x] round 4 (8 findings, 2 material, fixed; 99 tests) — closed by the owner (Q7); [x] owner `wrangler login` + `JAR_KEY` secret; [x] first deploy (Q7 closed, owner yes); [x] live checks G1–G17 run: G4, G7–G9 (screen), G12–G15, G17 pass; G1–G3 flaky (empty 200s), G6 full file 302 → fix written; fix round 1 (9 findings, 1 material, fixed; 112 tests); [x] fix round 2 (9 findings, 1 material, fixed; 124 tests); [x] fix round 3 (10 findings, 4 material, 8 fixed, 2 accepted; 136 tests); [x] fix round 4 (clean; minors deferred); [x] second deploy (9bb4db01, owner yes); [x] live checks found Inkbunny ends sessions used through the Worker (Q8); [x] Q8: Vercel Function, preview test passed; [x] port written (src/server/ib, /ib routes; 122 tests); [x] port review round 1 (security none; 12 minors, fixed; d182925); [x] port review round 2 (3 material, fixed); [ ] port review round 3; [ ] preview guest checks; [ ] owner: Q9, IB_JAR_KEY on Vercel, production yes; live guest checks (P2, P4, P5); owner sign-in + fav/unfav on dev page; P7 field settled
+- [ ] Gate 0: [x] Worker written + 60 tests (0e1ac0c); [x] round 1 (20 findings, REVIEWS.md); [x] round 2 (9 findings, 1 material, fixed; 78 tests); [x] dev page; [x] round 3 (12 findings, 2 material status bugs, fixed; 91 tests); [x] round 4 (8 findings, 2 material, fixed; 99 tests) — closed by the owner (Q7); [x] owner `wrangler login` + `JAR_KEY` secret; [x] first deploy (Q7 closed, owner yes); [x] live checks G1–G17 run: G4, G7–G9 (screen), G12–G15, G17 pass; G1–G3 flaky (empty 200s), G6 full file 302 → fix written; fix round 1 (9 findings, 1 material, fixed; 112 tests); [x] fix round 2 (9 findings, 1 material, fixed; 124 tests); [x] fix round 3 (10 findings, 4 material, 8 fixed, 2 accepted; 136 tests); [x] fix round 4 (clean; minors deferred); [x] second deploy (9bb4db01, owner yes); [x] live checks found Inkbunny ends sessions used through the Worker (Q8); [x] Q8: Vercel Function, preview test passed; [x] port written (src/server/ib, /ib routes; 122 tests); [x] port review round 1 (security none; 12 minors, fixed; d182925); [x] port review round 2 (3 material, fixed); [x] port review round 3 (clean; minors deferred); [ ] preview guest checks; [ ] owner: Q9, IB_JAR_KEY on Vercel, production yes; live guest checks (P2, P4, P5); owner sign-in + fav/unfav on dev page; P7 field settled
 - [ ] Phase 3: ENGINEERING.md + UX.md reviewed; owner OK on UX artifact
 - [ ] S1 Guest (obligations: P1, P4, P5, P6, P12)
 - [ ] S2 Signed in (P3, P7, decisions 3–5)
