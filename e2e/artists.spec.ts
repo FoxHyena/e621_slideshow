@@ -387,7 +387,7 @@ test("Following: Artists you might like comes in after the divider, out of view,
   const listH = () => page.locator(".feed-list").first().evaluate((e) => (e as HTMLElement).offsetHeight);
   const h0 = await listH();
   // ready above the view: it goes in (the list grows by its slot), and the card in view stays put
-  await expect.poll(listH, { timeout: 15_000 }).toBe(h0 + 217 + 16);
+  await expect.poll(listH, { timeout: 15_000 }).toBe(h0 + 292 + 16);
   await page.waitForTimeout(200);
   expect(await inView()).toEqual(before);
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -401,8 +401,16 @@ test("Following: Artists you might like comes in after the divider, out of view,
     return { divEnd: d.offsetTop + d.offsetHeight, top: s.offsetTop, h: s.offsetHeight, inner: inner.getBoundingClientRect().height };
   });
   expect(slots.top).toBe(slots.divEnd + 16);
-  expect(slots.h).toBe(217);
-  expect(slots.inner).toBeLessThanOrEqual(217);
+  expect(slots.h).toBe(292);
+  expect(slots.inner).toBe(292);
+  // DESIGN.md's artist card: 8, the 164 collage (tall picture left, two stacked right), 8, the 36 header, 4, 8
+  const card = await page.evaluate(() => {
+    const c = document.querySelector('[data-testid="feed-suggest"] .sugg-card') as HTMLElement;
+    const h = (q: string) => Math.round((c.querySelector(q) as HTMLElement).getBoundingClientRect().height * 10) / 10;
+    const tiles = [...c.querySelectorAll<HTMLElement>(".sugg-tile")].map((t) => t.getBoundingClientRect());
+    return { card: Math.round(c.getBoundingClientRect().height * 10) / 10, collage: h(".sugg-tiles"), head: h(".sugg-head"), tall: tiles[0].height, small: tiles[1].height, leftWider: tiles[0].width > tiles[1].width * 1.9 };
+  });
+  expect(card).toEqual({ card: 228, collage: 164, head: 36, tall: 164, small: 80.5, leftWider: true });
 
   const sugg = page.getByTestId("feed-suggest");
   await sugg.scrollIntoViewIfNeeded();

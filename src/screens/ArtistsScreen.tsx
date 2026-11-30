@@ -490,7 +490,10 @@ function SuggestionCard({
       <button type="button" className="sugg-tiles" onClick={open} aria-label={`Open ${label(c.name)}`} tabIndex={-1}>
         {[0, 1, 2].map((i) => {
           const p = tiles[i];
-          const src = p ? (p.files.preview.jpg ?? p.files.sample.jpg) : null;
+          // the collage's tall picture is ~185 × 164: a 150 preview would blur, so it takes a real sample
+          // (without one, `sample` is the original file: a whole PNG or a moving GIF, so the preview)
+          const big = i === 0 && p?.files.meta.has_sample;
+          const src = p ? (big ? (p.files.sample.jpg ?? p.files.preview.jpg) : (p.files.preview.jpg ?? p.files.sample.jpg)) : null;
           return (
             <span key={i} className="sugg-tile">
               {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
@@ -502,12 +505,14 @@ function SuggestionCard({
       <div className="sugg-head">
         <button type="button" className="sugg-who" onClick={open}>
           <Avatar seed={c.name} className="post-avatar" />
-          <span className="row-text">
-            <b>{label(c.name)}</b>
-            <small>
+          <span className="post-idn">
+            <b className="post-name">
+              <span>{label(c.name)}</span>
+            </b>
+            <span className="post-when">
               You faved {c.favs}
               {of}
-            </small>
+            </span>
           </span>
         </button>
         <FollowPill name={c.name} onFollowed={onFollowed} />
