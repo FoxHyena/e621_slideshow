@@ -12,7 +12,7 @@ import { focusScreen, restoreFocus, trackOpeners } from "@/nav/focus";
 import { baseIndex, getNav, isOverlay, type Entry, type NavState } from "@/nav/history";
 import { lockScroll, restoreOffset, saveOffset, unlockScroll } from "@/nav/scroll";
 import { runTransition, type NavDirection } from "@/nav/transition";
-import { activeTab, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
+import { activeTab, screenKey, screenPath, tabRoot, TABS, type Tab } from "@/nav/routes";
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
@@ -344,6 +344,11 @@ function PushedScreen({ e }: { e: Entry }) {
       return <TuneScreen />;
     case "features":
       return <FeaturesScreen />;
+    case "ibArtist":
+    case "ibPost":
+    case "ibComic":
+      // the Inkbunny screens arrive with its chunk (S1c); until then, not found
+      return <NotFoundScreen path={screenPath(screen)} onHome={() => void nav.goTab("following")} />;
     case "settings":
       // (the Settings root is a tab)
       if (screen.section) return <SettingsPage section={screen.section} />;

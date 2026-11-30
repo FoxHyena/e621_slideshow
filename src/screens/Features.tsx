@@ -6,6 +6,7 @@
  * built, and nothing else: a feature gets its row when it ships and loses it when it goes. It rides
  * in Settings' chunk (a chunk of its own costs the first load its name).
  */
+import { postParam } from "@/nav/routes";
 import { Ban, ChevronLeft, ChevronRight, Download, ExternalLink, Maximize, Play, Rss, Search, ShieldCheck, Sparkle, Users, type LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { toast } from "@/shell/toast";
@@ -92,7 +93,7 @@ async function open(go: Go) {
   if (nav.current().key !== key) return;
   if (first === null) return void toast("Nothing to play yet");
   openPaused(false);
-  nav.push({ ...FOLLOWING, play: String(first) });
+  nav.push({ ...FOLLOWING, play: postParam(first) });
 }
 
 export function FeaturesScreen() {

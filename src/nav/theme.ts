@@ -1,0 +1,50 @@
+/**
+ * Which site's colours a screen wears (docs/inkbunny/UX.md §14, ENGINEERING §8b). Pure and first load:
+ * the Shell calls it with the top entry's route before the first paint, so a reload, a restored app or
+ * a pasted link shows the same colours, never decided by how you got there.
+ */
+import { siteOf, type Site } from "@/lib/ib/ids";
+import { paramId, type Route, type Screen } from "@/nav/routes";
+import { feedSite, type ChipFeed, type FeedSite, type SourcesMode } from "@/state/sources";
+
+export interface ThemeInputs {
+  /** The saved site chips (prefs) */
+  chips: Record<ChipFeed, FeedSite | null>;
+  /** Search home's site (prefs): `/search` has no params to say it */
+  searchSite: Site;
+  /** UX §16's row, for "Inkbunny the only one signed in" */
+  mode: SourcesMode;
+}
+
+/**
+ * The theme for the top entry's route. The player and anything opened from it (the viewer, the
+ * reader) wear the feed's colours, so a Both slideshow never flips; a picture viewed on its own wears
+ * its post's site, so an Inkbunny post over a Both feed turns Inkbunny.
+ */
+export function themeFor(top: Route, inputs: ThemeInputs): Site {
+  if (top.play === null && !top.read && top.view) {
+    const id = paramId(top.view);
+    if (id !== null) return siteOf(id);
+  }
+  return screenTheme(top.screen, inputs);
+}
+
+function screenTheme(s: Screen, { chips, searchSite, mode }: ThemeInputs): Site {
+  switch (s.kind) {
+    case "ibArtist":
+    case "ibPost":
+    case "ibComic":
+      return "ib";
+    case "search":
+      return searchSite;
+    case "results":
+      return new URLSearchParams(s.params).get("site") === "ib" ? "ib" : "e6";
+    case "favorites":
+      return feedSite("favorites", mode, chips.favorites) === "ib" ? "ib" : "e6";
+    case "tab":
+      return s.tab === "following" && feedSite("following", mode, chips.following) === "ib" ? "ib" : "e6";
+    default:
+      // For You, Artists, Settings (Sources included), Tune, every e621 screen
+      return "e6";
+  }
+}

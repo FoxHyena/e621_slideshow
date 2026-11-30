@@ -1,6 +1,11 @@
 /**
  * URLs ⇄ routes (UX.md §2). Pure: no window access, so every rule here is unit-tested.
  */
+import { e6Id, ibKey, pageOf, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
+import { IB_WORKER } from "@/lib/ib/worker";
+
+/** This build has Inkbunny (docs/inkbunny/ENGINEERING.md §3): its routes parse only then. */
+const IB_BUILD = IB_WORKER !== null;
 
 /** The sign-in sheet's name (nav.openSheet): the shell shows it over any screen. */
 export const SIGN_IN_SHEET = "sign-in";
@@ -28,6 +33,12 @@ export type Screen =
   /** `/comic/<pool number>`: a comic's own page (DESIGN.md "A post on its own", Comics, part two) */
   | { kind: "comic"; id: number }
   | { kind: "root"; params: string }
+  /** `/ib-artist/<name>`: an Inkbunny artist (docs/inkbunny/ENGINEERING.md §5); names are `[\w-]+` */
+  | { kind: "ibArtist"; name: string; params?: string }
+  /** `/ib-post/<sub>[/<page>]`: one page of an Inkbunny submission; `page` is 0-based, the URL's 1-based */
+  | { kind: "ibPost"; sub: number; page: number }
+  /** `/ib-comic/<sub>`: a multi-page submission as a comic */
+  | { kind: "ibComic"; sub: number }
   | { kind: "notFound"; path: string };
 
 export interface Route {
@@ -49,8 +60,8 @@ export interface Read {
   page: number;
 }
 
-/** Split a path + search into a route. `params` keep their order, minus `play`. */
-export function parseRoute(pathname: string, search: string): Route {
+/** Split a path + search into a route. `params` keep their order, minus `play`. `ib`: this build has Inkbunny. */
+export function parseRoute(pathname: string, search: string, ib = IB_BUILD): Route {
   const q = new URLSearchParams(search);
   const play = q.get("play");
   const view = q.get("view");
@@ -61,14 +72,40 @@ export function parseRoute(pathname: string, search: string): Route {
   const rest = q.toString();
   const path = pathname.replace(/\/+$/, "") || "/";
   const parts = path.split("/").filter(Boolean);
-  const screen = parseScreen(path, parts, rest);
+  const screen = parseScreen(path, parts, rest, ib);
   // the reader stands over the player or over the screen itself
   if (read) return { screen, play: play || null, read: { pool: +read[1], page: +read[2] } };
   // the player wins if a URL somehow names both
-  return !play && view && /^\d+$/.test(view) ? { screen, play: null, view } : { screen, play: play || null };
+  const viewed = view !== null && (/^\d+$/.test(view) || (ib && IB_PARAM.test(view)));
+  return !play && viewed ? { screen, play: null, view } : { screen, play: play || null };
 }
 
-function parseScreen(path: string, parts: string[], params: string): Screen {
+/** A whole number 1 … 9,999,999,999 written plainly (no sign, no leading zero). */
+const NUM = "[1-9]\\d{0,9}";
+/** An Inkbunny post in `play=` / `view=`: `ib<submission>.<0-based page>`. */
+const IB_PARAM = new RegExp(`^ib(${NUM})\\.(0|[1-9]\\d{0,3})$`);
+
+/** A post's `play=` / `view=` value: e621's number, or `ib<sub>.<page>`. The only writer of the form. */
+export function postParam(id: PostId): string {
+  return siteOf(id) === "ib" ? `ib${submissionOf(id)}.${pageOf(id)}` : String(id);
+}
+
+/** A `play=` / `view=` value back into an id, or null (`first`, a malformed value). */
+export function paramId(param: string | null | undefined): PostId | null {
+  if (!param) return null;
+  if (new RegExp(`^${NUM}$`).test(param)) return e6Id(Number(param));
+  const m = IB_PARAM.exec(param);
+  return m ? ibKey(Number(m[1]), Number(m[2])) : null;
+}
+
+/** Whether a `play=` / `view=` value names this post. */
+export const matchesParam = (post: { id: PostId }, param: string | null | undefined) => paramId(param) === post.id;
+
+function parseScreen(path: string, parts: string[], params: string, ib: boolean): Screen {
+  if (ib) {
+    const s = parseIbScreen(path, parts, params);
+    if (s) return s;
+  }
   switch (parts[0]) {
     case undefined:
       return { kind: "root", params };
@@ -85,9 +122,13 @@ function parseScreen(path: string, parts: string[], params: string): Screen {
     }
     case "features":
       return parts.length === 1 ? { kind: "features" } : notFound(path);
-    case "search":
+    case "search": {
       if (parts.length !== 1) return notFound(path);
-      return new URLSearchParams(params).get("tags") !== null ? { kind: "results", params } : { kind: "search" };
+      const q = new URLSearchParams(params);
+      // Inkbunny's results: `site=ib&text=…` (ENGINEERING §5); e621's: `tags=…`
+      const ibResults = ib && q.get("site") === "ib" && q.get("text") !== null;
+      return q.get("tags") !== null || ibResults ? { kind: "results", params } : { kind: "search" };
+    }
     case "favorites":
       return parts.length === 1 ? { kind: "favorites", params } : notFound(path);
     case "artist": {
@@ -110,6 +151,32 @@ function parseScreen(path: string, parts: string[], params: string): Screen {
 }
 
 const notFound = (path: string): Screen => ({ kind: "notFound", path });
+
+/** The `/ib-*` screens, or null for any other path. */
+function parseIbScreen(path: string, parts: string[], params: string): Screen | null {
+  const num = (x: string | undefined) => (x !== undefined && new RegExp(`^${NUM}$`).test(x) ? Number(x) : null);
+  switch (parts[0]) {
+    case "ib-artist":
+      return parts.length === 2 && /^[\w-]+$/.test(parts[1])
+        ? params
+          ? { kind: "ibArtist", name: parts[1], params }
+          : { kind: "ibArtist", name: parts[1] }
+        : notFound(path);
+    case "ib-post": {
+      const sub = num(parts[1]);
+      if (sub === null || parts.length > 3) return notFound(path);
+      if (parts.length === 2) return { kind: "ibPost", sub, page: 0 };
+      const page = num(parts[2]);
+      return page !== null && page <= 10_000 ? { kind: "ibPost", sub, page: page - 1 } : notFound(path);
+    }
+    case "ib-comic": {
+      const sub = num(parts[1]);
+      return sub !== null && parts.length === 2 ? { kind: "ibComic", sub } : notFound(path);
+    }
+    default:
+      return null;
+  }
+}
 
 export function screenPath(s: Screen): string {
   switch (s.kind) {
@@ -134,6 +201,12 @@ export function screenPath(s: Screen): string {
       return `/${s.kind}/${s.id}`;
     case "root":
       return s.params ? `/?${s.params}` : "/";
+    case "ibArtist":
+      return `/ib-artist/${s.name}${s.params ? `?${s.params}` : ""}`;
+    case "ibPost":
+      return s.page ? `/ib-post/${s.sub}/${s.page + 1}` : `/ib-post/${s.sub}`;
+    case "ibComic":
+      return `/ib-comic/${s.sub}`;
     case "notFound":
       return s.path;
   }

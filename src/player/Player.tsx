@@ -5,6 +5,7 @@
  * queue (the feed registry's, by history entry), so paging here grows the feed too. All five
  * stages, the timer, preloading and stall skip are today's, moved from the legacy App.
  */
+import { matchesParam, postParam } from "@/nav/routes";
 import { Heart, Info, Maximize, Minimize, Pause, Play, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { turnMark } from "@/feed/motion";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -95,7 +96,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const sheet = reading ? null : top.sheet;
 
   const wanted = top.route.play ?? "first";
-  const found = wanted === "first" ? (posts.length ? 0 : -1) : posts.findIndex((p) => String(p.id) === wanted);
+  const found = wanted === "first" ? (posts.length ? 0 : -1) : posts.findIndex((p) => matchesParam(p, wanted));
   const index = Math.max(0, found);
   const current: Post | undefined = found >= 0 ? posts[index] : undefined;
 
@@ -128,7 +129,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (current && trail[0]?.id === p.id) setTrail(trail.slice(1));
     else if (current) setTrail([current, ...trail.filter((t) => t.id !== current.id)].slice(0, TRAIL_MAX));
     setReady(null);
-    nav.replace({ screen: top.route.screen, play: String(p.id) });
+    nav.replace({ screen: top.route.screen, play: postParam(p.id) });
   };
 
   // `first` (a link) or an id from a reload: settle on a real post id, loading pages to find it.
@@ -138,7 +139,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   useEffect(() => {
     if (!queue || reading) return;
     if (wanted === "first") {
-      if (posts.length) nav.replace({ screen: top.route.screen, play: String(posts[0].id) });
+      if (posts.length) nav.replace({ screen: top.route.screen, play: postParam(posts[0].id) });
       else if (!queue.exhausted && !queue.error) void queue.ensure(0);
       return;
     }
@@ -148,7 +149,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     }
     if (placed.current?.id === wanted) {
       // We were showing it and it's gone: the post that took its place, no searching.
-      if (posts.length) nav.replace({ screen: top.route.screen, play: String(posts[Math.min(placed.current.index, posts.length - 1)].id) });
+      if (posts.length) nav.replace({ screen: top.route.screen, play: postParam(posts[Math.min(placed.current.index, posts.length - 1)].id) });
       else if (!queue.loading && !queue.exhausted && !queue.error) void queue.ensure(0);
       return;
     }
@@ -160,7 +161,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     }
     if (posts.length) {
       toast.error("Couldn't restore your place");
-      nav.replace({ screen: top.route.screen, play: String(posts[0].id) });
+      nav.replace({ screen: top.route.screen, play: postParam(posts[0].id) });
     }
   });
 
@@ -427,7 +428,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (!current || !comic) return;
     // the show holds where it is, and stays paused when the reader closes
     setPaused(true);
-    nav.push({ screen: top.route.screen, play: String(current.id), read: { pool: comic.pool.id, page: e6Number(current.id) } });
+    nav.push({ screen: top.route.screen, play: postParam(current.id), read: { pool: comic.pool.id, page: e6Number(current.id) } });
   };
   const count = `${index + 1} / ${posts.length}${queue && !queue.exhausted ? "+" : ""}`;
 

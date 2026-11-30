@@ -7,6 +7,7 @@
  * does not favorite here); pinch zooms 1 to 5 times, a drag moves a zoomed picture, and a drag down
  * on an unzoomed one closes. On a computer the wheel zooms and Post info stands beside the picture.
  */
+import { matchesParam, paramId } from "@/nav/routes";
 import { ChevronLeft, ChevronRight, CircleAlert, Download, EyeOff, Heart, Info, Maximize, Minimize, Pause, Play, RefreshCw, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
@@ -37,7 +38,7 @@ import { TimeLeft } from "./timeLeft";
 import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/feed/comics";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
-import { e6Number, idFrom } from "@/lib/ib/ids";
+import { e6Number, idFrom, siteOf } from "@/lib/ib/ids";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
@@ -76,15 +77,18 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   useStore(reg.generation, (g) => g);
   const feed = reg.bound(base.key);
   useStore(feed?.version ?? reg.generation, (v) => v);
-  const inFeed = feed?.queue.posts.find((p) => String(p.id) === id) ?? null;
+  const inFeed = feed?.queue.posts.find((p) => matchesParam(p, id)) ?? null;
   const creds = useStore(getSession().store, (s) => s.creds);
   const user = creds?.username;
   // the post's page already asked for it (src/feed/postCache.ts): no second ask, no loader
   const cached = hasKnownPost(user, id) ? { id, post: knownPost(user, id) ?? null } : null;
   const [fetched, setFetched] = useState<{ id: string; post: Post | null } | null>(null);
   const got = cached ?? (fetched?.id === id ? fetched : null);
+  // an Inkbunny post isn't e621's to look up (its own lookup comes with its chunk, S1c)
+  const pid = paramId(id);
+  const onE621 = pid !== null && siteOf(pid) === "e6";
   useEffect(() => {
-    if (inFeed || got) return;
+    if (inFeed || got || !onE621) return;
     let live = true;
     askPost(user, id, () => searchPosts(`id:${id}`, 1, 1, creds))
       .then((p) => live && setFetched({ id, post: p }))
@@ -92,7 +96,7 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
     return () => {
       live = false;
     };
-  }, [id, inFeed, got, creds, user]);
+  }, [id, inFeed, got, creds, user, onE621]);
   const post = inFeed ?? got?.post ?? null;
   // Whether "not in the feed" means anything yet: a reload asks for the post and the feed's first page
   // together, and the post can come first.
@@ -107,7 +111,7 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   }, [waiting]);
   const q = feed?.queue;
   const feedAnswered = ready && ((!!q && (q.posts.length > 0 || q.exhausted || q.error !== null)) || late);
-  return { post, missing: !inFeed && got !== null && got.post === null, inFeed: inFeed !== null, feedAnswered };
+  return { post, missing: !inFeed && (got !== null ? got.post === null : !onE621), inFeed: inFeed !== null, feedAnswered };
 }
 
 /** The viewer, or the comic reader when the route names one (it shares the viewer's place in the shell). */
@@ -293,7 +297,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     () => () => {
       const now = getNav().current().route;
       if (now.view || now.play || now.read) return;
-      const pid = idFrom(Number(id));
+      const pid = paramId(id);
       const y = pid === null ? null : revealY(base.key, pid);
       if (y !== null) setLockedY(y);
     },

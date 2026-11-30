@@ -113,3 +113,21 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   fallback rule.
 - **S1b onwards**: `ibFlags` and the prefs fields, `theme.ts` with the `/ib-*` routes, then the lazy
   chunk and the screens.
+
+## 2026-11-30 — S1b choices
+
+- **`/ib-post/<sub>/<page>`: the URL's page is 1-based** (page 1 prints as `/ib-post/<sub>`), the
+  route's and the key's 0-based (`submission_file_order`). Why: a shared link's "page 3" is the third
+  page, as on Inkbunny. `play=`/`view=` carry `ib<sub>.<0-based page>`: internal, never shown.
+- **The `/ib-*` routes parse only in a build with the Worker set** (`parseRoute`'s third argument,
+  `IB_WORKER !== null` by default); otherwise they're not found, and their page files answer 404.
+- **Until S1c's screens land, an `/ib-*` screen shows "Page not found"**, and the Viewer doesn't ask
+  e621 for an Inkbunny param (it reads as missing). Unreachable from the UI until then.
+- **`ibFlags` holds `user` (string or null), not `signedIn`**: "Signed in as x" needs the name, and
+  `user !== null` is the flag. The Sources switch and chips live in prefs under `ib` (storage keys as
+  ENGINEERING §6). A fresh profile writes nothing (tested).
+- **`Read` stays e621-only** until the Inkbunny reader (S1c): making it a union now would ripple into
+  the Viewer's reader for no gain.
+- **The import rule** (ENGINEERING §3) is in eslint.config.mjs: `@/lib/ib` and `@/lib/ib/*` (but
+  `ids`, `worker`), `@/state/ib*` (but `ibFlags`) and `@/server/ib/*` only from the chunk's own files,
+  `lazy.ts`, the server routes and tests.

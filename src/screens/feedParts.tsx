@@ -6,6 +6,7 @@
  * apart from Results, Favorites and the artist page (FeedScreens.tsx), so those stay out of the first
  * load while Following, which uses these, is in it.
  */
+import { postParam } from "@/nav/routes";
 import { ChevronLeft, LayoutGrid, Play, Rows3 } from "lucide-react";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Post } from "@/lib/e621/types";
@@ -176,7 +177,7 @@ export function PlayFab({ feed, route, count = 0, gate }: { feed: Feed | null; r
       aria-label={count > 0 ? `Play ${count} new posts` : "Play from here"}
       onClick={() => {
         openPaused(false);
-        getNav().push({ screen: route.screen, play: String(first.id) });
+        getNav().push({ screen: route.screen, play: postParam(first.id) });
       }}
       data-testid="play-fab"
     >
@@ -235,7 +236,7 @@ export function FeedBody({
       empty={empty}
       onOpen={(p: Post) => {
         // A picture opens on its own (DESIGN.md "A post on its own"); the viewer hands a video tile to the player.
-        getNav().push({ screen: route.screen, play: null, view: String(p.id) });
+        getNav().push({ screen: route.screen, play: null, view: postParam(p.id) });
       }}
       onMenu={(p: Post, tile?: boolean) => getNav().openSheet(`${tile ? "tile" : "post"}:${p.id}`)}
       onList={setGrid ? () => setGrid(false) : undefined}

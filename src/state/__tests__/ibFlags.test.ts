@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+let ls: Map<string, string>;
+let ss: Map<string, string>;
+const fake = (m: Map<string, string>) => ({
+  getItem: (k: string) => m.get(k) ?? null,
+  setItem: (k: string, v: string) => void m.set(k, v),
+  removeItem: (k: string) => void m.delete(k),
+});
+beforeEach(() => {
+  ls = new Map();
+  ss = new Map();
+  vi.stubGlobal("localStorage", fake(ls));
+  vi.stubGlobal("sessionStorage", fake(ss));
+  vi.resetModules();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+/** A fresh module graph, as a cold load: `worker` is the build's NEXT_PUBLIC_IB_WORKER. */
+async function load(worker: string | undefined) {
+  if (worker === undefined) vi.stubEnv("NEXT_PUBLIC_IB_WORKER", "");
+  else vi.stubEnv("NEXT_PUBLIC_IB_WORKER", worker);
+  const { getIbFlags } = await import("../ibFlags");
+  const { getPrefs } = await import("../prefs");
+  return { flags: getIbFlags(), prefs: getPrefs() };
+}
+
+describe("ibFlags: what the first load knows about Inkbunny (ENGINEERING §2)", () => {
+  it("a fresh profile: off, signed out, and nothing written", async () => {
+    const { flags } = await load("https://ib-worker.test");
+    expect(flags.store.get()).toEqual({ on: false, user: null, hearts: "ok" });
+    expect([...ls.keys(), ...ss.keys()]).toEqual([]);
+  });
+
+  it("a cold load knows on and signed in before the chunk (kept sign-in, on disk or this tab)", async () => {
+    ls.set("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true }));
+    ls.set("e6ss:v1:ib-creds", JSON.stringify({ username: "some_one", sid: "x", session: "y" }));
+    expect((await load("https://ib-worker.test")).flags.store.get()).toEqual({ on: true, user: "some_one", hearts: "ok" });
+
+    ls.delete("e6ss:v1:ib-creds");
+    ss.set("e6ss:v1:ib-creds", JSON.stringify({ username: "tab-only" }));
+    vi.resetModules();
+    expect((await load("https://ib-worker.test")).flags.store.get().user).toBe("tab-only");
+  });
+
+  it("a build without Inkbunny is never on", async () => {
+    ls.set("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true }));
+    const { flags, prefs } = await load(undefined);
+    expect(flags.store.get().on).toBe(false);
+    prefs.setIbOn(true);
+    expect(flags.store.get().on).toBe(false);
+  });
+
+  it("follows the Sources switch, and saves it", async () => {
+    const { flags, prefs } = await load("https://ib-worker.test");
+    prefs.setIbOn(true);
+    expect(flags.store.get().on).toBe(true);
+    expect(JSON.parse(ls.get("e6ss:v1:sources")!)).toEqual({ e6: true, ib: true });
+    prefs.setIbOn(false);
+    expect(flags.store.get().on).toBe(false);
+  });
+
+  it("refuses a kept name that isn't an Inkbunny name", async () => {
+    ls.set("e6ss:v1:ib-creds", JSON.stringify({ username: "<b>x</b>" }));
+    expect((await load("https://ib-worker.test")).flags.store.get().user).toBeNull();
+    vi.resetModules();
+    ls.set("e6ss:v1:ib-creds", "not json");
+    expect((await load("https://ib-worker.test")).flags.store.get().user).toBeNull();
+  });
+
+  it("the session store writes the user and hearts", async () => {
+    const { flags } = await load("https://ib-worker.test");
+    flags.setUser("a");
+    flags.setHearts("open");
+    expect(flags.store.get()).toEqual({ on: false, user: "a", hearts: "open" });
+    flags.setUser(null);
+    expect(flags.store.get().user).toBeNull();
+  });
+
+  it("three picture failures in a row tell the chunk, once per run (§4)", async () => {
+    const { flags } = await load("https://ib-worker.test");
+    const told = vi.fn();
+    const off = flags.onPictureTrouble(told);
+    flags.picture(false);
+    flags.picture(false);
+    flags.picture(true);
+    flags.picture(false);
+    flags.picture(false);
+    expect(told).not.toHaveBeenCalled();
+    flags.picture(false);
+    flags.picture(false);
+    expect(told).toHaveBeenCalledTimes(1);
+    flags.picture(true);
+    off();
+    for (let i = 0; i < 3; i++) flags.picture(false);
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("prefs: the chips and Search's site (UX §16, ENGINEERING §6)", () => {
+  it("saved chips and the search site come back on a cold load; junk reads as unset", async () => {
+    const { prefs } = await load("https://ib-worker.test");
+    expect(prefs.store.get().ib).toEqual({ on: false, chips: { following: null, favorites: null }, searchSite: "e6" });
+    prefs.setFeedChip("favorites", "both");
+    prefs.setSearchSite("ib");
+    vi.resetModules();
+    ls.set("e6ss:v1:feed-chip:following", JSON.stringify("nope"));
+    const again = (await load("https://ib-worker.test")).prefs.store.get().ib;
+    expect(again).toEqual({ on: false, chips: { following: null, favorites: "both" }, searchSite: "ib" });
+    // back to e621 removes the key
+    (await import("../prefs")).getPrefs().setSearchSite("e6");
+    expect(ls.has("e6ss:v1:search-site")).toBe(false);
+  });
+});

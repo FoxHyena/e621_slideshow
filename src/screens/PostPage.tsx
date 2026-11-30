@@ -8,6 +8,7 @@
  * The tab bar stays; there is no Play. On a wide computer the post keeps the 600 column and the rest
  * stands in a 344 column 24 to its right. Rides in the artist page's chunk (src/shell/lazy.ts).
  */
+import { postParam } from "@/nav/routes";
 import { askPost, hasKnownPost, knownPost } from "@/feed/postCache";
 import { revealed } from "@/feed/revealed";
 import { DText } from "@/lib/e621/dtext";
@@ -223,7 +224,7 @@ function PostBody({ post }: { post: Post }) {
               now={now}
               hold={hold}
               tagless
-              onOpen={(p) => getNav().push({ screen: { kind: "post", id: e6Number(p.id) }, play: null, view: String(p.id) })}
+              onOpen={(p) => getNav().push({ screen: { kind: "post", id: e6Number(p.id) }, play: null, view: postParam(p.id) })}
               onMenu={() => getNav().openSheet(`post:${post.id}`)}
             />
           ))}

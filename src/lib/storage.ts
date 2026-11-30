@@ -191,6 +191,30 @@ export const storage = {
   /** For You's filters (media, ranking window, min score): kept across visits. Validated by the caller. */
   loadForYou: (): unknown => read<unknown>("forYou", null),
   saveForYou: (f: unknown) => write("forYou", f),
+  /** Inkbunny's Sources switch (docs/inkbunny/ENGINEERING.md §6); off unless turned on. */
+  loadIbOn: (): boolean => {
+    const s = read<unknown>("sources", null);
+    return !!s && typeof s === "object" && (s as { ib?: unknown }).ib === true;
+  },
+  saveIbOn: (on: boolean) => write("sources", { e6: true, ib: on }),
+  /** A feed's saved site chip (UX §16), or null. */
+  loadFeedChip: (feed: "following" | "favorites"): "e6" | "ib" | "both" | null => {
+    const v = read<unknown>(`feed-chip:${feed}`, null);
+    return v === "e6" || v === "ib" || v === "both" ? v : null;
+  },
+  saveFeedChip: (feed: "following" | "favorites", v: "e6" | "ib" | "both" | null) => write(`feed-chip:${feed}`, v),
+  /** Search home's site (UX §5); e621 unless set. */
+  loadSearchSite: (): "e6" | "ib" => (read<unknown>("search-site", null) === "ib" ? "ib" : "e6"),
+  saveSearchSite: (site: "e6" | "ib") => write("search-site", site === "ib" ? "ib" : null),
+  /**
+   * The Inkbunny account's name if a sign-in is kept (`ib-creds`, Remember: on disk, else this tab), so
+   * the first paint knows "signed in" (ENGINEERING §2 `ibFlags`). Reads the name only.
+   */
+  loadIbUser: (): string | null => {
+    const c = readAccount<{ username?: unknown }>("ib-creds");
+    const u = c && typeof c === "object" ? c.username : null;
+    return typeof u === "string" && /^[\w-]{1,64}$/.test(u) ? u : null;
+  },
   /** Following's chips (media, hide favorited). Validated by the caller. */
   loadFollowing: (): unknown => read<unknown>("following", null),
   saveFollowing: (f: unknown) => write("following", f),

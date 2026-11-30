@@ -27,7 +27,7 @@ e2e in `e2e/`.
 | O6.1 | P6 | Id brand (`E6Id`, `IbKey`, `PostId`): a stray `Math.abs` / `> 0` on a `PostId` fails to compile (type test) | S1 | src/lib/__tests__/ib-ids.test.ts › the sign can't be read by accident (`@ts-expect-error`, checked by `pnpm typecheck`) | passing |
 | O6.2 | P6 | `id = −(submission × 10,000 + page)`; `siteOf`, `submissionOf`, `pageOf` round-trip | S1 | src/lib/__tests__/ib-ids.test.ts › an Inkbunny key is…; siteOf, submissionOf and pageOf round-trip; keys never collide…; refuses what isn't an id | passing |
 | O6.3 | P6 | `favs.toggle` decides the site; Inkbunny overlay keyed by submission: faving page 3 lights page 1's heart | S2 | | open |
-| O6.4 | P6 | Routes: e621 patterns unchanged (old URLs parse the same); `/ib-post/<sub>[/<page>]`, `/ib-comic/<sub>`, `view=`/`read=`/`play=` `ib<sub>.<page>` forms; real page files so a reload doesn't 404 | S1 | | open |
+| O6.4 | P6 | Routes: e621 patterns unchanged (old URLs parse the same); `/ib-post/<sub>[/<page>]`, `/ib-comic/<sub>`, `view=`/`read=`/`play=` `ib<sub>.<page>` forms; real page files so a reload doesn't 404 | S1 | src/lib/__tests__/ib-routes.test.ts (all six); page files `src/app/ib-*`; `read=` waits for the Inkbunny reader (S1c) | partly: `read=` open |
 | O6.5 | P6 | Storage: `loadFeedHead` keeps Inkbunny posts where they can appear; `loadRanked` stays e621-only | S1/S2 | | open |
 | O6.6 | P6 | Blacklist: e621-only metatags (`id:`, `score:` …) neither hide nor match Inkbunny posts | S1 | | open |
 | O6.7 | P6 | Links/share/reload/sheets build Inkbunny URLs and fetch by site (every call site in ENGINEERING.md "P6 call sites") | S1 | | open |

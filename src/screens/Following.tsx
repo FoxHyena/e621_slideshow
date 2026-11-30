@@ -7,6 +7,7 @@
  * three and "+N more". Once you've scrolled a screen past the divider and rested (or played past
  * it), with no filter on and nothing newer on e621, the marker moves (owner Q8), and a toast says so.
  */
+import { paramId } from "@/nav/routes";
 import { ArrowUp, MoreHorizontal, Search } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Wordmark } from "@/components/Wordmark";
@@ -30,7 +31,7 @@ import { Goo } from "@/components/Goo";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
-import { idFrom, type PostId } from "@/lib/ib/ids";
+import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 
 /** only the signed-in feed pulls to refresh: a signed-out cold load never fetches it */
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
@@ -326,7 +327,9 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   // straight away (a tap below the divider, a link, a reload) isn't playing past anything.
   const playedNew = useRef(false);
   useEffect(() => {
-    const id = Number(play);
+    const pid = paramId(play);
+    // Inkbunny's inbox has its own New (S2): only an e621 post counts here
+    const id = pid !== null && siteOf(pid) === "e6" ? e6Number(pid) : NaN;
     if (!play || !Number.isInteger(id) || threshold === null) {
       playedNew.current = false;
       return;
@@ -335,7 +338,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
       playedNew.current = true;
       return;
     }
-    if (playedNew.current && posts.some((p) => p.id === idFrom(id))) attempt.current(false);
+    if (playedNew.current && posts.some((p) => p.id === pid)) attempt.current(false);
   }, [play, threshold, posts]);
 
   const change = (f: Filters) => {

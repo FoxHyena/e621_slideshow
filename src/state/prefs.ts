@@ -10,6 +10,7 @@ import { DEFAULT_FILTERS, type Filters } from "@/lib/feed/filters";
 import { syncAccountBlacklist } from "@/lib/query/blacklist";
 import type { PlaybackSettings, SearchSettings } from "@/lib/settings";
 import { pushHistory, storage, type HistoryEntry, type SavedSearch } from "@/lib/storage";
+import type { ChipFeed, FeedSite } from "./sources";
 import { createStore, type Store } from "./store";
 
 export interface Prefs {
@@ -23,6 +24,17 @@ export interface Prefs {
   forYou: Filters;
   /** Following's chips: Media and Hide favorited (UX §5) */
   following: Filters;
+  /** Inkbunny (docs/inkbunny/UX.md §1, §16): nothing is written until one of these changes. */
+  ib: IbPrefs;
+}
+
+export interface IbPrefs {
+  /** The Sources switch */
+  on: boolean;
+  /** The saved site chips; `feedSite` (src/state/sources.ts) decides what's shown */
+  chips: Record<ChipFeed, FeedSite | null>;
+  /** Search home's site */
+  searchSite: "e6" | "ib";
 }
 
 export interface PrefsApi {
@@ -47,6 +59,9 @@ export interface PrefsApi {
   endVisit(): void;
   setForYou(f: Filters): void;
   setFollowing(f: Filters): void;
+  setIbOn(on: boolean): void;
+  setFeedChip(feed: ChipFeed, site: FeedSite): void;
+  setSearchSite(site: "e6" | "ib"): void;
 }
 
 /** Saved For You filters over the defaults; anything malformed is the default. */
@@ -89,7 +104,13 @@ export function createPrefs(): PrefsApi {
     visitBlacklist: null,
     forYou: loadForYou(),
     following: loadFollowing(),
+    ib: {
+      on: storage.loadIbOn(),
+      chips: { following: storage.loadFeedChip("following"), favorites: storage.loadFeedChip("favorites") },
+      searchSite: storage.loadSearchSite(),
+    },
   });
+  const setIb = (edit: (ib: IbPrefs) => IbPrefs) => store.set((p) => ({ ...p, ib: edit(p.ib) }));
   return {
     store,
     setSearch(s) {
@@ -140,6 +161,18 @@ export function createPrefs(): PrefsApi {
       const { media, hideFaved } = f;
       storage.saveFollowing({ media, hideFaved });
       store.set((p) => ({ ...p, following: { ...DEFAULT_FILTERS, media, hideFaved } }));
+    },
+    setIbOn(on) {
+      storage.saveIbOn(on);
+      setIb((ib) => ({ ...ib, on }));
+    },
+    setFeedChip(feed, site) {
+      storage.saveFeedChip(feed, site);
+      setIb((ib) => ({ ...ib, chips: { ...ib.chips, [feed]: site } }));
+    },
+    setSearchSite(site) {
+      storage.saveSearchSite(site);
+      setIb((ib) => ({ ...ib, searchSite: site }));
     },
     endVisit() {
       store.set((p) => (p.visitBlacklist === null ? p : { ...p, visitBlacklist: null }));

@@ -5,6 +5,7 @@
  * e621, Blacklist this artist) or a held grid tile's (Favorite, Open artist, Play from here, Open on
  * e621). Moved out of feedParts.tsx so it loads after the first load, in the filter sheets' chunk.
  */
+import { postParam } from "@/nav/routes";
 import { Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
 import { OnE621, SheetContext } from "@/components/SheetParts";
 import { postPageUrl } from "@/lib/e621/client";
@@ -78,7 +79,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             onClick={async () => {
               await close();
               openPaused(false);
-              getNav().push({ screen: entry.route.screen, play: String(post.id) });
+              getNav().push({ screen: entry.route.screen, play: postParam(post.id) });
             }}
           >
             <Play aria-hidden />
@@ -95,7 +96,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           onClick={async () => {
             await close();
             openPaused(false);
-            getNav().push({ screen: entry.route.screen, play: String(post.id) });
+            getNav().push({ screen: entry.route.screen, play: postParam(post.id) });
           }}
         >
           <Play aria-hidden />
