@@ -222,7 +222,7 @@ export const storage = {
     const h = readAccount<FeedHead>(`feedHead:${username}`);
     if (!h || h.key !== key || typeof h.at !== "number" || now - h.at > FEED_HEAD_TTL || !Array.isArray(h.posts)) return null;
     // P6: e621-only today
-    const posts = h.posts.filter((p) => p && idFrom(Number(p.id)) !== null && siteOf(p) === "e6" && p.files?.original);
+    const posts = h.posts.filter((p) => p && Number.isSafeInteger(p.id) && idFrom(Number(p.id)) !== null && siteOf(p) === "e6" && p.files?.original);
     return posts.length ? { ...h, posts } : null;
   },
   /** Kept only with Remember on: a this-tab sign-in keeps nothing about its feed on disk. */

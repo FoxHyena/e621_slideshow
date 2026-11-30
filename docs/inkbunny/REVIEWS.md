@@ -481,3 +481,18 @@ Two fresh reviewers: code (prove-or-break against the old picture route; typeche
 | A4 | Cloudflare may add a `CF-Worker` header naming the account on subrequests | **Noted**: names the deploying account, no user data; nothing to change |
 | A5 | `..` anywhere in a file name is refused | **Kept** (conservative); the app shows the picture as failed if a real name ever hits it |
 | A6, A7 | Bandwidth abuse with a spoofed Origin; localhost and LAN origins | **Accepted** as A1 of round 1; the kill switch and a Cloudflare rule if it happens |
+
+## Phase 4, S1a: the id brand, `ids.ts`, `sources.ts` (ccbc0ad)
+
+Budget: first load 191.1 KB (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`; +0.4 KB).
+
+### Round 1 (fresh reviewer, correctness; 0 material, 6 minor)
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | `loadFeedHead` took `Number(p.id)`, so a stored string id `"123"` passed where it used to be dropped | fixed: `Number.isSafeInteger(p.id)` first |
+| 2 | `e6Number` let NaN and fractions through, and called a 0 "an Inkbunny id" | fixed: whole-number check, own message; test added |
+| 3 | `readRuns` now drops 0 and fractions and would keep an Inkbunny key | accepted: better than before, harmless |
+| 4 | `postSheet("post:0")` now null, not 0 | accepted: better |
+| 5 | some id lookups (keys, `===`) carry no `// P6` marker | accepted: the marker is for reads of the number (order, arithmetic, `>`); lookups are site-safe |
+| 6 | `e6Id(id) === post.id` in comics.tsx and Viewer.tsx would throw in render on a bad pool id | fixed: `idFrom(id)` |

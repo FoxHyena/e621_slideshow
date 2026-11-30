@@ -53,6 +53,8 @@ describe("post ids for both sites (PLAN P6, O6.1–O6.2)", () => {
 
   it("an e621 call never gets an Inkbunny id, and the other way round", () => {
     expect(() => e6Number(ibKey(5, 1))).toThrow(TypeError);
+    // a 0, NaN or fraction from storage is not an e621 id either (S1a round 1, #2)
+    for (const n of [0, NaN, 1.5]) expect(() => e6Number(n as unknown as ReturnType<typeof e6Id>)).toThrow(/not an e621 post id/);
     expect(() => submissionOf(e6Id(5))).toThrow(TypeError);
     expect(() => pageOf(e6Id(5))).toThrow(TypeError);
   });

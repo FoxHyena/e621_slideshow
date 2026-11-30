@@ -44,7 +44,8 @@ export const isIb = (id: PostId): id is IbKey => raw(id) < 0;
 /** The number an e621 call needs. Throws on an Inkbunny id: an e621 call never gets one. */
 export function e6Number(id: PostId): number {
   const n = raw(id);
-  if (n <= 0) throw new TypeError("an Inkbunny id in an e621 call");
+  if (n < 0) throw new TypeError("an Inkbunny id in an e621 call");
+  if (!whole(n, 1)) throw new TypeError(`not an e621 post id: ${n}`);
   return n;
 }
 

@@ -37,7 +37,7 @@ import { TimeLeft } from "./timeLeft";
 import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/feed/comics";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
-import { e6Id, e6Number, idFrom } from "@/lib/ib/ids";
+import { e6Number, idFrom } from "@/lib/ib/ids";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
@@ -450,7 +450,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     reading.setEnded(false);
     restart();
     const i = ids.findIndex((_, k) => turnable(k));
-    if (i >= 0 && (!post || e6Id(ids[i]) !== post.id)) goTo(ids[i]);
+    if (i >= 0 && (!post || idFrom(ids[i]) !== post.id)) goTo(ids[i]);
   };
   const shareIt = () => post && void sharePost(post);
   // full screen, as the player has it (on a computer: its button, and F)
@@ -958,7 +958,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           onPage={(pid) =>
             void nav.back().then(() => {
               reading?.setEnded(false);
-              if (e6Id(pid) !== post.id) goTo(pid);
+              if (idFrom(pid) !== post.id) goTo(pid);
             })
           }
         />

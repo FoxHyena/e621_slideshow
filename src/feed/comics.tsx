@@ -27,7 +27,7 @@ import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getFeeds, type Feed } from "@/state/feeds";
 import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
-import { e6Id, e6Number } from "@/lib/ib/ids";
+import { e6Number, idFrom } from "@/lib/ib/ids";
 
 /** The pages glyph (the mock's "frames": a page with one behind it), at 2.2 stroke like the player's glass. */
 function Pages(props: { className?: string }) {
@@ -348,8 +348,8 @@ export function ComicGroup({ post }: { post: Post }) {
               type="button"
               className="comic-thumb"
               aria-label={`Page ${i + 1}`}
-              aria-current={e6Id(id) === post.id ? "page" : undefined}
-              onClick={() => e6Id(id) !== post.id && getNav().push({ screen: { kind: "post", id }, play: null })}
+              aria-current={idFrom(id) === post.id ? "page" : undefined}
+              onClick={() => idFrom(id) !== post.id && getNav().push({ screen: { kind: "post", id }, play: null })}
               data-testid="comic-thumb"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- e621's CDN thumbnails */}
@@ -440,7 +440,7 @@ export function PagesSheet({ comic, post, onPage }: { comic: Comic; post: Post; 
               key={id}
               type="button"
               aria-label={`Page ${i + 1}`}
-              aria-current={e6Id(id) === post.id ? "page" : undefined}
+              aria-current={idFrom(id) === post.id ? "page" : undefined}
               onClick={() => onPage(id)}
               data-testid="pages-thumb"
             >
