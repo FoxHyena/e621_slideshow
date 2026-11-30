@@ -14,10 +14,11 @@ import { clientKey, originAllowed, refererOrigin } from "./origins";
 const IMG_PATH = /^(files|thumbnails|usericons)\/(?:[\w./-]|%[0-9A-Fa-f]{2})+$/;
 /**
  * A picture's path (no leading slash): one of Inkbunny's file trees, plain characters or %-escapes,
- * and no `..` or `//`, even once the escapes are decoded.
+ * and no `..` or `//`, even once the escapes are decoded. No escaped `%` (`%25`) either: one decode
+ * is all the check sees, so a double-escaped `..` would pass it (round 2, attacker #1).
  */
 const filePath = (p: string) => {
-  if (!IMG_PATH.test(p)) return false;
+  if (!IMG_PATH.test(p) || /%25/.test(p)) return false;
   let plain: string;
   try {
     plain = decodeURIComponent(p);
@@ -123,10 +124,13 @@ export function makeHandler(up: Upstream) {
       r = await up(url, { method: req.method, headers, redirect: "manual" });
     }
     const out = headersFor(INERT);
-    out.delete("Cache-Control");
+    // Inkbunny's caching only for a picture (or a range of one, or "unchanged"); a passing 403, 429 or
+    // 5xx stays no-store, so a browser never keeps an error (round 2, attacker #2).
+    const cacheable = r.status === 200 || r.status === 206 || r.status === 304;
+    if (cacheable) out.delete("Cache-Control");
     for (const k of IMG_RESPONSE) {
       const v = r.headers.get(k);
-      if (v) out.set(k, v);
+      if (v && (k !== "Cache-Control" || cacheable)) out.set(k, v);
     }
     // The runtime hands us a decoded body: a compressed upstream length would cut it short.
     if (r.headers.get("Content-Encoding")) out.delete("Content-Length");

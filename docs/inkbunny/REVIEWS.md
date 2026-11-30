@@ -462,3 +462,22 @@ Three fresh reviewers: `code-review` high (inline), a security review, an attack
 | A2 | `wrangler deploy` leaves secrets | Same as C1; the steps also run `wrangler secret list` |
 | A3 | `FILE_HOST` accepts any `*.ib.metapix.net` label | **Declined**: reachable only by Inkbunny's own redirect, no credentials sent; narrowing needs the live node names |
 | A4 | Unpinned edges: POST body read, query string, `%00`/`%2F`, OPTIONS under `IB_OFF`, OPTIONS and hotlinks vs the limiter | **Fixed**: four tests (35 now) |
+
+## Phase 4, S1 step 1: the Worker strip, round 2 (07e13fc)
+
+Two fresh reviewers: code (prove-or-break against the old picture route; typecheck, tests and a
+`wrangler deploy --dry-run` run) and an attacker. **0 material.** The strip is reviewed clean
+(two rounds, GOAL §4).
+
+| # | Finding | Outcome |
+|---|---|---|
+| C1 | The 10 s header timeout isn't tested through `handle()` | **Fixed**: a fake-timer test, 503 `{result:"busy"}` with CORS |
+| C2 | The preflight's changed `Allow-Headers` isn't asserted | **Fixed** |
+| C3 | "costs nothing" used a literal `..` the URL parser folds | **Fixed**: `%2e%2e` |
+| C4, C5 | ENGINEERING "Worker notes" read as still to do; a run-on comment in `src/server/ib/handler.ts` | **Fixed** |
+| A1 | A double-escaped `..` (`%252e…`) passes the one-decode check | **Fixed**: `%25` refused, in requests and redirect targets |
+| A2 | Inkbunny's `Cache-Control` passed on a 403/429/5xx | **Fixed**: kept for 200/206/304 only, else `no-store` |
+| A3 | A missing `CF-Connecting-IP` shares one bucket | **Declined**: Cloudflare always sets it on the Worker |
+| A4 | Cloudflare may add a `CF-Worker` header naming the account on subrequests | **Noted**: names the deploying account, no user data; nothing to change |
+| A5 | `..` anywhere in a file name is refused | **Kept** (conservative); the app shows the picture as failed if a real name ever hits it |
+| A6, A7 | Bandwidth abuse with a spoofed Origin; localhost and LAN origins | **Accepted** as A1 of round 1; the kill switch and a Cloudflare rule if it happens |

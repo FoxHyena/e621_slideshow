@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Busy, patient } from "../src/env";
 import { clientKey } from "../src/origins";
 import { APP, W, env, fakeUpstream, img, limiter, type Call } from "./helpers";
@@ -77,6 +77,9 @@ describe("who gets in", () => {
     expect(ok.status).toBe(204);
     expect(ok.headers.get("Access-Control-Allow-Origin")).toBe(APP);
     expect(ok.headers.get("Access-Control-Allow-Methods")).toBe("GET, HEAD");
+    expect(ok.headers.get("Access-Control-Allow-Headers")).toBe("Range");
+    expect(ok.headers.get("Access-Control-Max-Age")).toBe("600");
+    expect(ok.headers.get("Vary")).toBe("Origin");
     const no = await handle(img(undefined, { Origin: "https://evil.example" }, "OPTIONS"), env());
     expect(no.status).toBe(403);
     expect(no.headers.get("Access-Control-Allow-Origin")).toBeNull();
@@ -120,7 +123,7 @@ describe("kill switch and limits", () => {
   it("a refused path or a hotlink costs nothing", async () => {
     const all = limiter(true);
     const { handle } = fakeUpstream();
-    await handle(img("files/../x"), env({ ALL_LIMIT: all }));
+    expect((await handle(img("files/%2e%2e/x"), env({ ALL_LIMIT: all }))).status).toBe(404);
     await handle(img(undefined, { Referer: "https://evil.example/" }), env({ ALL_LIMIT: all }));
     expect(all.keys).toHaveLength(0);
   });
@@ -191,6 +194,23 @@ describe("pinned edges (round 1, attacker #4)", () => {
     expect((await handle(img(undefined, { Referer: "https://evil.example/" }), env({ ALL_LIMIT: all }))).status).toBe(403);
     expect(all.keys).toHaveLength(0);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("round 2 (attacker #1, #2)", () => {
+  it("refuses a double-escaped path, here and in a storage redirect", async () => {
+    const { calls, handle } = fakeUpstream();
+    expect((await handle(img("files/%252e%252e%252fx.png"), env())).status).toBe(404);
+    expect(calls).toHaveLength(0);
+    const hop = fakeUpstream(() => new Response(null, { status: 302, headers: { Location: "https://tx1.ib.metapix.net/files/%252e%252e/x.png" } }));
+    expect((await hop.handle(img(), env())).status).toBe(502);
+  });
+
+  it("keeps Inkbunny's Cache-Control for 200, 206 and 304 only; an upstream error is no-store", async () => {
+    for (const [status, want] of [[200, "max-age=60"], [206, "max-age=60"], [304, "max-age=60"], [403, "no-store"], [429, "no-store"], [503, "no-store"]] as const) {
+      const { handle } = fakeUpstream(() => new Response(status === 304 ? null : "x", { status, headers: { "Cache-Control": "max-age=60" } }));
+      expect((await handle(img(), env())).headers.get("Cache-Control"), String(status)).toBe(want);
+    }
   });
 });
 
@@ -286,6 +306,21 @@ describe("small items", () => {
     expect(r.status).toBe(200);
     expect(r.body).toBeNull();
     expect(r.headers.get("Content-Length")).toBe("4");
+  });
+
+  it("a picture whose headers don't come in 10 s is 503 busy, readable by the app's probe", async () => {
+    vi.useFakeTimers();
+    try {
+      const { handle } = fakeUpstream((c) => new Promise((_, fail) => c.init.signal?.addEventListener("abort", () => fail(new Error("aborted")))));
+      const pending = handle(img(), env());
+      await vi.advanceTimersByTimeAsync(10_000);
+      const r = await pending;
+      expect(r.status).toBe(503);
+      expect(await r.json()).toEqual({ result: "busy" });
+      expect(r.headers.get("Access-Control-Allow-Origin")).toBe(APP);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("headers that never come are Busy(503), and the fetch is aborted", async () => {
