@@ -415,3 +415,15 @@ service worker, negative fav keys, the e2e env. All taken; ENGINEERING.md v4.
 | 7 | Both has no engineering section; UX §10 contradicts PLAN P8 | **Fixed**: §10 Both (key, `MergedQueue`, 1.5 s path via the pill, rows, per-site `isNew`); P8 marked superseded in part |
 | 8 | The probe and Save need `connect-src`, which waits on the Worker strip | **Fixed** §8: S1 starts with the Worker strip (with its rounds and the owner's yes) |
 | 9–19 | P6 hearts row said `submissionOf`; page keys at four lookups and the controls; zoom/save; `#id`, score, avatar; grid tile errors; chunk at cold start while off; both chunks on Following; missing keys, cap row, pending heart; sign-out behind a heart; ESLint exemption and budget env; three more literals | **Fixed**, each in its section or the P6 table |
+
+## Phase 3, round 4 (final): UX (fresh agent, UX.md v5)
+
+10 findings (3 material, 7 minor). Every §14 contrast ratio recomputed and confirmed; no hard-coded
+colours outside `globals.css`. All taken; UX.md v6. Round 4 is GOAL §4's last round.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | §9 mixed a refused favorite with Reading only, against ENGINEERING §7; no copy for `changed` and `off` | **Fixed**: three rows (refused one favorite → roll back; session expired → sign in again; Reading only only from sign-in refusal, robot, `changed`, `off` on hearts), a §2 line for each cause |
+| 2 | An "Open on Inkbunny" pill whose first tap only toasts; player and `F` unclear | **Fixed**: every tap opens Inkbunny; the first of a visit also shows the cause line |
+| 3 | No default chip when neither side is signed in; impossible saved chips | **Fixed** §16: Both → signed-in side → e621, one fallback rule |
+| 4–10 | §10 chip wording; several busy strings; §1 prose vs table; the fallback avatar's gold; a heart's sign-in ending in Reading only; §13 double toast and failed turn-on; "Also on Inkbunny" slot | **Fixed** |
