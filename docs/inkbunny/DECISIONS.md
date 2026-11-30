@@ -206,3 +206,11 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   signal and a 20 s timer, and covers the body. The e621 lane has the same gap (`client.ts:102-107`):
   a follow-up outside this goal.
 
+- **The lane's timeout is 65 s, longer than the route's own give-up** (S1d round 3, #1): three tries of up to
+  10 s for headers and 10 s for the first chunk. A slow Inkbunny reaches the screen as the route's "busy"
+  (with its 30 s pause); the lane's own timeout, past that, says "unreachable" and pauses every feed too.
+- **`fav:me` and `fav:<name>` read the post's own site's heart** (S1d round 3, #3): on an Inkbunny post,
+  `is_favorited` is the Inkbunny account's heart. Kept: "hide what I've hearted" means the same on both
+  sites. Rejected: adding `fav` to the e621-only list, which would make `fav:me` never hide Inkbunny posts.
+- **A submission the details call leaves out, or that doesn't adapt, counts as seen** (S1d round 3, #4), as
+  the ratings' drops do: an expired search doesn't ask for it again.

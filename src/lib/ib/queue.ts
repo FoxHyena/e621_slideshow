@@ -226,14 +226,18 @@ export class IbQueue implements SlideQueue {
       call,
     );
     const byId = new Map((r.submissions ?? []).map((s) => [String(s.submission_id), s]));
-    // one odd submission is dropped on its own, never the page of 100 with it
+    // one odd submission is dropped on its own, never the page of 100 with it; it counts as seen, so a
+    // search again after an expiry doesn't ask for it again (S1d round 3, #4)
     return ids.flatMap((id) => {
       const s = byId.get(id);
+      let post: Post | null = null;
       try {
-        return s ? (adaptSubmission(s) ?? []) : [];
+        post = s ? adaptSubmission(s) : null;
       } catch {
-        return [];
+        post = null;
       }
+      if (!post) this.seen.add(ibKey(Number(id), 0));
+      return post ? [post] : [];
     });
   }
 }

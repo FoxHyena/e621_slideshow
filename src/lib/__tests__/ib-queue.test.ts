@@ -18,7 +18,7 @@ interface Call {
 }
 let calls: Call[];
 /** Inkbunny with `n` submissions (ids 1000 + i, newest first), 100 a page; `rating(i)` per submission. */
-function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: number; fail?: Error; detailsFailOnce?: boolean } = {}) {
+function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: number; fail?: Error; detailsFailOnce?: boolean; missing?: (i: number) => boolean } = {}) {
   let rids = 0;
   let expired = false;
   let detailsFailed = false;
@@ -40,7 +40,12 @@ function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: numb
       throw new ib.IbError("Inkbunny asked us to slow down", "busy");
     }
     const ids = fields.submission_ids.split(",");
-    return { submissions: [...ids].reverse().map((id) => submission(Number(id), { rating_id: opts.rating?.(Number(id) - 1000) ?? "0" })) };
+    return {
+      submissions: [...ids]
+        .reverse()
+        .filter((id) => !opts.missing?.(Number(id) - 1000))
+        .map((id) => submission(Number(id), { rating_id: opts.rating?.(Number(id) - 1000) ?? "0" })),
+    };
   });
 }
 
@@ -104,6 +109,16 @@ describe("IbQueue", () => {
 
   it("posts the ratings drop are passed over after an expired search too (S1d round 2, #2)", async () => {
     const q = queue(fake(1000, { expireAt: 6, rating: (i) => (i % 2 ? "2" : "0") }), undefined, { ratings: { s: true, q: true, e: false } });
+    for (let i = 0; i < 5; i++) await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(250);
+    const before = calls.length;
+    await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(300);
+    expect(calls.slice(before).filter((c) => c.script === "submissions")).toHaveLength(1);
+  });
+
+  it("submissions the details call leaves out are passed over after an expired search too (S1d round 3, #4)", async () => {
+    const q = queue(fake(1000, { expireAt: 6, missing: (i) => i % 2 === 1 }));
     for (let i = 0; i < 5; i++) await q.ensure(q.posts.length - 1);
     expect(q.posts).toHaveLength(250);
     const before = calls.length;

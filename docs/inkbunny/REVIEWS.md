@@ -655,3 +655,18 @@ reused with the same page; `seen` keys equal what `acceptPost` adds; the lane, e
 
 (dc8fd9e went in with a test type error and without these notes; the next commit fixes both.)
 
+
+### Round 3 (fresh reviewer, `git diff 02815a5~1..03a1b37`): clean
+
+0 material. Checked and fine: the timer is cleared on every path and made only after `paced`; the
+caller's listener is removed in `finally`; a timer abort and a caller abort are labelled apart; a
+timed-out guest renewal leaves no half-made guest; a refill's commit runs after its last `await`, behind
+the abort check; the door (`ibCore` the only import of `@/lib/ib`; `getIbFlags` only in the idle
+callback); e621 posts take the blacklist's old path.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | the 20 s client timeout fired before the route's own "busy" (three tries can take ~60 s), so a slow Inkbunny read as "unreachable", with no pause | fixed: 65 s, and a timeout pauses every feed too (DECISIONS); test |
+| 2 | the timeout test never hung the body, aborted from the caller, or checked the listener | fixed: three tests (a body that never ends; a caller's abort is an AbortError with no listener left and no pause; a reply that arrived stands). Mutations caught: no back-off, abort as unreachable, listener kept, body not timed |
+| 3 | `fav:me` reads an Inkbunny post's Inkbunny heart | kept, recorded (DECISIONS) |
+| 4 | submissions the details call leaves out never entered `seen`, so each expiry asked for them again | fixed, with a test (half left out, expiry at page 6: one details call) |

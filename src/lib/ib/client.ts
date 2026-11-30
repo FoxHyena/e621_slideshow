@@ -18,7 +18,12 @@ export const IB_GAP_MS = 1000;
 export const IB_AGE_MS = 3000;
 /** Every Inkbunny feed waits this long after "slow down" (O12.1, ENGINEERING §4). */
 export const IB_BACKOFF_MS = 30_000;
-export const IB_TIMEOUT_MS = 20_000;
+/**
+ * Longer than the app's route takes to give up on its own (three tries of up to 10 s for headers and 10 s
+ * for the first chunk, `src/server/ib/env.ts`), so a slow Inkbunny reaches the screen as the route's
+ * "busy" and not as this timeout (S1d round 3, #1).
+ */
+export const IB_TIMEOUT_MS = 65_000;
 const GUEST_KEY = "e6ss:v1:ib-guest";
 
 /** Why a call failed, in the words the screens choose by (UX §12, ENGINEERING §7). */
@@ -148,7 +153,11 @@ async function post(script: string, fields: Record<string, string>, signal?: Abo
   const ac = new AbortController();
   const onAbort = () => ac.abort();
   signal?.addEventListener("abort", onAbort, { once: true });
-  const timer = setTimeout(() => ac.abort(), IB_TIMEOUT_MS);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ac.abort();
+  }, IB_TIMEOUT_MS);
   let res: Response;
   let text: string;
   try {
@@ -161,6 +170,8 @@ async function post(script: string, fields: Record<string, string>, signal?: Abo
     text = await res.text();
   } catch (e) {
     if (signal?.aborted) throw isIbAbort(e) ? e : abortError();
+    // past the route's own limits: every Inkbunny feed waits too, as after "slow down"
+    if (timedOut) backOff();
     throw fail("unreachable");
   } finally {
     clearTimeout(timer);

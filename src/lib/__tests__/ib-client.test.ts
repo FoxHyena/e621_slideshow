@@ -147,31 +147,81 @@ describe("the Inkbunny lane", () => {
     expect(sent.map((s) => s.script)).toEqual(["search"]);
   });
 
-  it("a call that never answers times out at 20 s, even without AbortSignal.any, and the lane goes on (S1d round 2, #1)", async () => {
+  /** fetch as on Safari before 17.4 (no AbortSignal.any); `hang` says which calls never answer. */
+  const hanging = (hang: (n: number) => "fetch" | "body" | null) => {
     ss.set("e6ss:v1:ib-guest", "g");
     live.add("g");
-    // as on Safari before 17.4
     const any = AbortSignal.any;
-    // @ts-expect-error: removed for this test
+    // @ts-expect-error: removed for these tests
     delete AbortSignal.any;
     onTestFinished(() => void (AbortSignal.any = any));
+    const signals: AbortSignal[] = [];
     vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
       sent.push({ url, script: "search", fields: {}, at: Date.now() });
-      // only the first one hangs
-      if (sent.length > 1) return Promise.resolve(json({ sid: "g", submissions: [] }));
-      return new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+      signals.push(init.signal!);
+      const aborted = () => new Promise<never>((_, reject) => init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+      const how = hang(sent.length);
+      if (how === "fetch") return aborted();
+      if (how === "body") return Promise.resolve({ ok: true, status: 200, text: aborted } as unknown as Response);
+      return Promise.resolve(json({ sid: "g", submissions: [] }));
     });
+    return signals;
+  };
+  const kind = (r: { err: Error } | { ok: unknown }) => ("err" in r ? ((r.err as InstanceType<typeof lane.IbError>).kind ?? r.err.name) : "ok");
+
+  it("a call that never answers times out, even without AbortSignal.any, and the lane goes on after the pause (S1d round 2, #1; round 3, #1)", async () => {
+    hanging((n) => (n === 1 ? "fetch" : null));
     const ac = new AbortController();
     const first = outcome(lane.ibCall("search", {}, { signal: ac.signal }));
     const second = lane.ibCall("search", {});
     await vi.advanceTimersByTimeAsync(lane.IB_TIMEOUT_MS - 100);
     expect(sent).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(110);
-    const r = await first;
-    expect("err" in r && (r.err as InstanceType<typeof lane.IbError>).kind).toBe("unreachable");
+    expect(kind(await first)).toBe("unreachable");
+    // past the route's own limits: every feed waits as after "slow down"
+    await vi.advanceTimersByTimeAsync(lane.IB_BACKOFF_MS - 1000);
+    expect(sent).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1100);
     await second;
     expect(sent).toHaveLength(2);
+  });
+
+  it("the timeout covers a body that never ends (S1d round 3, #2)", async () => {
+    hanging((n) => (n === 1 ? "body" : null));
+    const first = outcome(lane.ibCall("search", {}));
+    await vi.advanceTimersByTimeAsync(lane.IB_TIMEOUT_MS + 10);
+    expect(kind(await first)).toBe("unreachable");
+  });
+
+  it("the caller's abort mid-call is an AbortError, not 'unreachable', and leaves no listener behind (S1d round 3, #2)", async () => {
+    hanging((n) => (n === 1 ? "fetch" : null));
+    const ac = new AbortController();
+    const added = vi.spyOn(ac.signal, "addEventListener");
+    const removed = vi.spyOn(ac.signal, "removeEventListener");
+    const first = outcome(lane.ibCall("search", {}, { signal: ac.signal }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent).toHaveLength(1);
+    ac.abort();
+    expect(kind(await first)).toBe("AbortError");
+    // every listener the call put on the caller's signal is taken off again
+    const fns = (spy: typeof added) => spy.mock.calls.map((c) => c[1]);
+    for (const fn of fns(added)) expect(fns(removed)).toContain(fn);
+    // and no pause: a cancel isn't Inkbunny being slow
+    const next = lane.ibCall("search", {});
+    await vi.advanceTimersByTimeAsync(1100);
+    await next;
+    expect(sent).toHaveLength(2);
+  });
+
+  it("a reply that arrived stands, though the caller aborts after it (S1d round 3, #2)", async () => {
+    hanging(() => null);
+    const ac = new AbortController();
+    const added = vi.spyOn(ac.signal, "addEventListener");
+    const removed = vi.spyOn(ac.signal, "removeEventListener");
+    const r = await Promise.all([lane.ibCall("search", {}, { signal: ac.signal }), settle()]).then(([x]) => x);
+    ac.abort();
+    expect(r.submissions).toEqual([]);
+    expect(removed.mock.calls.length).toBeGreaterThanOrEqual(added.mock.calls.length);
   });
 
   it("an aborted call leaves the line and is never sent", async () => {
