@@ -99,10 +99,10 @@ On a Vercel preview of this branch (so the requests leave from Vercel, as in pro
 
 | # | Check | Expect | Result |
 |---|---|---|---|
-| O1 | API sid obtained | yes | |
-| O2 | Website session obtained | yes (or robot check → DECISIONS fallback) | |
-| O3 | Robot check | no | |
+| O1 | API sid obtained | yes | **pass** (2026-11-30, preview mzt2980o1) |
+| O2 | Website session obtained | yes (or robot check → DECISIONS fallback) | first try `off`: `IB_JAR_KEY` wasn't set on Vercel yet (as designed: fails closed before the password leaves); retry after the key |
+| O3 | Robot check | no | no (first try; recheck with O2) |
 | O4 | Fav a submission the owner picks | ok | |
 | O5 | Unfav it | ok; owner confirms on inkbunny.net | |
-| O6 | Inbox: first 5 items' field names and time format (P7) | an inbox time field, or the P7 fallback | |
+| O6 | Inbox: first 5 items' field names and time format (P7) | an inbox time field, or the P7 fallback | **pass**: `api_search` with `unread_submissions=yes` gives `unread_datetime` (`YYYY-MM-DD hh:mm:ss.ffffff+00`, fraction 4–6 digits) and `unread_datetime_usertime` (`DD Mon YYYY hh:mm CET`, the account's zone) on every item; `updated` is null. `api_submissions` has no unread time. 5 of 5 items |
 | O7 | Sign out | website sign-out `ok`, API sign-out `yes`; on inkbunny.net the session is gone | |
