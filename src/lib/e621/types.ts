@@ -1,4 +1,4 @@
-import type { PostId } from "@/lib/ib/ids";
+import type { E6Id, PostId } from "@/lib/ib/ids";
 
 export type Rating = "s" | "q" | "e";
 
@@ -88,6 +88,8 @@ export interface IbPostExtra {
   description?: string;
   /** this page's file hashes (lowercase hex), for the e621 lookup and twin check (PLAN P9, P10); absent when Inkbunny sent none */
   md5?: IbHashes;
+  /** the e621 post this page's file matched, once bridged (PLAN P10, S3): what the e621 heart acts on */
+  e6Id?: E6Id;
   /** every page, the first post of a submission only (page 0 included, without its own `pages`) */
   pages?: Post[];
 }

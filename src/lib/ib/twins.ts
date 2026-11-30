@@ -12,7 +12,7 @@ import { cleanMd5, submissionHashes } from "./hashes";
  * never read. S4 wires this into the merged feed; nothing here touches a feed.
  */
 
-/** About this many e621 posts per feed: enough to catch a twin wherever it lands, small in memory. */
+/** About this many e621 posts per feed: enough to catch an Inkbunny copy that arrives after its e621 twin, small in memory. */
 export const SHOWN_CAP = 3000;
 
 /** The e621 MD5s a feed has shown, the newest `cap` posts. Maps an MD5 to the e621 post that had it. */
@@ -23,10 +23,14 @@ export class ShownMd5s {
 
   constructor(readonly cap = SHOWN_CAP) {}
 
-  /** Remembers an e621 post's MD5. Inkbunny posts and posts without a clean hash are ignored; a post seen twice counts once. */
+  /**
+   * Remembers an e621 post's MD5. S4 must add only posts that are actually emitted into the feed, after
+   * the blacklist: a hidden e621 post that was never shown must not make its Inkbunny copy vanish too.
+   * Inkbunny posts and posts without a clean hash are ignored; a post seen twice counts once.
+   */
   add(post: Post): void {
     if (isIb(post.id) || this.posts.has(post.id)) return;
-    const md5 = cleanMd5(post.files.meta.md5);
+    const md5 = cleanMd5(post.files?.meta?.md5);
     if (!md5) return;
     this.posts.set(post.id, md5);
     this.byMd5.set(md5, post.id as E6Id);

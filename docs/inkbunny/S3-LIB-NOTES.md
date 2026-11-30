@@ -10,10 +10,14 @@ first-load file imports it (grep clean). All of it sits in the lazy Inkbunny chu
 | `src/lib/ib/hashes.ts` | `cleanMd5` (32 lowercase hex or null: nothing that could add a term or comma to a query), `ibHashes(post)`, `submissionHashes(post)` (all pages), `hashesOfKinds` |
 | `src/lib/ib/bridge.ts` | P10 `lookupOnE621(posts, {creds, signal?, lane?, withLargeSmall?})` → `Map<PostId, Post>`; `lookupHashes`; `MD5_BATCH = 100`; `bridgePost(ib, e6)` → `{post, e6Id}`; `bridgePosts`; `forYouIdsFromIbFavorites` |
 | `src/lib/ib/twins.ts` | P9 `ShownMd5s` (cap `SHOWN_CAP = 3000` posts), `isTwin`, `e621Copies` (the links), `twinVerdict` |
-| `src/lib/ib/artistBridge.ts` | P11 `bridgeArtist(name, search, {signal?, now?})`, `urlPattern`, `validIbName`, `ARTIST_TTL_MS` (a week) |
+| `src/lib/ib/artistBridge.ts` | P11 `bridgeArtist(name, search, {signal?, now?})` (search is `(pattern, {limit, signal}) => ArtistRow[]`), `urlPattern`, `validIbName`, `ARTIST_TTL_MS` (a week) |
 | `src/lib/ib/adapt.ts` (+ `IbHashes`, `IbPostExtra.md5` in `src/lib/e621/types.ts`) | additive: `IbFileRaw` gains `initial/large/small_file_md5`; each page's `ib.md5 = {full?, initial?, large?, small?}` (lowercased, only 32-hex values). No existing field changed. |
 
-## Obligations now passing
+## Obligations (status after review round 1)
+
+O9.1, O9.2, O9.3: partly (predicate proven; the feed drop/link is S4 / S3 UI). O10.1: passing. O11.1: partly (real request pending `getArtistsByUrl`, on the parent branch).
+
+Tests per row:
 
 | Row | Tests |
 |---|---|
@@ -33,7 +37,7 @@ twin rule on `files.meta.md5` only instead of all four hashes (3 failed); `MD5_B
 
 ## Decisions
 
-- **The artist search is injected** (`ArtistSearch`), not imported. `src/lib/e621/client.ts` has no
+- **The artist search is injected** (`ArtistSearch`), not imported (the parent wires `getArtistsByUrl`, 3f3c1ce, after the merge). At first `src/lib/e621/client.ts` had no
   `/artists.json` call and its `request`/lane are private; adding one was outside the files this slice
   could touch. **Needs a follow-up in the e621 client** (about 15 lines): export
   `getArtistsByUrl(pattern, creds, signal?, lane = "bg")` calling
@@ -62,3 +66,20 @@ twin rule on `files.meta.md5` only instead of all four hashes (3 failed); `MD5_B
   from `forYouIdsFromIbFavorites`, confirm prompt for `kind: "guess"`; S4 wires `ShownMd5s`/`twinVerdict`
   into the merged feed. Cache the lookup result per feed so it isn't asked twice.
 - Whether e621 accepts `md5:` lists with 100 entries is from PLAN P10 [M]; not re-measured here.
+
+## Review round 1 fixes
+
+- A1 a row with no readable links is never a match (fail closed). A2 a full page (100) with no exact link
+  triggers `*inkbunny.net/<name>` then `…/<name>/` before a miss is cached. A3 one search in flight per
+  artist (30 concurrent calls: 1 search); `unavailable` is remembered 60 s. A4 key
+  `e6ss:v1:ib-artist-bridge:<name>`, `{at, data}` envelope, an index key, 500 keys max (oldest out),
+  cached shape validated on read. A5 a non-list reply is `unavailable`, nothing throws. A6 e621 names must
+  be valid tag names. A7 several linked rows: prefer the one named like the artist, else `guess`.
+  Links are read from `normalized_url` (else `url`) per the real e621 row shape; the `url_string` guess is gone.
+- B1 bridged post takes the stricter rating. B2 `ib.e6Id` on the post (and each matched page); pages get
+  e621 tags/rating too (pages beyond page 0 only where `matches` holds them: the lookup asks page-0 hashes).
+  B3 abort checked first; `lookupOnE621` returns `{matches, failed}`. B4 `limit = 320`, hashes still 100.
+  B5 malformed e621 ids are skipped.
+- C1 `ShownMd5s.add`: S4 must add only emitted, post-blacklist posts. C2 `files?.meta?.md5`.
+- D1 tests reset the lane and globals, use fake timers for the 550 ms gap, assert fetch never called.
+- Mutation checks: link-less row believed (A1: 1 test failed); rating not stricter (B1: 2 failed).

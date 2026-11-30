@@ -18,6 +18,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   search?.mockRestore();
+  search = undefined;
+  client.resetLane();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -71,8 +74,8 @@ describe("O10.1: md5: lookup, ≤ 100 hashes a request, in the e621 lane", () =>
   it("a match on large or small is found only when asked for", async () => {
     const p = ibPost(1, 1, { large_file_md5: hex(1, "l") });
     e621Has((h) => h === hex(1, "l"));
-    expect((await lookupOnE621([p], { creds: null })).size).toBe(0);
-    expect((await lookupOnE621([p], { creds: null, withLargeSmall: true })).size).toBe(1);
+    expect((await lookupOnE621([p], { creds: null })).matches.size).toBe(0);
+    expect((await lookupOnE621([p], { creds: null, withLargeSmall: true })).matches.size).toBe(1);
   });
 
   it("uses the e621 client's lane, never a raw fetch", async () => {
@@ -84,29 +87,29 @@ describe("O10.1: md5: lookup, ≤ 100 hashes a request, in the e621 lane", () =>
   });
 
   it("through the real client the request is posts.json?tags=md5:… in the lane's pace", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("[]", { status: 200 })),
-    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     client.resetLane();
     const starts: number[] = [];
-    (fetch as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+    const fake = vi.fn(async () => {
       starts.push(Date.now());
       return new Response("[]", { status: 200 });
     });
-    await lookupOnE621(posts(150), { creds: null });
-    const urls = (fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) => new URL(String(c[0])));
+    vi.stubGlobal("fetch", fake);
+    const done = lookupOnE621(posts(150), { creds: null });
+    await vi.advanceTimersByTimeAsync(2000);
+    await done;
+    const urls = fake.mock.calls.map((c) => new URL(String((c as unknown[])[0])));
     expect(urls).toHaveLength(2);
     expect(urls.every((u) => u.origin === "https://e621.net" && u.pathname === "/posts.json")).toBe(true);
     expect(urls[0].searchParams.get("tags")).toMatch(/^md5:[0-9a-f]{32}(,[0-9a-f]{32}){99}$/);
-    expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(500); // e621's ≤ 2 req/s
-    client.resetLane();
+    expect(urls[0].searchParams.get("limit")).toBe("320");
+    expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(550); // e621's ≤ 2 req/s
   });
 
   it("maps each Inkbunny post id to its e621 post; the unmatched are absent", async () => {
     const [a, b, c] = posts(3);
     e621Has((h) => h === hex(100) || h === hex(300));
-    const m = await lookupOnE621([a, b, c], { creds: null });
+    const m = (await lookupOnE621([a, b, c], { creds: null })).matches;
     expect([...m.keys()]).toEqual([a.id, c.id]);
     expect(siteOf(m.get(a.id)!)).toBe("e6");
     expect(m.get(b.id)).toBeUndefined();
@@ -116,7 +119,7 @@ describe("O10.1: md5: lookup, ≤ 100 hashes a request, in the e621 lane", () =>
     const p = ibPost(5, 3);
     const page2 = p.ib!.pages![2];
     e621Has((h) => h === hex(502));
-    const m = await lookupOnE621([page2], { creds: null });
+    const m = (await lookupOnE621([page2], { creds: null })).matches;
     expect(m.get(ibKey(5, 2))).toBeDefined();
     expect(m.get(ibKey(5, 0))).toBeUndefined();
   });
@@ -128,10 +131,13 @@ describe("O10.1: md5: lookup, ≤ 100 hashes a request, in the e621 lane", () =>
       return md5Of(tags).map((h, i) => e6Post(7000 + i, h));
     });
     const list = posts(150);
-    const m = await lookupOnE621(list, { creds: null });
+    const { matches: m, failed } = await lookupOnE621(list, { creds: null });
     expect(m.size).toBe(50);
     expect(list.slice(0, 100).some((p) => m.has(p.id))).toBe(false);
     expect(list.slice(100).every((p) => m.has(p.id))).toBe(true);
+    // told apart from "e621 has none": the failed batch's posts are listed, the matched ones are not
+    expect(list.slice(0, 100).every((p) => failed.has(p.id))).toBe(true);
+    expect(list.slice(100).some((p) => failed.has(p.id))).toBe(false);
   });
 
   it("an abort throws an AbortError, before and during a request", async () => {
@@ -150,7 +156,7 @@ describe("O10.1: md5: lookup, ≤ 100 hashes a request, in the e621 lane", () =>
     const a = ibPost(1);
     const b = ibPost(2, 1, { full_file_md5: hex(100), initial_file_md5: hex(100) });
     const spy = e621Has((h) => h === hex(100));
-    const m = await lookupOnE621([a, b], { creds: null });
+    const m = (await lookupOnE621([a, b], { creds: null })).matches;
     expect(spy.mock.calls.flatMap((c) => md5Of(c[0]))).toEqual([hex(100)]);
     expect(m.get(a.id)?.id).toBe(m.get(b.id)?.id);
   });
@@ -158,13 +164,34 @@ describe("O10.1: md5: lookup, ≤ 100 hashes a request, in the e621 lane", () =>
   it("two e621 posts for one file: the full-hash match wins, then the lower id", async () => {
     const p = ibPost(1, 1, { initial_file_md5: hex(9, "i") });
     search = vi.spyOn(client, "searchPosts").mockResolvedValue([e6Post(50, hex(9, "i")), e6Post(90, hex(100)), e6Post(80, hex(100))]);
-    expect((await lookupOnE621([p], { creds: null })).get(p.id)?.id).toBe(e6Id(80));
+    expect((await lookupOnE621([p], { creds: null })).matches.get(p.id)?.id).toBe(e6Id(80));
+  });
+
+  it("asks for up to 320 posts a request, so a duplicate md5 isn't cut off, while hashes stay at 100", async () => {
+    const spy = e621Has(() => false);
+    await lookupOnE621(posts(150), { creds: null });
+    expect(spy.mock.calls.every((c) => c[2] === 320 && md5Of(c[0]).length <= 100)).toBe(true);
+  });
+
+  it("an aborted signal throws even when there is nothing to ask", async () => {
+    const ctl = new AbortController();
+    ctl.abort();
+    await expect(lookupOnE621([], { creds: null, signal: ctl.signal })).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("a malformed e621 post is skipped and nothing throws out of the lookup", async () => {
+    const p = ibPost(1);
+    const bad = (id: number) => ({ ...e6Post(1, hex(100)), id } as never as Post);
+    search = vi.spyOn(client, "searchPosts").mockResolvedValue([bad(-5), { id: "x", files: null } as never, bad(0), e6Post(60, hex(100))]);
+    expect((await lookupOnE621([p], { creds: null })).matches.get(p.id)?.id).toBe(e6Id(60));
+    search.mockResolvedValue([bad(Number.NaN)]);
+    expect((await lookupOnE621([p], { creds: null })).matches.size).toBe(0);
   });
 
   it("asks for nothing when there is nothing to ask, and ignores e621 posts it was handed", async () => {
     const spy = e621Has(() => true);
-    expect((await lookupOnE621([], { creds: null })).size).toBe(0);
-    expect((await lookupOnE621([e6Post(1, hex(1))], { creds: null })).size).toBe(0);
+    expect((await lookupOnE621([], { creds: null })).matches.size).toBe(0);
+    expect((await lookupOnE621([e6Post(1, hex(1))], { creds: null })).matches.size).toBe(0);
     expect(spy).not.toHaveBeenCalled();
   });
 });
@@ -178,7 +205,7 @@ describe("matched posts gain e621 tags and the e621 heart (S3)", () => {
     expect(b.e6Id).toBe(e6Id(4242));
     expect(b.post.id).toBe(ib.id);
     expect(siteOf(b.post)).toBe("ib");
-    expect(b.post.ib).toBe(ib.ib);
+    expect(b.post.ib).toMatchObject({ ...ib.ib, e6Id: e6Id(4242) });
     expect(b.post.files).toBe(ib.files);
     expect(b.post.tags.general).toEqual(expect.arrayContaining(["red_fox", "digital_art", "fox", "gore"]));
     expect(b.post.tags.species).toEqual(["canine"]);
@@ -200,6 +227,48 @@ describe("matched posts gain e621 tags and the e621 heart (S3)", () => {
     expect(blacklistedBy(parseBlacklist("ib:some_artist"), b)).not.toBeNull();
     expect(blacklistedBy(parseBlacklist("id:4242"), b)).toBeNull(); // the heart's id is not the post's id
     expect(blacklistedBy(parseBlacklist("score:>0"), b)).toBeNull();
+  });
+
+  it("B1 · takes the stricter rating, so rating:e hides an Inkbunny copy that e621 rates explicit", () => {
+    const explicit = e6Post(4242, hex(100), { general: ["fox"] }, { rating: "e" });
+    expect(ib.rating).toBe("s");
+    const b = bridgePost(ib, explicit)!.post;
+    expect(b.rating).toBe("e");
+    expect(blacklistedBy(parseBlacklist("rating:e"), ib)).toBeNull();
+    expect(blacklistedBy(parseBlacklist("rating:e"), b)?.line).toBe("rating:e");
+    // never softer: an Inkbunny post rated e stays e when e621 says s
+    const hard = ibPost(2, 1);
+    hard.rating = "e";
+    expect(bridgePost(hard, e6Post(1, hex(1), {}, { rating: "s" }))!.post.rating).toBe("e");
+    expect(bridgePost(ib, e6Post(1, hex(1), {}, { rating: "q" }))!.post.rating).toBe("q");
+  });
+
+  it("B2 · the e621 id is kept on the post (ib.e6Id), so it survives JSON", () => {
+    const b = bridgePost(ib, e6)!;
+    expect(b.post.ib!.e6Id).toBe(e6Id(4242));
+    expect(JSON.parse(JSON.stringify(b.post)).ib.e6Id).toBe(4242);
+    expect(ib.ib!.e6Id).toBeUndefined();
+  });
+
+  it("B2 · every page carries e621's tags, rating and id where it matched; the others stay as they were", () => {
+    const comic = ibPost(7, 3);
+    const m0 = e6Post(10, hex(700), { general: ["gore"] }, { rating: "e" });
+    const m2 = e6Post(30, hex(702), { species: ["canine"] });
+    const matches = new Map<Post["id"], Post>([
+      [comic.ib!.pages![0].id, m0],
+      [comic.ib!.pages![2].id, m2],
+    ]);
+    const out = bridgePosts([comic], matches)[0];
+    const [p0, p1, p2] = out.ib!.pages!;
+    expect(out.tags.general).toContain("gore");
+    expect(p0.tags.general).toContain("gore");
+    expect(p0.ib!.e6Id).toBe(e6Id(10));
+    expect(p0.rating).toBe("e");
+    expect(p1).toBe(comic.ib!.pages![1]);
+    expect(p2.tags.species).toEqual(["canine"]);
+    expect(p2.ib!.e6Id).toBe(e6Id(30));
+    expect(blacklistedBy(parseBlacklist("canine"), p2)).not.toBeNull();
+    expect(comic.ib!.pages![0].tags.general).not.toContain("gore");
   });
 
   it("refuses a pairing that isn't an Inkbunny post with an e621 one", () => {
