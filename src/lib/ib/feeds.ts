@@ -34,9 +34,10 @@ const NAME = /^[\w-]{1,64}$/;
 function canon(spec: IbFeedSpec): IbFeedSpec {
   switch (spec.kind) {
     case "artist":
-      return { kind: "artist", name: spec.name, ...(spec.scraps ? { scraps: true } : {}), ...(spec.order === "pop" ? { order: "pop" } : {}) };
+      // Inkbunny's names are case-blind: /ib-artist/Fox and /ib-artist/fox are one feed
+      return { kind: "artist", name: spec.name.toLowerCase(), ...(spec.scraps ? { scraps: true } : {}), ...(spec.order === "pop" ? { order: "pop" } : {}) };
     case "favs":
-      return { kind: "favs", name: spec.name };
+      return { kind: "favs", name: spec.name.toLowerCase() };
     case "popular":
       return { kind: "popular", days: dayslimit(spec.days) };
     case "search":

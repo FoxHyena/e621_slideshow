@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { ibOn, ibSubs, mockInkbunny, watchHosts, type IbMockSub } from "./ib-mock";
+import type { Page } from "@playwright/test";
+import { expect, ibOn, ibSubs, mockInkbunny, test, type IbMockSub } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -38,7 +38,6 @@ const searches = (mock: { calls: { script: string; fields: Record<string, string
 
 test("the artist page: avatar, name, count, segments, chips, a card, Play, ⋯ (UX §3), and nothing leaves for Inkbunny itself (O1.1)", async ({ page }) => {
   const mock = await setup(page);
-  const seen = watchHosts(page);
   await page.goto(`/ib-artist/${ARTIST}`);
   await expect(ib(page)).toHaveAttribute("data-site", "ib");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fox Painter");
@@ -88,25 +87,67 @@ test("the artist page: avatar, name, count, segments, chips, a card, Play, ⋯ (
   // no Watch pill for a guest, and no e621 Follow
   await expect(page.getByTestId("follow-button")).toHaveCount(0);
 
-  expect(seen.strangers(), "a request left for a host the mocks don't own").toEqual([]);
-  expect([...seen.hosts].filter((h) => /inkbunny\.net|metapix\.net/.test(h))).toEqual([]);
+  // (the fixture checks the hosts after every test: nothing for inkbunny.net, *.metapix.net, e621 or a stranger)
 });
 
 test("a name Inkbunny doesn't know, and a quiet artist (Scraps)", async ({ page }) => {
   const mock = await setup(page);
-  mock.users = [{ id: "77", value: ARTIST }];
+  mock.users = [{ id: "77", value: ARTIST }, { id: "78", value: "Other_Artist" }];
   await page.goto("/ib-artist/Nobody_Here");
   await expect(page.getByTestId("ib-artist-missing")).toContainText("No Inkbunny artist called ‘Nobody_Here’");
-  // one lookup decided it, and only after the feed came back empty
-  expect(mock.calls.filter((c) => c.script === "username_autosuggest" && c.fields.username === "Nobody_Here").length).toBeGreaterThan(0);
+  // exactly one lookup decided it, and only after the feed came back empty
+  expect(mock.calls.filter((c) => c.script === "username_autosuggest" && c.fields.username === "Nobody_Here")).toHaveLength(1);
 
-  // an artist who exists but has no Scraps
-  await page.goto(`/ib-artist/${ARTIST}?s=scraps`);
-  await expect(cards(page).first()).toBeVisible();
+  // an artist who exists but has no Scraps: only the Gallery's emptiness asks, so no lookup here
+  const before = mock.calls.filter((c) => c.script === "username_autosuggest").length;
   await page.goto("/ib-artist/Other_Artist?s=scraps");
-  mock.users = [{ id: "78", value: "Other_Artist" }];
   await expect(page.getByTestId("ib-artist-empty")).toContainText("Nothing here yet");
   await expect(page.getByTestId("ib-artist-empty")).toContainText("hasn’t posted any Scraps");
+  // (the lane is a second a call: give a lookup time to show itself)
+  await page.waitForTimeout(2500);
+  expect(mock.calls.filter((c) => c.script === "username_autosuggest")).toHaveLength(before);
+});
+
+test("a name the lookup can't settle is a quiet artist, not a missing one", async ({ page }) => {
+  const mock = await setup(page);
+  // Inkbunny answers with other names, not this one (a list can be cut short): "Nothing here yet"
+  mock.users = [{ id: "5", value: "Quiet_Person_Two" }];
+  await page.goto("/ib-artist/Quiet_Person");
+  await expect(page.getByTestId("ib-artist-empty")).toContainText("Nothing here yet");
+  await expect(page.getByTestId("ib-artist-missing")).toHaveCount(0);
+});
+
+test("an artist whose work is for signed-in members only: the guests state, and a way out (UX §3)", async ({ page }) => {
+  await setup(page, [
+    { id: 6001, artist: "Shy_Artist", blocked: "guest" },
+    { id: 6002, artist: "Shy_Artist", blocked: "guest" },
+  ]);
+  await page.goto("/ib-artist/Shy_Artist");
+  const s = page.getByTestId("ib-artist-guests");
+  await expect(s).toContainText("This artist hides their work from guests");
+  await expect(s.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/Shy_Artist");
+  await expect(page.getByTestId("ib-artist-missing")).toHaveCount(0);
+});
+
+test("friends-only posts are not 'need you signed in'; guest-blocked ones are, in Inkbunny's words", async ({ page }) => {
+  await setup(page, [
+    { id: 6100, artist: "Mixed_Artist" },
+    { id: 6101, artist: "Mixed_Artist", blocked: "guest" },
+    { id: 6102, artist: "Mixed_Artist", blocked: "guest" },
+    { id: 6103, artist: "Mixed_Artist", blocked: "friends" },
+  ]);
+  await page.goto("/ib-artist/Mixed_Artist");
+  await expect(cards(page)).toHaveCount(1);
+  await expect(page.getByTestId("feed-end")).toContainText("2 posts need you signed in to Inkbunny");
+});
+
+test("an artist whose posts are all Adult, with Adult hidden, isn't said to have posted nothing", async ({ page }) => {
+  await setup(page, [{ id: 6200, artist: "Spicy_Artist", rating: 2 }]);
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search", JSON.stringify({ ratings: { s: true, q: true, e: false } })));
+  await page.goto("/ib-artist/Spicy_Artist");
+  await expect(page.getByTestId("ib-artist-empty")).toContainText("No posts match");
+  await expect(page.getByTestId("ib-artist-empty")).toContainText("left out by your ratings");
+  await expect(page.getByTestId("ib-artist-missing")).toHaveCount(0);
 });
 
 test("favorites by name (UX §4): the Favorites segment lists what they favorited, by their id", async ({ page }) => {
@@ -146,7 +187,6 @@ test("Search: the site switch shows only with Inkbunny on, remembers its choice,
 
 test("Search on Inkbunny: autocomplete rows, a keyword search, Recent, and Results with the order chip", async ({ page }) => {
   const mock = await setup(page);
-  const seen = watchHosts(page);
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
   await page.goto("/search");
   const field = page.getByTestId("ib-search-text");
@@ -196,7 +236,36 @@ test("Search on Inkbunny: autocomplete rows, a keyword search, Recent, and Resul
   await page.getByTestId("ib-search-text").fill("fox");
   await page.getByTestId("ib-suggest-favs").click();
   await expect(page).toHaveURL(/\/ib-artist\/Fox_Painter\?s=favs$/);
-  expect(seen.strangers()).toEqual([]);
+});
+
+test("a blank Inkbunny text opens Search, not Results", async ({ page }) => {
+  await setup(page);
+  await page.goto("/search?site=ib&text=%20");
+  await expect(page.getByTestId("search-site")).toBeVisible();
+  await expect(page.getByTestId("query-pill")).toHaveCount(0);
+});
+
+test("the search field: nothing under 3 characters, a changed word cancels the one before, no stale rows", async ({ page }) => {
+  const mock = await setup(page);
+  mock.keywords = [...mock.keywords, { value: "foxy fan", count: 7 }];
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+  await page.goto("/search");
+  const field = page.getByTestId("ib-search-text");
+  await field.fill("fo");
+  await page.waitForTimeout(600);
+  expect(mock.calls.filter((c) => c.script.endsWith("autosuggest"))).toEqual([]);
+  // "fox" is queued behind the guest sign-in (a second apart); changing the word drops it unsent
+  await field.fill("fox");
+  await page.waitForTimeout(400);
+  await field.fill("foxy");
+  const rows = page.getByTestId("ib-suggest-keyword");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("foxy fan");
+  await expect(page.getByTestId("ib-suggest")).not.toContainText("red fox");
+  expect(mock.calls.filter((c) => c.script === "search_autosuggest").map((c) => c.fields.keyword)).toEqual(["foxy"]);
+  // a phrase asks for the word being typed
+  await field.fill("red fox");
+  await expect.poll(() => mock.calls.filter((c) => c.script === "search_autosuggest").map((c) => c.fields.keyword)).toEqual(["foxy", "fox"]);
 });
 
 test("Results with no match: No submissions match", async ({ page }) => {
@@ -220,9 +289,16 @@ test("Popular: the empty state of Search on Inkbunny, by favorites, with Today �
   // Today leaves out what is 3 days old
   await page.getByTestId("chip-ib-days").click();
   await page.getByTestId("days-1").click();
+  await expect(page).toHaveURL(/\/search\?span=day$/);
   await expect(pop.getByRole("heading", { name: "Popular today" })).toBeVisible();
   await expect.poll(() => searches(mock).at(-1)).toMatchObject({ orderby: "favs", dayslimit: "1" });
   await expect(page.locator('[data-post-id="7001"]')).toHaveCount(0);
+  // a reload keeps the span, and Week leaves the address
+  await page.reload();
+  await expect(page.getByTestId("chip-ib-days")).toContainText("Today");
+  await page.getByTestId("chip-ib-days").click();
+  await page.getByTestId("days-7").click();
+  await expect(page).toHaveURL(/\/search$/);
   // and typing takes Popular away
   await page.getByTestId("ib-search-text").fill("ot");
   await expect(pop).toHaveCount(0);

@@ -97,6 +97,8 @@ const image = (url: string | null, w: number, h: number): PostImage => ({ width:
 function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: number, pageCount: number): Post {
   const id = int(sub.submission_id);
   const blocked = yes(sub.hidden) || yes(sub.friends_only) || yes(sub.guest_block);
+  // friends-only beats the guest block: signing in wouldn't show it
+  const why = yes(sub.friends_only) ? "friends" : yes(sub.hidden) ? "hidden" : yes(sub.guest_block) ? "guest" : null;
   const ext = EXT[(file?.mimetype ?? "").toLowerCase()] ?? "other";
   const video = ext === "mp4" || ext === "webm";
   const screen = blocked ? null : ibImage(file?.file_url_screen || file?.file_url_full);
@@ -140,6 +142,7 @@ function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: numb
       created,
       updated: sub.last_file_update_datetime ?? null,
       icon: ibImage(sub.user_icon_url_large ?? sub.user_icon_url_medium ?? sub.user_icon_url_small),
+      ...(why ? { blocked: why } : {}),
       ...(sub.description ? { description: sub.description } : {}),
     },
   };

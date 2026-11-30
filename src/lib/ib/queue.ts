@@ -3,7 +3,7 @@ import { blacklistedBy, type BlacklistRule, type MatchContext } from "@/lib/quer
 import type { SearchSettings } from "@/lib/settings";
 import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
-import { ibCall, ibEpoch, IbError, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
+import { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
 import { ibKey, submissionOf, type PostId } from "./ids";
 
 /** Most submissions one visit shows across every Inkbunny feed (O12.4, UX §12). */
@@ -57,7 +57,11 @@ export class IbQueue implements SlideQueue {
   cause: QueueCause | null = null;
   /** `results_count_all` of the first search: what the whole feed holds before our filters, or null until known */
   total: number | null = null;
-  stats: QueueStats = { hidden: 0, blacklisted: 0 };
+  /** busy: when Inkbunny's back-off ends, for the screen's countdown */
+  resumeAt: number | null = null;
+  stats: QueueStats = { hidden: 0, blacklisted: 0, rated: 0 };
+  /** posts only friends can see, or that are hidden: not something signing in changes (UX §11) */
+  unavailable = 0;
   readonly site = "ib" as const;
 
   private seen = new Set<PostId>();
@@ -117,6 +121,7 @@ export class IbQueue implements SlideQueue {
   retry() {
     this.error = null;
     this.cause = null;
+    this.resumeAt = null;
     this.onChange();
   }
 
@@ -152,6 +157,13 @@ export class IbQueue implements SlideQueue {
     if (!this.opts.ratings[post.rating]) {
       // seen, so an expired search passes over it like the rest (S1d round 2, #2)
       this.seen.add(post.id);
+      this.stats.rated = (this.stats.rated ?? 0) + 1;
+      return false;
+    }
+    // friends-only and hidden posts aren't "need you signed in": signing in wouldn't show them
+    if (!post.files.original.url && post.ib?.blocked && post.ib.blocked !== "guest") {
+      this.seen.add(post.id);
+      this.unavailable++;
       return false;
     }
     return acceptPost(post, { seen: this.seen, media: this.opts.media, rules: this.rules, ctx: this.opts.ctx ?? {}, stats: this.stats });
@@ -210,6 +222,7 @@ export class IbQueue implements SlideQueue {
         // only the lane's own words reach a screen
         this.error = e instanceof IbError && e.kind !== "rid" ? e.message : "Something went wrong";
         this.cause = e instanceof IbError && e.kind !== "rid" ? e.kind : "bug";
+        this.resumeAt = this.cause === "busy" ? ibPausedUntil() : null;
       }
     } finally {
       if (!signal.aborted) {

@@ -264,11 +264,13 @@ export function FeedView({
     else skipBackOff();
     retry();
   }, [q, retry]);
+  // Inkbunny counts to the lane's own end of pause, else the same 30 s
+  const resumeAt = ib ? (q.resumeAt ?? null) : null;
   useEffect(() => {
     if (!limited) return;
-    const t = setTimeout(retry, waitMs);
+    const t = setTimeout(retry, resumeAt ? Math.max(0, resumeAt - Date.now()) : waitMs);
     return () => clearTimeout(t);
-  }, [limited, retry, waitMs]);
+  }, [limited, retry, waitMs, resumeAt]);
 
   // After a reload: the saved place, until we've gone back to it (or given up).
   const [saved] = useState(() => readAnchor(anchorKey));
@@ -535,7 +537,7 @@ export function FeedView({
       <div className="feed-foot" data-testid="feed-state">
         {ib && q.cause && (q.error || (q.exhausted && q.cause === "cap")) ? (
           // Inkbunny's words, by cause (UX §12); the cap's, too, ends a feed that still shows posts
-          <SitePanel cause={q.cause} waitMs={waitMs} onNow={retryNow} onRetry={retryNow} row={posts.length > 0} />
+          <SitePanel cause={q.cause} waitMs={waitMs} until={resumeAt} onNow={retryNow} onRetry={retryNow} row={posts.length > 0} />
         ) : q.error && posts.length === 0 ? (
           limited ? (
             <SlowDownPanel waitMs={waitMs} onNow={retryNow} />
@@ -557,14 +559,14 @@ export function FeedView({
           ) : (
             <div className="feed-empty">
               {empty}
-              {hidden > 0 && <p className="feed-note">{hiddenNote(stats)}</p>}
+              {hidden > 0 && <p className="feed-note">{hiddenNote(stats, ib)}</p>}
             </div>
           )
         ) : q.exhausted ? (
           <div className="feed-caught feed-end-moment" data-testid="feed-end">
             <AppMark className="feed-caught-mark" themed />
             <b>That&rsquo;s everything</b>
-            {hidden > 0 && <small>{hiddenNote(stats)}</small>}
+            {hidden > 0 && <small>{hiddenNote(stats, ib)}</small>}
           </div>
         ) : q.loading && posts.length > 0 && !grid ? (
           <span className="feed-spinner" role="status" aria-label="Loading more" />
@@ -579,10 +581,10 @@ export function FeedView({
   );
 }
 
-function hiddenNote(s: { blacklisted: number; hidden: number }): string {
+function hiddenNote(s: { blacklisted: number; hidden: number }, ib = false): string {
   const parts: string[] = [];
   if (s.blacklisted) parts.push(`${s.blacklisted} hidden by your blacklist`);
-  if (s.hidden) parts.push(`${s.hidden} ${s.hidden === 1 ? "post needs" : "posts need"} you signed in`);
+  if (s.hidden) parts.push(`${s.hidden} ${s.hidden === 1 ? "post needs" : "posts need"} you signed in${ib ? " to Inkbunny" : ""}`);
   return parts.join(" · ");
 }
 

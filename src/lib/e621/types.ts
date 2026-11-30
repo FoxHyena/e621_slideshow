@@ -84,6 +84,8 @@ export interface IbPostExtra {
   updated: string | null;
   /** the artist's avatar through the Worker */
   icon: string | null;
+  /** why there's no picture: for guests only (signing in would show it), friends only, or hidden */
+  blocked?: "guest" | "friends" | "hidden";
   /** BBCode, shown as plain text (never Inkbunny's parsed HTML) */
   description?: string;
   /** every page, the first post of a submission only (page 0 included, without its own `pages`) */

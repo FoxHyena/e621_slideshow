@@ -299,3 +299,18 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **The e2e host check is `watchHosts(page)`** (`e2e/ib-mock.ts`): it records every host a page reaches and the
   artist-page and Search flows assert that none is `inkbunny.net`, `*.metapix.net` or any host the mocks
   don't own. The cap's e2e is the real 600 (about 20 s of lane time), since the cap is a constant.
+
+## 2026-11-30 — S1f review round 1
+
+- **Popular's span is in the address**: `/search?span=day|month`, Week left off. `Screen`'s `search` kind takes
+  optional `params` (kept only for a valid span, in a build with Inkbunny), so a reload and a shared link keep it.
+  A span change replaces the entry, so the Search pane mounts again (its field is empty then).
+- **The missing-artist rule**: the check runs only when the Gallery segment came back empty with nothing counted
+  against it (ratings, blacklist, sign-in, friends-only), never for a name this visit has seen posts for, never
+  after the cap. The answer is "yes" (exact name), "no" (the autosuggest has nothing at all) or "unsure" (other
+  names, not this one: the list can be cut short). Only "no" says "No Inkbunny artist called ‘x’". There is no
+  cheaper exact check: a search by `username` returns an empty list for a missing user and a quiet one alike.
+- **`stats.rated` is its own count** (not `stats.hidden`): hidden means "need you signed in", and a rating isn't
+  that. Friends-only and hidden submissions are `IbQueue.unavailable`; only guest-blocked ones are `hidden`.
+- **The busy countdown counts to the lane's own end of pause** (`ibPausedUntil` through `SlideQueue.resumeAt`),
+  and the retry timer fires then, not 30 s after the screen showed.

@@ -720,7 +720,7 @@ the remaining `e6Number` uses are behind e621-only screens or `comic`; `postLink
 | 5 | an SVG avatar with no size could read as broken | left: Inkbunny's avatars are raster |
 | 6 | Post info's held artist chip blacklisted the bare name on an Inkbunny post | fixed: `ib:<name>`, as the ⋯ menu |
 
-## Phase 4, S1f: the guest screens (575210f)
+## Phase 4, S1f build log (575210f)
 
 Full e2e (`E6_PORT=3631`, 4 workers): 307 passed, 2 failed, 6 skipped. The two: `follow.spec.ts:42` (flaky under
 load; passes alone) and `ib-theme.spec.ts:14` (this slice's: it clicked the Not found screen's Home button,
@@ -730,3 +730,30 @@ environment failures (screens-v6 :164, :464, viewer :185, :212) passed on this r
 Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`): first load 195.1 KB (S1e 193.9;
 +1.2 KB: `SitePanel`'s wrapper, the Search switch, `IB_BACKOFF_MS`, the lazy doors, the history prefs); with idle
 prefetch 394.2 KB.
+
+Environment-only e2e failures on this machine (a scrollbar's width, also at 0dae98f before S1f): screens-v6 :164 and
+:464, viewer :185 and :212, and comics :143 and :264, desktop :130.
+
+## Phase 4, S1f review round 1
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | ESLint's import rule didn't cover `@/screens/ib` | fixed: path and pattern added; a temporary import in `SearchScreen` fails lint, and with the rule removed it passes (mutation) |
+| 2 | a false "No Inkbunny artist called 'x'" | fixed: asked only for an empty Gallery with nothing counted against it, never for a name already seen (`learned`) or after the cap; "no" only when the lookup returns nothing at all, "unsure" (other names, not this one) is "Nothing here yet". No cheaper exact check exists: a `username=` search is an empty list for a missing user and a quiet one alike (DECISIONS). Tests: unit `userKnown` (mutation: unsure to no fails it), e2e (exactly 1 lookup; no lookup on Scraps; mutation: any segment fails it) |
+| 3 | guest-blocked dead end | fixed: "This artist hides their work from guests" with Open on Inkbunny (TODO(S2) for Sign in); friends-only and hidden counted apart (`IbQueue.unavailable`); the note reads "N posts need you signed in to Inkbunny" on Inkbunny; e621's words unchanged |
+| 4 | rating-filtered posts said "hasn't posted" | fixed, but counted in a new `stats.rated`, not `stats.hidden`: `hidden` prints "need you signed in", which would be a lie for a rating. Disagreement noted |
+| 5 | artist names case-blind in the key | fixed: artist and favs names lower-cased in the key |
+| 6 | blank `text=` opened Results | fixed: `isIbResults` needs non-blank text |
+| 7 | autocomplete: last word, cache cap, blur timer, aria | fixed: the word being typed is the keyword (a picked one replaces it); 100 entries; timer cleared; `aria-activedescendant` and option ids |
+| 8 | `SitePanel` ticked for every cause; countdown from mount | fixed: only busy ticks (`Countdown`); it counts to the lane's `pausedUntil` through `SlideQueue.resumeAt` |
+| 9 | "e621 still works." under Off | fixed: UX §12's words only |
+| 10 | Recent entry over 256 vanished on reload | fixed: cut to 256 on write |
+| 11 | host check | fixed: an auto fixture (`test` in ib-mock.ts) for every test; no e621 host on an Inkbunny screen; localhost is this run's port |
+| 12 | test hygiene | fixed: users set before `goto`; exactly 1 lookup; the field's behaviour in e2e (nothing under 3, a changed word cancels the queued call, no stale rows); the constants test and the `tagTargets` test say what they check |
+| 13 | docs | O6.9, the S1f heading, this entry, the environment list |
+| 14 | decisions | DECISIONS: Popular's span, the missing-artist rule |
+| new | `/search?span=day|month` | Popular's span is in the URL; Week is left off; `Screen`'s `search` takes `params` (first load, 0.1 KB) |
+
+Round 1 results: unit 686; `tsc` and `eslint` clean; full e2e 307 passed, 6 skipped, 8 failed: the 7 environment-only
+ones, and `following.spec.ts:283` (a 30 s timeout under 4 workers; passes alone, the whole file passes on a rerun).
+Budget: first load 195.2 KB (394.3 KB with idle prefetch).

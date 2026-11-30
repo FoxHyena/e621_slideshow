@@ -86,6 +86,89 @@ describe("feed keys name everything that changes the posts", () => {
   });
 });
 
+describe("names are case-blind in a feed's key (S1f round 1)", () => {
+  it("/ib-artist/Fox and /ib-artist/fox are one feed, and so are their favorites", () => {
+    const key = (spec: IbFeedSpec) => ib.ibFeedKey(spec, env());
+    expect(key({ kind: "artist", name: "Fox_Painter" })).toBe(key({ kind: "artist", name: "fox_painter" }));
+    expect(key({ kind: "favs", name: "Fox" })).toBe(key({ kind: "favs", name: "fox" }));
+    expect(key({ kind: "artist", name: "fox" })).not.toBe(key({ kind: "favs", name: "fox" }));
+  });
+});
+
+describe("the address: blank text and Popular's span (S1f round 1)", () => {
+  it("a blank text is Search, not Results; the span is kept for Inkbunny only, Week left off", async () => {
+    const { parseRoute, screenPath } = await import("@/nav/routes");
+    expect(parseRoute("/search", "?site=ib&text=", true).screen).toEqual({ kind: "search" });
+    expect(parseRoute("/search", "?site=ib&text=%20%20", true).screen).toEqual({ kind: "search" });
+    expect(parseRoute("/search", "?site=ib&text=fox", true).screen.kind).toBe("results");
+    expect(parseRoute("/search", "?span=day", true).screen).toEqual({ kind: "search", params: "span=day" });
+    expect(parseRoute("/search", "?span=month&x=1", true).screen).toEqual({ kind: "search", params: "span=month" });
+    expect(parseRoute("/search", "?span=week", true).screen).toEqual({ kind: "search" });
+    expect(parseRoute("/search", "?span=day", false).screen).toEqual({ kind: "search" });
+    expect(screenPath({ kind: "search", params: "span=day" })).toBe("/search?span=day");
+    expect(screenPath({ kind: "search" })).toBe("/search");
+    expect(params.daysOfSpan("span=day")).toBe(1);
+    expect(params.daysOfSpan("span=month")).toBe(30);
+    expect(params.daysOfSpan(undefined)).toBe(7);
+    expect(params.spanParams(7)).toBeUndefined();
+    expect(params.spanParams(1)).toBe("span=day");
+    expect(params.spanParams(30)).toBe("span=month");
+  });
+});
+
+describe("is there such an artist? (S1f round 1)", () => {
+  it("yes for the exact name, no only when nothing starts with it, unsure when other names came back; asked once", async () => {
+    const { userKnown } = await import("@/screens/ib/IbArtist");
+    const reply = (...names: string[]) => vi.fn(async () => ({ results: names.map((value) => ({ id: "1", value })) }));
+    const yes = reply("Other", "FOX");
+    expect(await userKnown("Fox", yes as never)).toBe("yes");
+    expect(await userKnown("fox", yes as never)).toBe("yes");
+    expect(yes).toHaveBeenCalledTimes(1);
+    expect(await userKnown("nobody_x", reply() as never)).toBe("no");
+    expect(await userKnown("some_longer", reply("Some_Longer_Name") as never)).toBe("unsure");
+    expect(await userKnown("odd", vi.fn(async () => ({})) as never)).toBe("no");
+  });
+});
+
+describe("what a feed counts against itself (S1f round 1)", () => {
+  const run = async (subs: ReturnType<typeof submission>[], ratings = ALL) => {
+    ib.resetIbCap();
+    const c = vi.fn(async (script: string) =>
+      script === "search" ? { rid: "r", pages_count: "1", submissions: subs.map((s) => ({ submission_id: s.submission_id })) } : { submissions: subs },
+    );
+    const q = new ib.IbQueue("q", ib.searchFields({ kind: "artist", name: "x" }, c as never), { ratings, media: MEDIA, rules: [], call: c as never });
+    await q.ensure(0);
+    return q;
+  };
+  it("posts the ratings leave out are counted as rated, not as needing sign-in", async () => {
+    const q = await run([submission(1, { rating_id: "2" }), submission(2, { rating_id: "2" })], { ...ALL, e: false });
+    expect(q.posts).toHaveLength(0);
+    expect(q.stats).toMatchObject({ rated: 2, hidden: 0, blacklisted: 0 });
+  });
+  it("a guest-blocked post needs sign-in; a friends-only or hidden one is counted apart", async () => {
+    const q = await run([submission(1, { guest_block: "t" }), submission(2, { friends_only: "t" }), submission(3, { hidden: "t" }), submission(4)]);
+    expect(q.stats.hidden).toBe(1);
+    expect(q.unavailable).toBe(2);
+    expect(q.posts.map((p) => (p.id as unknown as number) / -10_000)).toEqual([4]);
+  });
+  it("the words count ratings too, and Inkbunny's own sign-in", () => {
+    expect(params.ibNoMatch(0, { blacklisted: 0, hidden: 0, rated: 3 })).toBe("3 posts are left out by your ratings.");
+    expect(params.ibNoMatch(1, { blacklisted: 0, hidden: 2 })).toBe("One filter is on, and 2 posts need you signed in to Inkbunny.");
+    expect(params.ibNoMatch(0, { blacklisted: 0, hidden: 0 })).toBe("Nothing on Inkbunny matches this search.");
+  });
+  it("an Inkbunny keyword in Recent is cut to 256 so it is read back", async () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+    onTestFinished(() => void vi.unstubAllGlobals());
+    vi.resetModules();
+    const { getPrefs } = await import("@/state/prefs");
+    getPrefs().addIbHistory(`  ${"x".repeat(300)}  `);
+    expect(getPrefs().store.get().ib.history[0].tags).toHaveLength(256);
+    const { storage } = await import("@/lib/storage");
+    expect(storage.loadIbHistory()).toHaveLength(1);
+  });
+});
+
 describe("the URL codec of the artist page and Results", () => {
   const view = (o = {}) => ({ segment: "gallery" as const, media: MEDIA, order: "new" as const, ...o });
   it("defaults write nothing; the segment, media and order round-trip", () => {
@@ -151,10 +234,13 @@ describe("IbQueue: the total and Try now", () => {
     await first;
     expect(q.cause).toBe("busy");
     expect(q.error).toBe("Inkbunny asked us to slow down");
+    // the screen counts to the lane's own end of pause, 30 s after the answer
+    expect(q.resumeAt).toBeGreaterThan(Date.now() + 25_000);
     const asked = sent.length;
     busy = false;
     q.retryNow();
     expect(q.error).toBeNull();
+    expect(q.resumeAt).toBeNull();
     void q.ensure(0);
     // a second apart, not thirty: the back-off is gone
     await vi.advanceTimersByTimeAsync(1500);
@@ -209,7 +295,7 @@ describe("autocomplete (UX §5)", () => {
     expect(suggest.mayBeArtist("red fox")).toBe(false);
   });
 
-  it("starts at 3 characters, after at least 250 ms of quiet", () => {
+  it("its constants: from 3 characters, after at least 250 ms of quiet (the field itself is in e2e/ib-screens.spec.ts)", () => {
     expect(suggest.SUGGEST_MIN).toBe(3);
     expect(suggest.SUGGEST_DEBOUNCE_MS).toBeGreaterThanOrEqual(250);
   });
@@ -243,6 +329,15 @@ describe("autocomplete goes through the lane (O1.1, O12.1)", () => {
     expect(sent[0].body).toMatchObject({ keyword: "fox", sid: "g" });
     expect(sent[1].body).toMatchObject({ username: "fox", sid: "g" });
     expect(sent[1].at - sent[0].at).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("the word being typed is what's asked; the cache keeps the newest 100", async () => {
+    const f = await import("@/screens/ib/IbSearchField");
+    expect(f.lastWord("red fo")).toBe("fo");
+    expect(f.lastWord("fox")).toBe("fox");
+    expect(f.lastWord("a b c ")).toBe("");
+    for (let i = 0; i < f.CACHE_MAX + 20; i++) f.remember(`t${i}`, { term: `t${i}`, keywords: [], artists: [] });
+    expect(f.cacheSize()).toBe(f.CACHE_MAX);
   });
 
   it("a request cancelled while it waits is never sent", async () => {
@@ -285,6 +380,7 @@ describe("a held tag on an Inkbunny feed, by site (UX §15)", () => {
     onIbTag("red_fox", "pin", "general");
     expect(nav.openIbResults).toHaveBeenCalledTimes(1);
     expect(actions.blacklistLine).toHaveBeenCalledTimes(2);
+    // FeedView asks `tagTargets(recommended)` with `recommended` unset for an Inkbunny feed (FeedBody never sets it)
     const { tagTargets } = await import("@/components/TagActions");
     expect(tagTargets(false)("artist")).toEqual(["open", "search", "blacklist"]);
     expect(tagTargets(false)("general")).toEqual(["search", "blacklist"]);

@@ -20,8 +20,18 @@ interface Found {
 }
 type Row = { kind: "keyword"; keyword: KeywordSuggestion } | { kind: "artist"; artist: ArtistSuggestion } | { kind: "favs"; artist: ArtistSuggestion };
 
-/** Answers already in, by lower-cased term: typing back over a word asks nothing. */
+/** Answers already in, by lower-cased term: typing back over a word asks nothing. The newest 100 are kept. */
 const cache = new Map<string, Found>();
+export const CACHE_MAX = 100;
+export const cacheSize = () => cache.size;
+export function remember(term: string, found: Found) {
+  cache.delete(term);
+  cache.set(term, found);
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+}
+
+/** The word being typed: Inkbunny's autosuggest completes a keyword, not a phrase. */
+export const lastWord = (term: string) => term.slice(term.lastIndexOf(" ") + 1);
 
 /** The rows for what came back: keywords, then artists, then "Favorites of" the first artist. */
 export function suggestionRows(found: Pick<Found, "keywords" | "artists">): Row[] {
@@ -53,9 +63,12 @@ export function IbSearchField({
   const [found, setFound] = useState<Found | null>(null);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
+  const blur = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(blur.current), []);
 
   const term = value.trim().replace(/\s+/g, " ").toLowerCase();
-  const searchable = term.length >= SUGGEST_MIN;
+  const word = lastWord(term);
+  const searchable = word.length >= SUGGEST_MIN;
 
   useEffect(() => {
     if (!searchable) return;
@@ -70,13 +83,13 @@ export function IbSearchField({
             setActive(-1);
             return;
           }
-          const keywords = await suggestKeywords(term, opts);
+          const keywords = await suggestKeywords(word, opts);
           setFound({ term, keywords, artists: [] });
           setActive(-1);
           // only one word can be a name: a second request a second later, when it can
           const artists = mayBeArtist(term) ? await suggestArtists(term, opts) : [];
           const all = { term, keywords, artists };
-          cache.set(term, all);
+          remember(term, all);
           setFound(all);
         } catch {
           // cancelled, or failed: the old rows stay; a search still works from what was typed
@@ -88,7 +101,7 @@ export function IbSearchField({
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [term, searchable]);
+  }, [term, word, searchable]);
 
   // only the rows for what is typed now, never stale ones
   const rows = found && found.term === term && searchable ? suggestionRows(found) : [];
@@ -97,8 +110,10 @@ export function IbSearchField({
   const choose = (row: Row) => {
     setOpen(false);
     if (row.kind === "keyword") {
-      onChange(row.keyword.keyword);
-      onSubmit(row.keyword.keyword);
+      // the picked keyword takes the place of the word being typed
+      const text = `${value.slice(0, value.length - lastWord(value).length)}${row.keyword.keyword}`;
+      onChange(text);
+      onSubmit(text);
     } else onArtist(row.artist.name, row.kind === "favs");
   };
 
@@ -146,6 +161,7 @@ export function IbSearchField({
         aria-controls={listId}
         aria-expanded={showList}
         aria-autocomplete="list"
+        aria-activedescendant={showList && active >= 0 ? `${listId}-${active}` : undefined}
         aria-label="Search Inkbunny"
         placeholder="Search keywords"
         value={value}
@@ -161,7 +177,10 @@ export function IbSearchField({
           setOpen(true);
         }}
         onClick={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onBlur={() => {
+          clearTimeout(blur.current);
+          blur.current = setTimeout(() => setOpen(false), 150);
+        }}
       />
       {value && (
         <button
@@ -181,6 +200,7 @@ export function IbSearchField({
           {rows.map((row, i) => (
             <li
               key={`${row.kind}:${row.kind === "keyword" ? row.keyword.keyword : row.artist.name}`}
+              id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
               data-kind={row.kind}

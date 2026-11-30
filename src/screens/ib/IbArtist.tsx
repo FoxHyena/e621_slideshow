@@ -12,7 +12,8 @@ import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { Seg } from "@/components/v6";
 import { OnE621, SheetContext } from "@/components/SheetParts";
-import { noMatchSentence, StateBlock } from "@/components/State";
+import { StateBlock } from "@/components/State";
+import type { QueueStats } from "@/lib/slideshow/queue";
 import { ibCall } from "@/lib/ib/client";
 import { IbQueue } from "@/lib/ib/queue";
 import { mediaLabel } from "@/lib/feed/filters";
@@ -27,7 +28,7 @@ import { copyText } from "@/screens/actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { IbChips } from "./IbChips";
 import { replaceScreen } from "./nav";
-import { artistSpec, countLine, decodeArtist, encodeArtist, SEGMENT_LABEL, type IbArtistView, type Segment } from "./params";
+import { artistSpec, countLine, decodeArtist, ibNoMatch, encodeArtist, SEGMENT_LABEL, type IbArtistView, type Segment } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
 
@@ -38,15 +39,23 @@ const NAME = /^[\w-]{1,64}$/;
 /** What a visit has learned about a name: its spelling and its avatar, from the artist's own posts. */
 const learned = new Map<string, { name: string; icon: string | null }>();
 
-/** Whether Inkbunny has this user: one lookup per name a visit, only asked when a feed came back empty. */
-const asked = new Map<string, Promise<boolean>>();
-function userExists(name: string): Promise<boolean> {
+/**
+ * Whether Inkbunny has this user: one lookup per name a visit, only asked when the Gallery came back empty.
+ * "yes": the exact name is there. "no": nothing at all starts with it. "unsure": other names came back but
+ * not this one (the list can be cut short), so it doesn't call the artist missing. A search by `username`
+ * can't tell a missing user from an empty gallery (both are an empty list), so there's no cheaper check.
+ */
+type Known = "yes" | "no" | "unsure";
+const asked = new Map<string, Promise<Known>>();
+export function userKnown(name: string, call: typeof ibCall = ibCall): Promise<Known> {
   const key = name.toLowerCase();
   let p = asked.get(key);
   if (!p) {
-    p = ibCall<{ results?: { value?: unknown }[] } & Record<string, unknown>>("username_autosuggest", { username: name }, { lane: "user" }).then((r) =>
-      (r.results ?? []).some((u) => typeof u.value === "string" && u.value.toLowerCase() === key),
-    );
+    p = call<{ results?: { value?: unknown }[] } & Record<string, unknown>>("username_autosuggest", { username: name }, { lane: "user" }).then((r): Known => {
+      const rows = Array.isArray(r.results) ? r.results : [];
+      if (rows.some((u) => typeof u?.value === "string" && u.value.toLowerCase() === key)) return "yes";
+      return rows.length === 0 ? "no" : "unsure";
+    });
     // a failed lookup is asked again next time
     p.catch(() => asked.delete(key));
     asked.set(key, p);
@@ -73,22 +82,24 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   const who = learned.get(key);
   const shown = who?.name ?? name;
 
-  // an empty feed: is it a quiet artist, or no such artist?
-  const empty = !!q && q.exhausted && posts.length === 0 && !q.error && q.stats.hidden + q.stats.blacklisted === 0;
-  const [missing, setMissing] = useState<{ name: string; missing: boolean } | null>(null);
+  // an empty Gallery with nothing counted against it: a quiet artist, or no such artist? Asked once, never
+  // for a name this visit has seen posts or an avatar for, nor after the per-visit cap
+  const stats = q?.stats;
+  const nothingCounted = !!stats && stats.hidden + stats.blacklisted + (stats.rated ?? 0) === 0 && !(q instanceof IbQueue && q.unavailable > 0);
+  const empty = view.segment === "gallery" && !!q && q.exhausted && posts.length === 0 && !q.error && q.cause !== "cap" && nothingCounted && !learned.has(key);
+  const [missing, setMissing] = useState<{ name: string; known: Known } | null>(null);
   useEffect(() => {
-    if (!NAME.test(name)) return;
-    if (!empty) return;
+    if (!NAME.test(name) || !empty) return;
     let live = true;
-    userExists(name).then(
-      (ok) => live && setMissing({ name: key, missing: !ok }),
+    userKnown(name).then(
+      (known) => live && setMissing({ name: key, known }),
       () => {},
     );
     return () => {
       live = false;
     };
   }, [empty, name, key]);
-  const notFound = !NAME.test(name) || (empty && missing?.name === key && missing.missing);
+  const notFound = !NAME.test(name) || (empty && missing?.name === key && missing.known === "no");
 
   const go = (next: IbArtistView) => {
     const p = encodeArtist(next);
@@ -123,10 +134,31 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
     );
 
   const total = q instanceof IbQueue ? q.total : null;
+  const siteHref = siteArtistUrl("ib", name);
   const line = countLine(total, view.segment);
-  const emptyState = (stats: { blacklisted: number; hidden: number }) =>
-    stats.blacklisted + stats.hidden > 0 || mediaLabel(view.media) !== null ? (
-      <StateBlock mood="look" screen head="No posts match" text={noMatchSentence(mediaLabel(view.media) !== null ? 1 : 0, stats)} testId="ib-artist-empty" />
+  const unavailable = q instanceof IbQueue ? q.unavailable : 0;
+  const emptyState = (stats: QueueStats) =>
+    // everything they have is for signed-in members: say so, and leave the way out (UX §3, §11)
+    stats.hidden > 0 && stats.blacklisted + (stats.rated ?? 0) === 0 && mediaLabel(view.media) === null ? (
+      <StateBlock
+        mood="look"
+        screen
+        head="This artist hides their work from guests"
+        text="Their submissions are for signed-in members."
+        testId="ib-artist-guests"
+        actions={
+          // TODO(S2): Sign in (gold) beside this, once Inkbunny sign-in exists
+          siteHref && (
+            <a className="btn-tonal" href={siteHref} target="_blank" rel="noopener noreferrer">
+              Open on Inkbunny
+            </a>
+          )
+        }
+      />
+    ) : stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 || mediaLabel(view.media) !== null ? (
+      <StateBlock mood="look" screen head="No posts match" text={ibNoMatch(mediaLabel(view.media) !== null ? 1 : 0, stats)} testId="ib-artist-empty" />
+    ) : unavailable > 0 ? (
+      <StateBlock mood="look" screen head="Nothing to show" text={`${shown} has ${unavailable === 1 ? "a submission" : "submissions"} only friends can see.`} testId="ib-artist-empty" />
     ) : (
       <StateBlock
         mood="look"

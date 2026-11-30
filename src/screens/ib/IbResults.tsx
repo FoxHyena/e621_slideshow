@@ -7,7 +7,7 @@
  */
 import { Link2, MoreHorizontal, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { noMatchSentence, StateBlock } from "@/components/State";
+import { StateBlock } from "@/components/State";
 import { mediaLabel } from "@/lib/feed/filters";
 import { getNav } from "@/nav/history";
 import { useScreen } from "@/shell/context";
@@ -22,7 +22,7 @@ import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } 
 import { IbChips } from "./IbChips";
 import { IbSearchField } from "./IbSearchField";
 import { openIbArtist, replaceScreen } from "./nav";
-import { decodeIbResults, encodeIbResults, type IbResultsView } from "./params";
+import { decodeIbResults, encodeIbResults, ibNoMatch, type IbResultsView } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
 
@@ -43,12 +43,12 @@ export function IbResultsScreen({ params }: { params: string }) {
     go({ ...r, text: t });
   };
 
-  const empty = (stats: { blacklisted: number; hidden: number }) => (
+  const empty = (stats: { blacklisted: number; hidden: number; rated?: number }) => (
     <StateBlock
       mood="look"
       screen
       head="No submissions match"
-      text={stats.blacklisted + stats.hidden > 0 || mediaLabel(r.media) !== null ? noMatchSentence(mediaLabel(r.media) !== null ? 1 : 0, stats) : `Inkbunny matched no keywords for ‘${r.text}’.`}
+      text={stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 || mediaLabel(r.media) !== null ? ibNoMatch(mediaLabel(r.media) !== null ? 1 : 0, stats) : `Inkbunny matched no keywords for ‘${r.text}’.`}
       testId="ib-results-empty"
       actions={
         <button type="button" className="btn-tonal" onClick={() => getNav().openSheet("edit")}>

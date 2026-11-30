@@ -7,7 +7,7 @@
 export const IB_CHUNK = "ib-chunk-v1";
 
 export { adaptSubmission, ibImage, isoTime, type IbSubmissionRaw } from "./adapt";
-export { ibCall, ibEpoch, IbError, isIbAbort, resetIbLane, setIbAccount, skipIbBackOff, type IbErrorKind } from "./client";
+export { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, resetIbLane, setIbAccount, skipIbBackOff, type IbErrorKind } from "./client";
 export { ibFeed, ibFeedKey, POPULAR_DAYS, searchFields, type IbFeedEnv, type IbFeedSpec, type IbOrder } from "./feeds";
 export { IB_CAP, IbQueue, resetIbCap } from "./queue";
 

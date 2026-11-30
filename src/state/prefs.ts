@@ -147,7 +147,8 @@ export function createPrefs(): PrefsApi {
       store.set((p) => ({ ...p, history: [] }));
     },
     addIbHistory(text) {
-      const h = pushHistory(store.get().ib.history, text, Date.now());
+      // 256 is what the Results page and the stored list keep, so an entry never vanishes on reload
+      const h = pushHistory(store.get().ib.history, text.trim().slice(0, 256), Date.now());
       if (h === store.get().ib.history) return;
       storage.saveIbHistory(h);
       setIb((ib) => ({ ...ib, history: h }));

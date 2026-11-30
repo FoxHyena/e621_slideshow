@@ -87,5 +87,26 @@ export function countLine(total: number | null, segment: Segment): string | null
   return `${n} ${NOUN[segment][total === 1 ? 0 : 1]}`;
 }
 
+/** Why an Inkbunny feed shows nothing, in real counts (the e621 sentence names e621; this one counts ratings too). */
+export function ibNoMatch(filtersOn: number, stats: { blacklisted: number; hidden: number; rated?: number }): string {
+  const parts: string[] = [];
+  if (filtersOn > 0) parts.push(`${filtersOn === 1 ? "One filter is" : `${filtersOn} filters are`} on`);
+  const posts = (n: number) => `${n} ${n === 1 ? "post is" : "posts are"}`;
+  if (stats.rated) parts.push(`${posts(stats.rated)} left out by your ratings`);
+  if (stats.blacklisted) parts.push(`${posts(stats.blacklisted)} hidden by your blacklist`);
+  if (stats.hidden) parts.push(`${stats.hidden} ${stats.hidden === 1 ? "post needs" : "posts need"} you signed in to Inkbunny`);
+  if (parts.length === 0) return "Nothing on Inkbunny matches this search.";
+  const s = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`;
+  return `${s[0].toUpperCase()}${s.slice(1)}.`;
+}
+
+/** Popular's span in the Search URL: `span=day|month`; Week, the default, is left off. */
+export const SPAN_DAYS = { day: 1, week: 7, month: 30 } as const;
+export const daysOfSpan = (params: string | undefined): number => {
+  const s = new URLSearchParams(params).get("span");
+  return s === "day" ? 1 : s === "month" ? 30 : 7;
+};
+export const spanParams = (days: number): string | undefined => (days === 1 ? "span=day" : days === 30 ? "span=month" : undefined);
+
 /** Popular's heading by span. */
 export const POPULAR_HEAD: Record<number, string> = { 1: "today", 7: "this week", 30: "this month" };

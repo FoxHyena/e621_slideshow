@@ -76,9 +76,9 @@ export function SlowDownRow({ waitMs, onNow }: { waitMs: number; onNow: () => vo
   );
 }
 
-/** Whole seconds left of a wait that started when the caller mounted, ticking once a second. */
-function useWait(waitMs: number): number {
-  const [end] = useState(() => Date.now() + waitMs);
+/** Whole seconds left of a wait that started when the caller mounted (or ends at `until`), ticking once a second. */
+function useWait(waitMs: number, until?: number | null): number {
+  const [end] = useState(() => until ?? Date.now() + waitMs);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -91,7 +91,7 @@ function useWait(waitMs: number): number {
 
 interface SiteWords {
   head: string;
-  /** the sentence; null for busy's, which counts down */
+  /** the sentence; null for busy's, which counts down; empty for none (off says nothing more, UX §12) */
   text: string | null;
   mood: GooMood;
   /** the one button, if any: Try now (busy) or Try again */
@@ -106,7 +106,7 @@ export function ibStateWords(cause: QueueCause): SiteWords {
     case "unreachable":
       return { head: "Couldn't reach Inkbunny", text: "Your feed is fine. Inkbunny didn't answer.", mood: "oops", action: "again" };
     case "off":
-      return { head: "Inkbunny is turned off for now", text: "e621 still works.", mood: "snooze", action: null };
+      return { head: "Inkbunny is turned off for now", text: "", mood: "snooze", action: null };
     case "cap":
       return { head: "You've seen a lot from Inkbunny this visit", text: "More next time.", mood: "look", action: null };
     case "signed-out":
@@ -115,33 +115,37 @@ export function ibStateWords(cause: QueueCause): SiteWords {
   }
 }
 
+/** The busy sentence: counts down to the lane's own end of pause (`until`), else 30 s from mount. The one cause that ticks. */
+function Countdown({ waitMs, until }: { waitMs: number; until?: number | null }) {
+  const left = useWait(waitMs, until);
+  return <span aria-live="off">{`Trying again in ${left} s.`}</span>;
+}
+
 /**
  * An Inkbunny feed's state: a panel where the first post would be, or (`row`) a line under the posts
  * shown. e621's panels above are untouched; this one picks words by cause.
  */
-export function SitePanel({ cause, waitMs, onNow, onRetry, row }: { cause: QueueCause; waitMs: number; onNow: () => void; onRetry: () => void; row: boolean }) {
+export function SitePanel({ cause, waitMs, until, onNow, onRetry, row }: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean }) {
   const words = ibStateWords(cause);
-  const left = useWait(waitMs);
-  const text = words.text ?? <span aria-live="off">{`Trying again in ${left} s.`}</span>;
-  const button = words.action && (
-    <TryAgain label={words.action === "now" ? "Try now" : "Try again"} onClick={words.action === "now" ? onNow : onRetry} testId="state-retry" />
-  );
+  const text = words.text === null ? <Countdown waitMs={waitMs} until={until} /> : words.text;
+  const label = words.action === "now" ? "Try now" : "Try again";
+  const act = words.action === "now" ? onNow : onRetry;
   if (row)
     return (
       <div className="feed-more-row" role={cause === "cap" ? "status" : "alert"} data-testid={`ib-state-${cause}`}>
         <span>
-          {words.head}. {text}
+          {words.head}.{text !== "" && <> {text}</>}
         </span>
-        {button && (
-          <button type="button" className="btn-tonal" data-size="compact" onClick={words.action === "now" ? onNow : onRetry} data-testid="state-retry">
-            {words.action === "now" ? "Try now" : "Try again"}
+        {words.action && (
+          <button type="button" className="btn-tonal" data-size="compact" onClick={act} data-testid="state-retry">
+            {label}
           </button>
         )}
       </div>
     );
   return (
     <div className="state-panel" role={cause === "cap" ? "status" : "alert"} data-testid={`ib-state-${cause}`}>
-      <StateBlock mood={words.mood} size={96} head={words.head} text={text} actions={button} />
+      <StateBlock mood={words.mood} size={96} head={words.head} text={text} actions={words.action && <TryAgain label={label} onClick={act} testId="state-retry" />} />
     </div>
   );
 }

@@ -23,7 +23,8 @@ export type Screen =
   | { kind: "tune" }
   /** `/features`: "What's inside", the app's features as a list (UX.md "Features") */
   | { kind: "features" }
-  | { kind: "search" }
+  /** `params`: Inkbunny's Popular span only (`span=day|month`, week is left off), so a reload keeps it */
+  | { kind: "search"; params?: string }
   | { kind: "results"; params: string }
   | { kind: "favorites"; params: string }
   /** `params`: the chips (the same filter params as Favorites), left out when none is set */
@@ -91,7 +92,8 @@ const E6_PARAM = new RegExp(`^${NUM}$`);
 /** Inkbunny's results (`site=ib&text=…`, ENGINEERING §5), not e621's (`tags=…`). */
 export function isIbResults(params: string): boolean {
   const q = new URLSearchParams(params);
-  return q.get("site") === "ib" && q.get("text") !== null && q.get("tags") === null;
+  // no text is no search: that opens Search itself
+  return q.get("site") === "ib" && !!q.get("text")?.trim() && q.get("tags") === null;
 }
 
 /** A post's `play=` / `view=` value: e621's number, or `ib<sub>.<page>`. The only writer of the form. */
@@ -134,7 +136,9 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
     case "search": {
       if (parts.length !== 1) return notFound(path);
       const e6Results = new URLSearchParams(params).get("tags") !== null;
-      return e6Results || (ib && isIbResults(params)) ? { kind: "results", params } : { kind: "search" };
+      if (e6Results || (ib && isIbResults(params))) return { kind: "results", params };
+      const span = ib ? new URLSearchParams(params).get("span") : null;
+      return span === "day" || span === "month" ? { kind: "search", params: `span=${span}` } : { kind: "search" };
     }
     case "favorites":
       return parts.length === 1 ? { kind: "favorites", params } : notFound(path);
@@ -196,7 +200,7 @@ export function screenPath(s: Screen): string {
     case "features":
       return "/features";
     case "search":
-      return "/search";
+      return s.params ? `/search?${s.params}` : "/search";
     case "results":
       return `/search?${s.params}`;
     case "favorites":

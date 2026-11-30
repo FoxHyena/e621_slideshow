@@ -19,6 +19,8 @@ export interface QueueStats {
   /** posts with no file URL (anonymous users can't see some posts) */
   hidden: number;
   blacklisted: number;
+  /** Inkbunny: posts the ratings in Settings leave out */
+  rated?: number;
 }
 
 export interface SearchProgress {
@@ -67,6 +69,8 @@ export interface SlideQueue {
   readonly site?: "e6" | "ib";
   /** why `error` is set, or why it ended (`cap`), so the screen picks its words by site (ENGINEERING §7) */
   readonly cause?: QueueCause | null;
+  /** busy: when the site's back-off ends (ms since the epoch), so the screen counts to it */
+  readonly resumeAt?: number | null;
 }
 
 export type QueueCause = "busy" | "off" | "unreachable" | "signed-out" | "cap" | "bug";

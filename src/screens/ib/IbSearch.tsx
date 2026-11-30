@@ -16,14 +16,12 @@ import { useStore } from "@/state/store";
 import { FeedBody, PlayFab, PostMenu, postSheet } from "@/screens/feedParts";
 import { IbChips } from "./IbChips";
 import { IbSearchField } from "./IbSearchField";
-import { openIbArtist, openIbResults } from "./nav";
-import { DAYS_LABEL, POPULAR_HEAD, type Media } from "./params";
+import { openIbArtist, openIbResults, replaceScreen } from "./nav";
+import { DAYS_LABEL, daysOfSpan, POPULAR_HEAD, spanParams, type Media } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
 
 const ALL_MEDIA: Media = { image: true, gif: true, video: true };
-/** Popular starts on the week (UX §5). */
-const DEFAULT_DAYS = 7;
 
 export function IbSearchPane() {
   const history = useStore(getPrefs().store, (p) => p.ib.history);
@@ -84,7 +82,13 @@ export function IbSearchPane() {
 /** "Popular this week": by favorites over the span; its feed is tied to the Search screen, so Play finds it. */
 function Popular() {
   const { entry, sheet } = useScreen();
-  const [days, setDays] = useState(DEFAULT_DAYS);
+  // the span is in the address (`/search?span=day`), so a reload and a shared link keep it
+  const screen = entry.route.screen;
+  const days = daysOfSpan(screen.kind === "search" ? screen.params : undefined);
+  const setDays = (d: number) => {
+    const params = spanParams(d);
+    void replaceScreen({ screen: { kind: "search", ...(params ? { params } : {}) }, play: null }, sheet !== null);
+  };
   const feed = useIbFeed({ kind: "popular", days }, ALL_MEDIA);
   const reg = getFeeds();
   useStore(feed?.version ?? reg.generation, (v) => v);
@@ -96,10 +100,7 @@ function Popular() {
       </div>
       <IbChips
         days={days}
-        onDays={(d) => {
-          void getNav().back();
-          setDays(d);
-        }}
+        onDays={setDays}
       />
       <FeedBody
         feed={feed}

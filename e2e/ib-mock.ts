@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Page, Request } from "@playwright/test";
+import { expect, test as base, type Page, type Request } from "@playwright/test";
 
 /**
  * A synthetic Inkbunny behind the app's own `/ib/**` routes, and the picture Worker
@@ -22,6 +22,8 @@ export interface IbMockSub {
   /** how long ago it was posted, for Popular's `dayslimit` (default: today) */
   ageDays?: number;
   keywords?: string[];
+  /** no picture for a guest, or only for friends */
+  blocked?: "guest" | "friends";
 }
 
 export interface IbMock {
@@ -65,8 +67,8 @@ function submission(s: IbMockSub) {
     favorite: "f",
     favorites_count: String(s.favs ?? 3),
     hidden: "f",
-    friends_only: "f",
-    guest_block: "f",
+    friends_only: s.blocked === "friends" ? "t" : "f",
+    guest_block: s.blocked === "guest" ? "t" : "f",
     pagecount: String(files.length),
     keywords: (s.keywords ?? ["red fox"]).map((keyword_name) => ({ keyword_name })),
     files,
@@ -141,7 +143,9 @@ export async function ibOn(page: Page) {
 }
 
 /** Hosts the mocks own: this app, the fake Worker and e621's (e2e/mock.ts). Anything else is a stray request. */
-const OWNED = /^(localhost(:\d+)?|ib-worker\.test|(static1\.)?e621\.net)$/;
+const PORT = Number(process.env.E6_PORT ?? 3621);
+const OWNED = new RegExp(`^(localhost:${PORT}|ib-worker\\.test|(static1\\.)?e621\\.net)$`);
+const E621 = /(^|\.)e621\.net$/;
 
 /**
  * Watch every request the page makes (O1.1, P1): the hosts it reaches, so a test can say that nothing
@@ -155,3 +159,23 @@ export function watchHosts(page: Page): { hosts: Set<string>; strangers: () => s
   });
   return { hosts, strangers: () => [...hosts].filter((h) => !OWNED.test(h)) };
 }
+
+/**
+ * `test` with the host check on for every test (O1.1, P1): after each one, nothing was requested from
+ * a host the mocks don't own (inkbunny.net and *.metapix.net included, localhost only on this run's own
+ * port), and `hosts.e621` says whether e621 was asked: an Inkbunny screen never does, so a test that
+ * opens e621's side says so with `hosts.allowE621()`.
+ */
+export const test = base.extend<{ hosts: { seen: Set<string>; allowE621: () => void } }>({
+  hosts: [
+    async ({ page }, use) => {
+      const w = watchHosts(page);
+      let e621 = false;
+      await use({ seen: w.hosts, allowE621: () => void (e621 = true) });
+      expect(w.strangers(), "a request left for a host the mocks don't own").toEqual([]);
+      if (!e621) expect([...w.hosts].filter((h) => E621.test(h)), "an Inkbunny screen asked e621").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };

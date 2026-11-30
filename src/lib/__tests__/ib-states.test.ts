@@ -14,7 +14,8 @@ describe("the words by cause", () => {
     const { ibStateWords } = await import("@/components/StatePanels");
     expect(ibStateWords("busy")).toMatchObject({ head: "Inkbunny asked us to slow down", text: null, action: "now" });
     expect(ibStateWords("unreachable")).toMatchObject({ head: "Couldn't reach Inkbunny", action: "again" });
-    expect(ibStateWords("off")).toMatchObject({ head: "Inkbunny is turned off for now", action: null });
+    // UX §12: just the headline, no button
+    expect(ibStateWords("off")).toMatchObject({ head: "Inkbunny is turned off for now", text: "", action: null });
     expect(ibStateWords("cap")).toMatchObject({ head: "You've seen a lot from Inkbunny this visit", text: "More next time.", action: null });
     expect(ibStateWords("bug")).toMatchObject({ head: "Something went wrong", action: "again" });
     // a guest is never signed out; S2's own words come with sign-in
@@ -42,6 +43,13 @@ describe("the words by cause", () => {
     for (const c of ["off", "cap"] as const) expect(await panel(c), c).not.toContain("<button");
   });
 
+  it("only busy ticks: its countdown runs to the lane's own end of pause", async () => {
+    const { SitePanel } = await import("@/components/StatePanels");
+    const at = (until: number) => renderToStaticMarkup(createElement(SitePanel, { cause: "busy", waitMs: 30_000, until, onNow: () => {}, onRetry: () => {}, row: false }));
+    expect(at(Date.now() + 12_400)).toMatch(/Trying again in 1[23] s\./);
+    expect(at(Date.now() + 200)).toContain("Trying again in 1 s.");
+  });
+
   it("the same words as a row under the posts shown; the cap's is the end of the feed", async () => {
     const cap = await panel("cap", true);
     expect(cap).toContain("You&#x27;ve seen a lot from Inkbunny this visit. More next time.");
@@ -50,7 +58,7 @@ describe("the words by cause", () => {
     const busy = await panel("busy", true);
     expect(busy.replace(/<[^>]+>/g, "")).toContain("Inkbunny asked us to slow down. Trying again in 30 s.");
     expect(busy).toContain("Try now");
-    expect(await panel("off", true)).toContain("Inkbunny is turned off for now");
+    expect((await panel("off", true)).replace(/<[^>]+>/g, "")).toBe("Inkbunny is turned off for now.");
   });
 });
 

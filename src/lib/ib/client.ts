@@ -115,6 +115,9 @@ function backOff() {
   pausedUntil = Math.max(pausedUntil, Date.now() + IB_BACKOFF_MS);
 }
 
+/** When the lane resumes after "slow down" (ms since the epoch; 0 or past: it isn't paused). The busy panel counts to it. */
+export const ibPausedUntil = () => pausedUntil;
+
 /** Try now: lift the back-off once (the second between calls still holds). */
 export function skipIbBackOff() {
   pausedUntil = 0;

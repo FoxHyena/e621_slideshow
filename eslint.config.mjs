@@ -15,10 +15,13 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": [
         "error",
         {
-          paths: [{ name: "@/lib/ib", message: "The Inkbunny chunk loads through src/shell/lazy.ts (ENGINEERING §3)." }],
+          paths: [
+            { name: "@/lib/ib", message: "The Inkbunny chunk loads through src/shell/lazy.ts (ENGINEERING §3)." },
+            { name: "@/screens/ib", message: "The Inkbunny screens load through src/shell/lazy.ts (ENGINEERING §3)." },
+          ],
           patterns: [
             {
-              group: ["@/lib/ib/*", "!@/lib/ib/ids", "!@/lib/ib/worker", "@/state/ib*", "!@/state/ibFlags", "@/server/ib/*"],
+              group: ["@/lib/ib/*", "!@/lib/ib/ids", "!@/lib/ib/worker", "@/state/ib*", "!@/state/ibFlags", "@/server/ib/*", "@/screens/ib/*"],
               message: "Inkbunny code loads through src/shell/lazy.ts; only ids, worker and ibFlags are first load (ENGINEERING §3).",
             },
           ],
