@@ -1,5 +1,5 @@
 import { bigStorage } from "@/lib/bigStorage";
-import { isAbort } from "@/lib/e621/client";
+import { getArtistsByUrl, isAbort, type ArtistRow as E621ArtistRow } from "@/lib/e621/client";
 
 /**
  * Inkbunny artist → e621 artist (PLAN P11, O11.1). One request per artist, by the link e621 keeps on
@@ -20,16 +20,14 @@ const PREFIX = "e6ss:v1:ib-artist-bridge:";
 export const ARTIST_INDEX_KEY = "e6ss:v1:ib-artist-bridge-index";
 export const ARTIST_LOCK = "e6ss:ib-artist-bridge";
 
-/** The part of an e621 artist row this reads (`getArtistsByUrl`'s rows in the e621 client). */
-export interface ArtistRow {
-  id: number;
-  name: string;
-  is_active?: boolean;
-  urls: { url: string; normalized_url?: string; is_active?: boolean }[];
-}
+/** The part of an e621 artist row this reads: the e621 client's own row type. */
+export type ArtistRow = E621ArtistRow;
 
 /** Asks e621 for artists whose links match a wildcard pattern, `limit` rows: the e621 client's call, in its lane. */
 export type ArtistSearch = (pattern: string, opts: { limit: number; signal?: AbortSignal }) => Promise<ArtistRow[]>;
+
+/** The real search: `/artists.json` by `url_matches`, anonymous, in the e621 lane's background level. */
+export const e621ArtistSearch: ArtistSearch = (pattern, opts) => getArtistsByUrl(pattern, { ...opts, lane: "bg" });
 
 export interface ArtistCandidate {
   id: number;
@@ -340,7 +338,11 @@ async function wait(shared: Shared, signal?: AbortSignal): Promise<ArtistBridge>
  * a minute. A caller's own abort throws (AbortError); an e621 error (an AbortError from the client's own
  * timeout too), or a reply that isn't a list, gives `unavailable`.
  */
-export async function bridgeArtist(name: string, search: ArtistSearch, opts: ArtistBridgeOptions = {}): Promise<ArtistBridge> {
+export async function bridgeArtist(
+  name: string,
+  search: ArtistSearch = e621ArtistSearch,
+  opts: ArtistBridgeOptions = {},
+): Promise<ArtistBridge> {
   if (!validIbName(name)) return { kind: "invalid" };
   const now = opts.now ?? Date.now;
   const key = PREFIX + lower(name);
