@@ -54,8 +54,9 @@ function buildId(): string {
 }
 
 /**
- * The CSP (ENGINEERING.md §9): the page may talk to itself and e621 and nothing else, so an injected
- * script can't send the API key anywhere but e621. Scripts keep 'unsafe-inline' for Next's inline
+ * The CSP (ENGINEERING.md §9): the page may talk to itself, e621 and (when set) the Inkbunny picture
+ * Worker and nothing else, so an injected script can't send the API key anywhere but e621 (the Worker
+ * only passes `/img/<file path>` on to Inkbunny's file host, which an <img> could reach anyway). Scripts keep 'unsafe-inline' for Next's inline
  * bootstrap and the link-fragment script (nonces would make every page dynamic; DECISIONS slice 8).
  */
 /** The Inkbunny picture Worker (docs/inkbunny/PLAN.md §3): its origin for pictures only, and only when set. */
@@ -66,8 +67,9 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  // not the Worker: the API and website calls are same-origin (/ib), only pictures come from it
-  `connect-src 'self' https://e621.net${isDev ? " ws: wss:" : ""}`,
+  // the Worker serves pictures only, but Save and the picture probe fetch() them (ENGINEERING §8);
+  // the API and website calls are same-origin (/ib)
+  `connect-src 'self' https://e621.net${ib}${isDev ? " ws: wss:" : ""}`,
   `img-src 'self' data: blob: https://static1.e621.net${ib}`,
   `media-src 'self' blob: https://static1.e621.net${ib}`,
   "font-src 'self'",

@@ -40,11 +40,14 @@ test.describe("manifest, icons, CSP", () => {
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#020F23");
   });
 
-  test("the CSP lets the page talk to itself and e621 only; sw.js is always asked fresh", async ({ request }) => {
+  test("the CSP lets the page talk to itself, e621 and the picture Worker only; sw.js is always asked fresh", async ({ request }) => {
     const csp = (await request.get("/following")).headers()["content-security-policy"];
     expect(csp).toContain("connect-src 'self' https://e621.net");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("img-src 'self' data: blob: https://static1.e621.net");
+    // The Inkbunny Worker, when the build has one: pictures, Save and the probe may reach it, nothing else.
+    const worker = /img-src [^;]*https:\/\/static1\.e621\.net ([^\s;]+)/.exec(csp)?.[1];
+    if (worker) expect(csp).toContain(`connect-src 'self' https://e621.net ${worker}`);
     const sw = await request.get("/sw.js");
     expect(sw.headers()["cache-control"]).toBe("no-cache");
   });
