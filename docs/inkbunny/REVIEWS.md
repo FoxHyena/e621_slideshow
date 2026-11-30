@@ -676,6 +676,8 @@ callback); e621 posts take the blacklist's old path.
 Full e2e at 75d84e6: 289 passed, 6 failed. Two were this slice's (e621's accessible names, #1 below). The
 other four fail on 546c930 (S1d) too, rerun in a clean checkout today, so they come from this machine
 (scroll-bar width, about 15 px): screens-v6 :164 and :464, viewer :185 and :212. Unit: 632.
+Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, 939dd96): first load 193.9 KB
+(S1d 193.1); with idle prefetch 390.7 KB.
 
 ### Round 1 (fresh reviewer, `git diff 75d84e6~1..75d84e6`)
 
