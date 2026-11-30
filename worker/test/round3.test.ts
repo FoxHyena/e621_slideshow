@@ -40,7 +40,6 @@ describe("Cloudflare challenges read as robot, not signed-out (#1)", () => {
 describe("signed-out and sign-out only on a plain Inkbunny page (#2)", () => {
   for (const [what, res] of [
     ["a 404", new Response("<html>not found</html>", { status: 404 })],
-    ["a 500", new Response("<html>oops</html>", { status: 500 })],
     ["a 200 with neither link", new Response("<html>maintenance</html>")],
   ] as const) {
     it(`${what} is 'changed', never 'ok' for a sign-out or 'signed-out' for a heart`, async () => {
@@ -50,11 +49,16 @@ describe("signed-out and sign-out only on a plain Inkbunny page (#2)", () => {
     });
   }
 
-  it("a sign-out link that lands on an error page is 'changed'", async () => {
-    const { handle } = fakeUpstream((c: Call) =>
-      new URL(c.url).pathname === "/logout_process.php" ? new Response("<html>oops</html>", { status: 500 }) : new Response(page({ signedIn: true })),
-    );
-    expect(await result(await handle(await webPost("/web/logout"), env()))).toBe("changed");
+  it("a sign-out link that lands on an error page is 'changed' (a 4xx) or 'busy' (a 5xx: round 3 of the live fix)", async () => {
+    for (const [status, want] of [
+      [404, "changed"],
+      [500, "busy"],
+    ] as const) {
+      const { handle } = fakeUpstream((c: Call) =>
+        new URL(c.url).pathname === "/logout_process.php" ? new Response("<html>oops</html>", { status }) : new Response(page({ signedIn: true })),
+      );
+      expect(await result(await handle(await webPost("/web/logout"), env())), String(status)).toBe(want);
+    }
   });
 
   it("signed in means a sign-out link, not the words in someone's description", () => {

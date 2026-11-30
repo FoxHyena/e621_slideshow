@@ -165,3 +165,24 @@ agent (one material), an attacker agent (nothing material, six smaller items).
 | 9 | (found while fixing) The "tampered session" test changed the wrong character, so about 1 run in 64 it tampered nothing and failed | **Fixed** the test |
 
 Tests: 112 → 124, all passing.
+
+## 2026-11-29 — Gate 0 live fix, round 3 (commit 2fac2e6)
+
+Fresh reviewers on 46a358d..2fac2e6: the `security-review` skill (no findings), a `code-review` high
+agent (3 material), an attacker agent (1 material, 4 minor). Merged where they overlap.
+
+| # | Finding (who) | Outcome |
+|---|---|---|
+| 1 | A heart post answered 5xx (a 504 may have done the work) or a 403 page read as `refused` (attacker, **material**) | **Fixed**: `busyStatus` is any 5xx, 408 and 429; a 4xx or a page that isn't Inkbunny's JSON is `changed`; `refused` only for Inkbunny's own JSON "no". 3 tests |
+| 2 | A page still an empty 200 after its retries (the sign-in form, `/s/<id>`, the sign-out's pages) read as `changed` (code-review, **material**) | **Fixed**: every page check treats it as `busy`. Test |
+| 3 | A limit spent part way through a website route, after the password or heart was posted, lost the result: an orphaned session, a dropped rotated cookie (code-review **material**, attacker) | **Fixed**: once a form is posted, the follow-ups are still charged but always run (bounded by HOPS and EMPTY_RETRIES). Test |
+| 4 | A retried API `login` can leave the first sid orphaned when only its answer was lost (code-review, material) | **Accepted**: that sid never reached anyone and expires; the app retrying would make the same second sid, and one try would fail ~4 in 10 sign-ins |
+| 5 | A 4xx to the password post, then signed out, read as a wrong password (attacker) | **Fixed**: `refused` only after a 2xx answer and a plainly signed-out `/s/1`; otherwise `changed` (5xx `busy`). 2 tests |
+| 6 | The signed-in test on `/s/<id>` can be fooled by a sign-out link in someone's description (attacker) | **Fixed**: a plain "no" from Inkbunny is checked against the fixed `/s/1` page; signed out there → `signed-out`. Test |
+| 7 | Only the API's first chunk had a time limit: headers and website pages could wait forever (attacker, code-review) | **Fixed**: every upstream fetch gives up after 10 s without headers (`patient`, aborts the fetch), and a website page's body after 10 s (`inTime`): `503 busy`. A picture's body still streams as long as it takes. Declined: retrying a late first chunk (3 × 10 s is too long to make someone wait). 2 tests |
+| 8 | The storage redirect refused %-escaped file names (code-review) | **Fixed**: a path may hold `%XX` escapes, and is checked for `..`, `//` and `\` both as sent and decoded. 2 tests |
+| 9 | The sign-out link, and a post's redirect hop, were repeated on an empty answer, though the first may have ended the session (code-review) | **Fixed**: `visit`'s `repeatable` defaults to GET-only and the sign-out link passes false; hops of a post count as the post. 2 tests |
+| 10 | If the password post always comes back empty, a wrong password reads `busy` every time (code-review) | **Accepted**: an empty answer says nothing; `busy` is the honest result |
+
+Tests: 124 → 136, all passing. Round 3 still found material bugs, so a fourth round follows (GOAL §4:
+at most four; still material after round 4 → QUESTIONS and the owner).

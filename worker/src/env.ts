@@ -46,6 +46,38 @@ export class Busy extends Error {
 }
 /** How long the first chunk of an answer may take before the Worker gives up on it. */
 export const FIRST_CHUNK_MS = 10_000;
+/** `p`, or Busy(503) when it takes longer than `ms`. */
+export async function inTime<T>(p: Promise<T>, ms = FIRST_CHUNK_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<never>((_, fail) => {
+        timer = setTimeout(() => fail(new Busy(503)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+/**
+ * `up`, giving up with Busy(503) when an answer's headers take longer than `ms`. Only the wait for
+ * the headers is timed: a picture's body may stream for as long as it takes.
+ */
+export function patient(up: Upstream, ms = FIRST_CHUNK_MS): Upstream {
+  return async (url, init) => {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), ms);
+    try {
+      return await up(url, { ...init, signal: ac.signal });
+    } catch (e) {
+      if (ac.signal.aborted) throw new Busy(503);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
 /** Zero-length chunks skipped before the first real one; past this the answer counts as empty. */
 const ZERO_CHUNKS_MAX = 8;
 

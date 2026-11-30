@@ -114,13 +114,13 @@ describe("/web/fav", () => {
     expect(Object.fromEntries(new URLSearchParams(calls[1].body))).toMatchObject({ stars: "", add: "", remove: "true" });
   });
 
-  it("maps the replies: mod → friends-only, signed out, robot, anything else → refused", async () => {
+  it("maps the replies: mod → friends-only, signed out, robot, a JSON no → refused, anything else → changed", async () => {
     const cases: [Parameters<typeof site>[0], string][] = [
       [{ favReply: '/*-secure- {"success":"mod"} */' }, "friends-only"],
       [{ signedOut: true }, "signed-out"],
       [{ favReply: '<div class="g-recaptcha"></div>' }, "robot"],
       [{ favReply: '/*-secure- {"success":"no"} */' }, "refused"],
-      [{ favReply: "garbage" }, "refused"],
+      [{ favReply: "garbage" }, "changed"],
     ];
     for (const [opts, want] of cases) {
       const { handle } = fakeUpstream(site(opts));

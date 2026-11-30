@@ -12,7 +12,7 @@
  * and website cookies pass through in POST bodies and are forgotten.
  */
 import { parseJar } from "./cookies";
-import { Busy, FILES, IB, IB_REFERER, UA, nonEmpty, pause, type Env, type RateLimit, type Upstream } from "./env";
+import { Busy, FILES, IB, IB_REFERER, UA, nonEmpty, patient, pause, type Env, type RateLimit, type Upstream } from "./env";
 import { clientKey, originAllowed, refererOrigin } from "./origins";
 import { keyUsable, seal, unseal } from "./seal";
 import { webFav, webLogin, webLogout } from "./web";
@@ -27,9 +27,21 @@ export const SCRIPTS = new Set([
   "search_autosuggest",
   "username_autosuggest",
 ]);
-const IMG_PATH = /^(files|thumbnails|usericons)\/[\w./-]+$/;
-/** A picture's path (no leading slash): one of Inkbunny's file trees, plain characters, no `..` or `//`. */
-const filePath = (p: string) => IMG_PATH.test(p) && !p.includes("..") && !p.includes("//");
+const IMG_PATH = /^(files|thumbnails|usericons)\/(?:[\w./-]|%[0-9A-Fa-f]{2})+$/;
+/**
+ * A picture's path (no leading slash): one of Inkbunny's file trees, plain characters or %-escapes,
+ * and no `..` or `//`, even once the escapes are decoded.
+ */
+const filePath = (p: string) => {
+  if (!IMG_PATH.test(p)) return false;
+  let plain: string;
+  try {
+    plain = decodeURIComponent(p);
+  } catch {
+    return false;
+  }
+  return ![p, plain].some((x) => x.includes("..") || x.includes("//") || x.includes("\\"));
+};
 /** Inkbunny API and form bodies are a few hundred bytes; 100 ids or 50 hashes stay far under this. */
 export const BODY_MAX = 16 * 1024;
 const IMG_REQUEST = ["Range", "If-Range", "If-None-Match", "If-Modified-Since"];
@@ -197,10 +209,16 @@ export function makeHandler(up: Upstream) {
       if (env.ALL_LIMIT && (await over(env.ALL_LIMIT, who))) return json(429, { result: "busy" });
       // Every upstream fetch after a request's first (retries, redirects, a page's follow-ups) costs
       // the client one more request of the everything limit; spent part way, the request is busy.
+      // Once a website form has been posted (the password, the heart), the follow-ups are still
+      // charged but always run, so a sign-in or heart that took is finished, not lost (REVIEWS Gate 0
+      // live fix, round 3); visit's HOPS and EMPTY_RETRIES bound them. Headers later than 10 s: busy.
+      const timed = patient(up);
       let fetches = 0;
+      let posted = false;
       const metered: Upstream = async (url, init) => {
-        if (fetches++ > 0 && env.ALL_LIMIT && (await over(env.ALL_LIMIT, who))) throw new Busy(429);
-        return up(url, init);
+        if (fetches++ > 0 && env.ALL_LIMIT && (await over(env.ALL_LIMIT, who)) && !posted) throw new Busy(429);
+        if (route === "web" && init.method === "POST") posted = true;
+        return timed(url, init);
       };
       if (path === "/web/fav" && env.FAV_LIMIT && (await over(env.FAV_LIMIT, who))) return json(429, { result: "busy" });
 

@@ -4,7 +4,7 @@
  * star buttons on a submission page send. A robot check is detected and reported, never worked around.
  */
 import { JAR_MAX, absorb, serializeJar, type Jar } from "./cookies";
-import { IB, UA, pause, setCookiesOf, type Upstream } from "./env";
+import { IB, UA, inTime, pause, setCookiesOf, type Upstream } from "./env";
 
 /** The form token every Inkbunny page carries (`<input name="token" value="<32+ hex>">`). */
 export const formToken = (html: string): string => {
@@ -34,8 +34,13 @@ export const robotCheck = (html: string): boolean =>
  */
 export type Page = { status: number; text: string; challenge: boolean; empty: boolean; retried: boolean };
 const robot = (p: Page) => p.challenge || robotCheck(p.text);
-/** Inkbunny (or Cloudflare in front of it) asking us to slow down: the app shows "resting". */
-export const busyStatus = (status: number): boolean => status === 429 || status === 503 || status === 502 || (status >= 520 && status <= 530);
+/**
+ * Inkbunny (or Cloudflare in front of it) slow, overloaded or failing: the app shows "resting". Any
+ * 5xx (a 504 may well have done the work), 408 and 429 (REVIEWS Gate 0 live fix, round 3).
+ */
+export const busyStatus = (status: number): boolean => status === 408 || status === 429 || (status >= 500 && status <= 599);
+/** A page that says nothing yet: a busy status, or still an empty 200 after its retries. */
+const busy = (p: Page) => busyStatus(p.status) || p.empty;
 /** The favorite reply is JSON wrapped in `/*-secure- … *\/`. */
 export function unwrapSecure(text: string): { success?: string } | null {
   try {
@@ -54,10 +59,11 @@ const EMPTY_RETRIES = 2;
 /**
  * One request to inkbunny.net with the jar, following up to three redirects itself, and only while
  * they stay on https://inkbunny.net (PLAN §3: never followed off-host). Returns the last page's text.
- * An empty 200 is tried again, up to EMPTY_RETRIES times: always for a page (GET), and for a form
- * post only when the caller says it is safe to repeat (`repeatable`: the heart's add or remove).
+ * An empty 200 is tried again, up to EMPTY_RETRIES times, only when the request is safe to repeat
+ * (`repeatable`): by default a page (GET) is and a form post isn't; the heart's add or remove says it
+ * is, the sign-out link says it isn't. A post's redirect hops count as the post (never repeated).
  */
-export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSearchParams, accept = "text/html", repeatable = false): Promise<Page> {
+export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSearchParams, accept = "text/html", repeatable = !form): Promise<Page> {
   let url = `${IB}${path}`;
   let body: URLSearchParams | undefined = form;
   let emptyTries = 0;
@@ -77,10 +83,10 @@ export async function visit(up: Upstream, path: string, jar: Jar, form?: URLSear
       if (r.status !== 307 && r.status !== 308) body = undefined;
       continue;
     }
-    const text = await r.text();
+    const text = await inTime(r.text());
     // Inkbunny sometimes answers a request from Cloudflare with an empty 200 (see API_TRIES in
     // index.ts). Tried again as it was; the sign-in's password post never is (`repeatable` false).
-    if (r.status === 200 && text === "" && (!body || repeatable) && emptyTries < EMPTY_RETRIES) {
+    if (r.status === 200 && text === "" && repeatable && emptyTries < EMPTY_RETRIES) {
       emptyTries++;
       hop--; // a retry is not a redirect hop
       await pause(emptyTries);
@@ -102,7 +108,7 @@ export type LoginResult = { result: "ok"; cookie: string } | { result: "robot" |
 export async function webLogin(up: Upstream, username: string, password: string): Promise<LoginResult> {
   const jar: Jar = new Map();
   const form = await visit(up, "/login.php", jar);
-  if (busyStatus(form.status)) return { result: "busy" };
+  if (busy(form)) return { result: "busy" };
   if (robot(form)) return { result: "robot" };
   const token = formToken(form.text);
   if (!token) return { result: "changed" };
@@ -112,7 +118,7 @@ export async function webLogin(up: Upstream, username: string, password: string)
   if (!signedIn(page.text)) {
     if (robot(page)) return { result: "robot" };
     page = await visit(up, "/s/1", jar);
-    if (busyStatus(page.status)) return { result: "busy" };
+    if (busy(page)) return { result: "busy" };
   }
   if (signedIn(page.text) && jar.size) {
     // A jar the Worker couldn't take back (parseJar's cap): end that session rather than orphan it.
@@ -123,9 +129,12 @@ export async function webLogin(up: Upstream, username: string, password: string)
     return { result: "ok", cookie: serializeJar(jar) };
   }
   if (robot(page)) return { result: "robot" };
-  // An empty answer to the password post says nothing about the password (REVIEWS Gate 0 live fix,
-  // round 2): "busy", so the app asks to try again rather than calling the password wrong.
-  return { result: after.empty ? "busy" : "refused" };
+  // "refused" (a wrong password) only when Inkbunny answered the post with a page and then plainly
+  // shows signed out. An empty answer says nothing about the password (REVIEWS Gate 0 live fix,
+  // round 2): "busy"; any other answer, or a page that isn't plainly signed out, is "changed".
+  if (after.empty) return { result: "busy" };
+  const answered = after.status >= 200 && after.status < 300;
+  return { result: answered && signedOutPage(page) ? "refused" : "changed" };
 }
 
 export type FavResult = { result: "ok" | "friends-only" | "signed-out" | "robot" | "refused" | "changed" | "busy"; cookie?: string };
@@ -148,7 +157,7 @@ export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: 
     return { result, cookie: now };
   };
   const page = await visit(up, `/s/${submissionId}`, jar);
-  if (busyStatus(page.status)) return { result: "busy" };
+  if (busy(page)) return { result: "busy" };
   // A robot check only counts where it blocks us: signed out, or no form to send. "signed-out" only
   // for a page that is plainly Inkbunny's signed-out page; anything else is "changed".
   if (!signedIn(page.text)) return { result: robot(page) ? "robot" : signedOutPage(page) ? "signed-out" : "changed" };
@@ -164,13 +173,21 @@ export async function webFav(up: Upstream, jar: Jar, submissionId: string, add: 
   // add and remove are safe to repeat, so an empty answer is tried again; one that stays empty
   // says nothing about whether the heart took: "busy", and the app lets the user try again
   const r = await visit(up, "/submissionfav_process.php", jar, fields, "application/json", true);
-  if (busyStatus(r.status) || r.empty) return done("busy");
+  if (busy(r)) return done("busy");
   const j = unwrapSecure(r.text);
   if (j?.success === "yes") return done("ok");
   if (j?.success === "mod") return done("friends-only");
   if (robot(r)) return done("robot");
   // A post that went up twice may have taken the first time; a "no" to the second says nothing sure.
-  return done(r.retried ? "busy" : "refused");
+  if (r.retried) return done("busy");
+  // A 4xx says nothing sure about the heart.
+  if (r.status < 200 || r.status >= 300) return done("changed");
+  // The signed-in test on /s/<id> reads a page with other people's text on it, so a session that
+  // ended shows here: "signed-out" once the fixed /s/1 page confirms it.
+  const check = await visit(up, "/s/1", jar);
+  if (!busy(check) && !signedIn(check.text) && signedOutPage(check)) return done("signed-out");
+  // "refused" only for Inkbunny's own JSON answer saying no; any other page is "changed".
+  return done(j ? "refused" : "changed");
 }
 
 export type LogoutResult = { result: "ok" | "robot" | "changed" | "busy" };
@@ -190,13 +207,14 @@ export function logoutLink(html: string): string | null {
 /** Follow the page's own sign-out link, so the website session ends on Inkbunny too, not just in the app. */
 export async function webLogout(up: Upstream, jar: Jar): Promise<LogoutResult> {
   const page = await visit(up, "/s/1", jar);
-  if (busyStatus(page.status)) return { result: "busy" };
+  if (busy(page)) return { result: "busy" };
   // "ok" only when Inkbunny plainly shows signed out: an error page says nothing about the session.
   if (!signedIn(page.text)) return { result: robot(page) ? "robot" : signedOutPage(page) ? "ok" : "changed" };
   const link = logoutLink(page.text);
   if (!link) return { result: "changed" };
-  const after = await visit(up, link, jar);
-  if (busyStatus(after.status)) return { result: "busy" };
+  // Not repeated on an empty answer: the first may have ended the session; the app asks again.
+  const after = await visit(up, link, jar, undefined, "text/html", false);
+  if (busy(after)) return { result: "busy" };
   if (robot(after)) return { result: "robot" };
   return { result: !signedIn(after.text) && after.status >= 200 && after.status < 300 ? "ok" : "changed" };
 }

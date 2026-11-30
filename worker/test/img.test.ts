@@ -17,7 +17,7 @@ describe("image route", () => {
   });
 
   it("accepts files, thumbnails and usericons paths only, with no '..' or '//'", async () => {
-    const ok = ["files/full/1/a.png", "thumbnails/large/1/a_noncustom.jpg", "usericons/large/1/a.gif", "files/screen/12/x-y.z_w.webm"];
+    const ok = ["files/full/1/a.png", "thumbnails/large/1/a_noncustom.jpg", "usericons/large/1/a.gif", "files/screen/12/x-y.z_w.webm", "usericons/a b.jpg"];
     const bad = [
       "files/../secret",
       "files/./../x",
@@ -27,7 +27,9 @@ describe("image route", () => {
       "files//a.jpg",
       "files/a%2e%2e/b",
       "Files/a.jpg",
-      "usericons/a b.jpg",
+      "files/a%2F%2Fb.jpg",
+      "files/a%5C..%5Cb.jpg",
+      "files/a%zz.jpg",
     ];
     for (const p of ok) {
       const { calls, handle } = fakeUpstream();

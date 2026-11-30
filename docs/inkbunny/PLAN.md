@@ -77,7 +77,7 @@ browser (eLicks21 origin)
   `Last-Modified`, `Cache-Control`. Streams the body, never buffers it (CPU budget). Full files answer
   `302` to a storage node (`tx1.ib.metapix.net`, Gate 0 live): redirects are followed with the same
   headers, at most 2, and only to `https://<name>.ib.metapix.net` with no port or credentials and a
-  file path like the one asked for; a redirect with no `Location`, or back to the same URL, is refused.
+  file path like the one asked for (`%XX` escapes allowed, no `..`, `//` or `\` even decoded); a redirect with no `Location`, or back to the same URL, is refused.
 - **Website routes**: see §7.3 and §7.4.
 - **Allowed origins** come from Worker env, not code: `ALLOWED_ORIGINS` (production, `localhost:3630`,
   `localhost:3640`) plus `PREVIEW_ORIGIN_RE` for this project's Vercel previews and `LAN_ORIGIN_RE` for private
@@ -93,10 +93,15 @@ browser (eLicks21 origin)
   `https://inkbunny.net`, and the one exception is the image route's storage redirect to
   `*.ib.metapix.net` (above). A website page (GET) or the heart's post (add/remove, safe to repeat) that
   comes back as an empty 200 is tried twice more; the sign-in's password post never is (its `/s/1`
-  check decides, and an empty answer there is `busy`, never a wrong password); a heart that stays empty,
-  or says no after a retry, is `busy`. On every route, each upstream fetch after a request's first
-  (retries, redirects, a page's follow-ups) is charged to the everything limit, so a request's fetches
-  are bounded by the client's limit, not by a count. Submission ids must be digits only before a URL is built.
+  check decides, and an empty answer there is `busy`, never a wrong password), nor is the sign-out
+  link or a post's redirect hop. Results stay honest: any 5xx, 408 or 429, or a page still empty after
+  its retries, is `busy`; `refused` only for Inkbunny's plain answer (a wrong password: a 2xx answer,
+  then a plainly signed-out `/s/1`; a heart: Inkbunny's JSON "no", after `/s/1` confirms the session is
+  still signed in); anything else is `changed`. On every route, each upstream fetch after a request's
+  first (retries, redirects, a page's follow-ups) is charged to the everything limit; spent before a
+  form is posted, the request is `429 busy`, and after it the follow-ups still run so the result isn't
+  lost. Every fetch gives up after 10 s without headers, a website page after 10 s without its body
+  (`503 busy`); a picture's body streams as long as it takes. Submission ids must be digits only before a URL is built.
 - **Rate limits**: the Cloudflare Rate Limiting binding (approximate, per location), keyed by the
   client (`CF-Connecting-IP`, IPv6 by its /64): sign-ins (`/api/login.php`, `/web/login`) 10 a minute
   per client and, for members, per username and 60 a minute for all members together; hearts 30 a
