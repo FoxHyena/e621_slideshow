@@ -44,7 +44,7 @@ export interface IbSubmissionRaw {
   guest_block?: string | null;
   pagecount?: string | null;
   description?: string | null;
-  keywords?: { keyword_name: string }[] | null;
+  keywords?: { keyword_name?: string | null }[] | null;
   files?: IbFileRaw[] | null;
   user_icon_url_medium?: string | null;
   user_icon_url_large?: string | null;
@@ -114,7 +114,9 @@ function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: numb
       ? [int(file.thumb_huge_x), int(file.thumb_huge_y)]
       : [int(file?.thumb_large_noncustom_x), int(file?.thumb_large_noncustom_y)];
   const created = sub.create_datetime;
-  const keywords = (sub.keywords ?? []).map((k) => k.keyword_name.trim().toLowerCase().replace(/\s+/g, "_")).filter(Boolean);
+  const keywords = (Array.isArray(sub.keywords) ? sub.keywords : [])
+    .map((k) => (typeof k?.keyword_name === "string" ? k.keyword_name.trim().toLowerCase().replace(/\s+/g, "_") : ""))
+    .filter(Boolean);
   return {
     id: ibKey(id, page),
     created_at: isoTime(created) ?? created,

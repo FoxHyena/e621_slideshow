@@ -2,7 +2,7 @@
  * Post ids for both sites (docs/inkbunny/PLAN.md P6, ENGINEERING §2). First load, so it stays tiny.
  *
  * An e621 post keeps its own (positive) number. An Inkbunny page is `−(submission × 10,000 + page)`,
- * `page` being Inkbunny's 0-based `submission_file_order`. The sign is the only thing telling the sites
+ * `page` being the page's 0-based place when sorted by Inkbunny's `submission_file_order`. The sign is the only thing telling the sites
  * apart, so to the compiler an id is opaque: arithmetic, `> 0`, `Math.abs` or a compare with a number
  * on a `PostId` doesn't compile. Only `e6Number` (e621 calls), `submissionOf` and `pageOf` read the
  * number; `e6Id` and `ibKey` make one. At run time it is still the plain number, so Maps, Sets, `===`,

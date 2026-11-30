@@ -188,4 +188,16 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   `IbFollowing`; S1d's door adds 0.3 KB to the first load (192.8 → 193.1).
 - **The e2e host check** (nothing leaves for a host the mocks don't own, P1) lands with the first Inkbunny
   screen in S1e; S1d has no screen that calls Inkbunny.
+- **S1d round 1**: `IbQueue` counts a page as read only once its posts are in hand (a failed or cancelled
+  details call asks for it again); after an expired search, pages all shown already cost a search each and
+  no details call, up to 50 past the five-page bound; one odd submission is dropped alone; a screen only
+  ever sees the lane's own words.
+- **The artist tag is lower-cased** (`tags.artist`), as e621's are, so the blacklist and tag targets match
+  it the same way; `uploader_name` keeps Inkbunny's spelling for display.
+- **A page key is the page's place in `submission_file_order` order**, not the raw value (it holds if
+  Inkbunny's numbers have gaps).
+- **The cap counts submissions as they're buffered**: a feed rebuilt under a new key (another rating) counts
+  its posts again. Accepted: 600 is a guard against runaway reading, not an exact count.
+- **A queue from an older account epoch fetches nothing**; its terminal "account changed" state (ENGINEERING
+  §4) lands with S2's sign-in, the first thing that bumps the epoch.
 

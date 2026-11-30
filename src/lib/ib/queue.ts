@@ -4,7 +4,7 @@ import type { SearchSettings } from "@/lib/settings";
 import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
 import { ibCall, ibEpoch, IbError, isIbAbort, type IbCallOpts, type IbLane } from "./client";
-import { submissionOf, type PostId } from "./ids";
+import { ibKey, submissionOf, type PostId } from "./ids";
 
 /** Most submissions one visit shows across every Inkbunny feed (O12.4, UX §12). */
 export const IB_CAP = 600;
@@ -16,6 +16,8 @@ export function resetIbCap() {
 
 /** Pages pulled in one refill when the filters eat whole pages. */
 const MAX_PAGES_PER_REFILL = 5;
+/** Pages already shown, passed over after an expired search, on top of those (a search call each). */
+const MAX_SKIPPED = 50;
 
 /** What the queue asks Inkbunny for: `api_search`'s fields for this feed, or null for nothing to show. */
 export type IbSearchFields = (opts: IbCallOpts) => Promise<Record<string, string> | null>;
@@ -146,8 +148,10 @@ export class IbQueue implements SlideQueue {
     this.loading = true;
     this.onChange();
     let researched = false;
+    // pages after a re-search that were all shown already: they cost a search each, not a details call
+    let skipped = 0;
     try {
-      for (let i = 0; i < MAX_PAGES_PER_REFILL && !this.exhausted; i++) {
+      for (let i = 0; i < MAX_PAGES_PER_REFILL && !this.exhausted; ) {
         if (shown >= IB_CAP) {
           this.exhausted = true;
           this.cause = "cap";
@@ -164,7 +168,6 @@ export class IbQueue implements SlideQueue {
             researched = true;
             this.rid = null;
             this.page = 1;
-            i--;
             continue;
           }
           throw e;
@@ -172,19 +175,24 @@ export class IbQueue implements SlideQueue {
         if (signal.aborted) return;
         const ids = (found.submissions ?? []).map((s) => String(s.submission_id)).filter((s) => /^[1-9]\d{0,9}$/.test(s));
         const pages = Number(found.pages_count ?? 0);
+        const unseen = ids.filter((id) => !this.seen.has(ibKey(Number(id), 0))).slice(0, PAGE_SIZE);
+        const fresh = unseen.length ? await this.details(unseen, call) : [];
+        // the page counts as read only once its posts are in hand: a failed or cancelled details call
+        // asks for the same page again (S1d round 1, #1)
+        if (signal.aborted) return;
         this.page++;
         if (ids.length === 0 || !Number.isFinite(pages) || this.page > pages) this.exhausted = true;
-        if (ids.length === 0) break;
-        const fresh = await this.details(ids.slice(0, PAGE_SIZE), call);
-        if (signal.aborted) return;
         const take = fresh.filter((p) => this.accept(p)).slice(0, Math.max(0, IB_CAP - shown));
         shown += take.length;
         this.posts.push(...take);
         if (take.length > 0) break;
+        if (researched && ids.length > 0 && unseen.length === 0 && skipped < MAX_SKIPPED) skipped++;
+        else i++;
       }
     } catch (e) {
       if (!isIbAbort(e) && !signal.aborted) {
-        this.error = e instanceof Error ? e.message : String(e);
+        // only the lane's own words reach a screen
+        this.error = e instanceof IbError && e.kind !== "rid" ? e.message : "Something went wrong";
         this.cause = e instanceof IbError && e.kind !== "rid" ? e.kind : "bug";
       }
     } finally {
@@ -212,6 +220,14 @@ export class IbQueue implements SlideQueue {
       call,
     );
     const byId = new Map((r.submissions ?? []).map((s) => [String(s.submission_id), s]));
-    return ids.map((id) => byId.get(id)).flatMap((s) => (s ? (adaptSubmission(s) ?? []) : []));
+    // one odd submission is dropped on its own, never the page of 100 with it
+    return ids.flatMap((id) => {
+      const s = byId.get(id);
+      try {
+        return s ? (adaptSubmission(s) ?? []) : [];
+      } catch {
+        return [];
+      }
+    });
   }
 }

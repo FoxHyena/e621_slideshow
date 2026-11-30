@@ -618,3 +618,24 @@ S1c is done: three rounds, the last clean.
 - `viewer.spec.ts:185` (Save's failure toast centred at 640) fails 2 runs in 5 here and **5 in 5 at
   57db8a3, before S1c**: pre-existing in this environment (the same 7 px gutter), not the theme's.
 
+## Phase 4, S1d: the core (adapter, lane, IbQueue, feeds) behind one door
+
+Budget: first load 193.1 KB (+0.3 KB, the door). OR.1 proven by e2e/ib-chunk.spec.ts both ways.
+
+### Round 1 (fresh reviewer, `git show 02815a5`)
+
+Checked and fine: the pump never strands or double-runs a task; every task settles; the gap holds across
+the renewal's calls; the epoch is checked at queue time, start, after renewal and after the reply; the sid
+travels only in POST bodies; the error map matches `handler.ts` status for status; `ibImage` refuses
+look-alike hosts, queries, `..`; the core is reachable only through `ibCore`; e621 matching is unchanged.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **material** `IbQueue` advanced the page (and could end the feed) before the details call succeeded: a failed `api_submissions` on a one-page artist left an empty, ended feed; on page 3, Try again skipped it | fixed: the page is committed after the posts are in hand; tests for Try again and a cancel in between (a mutation putting the old order back fails) |
+| 2 | one submission with a null keyword threw and lost the page; a raw JS message could reach the screen | fixed: keywords read defensively, each submission adapted alone, only the lane's words reach `error` |
+| 3 | after an expiry, shown pages cost a details call and counted against the 5-page bound, so a late expiry stalled | fixed: shown ids skip details; all-shown pages don't count (up to 50); test at page 6 |
+| 4 | four tests didn't prove their names (blacklist score 0, `off` not pausing, aging, "shared" renewal) | fixed: every e621-only metatag that would hide all; `off` asserted; an aging test; the renewal test renamed to what a serial lane proves |
+| 5 | artist tag lower-cased and page = sorted index, neither recorded | recorded (DECISIONS); `ids.ts` comment corrected |
+| 6 | an old-epoch queue has no terminal state | recorded for S2 (nothing bumps the epoch before sign-in) |
+| 7 | the cap double-counts a rebuilt feed | accepted (DECISIONS) |
+

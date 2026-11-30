@@ -18,9 +18,10 @@ interface Call {
 }
 let calls: Call[];
 /** Inkbunny with `n` submissions (ids 1000 + i, newest first), 100 a page; `rating(i)` per submission. */
-function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: number; fail?: Error } = {}) {
+function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: number; fail?: Error; detailsFailOnce?: boolean } = {}) {
   let rids = 0;
   let expired = false;
+  let detailsFailed = false;
   return vi.fn(async (script: string, fields: Record<string, string>) => {
     calls.push({ script, fields });
     if (opts.fail) throw opts.fail;
@@ -33,6 +34,10 @@ function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: numb
       }
       const ids = Array.from({ length: n }, (_, i) => 1000 + i).slice((page - 1) * 100, page * 100);
       return { rid: fields.rid ?? `rid${++rids}`, pages_count: String(Math.ceil(n / 100)), submissions: ids.map((id) => ({ submission_id: String(id) })) };
+    }
+    if (opts.detailsFailOnce && !detailsFailed) {
+      detailsFailed = true;
+      throw new ib.IbError("Inkbunny asked us to slow down", "busy");
     }
     const ids = fields.submission_ids.split(",");
     return { submissions: [...ids].reverse().map((id) => submission(Number(id), { rating_id: opts.rating?.(Number(id) - 1000) ?? "0" })) };
@@ -75,7 +80,8 @@ describe("IbQueue", () => {
   });
 
   it("the blacklist and the media switches filter as for e621; e621-only metatags never match", async () => {
-    const rules = parseBlacklist("red_fox score:<0\nid:1000");
+    // each would hide every post if it were read on Inkbunny's (score 0, size 0 unknown, the artist as uploader)
+    const rules = parseBlacklist("id:1000\nscore:>=0\nfilesize:<=1\nuser:some_artist\nuploader:some_artist\nstatus:pending\npool:1\nuserid:0");
     const q = queue(fake(10), undefined, { rules });
     await q.ensure(0);
     expect(q.posts).toHaveLength(10);
@@ -94,6 +100,51 @@ describe("IbQueue", () => {
     await q.ensure(q.posts.length - 1);
     expect(q.posts).toHaveLength(300);
     expect(new Set(q.posts.map((p) => p.id)).size).toBe(300);
+  });
+
+  it("a page whose details failed is asked for again on Try again, not skipped (S1d round 1, #1)", async () => {
+    const q = queue(fake(50, { detailsFailOnce: true }));
+    await q.ensure(0);
+    expect([q.error, q.cause, q.exhausted, q.posts.length]).toEqual(["Inkbunny asked us to slow down", "busy", false, 0]);
+    q.retry();
+    await q.ensure(0);
+    expect(q.posts).toHaveLength(50);
+    expect(calls.filter((c) => c.script === "search").map((c) => c.fields.page)).toEqual(["1", "1"]);
+  });
+
+  it("a cancel between the search and its details loses nothing", async () => {
+    const call = fake(150);
+    const q = queue(call);
+    const p = q.ensure(0);
+    q.cancel();
+    await p;
+    await q.ensure(0);
+    expect(subs(q.posts)[0]).toBe(1000);
+  });
+
+  it("one odd submission is dropped alone, never the page (S1d round 1, #2)", async () => {
+    const call = vi.fn(async (script: string, fields: Record<string, string>) => {
+      if (script === "search") return { rid: "r", pages_count: "1", submissions: [{ submission_id: "5" }, { submission_id: "6" }] };
+      return { submissions: [submission(5, { keywords: [{ keyword_name: null }] }), { ...submission(6), files: "nope" as never }] };
+    });
+    const q = queue(call as never);
+    await q.ensure(0);
+    expect(q.error).toBeNull();
+    expect(subs(q.posts)).toEqual([5]);
+  });
+
+  it("an expiry deep in a feed reads past what's shown without fetching it again (S1d round 1, #3)", async () => {
+    // five pages shown: past the five-page bound a refill used to stop at, with nothing new
+    const q = queue(fake(1000, { expireAt: 6 }));
+    for (let i = 0; i < 5; i++) await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(500);
+    const before = calls.length;
+    await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(600);
+    const after = calls.slice(before);
+    // one refused search, six from the top, and one details call, for the new page only
+    expect(after.map((c) => c.script)).toEqual([...Array(7).fill("search"), "submissions"]);
+    expect(new Set(q.posts.map((p) => p.id)).size).toBe(600);
   });
 
   it("stops at 600 submissions a visit, across feeds, and says why (O12.4)", async () => {

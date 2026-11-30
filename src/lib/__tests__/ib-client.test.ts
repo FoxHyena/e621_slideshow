@@ -75,7 +75,8 @@ describe("the Inkbunny lane", () => {
     expect(ss.get("e6ss:v1:ib-guest")).toBe("guest1");
   });
 
-  it("a stale guest costs one renewal for every call that met it, then each tries once more (O3.1)", async () => {
+  // the lane is serial, so the first call meets the stale sid and renews; those after it are sent with the new one
+  it("a stale guest costs one renewal however many calls were waiting, and none sees an error (O3.1)", async () => {
     ss.set("e6ss:v1:ib-guest", "old");
     const calls = [lane.ibCall("search", { n: "1" }), lane.ibCall("search", { n: "2" }), lane.ibCall("search", { n: "3" })];
     await Promise.all([Promise.all(calls), settle()]);
@@ -93,6 +94,21 @@ describe("the Inkbunny lane", () => {
     await settle();
     await all;
     expect(order).toEqual(["bg", "user", "page"]); // the first left at once; then by rank
+  });
+
+  it("a background call that has waited long enough goes before a fresh one on screen", async () => {
+    ss.set("e6ss:v1:ib-guest", "g");
+    live.add("g");
+    const order: string[] = [];
+    const go = (n: string, l: "user" | "page" | "bg") => lane.ibCall("search", { n }, { lane: l }).then(() => order.push(n));
+    // a run of on-screen calls keeps the lane busy while the bg one ages two levels (3 s each)
+    const all = [go("first", "user"), go("bg", "bg"), ...Array.from({ length: 7 }, (_, i) => go(`u${i}`, "user"))];
+    await vi.advanceTimersByTimeAsync(6500);
+    all.push(go("late", "user"));
+    await settle();
+    await Promise.all(all);
+    expect(order.indexOf("bg")).toBeLessThan(order.indexOf("late"));
+    expect(order.indexOf("bg")).toBeGreaterThan(order.indexOf("u0"));
   });
 
   it("a call queued before a sign-in or sign-out is refused when sent, and nothing goes out for it", async () => {
@@ -172,6 +188,18 @@ describe("the error map (ENGINEERING §7, O12.3)", () => {
   it("'slow down' pauses the lane 30 s; 'off' doesn't; Try now lifts it", async () => {
     ss.set("e6ss:v1:ib-guest", "g");
     live.add("g");
+    // off: no pause, the next call leaves a second later
+    let off = true;
+    handler = (sc, f) => (off ? json({ result: "off" }, 503) : inkbunny(sc, f));
+    await Promise.all([outcome(lane.ibCall("search", {})), vi.advanceTimersByTimeAsync(10)]);
+    off = false;
+    const after = lane.ibCall("search", {});
+    await vi.advanceTimersByTimeAsync(1100);
+    await after;
+    expect(sent).toHaveLength(2);
+    sent.length = 0;
+    await vi.advanceTimersByTimeAsync(1100);
+
     let busy = true;
     handler = (s, f) => (busy ? json({ result: "busy" }, 503) : inkbunny(s, f));
     await Promise.all([outcome(lane.ibCall("search", {})), vi.advanceTimersByTimeAsync(10)]);

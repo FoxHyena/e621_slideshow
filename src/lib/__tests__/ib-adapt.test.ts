@@ -73,6 +73,11 @@ describe("adaptSubmission: one field at a time (PLAN P5, O5.1)", () => {
     expect(one().uploader_name).toBe("Some_Artist");
   });
 
+  it("an odd keyword is skipped, not a crash", () => {
+    expect(one({ keywords: [{ keyword_name: null }, { keyword_name: "fox" }, {} as never] }).tags.general).toEqual(["fox"]);
+    expect(one({ keywords: "nope" as never }).tags.general).toEqual([]);
+  });
+
   it("description: BBCode kept as text in ib, never in e621's DText field", () => {
     const p = one({ description: "[b]hi[/b] <i>there</i>" });
     expect(p.ib!.description).toBe("[b]hi[/b] <i>there</i>");
