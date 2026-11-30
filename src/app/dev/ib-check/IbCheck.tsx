@@ -148,6 +148,58 @@ export function IbCheck() {
     setInbox(out);
   };
 
+  /**
+   * TESTING G1–G4 from where this page is served (on a preview: from Vercel, as production will). A guest
+   * sid only, paced 1.2 s apart, signed out at the end. Shows result codes, counts and file host names.
+   */
+  const guestChecks = async () => {
+    const pause = () => new Promise((r) => setTimeout(r, 1200));
+    setInbox([]);
+    const out: Line[] = [];
+    const show = (l: Line) => {
+      out.push(l);
+      setLines([...out]);
+    };
+    const t0 = Date.now();
+    const login = await post("/api/login.php", { username: "guest", password: "" });
+    const gsid = typeof login.json?.sid === "string" && login.json.sid !== "" ? login.json.sid : null;
+    show([
+      "G1 guest sid",
+      gsid
+        ? `yes (${Date.now() - t0} ms)`
+        : `no (HTTP ${login.status}, ${String(login.json?.error_code ?? login.json?.result ?? "?")})`,
+    ]);
+    if (!gsid) return;
+    try {
+      await pause();
+      const rating: Record<string, string> = { sid: gsid };
+      for (const n of [2, 3, 4, 5]) rating[`tag[${n}]`] = "yes";
+      const r = await post("/api/userrating.php", rating);
+      show(["G2 adult on", `HTTP ${r.status}, error_code ${String(r.json?.error_code ?? "none")}`]);
+      await pause();
+      const s = await post("/api/search.php", { sid: gsid, submissions_per_page: "5", get_rid: "no" });
+      const subs = (s.json?.submissions as Record<string, unknown>[] | undefined) ?? [];
+      show(["G3 search", `HTTP ${s.status}, error_code ${String(s.json?.error_code ?? "none")}, ${subs.length} results`]);
+      const hosts = new Set<string>();
+      for (const sub of subs)
+        for (const [k, v] of Object.entries(sub))
+          if (/_url_/.test(k) && typeof v === "string")
+            try {
+              hosts.add(new URL(v).hostname);
+            } catch {
+              hosts.add("(not a URL)");
+            }
+      show(["G5 file hosts", [...hosts].sort().join(", ") || "none"]);
+      await pause();
+      const bad = await post("/api/search.php", { sid: "notreal", submissions_per_page: "1" });
+      show(["G4 made-up sid", `HTTP ${bad.status}, error_code ${String(bad.json?.error_code ?? "none")}`]);
+    } finally {
+      await pause();
+      const o = await post("/api/logout.php", { sid: gsid });
+      show(["guest sign-out", String(o.json?.logout ?? o.json?.error_code ?? `HTTP ${o.status}`)]);
+    }
+  };
+
   const signOut = async () => {
     const web = session.current
       ? await post("/web/logout", { session: session.current })
@@ -221,6 +273,14 @@ export function IbCheck() {
           onClick={() => void run(signIn)}
         >
           Sign in
+        </button>
+        <button
+          type="button"
+          className={button}
+          disabled={busy}
+          onClick={() => void run(guestChecks)}
+        >
+          Guest checks (G1–G5)
         </button>
         <label>
           Submission id to fav, then unfav
