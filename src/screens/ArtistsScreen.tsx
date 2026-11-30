@@ -7,7 +7,7 @@
  */
 import { ChevronDown, ChevronRight, EyeOff, Heart, CircleMinus, MoreHorizontal, Search, Share } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { ACTION_MS } from "@/shell/toastLook";
 import Avatar, { AppMark } from "@/components/Avatar";
 import { OnE621, SheetContext } from "@/components/SheetParts";

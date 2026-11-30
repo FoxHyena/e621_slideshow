@@ -6,7 +6,7 @@
  */
 import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Heart, Keyboard, KeyRound, Link2, LogOut, Minus, Plus, RefreshCw, Send, Share, SlidersHorizontal, SquarePlus, Smartphone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import Avatar from "@/components/Avatar";
 import { Menu, MenuRow } from "@/components/Menu";
 import { StateBlock } from "@/components/State";

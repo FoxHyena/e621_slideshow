@@ -5,7 +5,7 @@
  */
 import { RefreshCw } from "lucide-react";
 import { createElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { ACTION_MS } from "./toastLook";
 import { getNav, isOverlay } from "@/nav/history";
 import { createStore } from "@/state/store";

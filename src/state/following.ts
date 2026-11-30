@@ -14,7 +14,7 @@ import type { SavedSearchRow } from "@/lib/e621/types";
 import { storage } from "@/lib/storage";
 import { Eye } from "lucide-react";
 import { createElement } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { getFollows } from "./follows";
 import { getSession } from "./session";
 import { createStore, type Store } from "./store";

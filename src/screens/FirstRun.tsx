@@ -8,7 +8,7 @@
  */
 import { Check, ChevronRight, Heart, Search } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import Avatar from "@/components/Avatar";
 import { Goo } from "@/components/Goo";
 import { StateBlock } from "@/components/State";

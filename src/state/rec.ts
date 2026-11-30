@@ -24,7 +24,7 @@ import type { Profile } from "@/lib/recommend/profile";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
 import { computeWeights, coveredTags, NO_OVERRIDES, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
 import { storage } from "@/lib/storage";
-import { toast } from "sonner";
+import { toast } from "@/shell/toast";
 import { getSession } from "./session";
 import { createStore, type Store } from "./store";
 
