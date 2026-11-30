@@ -1,6 +1,6 @@
 # State
 Phase: 2 — Gate 0 (Worker)       Updated: 2026-11-29
-Branch: claude/inkbunny-goal (local; = claude/inkbunny-integration-analysis-a64603 @ c2fad4e + origin/main merged). Push target: `claude/inkbunny-integration-analysis-a64603` on origin.
+Branch: claude/pensive-williams-51e2d7 (holds the analysis commits 50eab61, c2fad4e + origin/main merged). Push target: the same name on origin.
 PR: none
 Worker: none                    Owner checks pending: none
 
@@ -25,8 +25,7 @@ nothing
 - Worker: `pnpm -C worker install --ignore-workspace` (the root pnpm-workspace.yaml would claim it), then
   `pnpm -C worker typecheck && pnpm -C worker test`. `npx wrangler deploy --dry-run --outdir <tmp>` builds
   without an account.
-- The analysis branch is checked out in worktree `.claude/worktrees/inkbunny-integration-analysis-a64603`,
-  so this run works on local branch `claude/inkbunny-goal` in worktree `pensive-williams-51e2d7` and pushes
-  to origin as `claude/inkbunny-integration-analysis-a64603`.
+- Work branch is `claude/pensive-williams-51e2d7` (worktree `pensive-williams-51e2d7`), per the session
+  that started this run; the analysis branch stays as it was.
 - main moved: #61 took first load from 200.0 to 190.7 KB, so PLAN §6's "199.5, 0.5 KB headroom" is stale
   (see DECISIONS 2026-11-29 budget entry).

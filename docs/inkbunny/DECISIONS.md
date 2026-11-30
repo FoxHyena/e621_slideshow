@@ -29,9 +29,8 @@ the heart favorites on Inkbunny) are in PLAN.md §7.
 - **Worker tests run in plain Node vitest** with a stubbed `env` and an injected upstream `fetch`, not
   Cloudflare's vitest plugin: the handler uses only `Request`/`Response`/`fetch`, and this keeps
   `worker/` small. Live behaviour is covered by Gate 0's checks.
-- **Branch**: the analysis branch is checked out in another worktree, so this run works on local
-  `claude/inkbunny-goal` (its two commits + origin/main merged) and pushes to origin as
-  `claude/inkbunny-integration-analysis-a64603`.
+- **Branch**: the build runs on `claude/pensive-williams-51e2d7`, which holds the analysis commits
+  (50eab61, c2fad4e) plus origin/main; the analysis branch is left as it was.
 - No new owner questions from Phase 1's reading: PLAN, the code and Q1–Q4 settle everything so far.
 - **PLAN P5 rewritten to the current `Post` shape.** e621's posts API moved to grouped `files` / `stats`
   on 2026-11-18 (`src/lib/e621/types.ts`), after the analysis named the old flat fields (`file`,
