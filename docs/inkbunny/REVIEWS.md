@@ -427,3 +427,23 @@ colours outside `globals.css`. All taken; UX.md v6. Round 4 is GOAL §4's last r
 | 2 | An "Open on Inkbunny" pill whose first tap only toasts; player and `F` unclear | **Fixed**: every tap opens Inkbunny; the first of a visit also shows the cause line |
 | 3 | No default chip when neither side is signed in; impossible saved chips | **Fixed** §16: Both → signed-in side → e621, one fallback rule |
 | 4–10 | §10 chip wording; several busy strings; §1 prose vs table; the fallback avatar's gold; a heart's sign-in ending in Reading only; §13 double toast and failed turn-on; "Also on Inkbunny" slot | **Fixed** |
+
+## Phase 3, round 4 (final): Plan (fresh Plan agent, ENGINEERING.md v5 against the code at 2a0aba7)
+
+6 findings (2 material, 4 minor) plus line drift. Round 3's fixes confirmed against the code (per-queue
+epoch vs `bound()`, `themeFor` inputs, rating filter, the new P6 rows, §10, chunk membership; `.shell`
+parents every overlay; the Shell never renders on the server, so `data-site` at render can't mismatch).
+All taken; ENGINEERING.md v6.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | No way for an Inkbunny feed's cause to reach the screen: e621 headings, e621 back-off, "That's everything" at the cap | **Fixed** §7: `SlideQueue.cause` and `site`; panels and back-off by cause; P6 row; an e2e per UX §12 row |
+| 2 | The Display row missed most `#{post.id}`, score and avatar-seed sites | **Fixed**: `postLabel(post)`; every site listed; joins the O6.12 test |
+| 3 | `@theme` tokens built from tokens resolve once on `:root` | **Fixed** §8b: `@theme inline`, covered by the token test |
+| 4 | `api_logout` can't carry the member sid after the epoch bump | **Fixed** §2: explicit member sid, no epoch check |
+| 5 | Leftovers: `themeFor(route, chip)`, "follow-up before launch", Save's file, Remember | **Fixed** |
+| 6 | The per-site "new" test is needed in S2, not S4 | **Fixed** §2: S2 changes `isNew`/`dividerIndex`/`feedRows` to a predicate |
+
+**Rounds closed.** GOAL §4 allows four. Round 4 found 2 material (Plan) and 3 material (UX), all fixed
+above and not reviewed again as documents; each slice's own review rounds (S1–S4) check them against the
+code they produce.
