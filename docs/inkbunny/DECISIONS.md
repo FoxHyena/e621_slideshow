@@ -169,3 +169,23 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **S1c round 2**: `data-site` goes on `<html>` as well as `.shell` (the computer layout's window is
   Ground and sits outside the Shell); a site flip swaps the tab bar's colours with no cross-fade
   (`data-site-was`, set by `runTransition`); `--color-tag-artist` per site (Inkbunny's is fg).
+
+## 2026-11-30 — S1d: the core (client, adapter, queue, feeds) behind one door
+
+- **An Inkbunny post is told by its id (`siteOf`), not a `site` field** (P5 named one): the id brand
+  already carries it everywhere, and two sources of truth could disagree. What only Inkbunny posts have
+  rides in `Post.ib` (sub, page, pages, the full file, raw times, title, avatar, description).
+- **The description stays out of `Post.description`** (e621's DText renderer would read Inkbunny's BBCode
+  as markup); it is `ib.description`, shown as plain text in S1e. Feeds ask for none (`show_description=no`).
+- **A video's `sample` is a still** (the huge thumbnail), as e621's: cards use `sample.jpg` as the poster.
+- **An unknown `rating_id` reads as Adult**, the safest: the feed's ratings then drop it if Adult is off.
+- **Favorites by name** look the user id up with `api_username_autosuggest` (exact, case-blind); no match is
+  an empty feed. `api_search` favorites take an id only.
+- **The lane drops what's queued at a sign-in or sign-out at once** (they'd be refused at send anyway).
+- **e621-only blacklist metatags** (`id`, `score`, `filesize`, `status`, `user`/`uploader`/`username`,
+  `userid`, `pool`) never match an Inkbunny post (O6.6): `id:` would have thrown in `e6Number`.
+- **The second budget case** (Inkbunny on and signed in, `IbFollowing` loaded) waits for S2, which brings
+  `IbFollowing`; S1d's door adds 0.3 KB to the first load (192.8 → 193.1).
+- **The e2e host check** (nothing leaves for a host the mocks don't own, P1) lands with the first Inkbunny
+  screen in S1e; S1d has no screen that calls Inkbunny.
+

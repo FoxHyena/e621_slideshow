@@ -6,6 +6,7 @@
  * idle after boot, so a tap rarely waits.
  */
 import { lazy } from "react";
+import { getIbFlags } from "@/state/ibFlags";
 
 const feedScreens = () => import("@/screens/FeedScreens");
 const searchScreen = () => import("@/screens/SearchScreen");
@@ -26,6 +27,11 @@ export const motionFx = () => import("@/feed/motionFx");
 const statePanels = () => import("@/components/StatePanels");
 /** Not found, and the section labels. */
 const shellScreens = () => import("@/shell/screens");
+/**
+ * The Inkbunny core (docs/inkbunny/ENGINEERING.md §3): the one door to `src/lib/ib`. Fetched only when
+ * Inkbunny is on or something Inkbunny is opened, never for everyone else (OR.1).
+ */
+export const ibCore = () => import("@/lib/ib");
 
 export const ResultsScreen = lazy(() => feedScreens().then((m) => ({ default: m.ResultsScreen })));
 export const FavoritesScreen = lazy(() => feedScreens().then((m) => ({ default: m.FavoritesScreen })));
@@ -54,7 +60,8 @@ export const Viewer = lazy(() => player().then((m) => ({ default: m.Viewer })));
 /** Fetch every screen's code once the page is idle. */
 export function prefetchScreens(): () => void {
   const go = () => {
-    for (const load of [feedScreens, searchScreen, forYou, tune, player, settingsHome, artists, artistPage, settingsPages, signIn, filterSheets, tagTargetsChunk, motionFx, statePanels, shellScreens]) void load().catch(() => {});
+    const ib = getIbFlags().store.get().on ? [ibCore] : [];
+    for (const load of [feedScreens, searchScreen, forYou, tune, player, settingsHome, artists, artistPage, settingsPages, signIn, filterSheets, tagTargetsChunk, motionFx, statePanels, shellScreens, ...ib]) void load().catch(() => {});
   };
   if (typeof requestIdleCallback === "function") {
     const id = requestIdleCallback(go, { timeout: 3000 });

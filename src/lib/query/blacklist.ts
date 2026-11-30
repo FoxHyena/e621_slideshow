@@ -1,6 +1,6 @@
 import { allTags, type Post } from "../e621/types";
 import { inRange, parseRange } from "./range";
-import { e6Number } from "@/lib/ib/ids";
+import { e6Number, siteOf } from "@/lib/ib/ids";
 
 /**
  * e621 blacklist semantics (wiki: e621:blacklist):
@@ -100,6 +100,8 @@ function wildcardToRegExp(pattern: string): RegExp {
   return new RegExp(`^${escaped}$`);
 }
 
+const E6_ONLY = new Set(["id", "score", "filesize", "status", "user", "uploader", "username", "userid", "pool"]);
+
 /** Does a single (unprefixed) term match the post? */
 export function termMatches(
   value: string,
@@ -111,6 +113,9 @@ export function termMatches(
   if (colon > 0) {
     const key = value.slice(0, colon);
     const arg = value.slice(colon + 1);
+    // e621's own facts (its ids, score, uploader, pools, status, file size) mean nothing on an
+    // Inkbunny post: they never match it, so they neither hide every one nor spare it (PLAN P6)
+    if (E6_ONLY.has(key) && siteOf(post) === "ib") return false;
     const num = (n: number, parse?: (s: string) => number) => {
       const r = parseRange(arg, parse);
       return r ? inRange(n, r) : false;

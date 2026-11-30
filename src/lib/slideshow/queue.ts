@@ -61,7 +61,13 @@ export interface SlideQueue {
   countNewer?(limit?: number): Promise<{ count: number; more: boolean }>;
   /** background search progress, for sources that fetch ahead on their own */
   readonly progress?: SearchProgress;
+  /** which site the posts come from: unset is e621 */
+  readonly site?: "e6" | "ib";
+  /** why `error` is set, or why it ended (`cap`), so the screen picks its words by site (ENGINEERING §7) */
+  readonly cause?: QueueCause | null;
 }
+
+export type QueueCause = "busy" | "off" | "unreachable" | "signed-out" | "cap" | "bug";
 
 export interface PostFilter {
   seen: Set<PostId>;

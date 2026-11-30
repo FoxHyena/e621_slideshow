@@ -66,6 +66,28 @@ export interface Post {
   /** DText */
   description?: string;
   flags?: { deleted?: boolean; pending?: boolean; flagged?: boolean };
+  /** an Inkbunny post's own fields (src/lib/ib/adapt.ts, PLAN P5); e621 posts have none */
+  ib?: IbPostExtra;
+}
+
+/** What an Inkbunny post carries beyond the e621 shape (PLAN P5, ENGINEERING §5). */
+export interface IbPostExtra {
+  sub: number;
+  /** 0-based page of the submission */
+  page: number;
+  pageCount: number;
+  title: string;
+  /** the full file, read only by zoom and Save (P12); `files.original` is the screen file */
+  full: { width: number; height: number; url: string | null };
+  /** Inkbunny's own time strings, microseconds kept (P7) */
+  created: string;
+  updated: string | null;
+  /** the artist's avatar through the Worker */
+  icon: string | null;
+  /** BBCode, shown as plain text (never Inkbunny's parsed HTML) */
+  description?: string;
+  /** every page, the first post of a submission only (page 0 included, without its own `pages`) */
+  pages?: Post[];
 }
 
 /** An e621 pool: a "series" is a comic, its pages in `post_ids` order (DESIGN.md "A comic"). */

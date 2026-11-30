@@ -1,0 +1,217 @@
+import type { Post, Rating } from "@/lib/e621/types";
+import { blacklistedBy, type BlacklistRule, type MatchContext } from "@/lib/query/blacklist";
+import type { SearchSettings } from "@/lib/settings";
+import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
+import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
+import { ibCall, ibEpoch, IbError, isIbAbort, type IbCallOpts, type IbLane } from "./client";
+import { submissionOf, type PostId } from "./ids";
+
+/** Most submissions one visit shows across every Inkbunny feed (O12.4, UX §12). */
+export const IB_CAP = 600;
+let shown = 0;
+/** Tests: a new visit. */
+export function resetIbCap() {
+  shown = 0;
+}
+
+/** Pages pulled in one refill when the filters eat whole pages. */
+const MAX_PAGES_PER_REFILL = 5;
+
+/** What the queue asks Inkbunny for: `api_search`'s fields for this feed, or null for nothing to show. */
+export type IbSearchFields = (opts: IbCallOpts) => Promise<Record<string, string> | null>;
+
+export type IbCall = typeof ibCall;
+
+export interface IbQueueOpts {
+  ratings: Record<Rating, boolean>;
+  media: SearchSettings["media"];
+  rules: BlacklistRule[];
+  ctx?: MatchContext;
+  onChange?: () => void;
+  /** the lane call (tests pass a fake) */
+  call?: IbCall;
+}
+
+interface SearchReply {
+  rid?: string;
+  pages_count?: string | number;
+  submissions?: { submission_id: string }[];
+}
+
+/**
+ * An Inkbunny feed (ENGINEERING §2, §4): `api_search` pages of 100 ids, each followed by one
+ * `api_submissions` call for them, adapted (P5) and filtered like e621's (blacklist, media), plus the
+ * feed's ratings, which Inkbunny's own filter doesn't follow (the guest has Adult on). One post per
+ * submission; its pages ride in `ib.pages`. An expired search (error 4) is searched again and what was
+ * shown is skipped (O7.4). Made in one account epoch: after a sign-in or sign-out it fetches nothing.
+ */
+export class IbQueue implements SlideQueue {
+  posts: Post[] = [];
+  exhausted = false;
+  loading = false;
+  error: string | null = null;
+  cause: QueueCause | null = null;
+  stats: QueueStats = { hidden: 0, blacklisted: 0 };
+  readonly site = "ib" as const;
+
+  private seen = new Set<PostId>();
+  private rid: string | null = null;
+  private page = 1;
+  private inflight: Promise<void> | null = null;
+  private abort = new AbortController();
+  private rules: BlacklistRule[];
+  private readonly epoch = ibEpoch();
+  private readonly call: IbCall;
+  private readonly onChange: () => void;
+
+  constructor(
+    readonly query: string,
+    private fields: IbSearchFields,
+    private opts: IbQueueOpts,
+  ) {
+    this.rules = opts.rules;
+    this.call = opts.call ?? ibCall;
+    this.onChange = opts.onChange ?? (() => {});
+  }
+
+  ensure(index: number): Promise<void> {
+    if (this.exhausted || this.error) return Promise.resolve();
+    if (this.posts.length - 1 - index > REFILL_THRESHOLD) return Promise.resolve();
+    if (this.epoch !== ibEpoch()) return Promise.resolve();
+    if (!this.inflight) {
+      const p: Promise<void> = this.refill().finally(() => {
+        if (this.inflight === p) this.inflight = null;
+      });
+      this.inflight = p;
+    }
+    return this.inflight;
+  }
+
+  /** Drop a submission (any of its pages failed): pages map to their submission. */
+  remove(id: PostId) {
+    const sub = submissionOf(id);
+    const i = this.posts.findIndex((p) => submissionOf(p.id) === sub);
+    if (i >= 0) {
+      this.posts.splice(i, 1);
+      this.onChange();
+    }
+  }
+
+  /** Update a submission in place (a heart is per submission, P6 "Hearts"): its pages too. */
+  patch(id: PostId, patch: Partial<Post>) {
+    const sub = submissionOf(id);
+    const i = this.posts.findIndex((p) => submissionOf(p.id) === sub);
+    if (i < 0) return;
+    const p = this.posts[i];
+    const pages = p.ib?.pages?.map((q) => ({ ...q, ...patch, id: q.id, ib: q.ib }));
+    this.posts[i] = { ...p, ...patch, id: p.id, ib: p.ib && (pages ? { ...p.ib, pages } : p.ib) };
+    this.onChange();
+  }
+
+  retry() {
+    this.error = null;
+    this.cause = null;
+    this.onChange();
+  }
+
+  cancel() {
+    this.abort.abort();
+    this.abort = new AbortController();
+    this.inflight = null;
+    if (this.loading) {
+      this.loading = false;
+      this.onChange();
+    }
+  }
+
+  dispose() {
+    this.cancel();
+  }
+
+  setRules(rules: BlacklistRule[]) {
+    this.rules = rules;
+    const kept = this.posts.filter((p) => !blacklistedBy(rules, p, this.opts.ctx));
+    this.stats.blacklisted += this.posts.length - kept.length;
+    this.posts = kept;
+    this.onChange();
+  }
+
+  private accept(post: Post): boolean {
+    if (!this.opts.ratings[post.rating]) return false;
+    return acceptPost(post, { seen: this.seen, media: this.opts.media, rules: this.rules, ctx: this.opts.ctx ?? {}, stats: this.stats });
+  }
+
+  private async refill() {
+    const signal = this.abort.signal;
+    this.loading = true;
+    this.onChange();
+    let researched = false;
+    try {
+      for (let i = 0; i < MAX_PAGES_PER_REFILL && !this.exhausted; i++) {
+        if (shown >= IB_CAP) {
+          this.exhausted = true;
+          this.cause = "cap";
+          break;
+        }
+        const lane: IbLane = this.posts.length === 0 ? "user" : "page";
+        const call: IbCallOpts = { lane, signal, epoch: this.epoch };
+        let found: SearchReply;
+        try {
+          found = await this.search(call);
+        } catch (e) {
+          // the search expired: once per refill, search again from the top; `seen` skips what was shown
+          if (e instanceof IbError && e.kind === "rid" && !researched) {
+            researched = true;
+            this.rid = null;
+            this.page = 1;
+            i--;
+            continue;
+          }
+          throw e;
+        }
+        if (signal.aborted) return;
+        const ids = (found.submissions ?? []).map((s) => String(s.submission_id)).filter((s) => /^[1-9]\d{0,9}$/.test(s));
+        const pages = Number(found.pages_count ?? 0);
+        this.page++;
+        if (ids.length === 0 || !Number.isFinite(pages) || this.page > pages) this.exhausted = true;
+        if (ids.length === 0) break;
+        const fresh = await this.details(ids.slice(0, PAGE_SIZE), call);
+        if (signal.aborted) return;
+        const take = fresh.filter((p) => this.accept(p)).slice(0, Math.max(0, IB_CAP - shown));
+        shown += take.length;
+        this.posts.push(...take);
+        if (take.length > 0) break;
+      }
+    } catch (e) {
+      if (!isIbAbort(e) && !signal.aborted) {
+        this.error = e instanceof Error ? e.message : String(e);
+        this.cause = e instanceof IbError && e.kind !== "rid" ? e.kind : "bug";
+      }
+    } finally {
+      if (!signal.aborted) {
+        this.loading = false;
+        this.onChange();
+      }
+    }
+  }
+
+  private async search(call: IbCallOpts): Promise<SearchReply> {
+    if (this.rid) return this.call<SearchReply & Record<string, unknown>>("search", { rid: this.rid, page: String(this.page), submissions_per_page: String(PAGE_SIZE) }, call);
+    const fields = await this.fields(call);
+    if (!fields) return { submissions: [] };
+    const r = await this.call<SearchReply & Record<string, unknown>>("search", { ...fields, get_rid: "yes", page: String(this.page), submissions_per_page: String(PAGE_SIZE) }, call);
+    this.rid = typeof r.rid === "string" && /^\w{1,64}$/.test(r.rid) ? r.rid : null;
+    return r;
+  }
+
+  /** One `api_submissions` call for up to 100 ids, in the search's order. */
+  private async details(ids: string[], call: IbCallOpts): Promise<Post[]> {
+    const r = await this.call<{ submissions?: IbSubmissionRaw[] } & Record<string, unknown>>(
+      "submissions",
+      { submission_ids: ids.join(","), show_description: "no", show_writing: "no", show_pools: "no" },
+      call,
+    );
+    const byId = new Map((r.submissions ?? []).map((s) => [String(s.submission_id), s]));
+    return ids.map((id) => byId.get(id)).flatMap((s) => (s ? (adaptSubmission(s) ?? []) : []));
+  }
+}
