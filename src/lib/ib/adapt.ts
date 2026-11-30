@@ -1,4 +1,4 @@
-import type { Post, PostImage, Rating } from "@/lib/e621/types";
+import type { IbHashes, Post, PostImage, Rating } from "@/lib/e621/types";
 import { ibKey } from "./ids";
 import { IB_WORKER } from "./worker";
 
@@ -18,6 +18,9 @@ export interface IbFileRaw {
   mimetype?: string | null;
   submission_file_order?: string | null;
   full_file_md5?: string | null;
+  initial_file_md5?: string | null;
+  large_file_md5?: string | null;
+  small_file_md5?: string | null;
   thumbnail_url_huge_noncustom?: string | null;
   thumb_huge_noncustom_x?: string | null;
   thumb_huge_noncustom_y?: string | null;
@@ -91,6 +94,14 @@ export function isoTime(raw: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+/** The four hashes Inkbunny keeps per file (PLAN P9, P10): lowercased, empty ones left out; undefined when it sent none. */
+function hashesOf(file: IbFileRaw | undefined): IbHashes | undefined {
+  const h = (s: string | null | undefined) => (typeof s === "string" && /^[0-9a-f]{32}$/i.test(s.trim()) ? s.trim().toLowerCase() : undefined);
+  const [full, initial, large, small] = [h(file?.full_file_md5), h(file?.initial_file_md5), h(file?.large_file_md5), h(file?.small_file_md5)];
+  const out: IbHashes = { ...(full ? { full } : {}), ...(initial ? { initial } : {}), ...(large ? { large } : {}), ...(small ? { small } : {}) };
+  return Object.keys(out).length ? out : undefined;
+}
+
 const image = (url: string | null, w: number, h: number): PostImage => ({ width: w, height: h, jpg: url, webp: null });
 
 /** A page of a submission as a post. `pages` is filled by `adaptSubmission` on page 0. */
@@ -114,6 +125,7 @@ function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: numb
       ? [int(file.thumb_huge_x), int(file.thumb_huge_y)]
       : [int(file?.thumb_large_noncustom_x), int(file?.thumb_large_noncustom_y)];
   const created = sub.create_datetime;
+  const md5 = hashesOf(file);
   const keywords = (Array.isArray(sub.keywords) ? sub.keywords : [])
     .map((k) => (typeof k?.keyword_name === "string" ? k.keyword_name.trim().toLowerCase().replace(/\s+/g, "_") : ""))
     .filter(Boolean);
@@ -141,6 +153,7 @@ function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: numb
       updated: sub.last_file_update_datetime ?? null,
       icon: ibImage(sub.user_icon_url_large ?? sub.user_icon_url_medium ?? sub.user_icon_url_small),
       ...(sub.description ? { description: sub.description } : {}),
+      ...(md5 ? { md5 } : {}),
     },
   };
 }

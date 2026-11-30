@@ -86,8 +86,18 @@ export interface IbPostExtra {
   icon: string | null;
   /** BBCode, shown as plain text (never Inkbunny's parsed HTML) */
   description?: string;
+  /** this page's file hashes (lowercase hex), for the e621 lookup and twin check (PLAN P9, P10); absent when Inkbunny sent none */
+  md5?: IbHashes;
   /** every page, the first post of a submission only (page 0 included, without its own `pages`) */
   pages?: Post[];
+}
+
+/** The four hashes Inkbunny keeps per file. Only the ones it sent are present. */
+export interface IbHashes {
+  full?: string;
+  initial?: string;
+  large?: string;
+  small?: string;
 }
 
 /** An e621 pool: a "series" is a comic, its pages in `post_ids` order (DESIGN.md "A comic"). */

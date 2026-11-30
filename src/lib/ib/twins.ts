@@ -1,0 +1,87 @@
+import type { Post } from "@/lib/e621/types";
+import { type E6Id, type PostId, isIb } from "./ids";
+import { cleanMd5, submissionHashes } from "./hashes";
+
+/**
+ * Cross-posted art shows once, and nothing is wrongly dropped (PLAN P9, O9.1–O9.3).
+ *
+ * Rule: an Inkbunny post is a twin, and may be dropped, only when it is a **single-page** submission
+ * and any of its file's four hashes equals the MD5 of an e621 post already shown in the feed.
+ * Everything else is kept: a multi-page submission is linked to the e621 posts holding its pages,
+ * and a post that only shares a source link (different bytes) is not a match at all. Sources are
+ * never read. S4 wires this into the merged feed; nothing here touches a feed.
+ */
+
+/** About this many e621 posts per feed: enough to catch a twin wherever it lands, small in memory. */
+export const SHOWN_CAP = 3000;
+
+/** The e621 MD5s a feed has shown, the newest `cap` posts. Maps an MD5 to the e621 post that had it. */
+export class ShownMd5s {
+  private byMd5 = new Map<string, E6Id>();
+  /** post id → its md5, oldest first (a Map keeps insertion order) */
+  private posts = new Map<PostId, string>();
+
+  constructor(readonly cap = SHOWN_CAP) {}
+
+  /** Remembers an e621 post's MD5. Inkbunny posts and posts without a clean hash are ignored; a post seen twice counts once. */
+  add(post: Post): void {
+    if (isIb(post.id) || this.posts.has(post.id)) return;
+    const md5 = cleanMd5(post.files.meta.md5);
+    if (!md5) return;
+    this.posts.set(post.id, md5);
+    this.byMd5.set(md5, post.id as E6Id);
+    while (this.posts.size > this.cap) {
+      const [oldId, oldMd5] = this.posts.entries().next().value as [PostId, string];
+      this.posts.delete(oldId);
+      // another shown post with the same bytes may hold the hash now: drop it only when it was this one's
+      if (this.byMd5.get(oldMd5) === oldId) this.byMd5.delete(oldMd5);
+    }
+  }
+
+  addAll(posts: Iterable<Post>): void {
+    for (const p of posts) this.add(p);
+  }
+
+  /** e621 posts remembered (not hashes) */
+  get size() {
+    return this.posts.size;
+  }
+  has(md5: string) {
+    return this.byMd5.has(md5.toLowerCase());
+  }
+  get(md5: string) {
+    return this.byMd5.get(md5.toLowerCase());
+  }
+}
+
+type Shown = Pick<ShownMd5s, "has">;
+
+/** A single-page Inkbunny submission whose file has the same bytes as a shown e621 post (O9.1). */
+export function isTwin(ibPost: Post, shownMd5s: Shown): boolean {
+  const ib = ibPost.ib;
+  if (!ib || ib.pageCount !== 1) return false; // multi-page: never dropped (O9.2)
+  return submissionHashes(ibPost).some((h) => shownMd5s.has(h));
+}
+
+/**
+ * The shown e621 posts that hold a file of this submission, by any page and any of the four hashes,
+ * each once, in page order. For a multi-page submission this is the link that replaces the drop
+ * ("also on e621": O9.2); for a single-page twin it names the copy that was kept.
+ */
+export function e621Copies(ibPost: Post, shown: Pick<ShownMd5s, "get">): E6Id[] {
+  const out: E6Id[] = [];
+  for (const h of submissionHashes(ibPost)) {
+    const id = shown.get(h);
+    if (id !== undefined && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+export interface TwinVerdict {
+  /** drop it from the feed */
+  drop: boolean;
+  /** shown e621 posts to link from it, whether or not it is dropped */
+  links: E6Id[];
+}
+
+export const twinVerdict = (ibPost: Post, shown: ShownMd5s): TwinVerdict => ({ drop: isTwin(ibPost, shown), links: e621Copies(ibPost, shown) });
