@@ -21,7 +21,7 @@ export function runTransition(dir: NavDirection, commit: () => void): void {
   root.dataset.nav = dir;
   // the site before the change: a flip shows the tab bar's new colours at once (globals.css). Two
   // transitions in one task both read the first's old site; at worst a flip then cross-fades (cosmetic)
-  root.dataset.siteWas = root.dataset.site ?? "";
+  root.dataset.siteWas = root.dataset.site ?? "e6";
   try {
     const vt = doc.startViewTransition(() => flushSync(commit));
     // A newer transition skips this one: `ready` rejects then too, and is nobody's error.

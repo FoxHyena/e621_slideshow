@@ -47,6 +47,7 @@ test("on a computer the window behind the sidebar wears the site too (S1c round 
   await expect(page.locator("html")).toHaveAttribute("data-site", "ib");
   expect(await bg()).toEqual(["rgb(27, 31, 32)", "rgb(27, 31, 32)"]);
   await page.goto("/following");
-  await expect(page.locator("html")).toHaveAttribute("data-site", "e6");
+  // e621's <html> carries no attribute: :root's tokens are e621's
+  await expect(page.locator("html")).not.toHaveAttribute("data-site", /./);
   expect(await bg()).toEqual(["rgb(2, 15, 35)", "rgb(2, 15, 35)"]);
 });

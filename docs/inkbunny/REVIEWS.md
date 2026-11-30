@@ -609,3 +609,12 @@ deleted; `html[data-site]` is set inside the `flushSync` commit, before the new 
 
 S1c is done: three rounds, the last clean.
 
+### After round 3: found by S1d's full e2e
+
+- `viewer.spec.ts:212` (Post info beside the picture, at 1280) failed every run once `<html>` carried
+  `data-site="e6"`: the fixed player came out 15 px narrower (the scrollbar gutter), and passed with the
+  attribute removed. Fixed: `<html>` carries `data-site="ib"` only, so e621's `<html>` is as before;
+  `data-site-was` reads a missing attribute as e621. e2e checks e621's `<html>` has none.
+- `viewer.spec.ts:185` (Save's failure toast centred at 640) fails 2 runs in 5 here and **5 in 5 at
+  57db8a3, before S1c**: pre-existing in this environment (the same 7 px gutter), not the theme's.
+

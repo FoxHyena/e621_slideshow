@@ -107,10 +107,12 @@ describe("the site theme blocks", () => {
   });
 
   it("a site flip shows the tab bar's new colours at once, both ways (S1c round 3, #1)", () => {
-    for (const [was, now] of [["e6", "ib"], ["ib", "e6"]])
-      for (const part of ["old", "new"]) expect(css).toContain(`:root[data-site-was="${was}"][data-site="${now}"]::view-transition-${part}(tabbar)`);
+    for (const part of ["old", "new"]) {
+      expect(css).toContain(`:root[data-site-was="e6"][data-site="ib"]::view-transition-${part}(tabbar)`);
+      expect(css).toContain(`:root[data-site-was="ib"]:not([data-site="ib"])::view-transition-${part}(tabbar)`);
+    }
     const t = readFileSync(join(__dirname, "../../nav/transition.ts"), "utf8");
-    expect(t).toContain("root.dataset.siteWas = root.dataset.site");
+    expect(t).toContain('root.dataset.siteWas = root.dataset.site ?? "e6"');
     expect(t.match(/delete root\.dataset\.siteWas/g)).toHaveLength(2);
   });
 });

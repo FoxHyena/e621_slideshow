@@ -341,8 +341,11 @@ function useSite(top: Entry): "e6" | "ib" {
   const site = themeFor(top.route, { chips: ib.chips, searchSite: ib.searchSite, mode });
   useLayoutEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[site]);
-    // on <html> too: the window behind the sidebar is Ground on a computer, and html sits outside .shell
-    document.documentElement.dataset.site = site;
+    // on <html> too, for Inkbunny only: the window behind the sidebar is Ground on a computer, and html
+    // sits outside .shell. e621's html stays as it always was (the attribute there changed the fixed
+    // player's width by the scrollbar gutter in Chrome, S1d e2e); :root's tokens are e621's anyway.
+    if (site === "ib") document.documentElement.dataset.site = "ib";
+    else delete document.documentElement.dataset.site;
   }, [site]);
   useLayoutEffect(() => () => void delete document.documentElement.dataset.site, []);
   return site;
