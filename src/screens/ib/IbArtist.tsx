@@ -45,6 +45,8 @@ const NAME = /^[\w-]{1,64}$/;
 
 /** What a visit has learned about a name: its spelling and its avatar, from the artist's own posts. */
 const learned = new Map<string, { name: string; icon: string | null }>();
+/** An artist's avatar, if this visit has seen a post of theirs (the watchlist carries none). */
+export const learnedIcon = (name: string): string | null => learned.get(name.toLowerCase())?.icon ?? null;
 
 /**
  * Whether Inkbunny has this user: one lookup per name a visit, only asked when the Gallery came back empty.

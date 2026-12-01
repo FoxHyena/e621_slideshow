@@ -30,6 +30,8 @@ import { getArtists } from "@/state/artists";
 import { FOLLOW_LIMIT, getFollows } from "@/state/follows";
 import { getFollowing } from "@/state/following";
 import { getRec } from "@/state/rec";
+import { getIbFlags } from "@/state/ibFlags";
+import { IbWatchRows } from "@/shell/lazy";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { openArtist, shareArtist } from "./actions";
@@ -52,6 +54,8 @@ const search = () => getNav().push({ screen: { kind: "search" }, play: null }, {
 export function ArtistsScreen() {
   const { sheet } = useScreen();
   const session = useStore(getSession().store, (s) => ({ ready: s.ready, signedIn: !!s.creds && !!s.user && !s.link }), shallow);
+  // with Inkbunny on and signed in, the artists you watch there are listed too (UX §16)
+  const ib = useStore(getIbFlags().store, (f) => f.on && f.user !== null);
   const follows = useStore(getFollows().store, (s) => ({ user: s.user, status: s.status, n: s.followed.size }), shallow);
   const [tab, setTab] = useState<Tab>("following");
   const [sort, setSort] = useState<Sort>("recent");
@@ -72,7 +76,7 @@ export function ArtistsScreen() {
       </TitleRow>
       {!session.ready ? (
         <div className="feed-list" data-testid="feed-waiting" />
-      ) : !session.signedIn ? (
+      ) : !session.signedIn && !ib ? (
         <NeedsSignIn head="Your artists live here" text="Sign in to follow artists and see who posted." />
       ) : (
         <>
@@ -95,7 +99,20 @@ export function ArtistsScreen() {
             ]}
             testId="artists-seg"
           />
-          {tab === "following" ? <FollowingList sort={sort} /> : <Suggested />}
+          {tab === "following" ? (
+            <>
+              {session.signedIn && <FollowingList sort={sort} />}
+              {ib && (
+                <Suspense fallback={null}>
+                  <IbWatchRows only={!session.signedIn} />
+                </Suspense>
+              )}
+            </>
+          ) : session.signedIn ? (
+            <Suggested />
+          ) : (
+            <NeedsSignIn head="Suggestions come from e621" text="Sign in to e621 to see artists you favorite a lot." />
+          )}
         </>
       )}
       {sheet === "artist-sort" && <SortSheet sort={sort} setSort={setSort} />}
