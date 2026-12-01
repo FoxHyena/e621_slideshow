@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { makePost } from "@/lib/__tests__/fixtures";
-import { e6Id, ibKey } from "@/lib/ib/ids";
+import { e6Id, ibKey, submissionOf } from "@/lib/ib/ids";
 import { createFavs, favCountOf, favedOf, heartOf } from "../favs";
 
 /**
@@ -72,12 +72,12 @@ describe("the heart on a bridged Inkbunny post (O-S3a.4)", () => {
     expect(favedOf(f.store.get(), post)).toBe(false);
   });
 
-  it("an Inkbunny post with no twin keeps its own heart, which waits for Inkbunny's sign-in", () => {
+  it("an Inkbunny post with no twin keeps its own heart (keyed by its submission), which signed out asks for Inkbunny's sign-in", () => {
     const errors: string[] = [];
     const add = vi.fn();
     const f = createFavs(() => KEY, (m) => errors.push(m), { add, remove: vi.fn() });
     const post = alone();
-    expect(heartOf(post)).toBe(post);
+    expect(heartOf(post).id).toBe(ibKey(submissionOf(post.id), 0));
     f.toggle(post);
     expect(errors).toEqual(["Sign in to Inkbunny to favorite"]);
     expect(add).not.toHaveBeenCalled();

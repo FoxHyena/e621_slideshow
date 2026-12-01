@@ -10,6 +10,7 @@ export { adaptSubmission, ibImage, isoTime, type IbSubmissionRaw } from "./adapt
 export { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, resetIbLane, setIbAccount, skipIbBackOff, type IbErrorKind } from "./client";
 export { ibFeed, ibFeedKey, POPULAR_DAYS, searchFields, type IbFeedEnv, type IbFeedSpec, type IbOrder } from "./feeds";
 export { IB_CAP, IbQueue, resetIbCap } from "./queue";
+export { heartFailure, ibHeart, READING_LINE, readingOnlyTap } from "./heart";
 export { cachedSubmission, ibSubmission, rememberSubmission } from "./submission";
 
 // The guest screens ride in the core's chunk: a chunk of their own would cost the first load its name (S1f).

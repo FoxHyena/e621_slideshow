@@ -24,7 +24,7 @@ import Avatar from "@/components/Avatar";
 import { ImageIcon, Loader } from "@/components/Loader";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf, heartLabelCount, heartLands, heartOf, heartPops } from "@/state/favs";
+import { getFavs, favedOf, heartLabelCount, heartLands, heartOf, heartPops, opensInstead } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getSession } from "@/state/session";
@@ -586,7 +586,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       clearTimeout(tapTimer.current);
       lastTap.current = 0;
       if (reading) {
-        // as in the player: a double tap favorites (never un-favorites)
+        // as in the player: a double tap favorites (never un-favorites), and opens nothing in Reading only
+        if (post && opensInstead(post)) return;
         if (post && heartPops(post)) setBurst((b) => b + 1);
         if (post && !favedOf(getFavs().store.get(), post)) {
           if (heartLands(post)) getGoo().addFav(heartOf(post).id);

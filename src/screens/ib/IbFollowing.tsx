@@ -33,6 +33,7 @@ import { getIbFollowing } from "@/state/ibFollowing";
 import { newOnFollowing } from "@/state/following";
 import { getPrefs } from "@/state/prefs";
 import { shallow, useStore } from "@/state/store";
+import { EmptyInbox } from "./EmptyInbox";
 import { IbChips } from "./IbChips";
 import { useIbFeed } from "./useIbFeed";
 
@@ -117,13 +118,13 @@ function InboxFeed({
   const fol = getIbFollowing();
   const fs = useStore(fol.store, (s) => s, shallow);
   const filters = useStore(getPrefs().store, (p) => p.following);
-  const feed = useIbFeed(INBOX, filters.media);
+  const feed = useIbFeed(INBOX, filters.media, filters.hideFaved);
   useStore(feed?.version ?? getFeeds().generation, (v) => v);
   const q = feed?.queue instanceof IbQueue ? feed.queue : null;
   const route = entry.route;
   const threshold = fs.threshold;
   const [expanded, setExpanded] = useState<ReadonlySet<PostId>>(() => new Set(expandedRuns));
-  const filtered = filters.media !== DEFAULT_FILTERS.media;
+  const filtered = filters.media !== DEFAULT_FILTERS.media || filters.hideFaved;
 
   const fresh = useCallback((p: Post) => isNewIb(p, threshold), [threshold]);
   const posts = q?.posts ?? NO_POSTS;
@@ -267,6 +268,10 @@ function InboxFeed({
     getPrefs().setFollowing({ ...filters, media });
     toTop(visible);
   };
+  const onHideFaved = (hideFaved: boolean) => {
+    getPrefs().setFollowing({ ...filters, hideFaved });
+    toTop(visible);
+  };
 
   const caughtNote = fs.marked ? "Inkbunny still shows them as unread" : fs.olderNote ? "Older unread posts from Inkbunny are below." : undefined;
 
@@ -303,7 +308,7 @@ function InboxFeed({
         )}
       </p>
       {siteChip}
-      <IbChips media={filters.media} onMedia={onMedia} />
+      <IbChips media={filters.media} onMedia={onMedia} hideFaved={filters.hideFaved} onHideFaved={onHideFaved} />
       {below}
       {(fs.newer || newer) && (
         <div className="top-pill-row">
@@ -327,25 +332,21 @@ function InboxFeed({
               testId="following-empty"
               actions={
                 filtered && (
-                  <button type="button" className="btn-tonal" onClick={() => onMedia(DEFAULT_FILTERS.media)}>
+                  <button
+                    type="button"
+                    className="btn-tonal"
+                    onClick={() => {
+                      getPrefs().setFollowing({ ...filters, media: DEFAULT_FILTERS.media, hideFaved: false });
+                      toTop(visible);
+                    }}
+                  >
                     Reset filters
                   </button>
                 )
               }
             />
           ) : (
-            <StateBlock
-              mood="snooze"
-              screen
-              head="No new submissions"
-              text="None of the artists you watch posted since you looked."
-              testId="following-empty"
-              actions={
-                <button type="button" className="btn-tonal" onClick={() => getNav().push({ screen: { kind: "search" }, play: null })}>
-                  Find more artists
-                </button>
-              }
-            />
+            <EmptyInbox />
           )
         }
         onTag={onFeedTag}
