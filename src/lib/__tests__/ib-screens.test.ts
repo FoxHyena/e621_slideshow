@@ -346,6 +346,9 @@ describe("autocomplete goes through the lane (O1.1, O12.1)", () => {
     expect(f.lastWord("red fox ")).toBe("fox");
     expect(f.lastWord("red\tfox")).toBe("fox");
     expect(f.lastWord("red fox \t ")).toBe("fox");
+    expect(f.lastWord("red\u00a0fo")).toBe("fo");
+    expect(f.lastWord("red\r\nfo")).toBe("fo");
+    expect(f.pickKeyword("red\u00a0fo", "fox")).toBe("red\u00a0fox");
     expect(f.pickKeyword("red fo", "foxy fan")).toBe("red foxy fan");
     expect(f.pickKeyword("red fo ", "foxy fan")).toBe("red foxy fan");
     expect(f.pickKeyword("red\tfo", "fox")).toBe("red\tfox");

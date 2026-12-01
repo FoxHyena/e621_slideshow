@@ -31,10 +31,7 @@ export function remember(term: string, found: Found) {
 }
 
 /** The word being typed: Inkbunny's autosuggest completes a keyword, not a phrase. */
-export const lastWord = (term: string) => {
-  const t = term.trimEnd();
-  return t.slice(Math.max(t.lastIndexOf(" "), t.lastIndexOf("\t"), t.lastIndexOf("\n")) + 1);
-};
+export const lastWord = (term: string) => /\S*$/.exec(term.trimEnd())![0];
 
 /** The text with a picked keyword in place of the word being typed (whatever space follows is dropped). */
 export function pickKeyword(value: string, keyword: string): string {

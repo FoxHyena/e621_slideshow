@@ -161,6 +161,17 @@ export function watchHosts(page: Page): { hosts: Set<string>; strangers: () => s
 }
 
 /**
+ * What the host check objects to in a set of requested hosts: each stranger, and e621 on an Inkbunny
+ * screen unless the test opened e621's side. Empty means the run is clean.
+ */
+export function hostProblems(hosts: Iterable<string>, allowE621: boolean): string[] {
+  const seen = [...hosts];
+  const out = seen.filter((h) => !OWNED.test(h)).map((h) => `stranger: ${h}`);
+  if (!allowE621) out.push(...seen.filter((h) => E621.test(h)).map((h) => `e621 on an Inkbunny screen: ${h}`));
+  return out;
+}
+
+/**
  * `test` with the host check on for every test (O1.1, P1): after each one, nothing was requested from
  * a host the mocks don't own (inkbunny.net and *.metapix.net included, localhost only on this run's own
  * port), and `hosts.e621` says whether e621 was asked: an Inkbunny screen never does, so a test that
@@ -172,8 +183,7 @@ export const test = base.extend<{ hosts: { seen: Set<string>; allowE621: () => v
       const w = watchHosts(page);
       let e621 = false;
       await use({ seen: w.hosts, allowE621: () => void (e621 = true) });
-      expect(w.strangers(), "a request left for a host the mocks don't own").toEqual([]);
-      if (!e621) expect([...w.hosts].filter((h) => E621.test(h)), "an Inkbunny screen asked e621").toEqual([]);
+      expect(hostProblems(w.hosts, e621), "a request left for a host it shouldn't").toEqual([]);
     },
     { auto: true },
   ],

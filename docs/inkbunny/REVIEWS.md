@@ -793,3 +793,15 @@ Accepted: with the Web Lock unavailable past 5 s, two tabs can race on the index
 Round 2 results: unit 803 (the parent's S3 tests are in it); `tsc` and `eslint` clean; full e2e 320 passed, 6 skipped, 2 failed:
 `following.spec.ts:283` (known flaky under load) and `:392` (also load; both pass alone). The seven environment-only
 failures passed this run. Budget: first load 195.3 KB (394.4 KB with idle prefetch).
+
+## Phase 4, S1f review round 3 (clean)
+
+One fresh reviewer on 1dd9095..4f2e7d4 (all of S1f read at 4f2e7d4). All ten round-2 claims verified; no
+material findings; e621 with Inkbunny off unchanged; safety rules hold. Four nits:
+
+| # | Finding | Handling |
+|---|---|---|
+| 1 | A chip or span change leaves the old feed's in-flight call running until eviction | Pre-existing (a remount did the same); STATE "Open follow-ups (S1f)" |
+| 2 | Favorites departs from UX §4's "same feed states as §3" without saying so | DECISIONS "S1f review round 3" |
+| 3 | `lastWord` split on three characters, not any whitespace (NBSP, `\r`) | `/\S*$/` after `trimEnd`; unit cases for NBSP and CRLF |
+| 4 | The host check's `test.fail()` tests would pass on a timeout or setup error | `hostProblems()` exported; the fixture and two plain tests call it and assert the named host |

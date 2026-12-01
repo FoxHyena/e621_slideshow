@@ -326,3 +326,13 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **The artist search is anonymous and in the bg lane**: `getArtistsByUrl` with no key, `lane: "bg"`, so a bridge lookup never queues ahead of what the user is looking at.
 - **The cache index is under a Web Lock, with a fallback in the tab**: two tabs share one index; if the lock can't be had in 5 s the write runs in this tab (accepted: a race can orphan an entry past the 500 cap).
 - **Disk calls have timeouts** (`DISK_WAIT_MS` 2 s): a blocked IndexedDB counts as a miss or a failed write rather than leaving a lookup in flight. `bigStorage.open` itself still has none (STATE follow-up).
+
+## 2026-11-30 — S1f review round 3 (clean)
+
+- **Favorites don't use UX §3's guest-blocked or friends-only states** (a deliberate departure from UX §4's
+  "same feed states as §3"). Why: in Favorites the hidden posts are other artists' work, so "This artist
+  hides their work from guests" would be false about the page's artist. Favorites show the counted
+  sentence instead ("N posts need you signed in to Inkbunny").
+- **The host check is a function the tests can call** (`hostProblems` in `e2e/ib-mock.ts`); the auto
+  fixture asserts it's empty, and two tests prove it names a stranger and e621 on an Inkbunny screen.
+  Rejected: `test.fail()`, which a timeout or a setup error would also satisfy.
