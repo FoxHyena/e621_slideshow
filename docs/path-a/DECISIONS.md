@@ -2963,6 +2963,168 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   plain page with and without scripts, the tab's title). Cold `/following` 192.1 KB of JS on the
   production build, CLS 0.
 
+## 2026-11-30 — A video opens in the viewer and has a bar you can drag (owner: "Lock my picks")
+- The owner, relayed by the builder, who had been told "Send to designer": "we have no built in
+  video player support, so it's impossible to open a video and scrub through it and whatnot."
+- Drawn in the mock with one live phone and three switches. Asked "Lock the video design with my
+  three picks?" with "Lock my picks" and "Change one", the owner: "Lock my picks".
+- The three picks, each mine first and locked by that answer:
+  - A tap on a video in a feed opens the viewer, as a tap on a picture does. Not picked: the tap
+    keeps playing and pausing and a footer well opens it. Told to the owner: pausing a video
+    inside the feed is lost.
+  - In the slideshow the video bar shows only while it is paused on a video. Not picked: always,
+    and never.
+  - On a computer Shift with an arrow moves 5 seconds; the arrows alone keep changing the post.
+    Not picked: the arrows alone seek on a video. J and L were not offered: L is Favorite.
+- Mine, listed in the mock's table and named to the owner before the lock: the video opens in the
+  picture viewer and not a screen of its own; play and pause is the feed's glass disc as a button;
+  the bar's row and every measurement; the thumb, the time pill and the controls leaving while
+  you drag; the spinner after 400 ms; the failed video's disc and toast; Space and M; "5 seconds";
+  Save kept for a video.
+- Why this shape: nothing is a new part. The disc is the feed's, the track is the slideshow
+  timer's, the pill is the player's count, the buttons are the viewer's, the spinner is the
+  checklist's, the toast is the failed Save's.
+- Not checked, and said so before the lock: a real video, a real finger, the running app. Two
+  things are the builder's to answer: whether Save's pass-through can carry a video file, and
+  whether a video keeps looping while the slideshow is paused (the slideshow rule assumes it does).
+
+## 2026-11-30 — No Save for a video (owner: "save goes"). Withdrawn the same day: see the next entry
+- The video design kept Save for a video and left one question to the builder: can Save's
+  pass-through carry a video file? The builder: it takes pictures only today; widening it is a
+  one-line change, but it sends whole video files, often 10 to 100 MB, through Vercel, and handing
+  a large file to a phone's share sheet is untested. The builder asked the owner whether "Save
+  video" stays.
+- Told that either answer fits the drawing, and what each changes, the owner: "save goes".
+- So a video's row in the viewer is Favorite, Post info and Share, spread across the width. Mute,
+  at the bar's right end, is centred under Share. A picture keeps Save.
+- Mine: spreading the three across the width (the row's own rule, with one button fewer), and
+  leaving the place empty on a computer, where the three stand at the right as before.
+- Also answered by the builder: a video keeps looping while the slideshow is paused, so the
+  slideshow rule the owner locked holds as written.
+
+## 2026-11-30 — Save stays for a video (owner: "save stays"); it replaces "save goes"
+- The owner gave two answers. To the builder, asked whether "Save video" stays: "Build, with
+  Save". To the designer, told that either answer fits the drawing: "save goes". The designer
+  wrote "save goes" into the spec and sent it; the builder saw the two disagree and said so.
+- Asked by the designer which one stands for a video, "Save goes" or "Save stays", the owner:
+  "save stays".
+- So the entry above this one is withdrawn. A video's row in the viewer is the picture's four
+  buttons: Favorite, Post info, Share, Save, with Save labelled "Save video". Mute, at the bar's
+  right end, is centred under Save. This is the row as first drawn and locked.
+- The builder's part: Save's pass-through carried pictures only, and is widened to video files.
+- Known and said to the owner before the answer: a video is often 10 to 100 MB through the app's
+  server, and nobody has handed a file that large to a phone's share sheet.
+- What went wrong on the designer's side: a decision the builder had put to the owner was also
+  answered in the designer's session, and was written down and sent without checking the other
+  session's answer first. A question one session has asked the owner is answered there.
+
+## 2026-11-30 — Built: a video plays in the viewer, with a bar you can drag (builder)
+- **The owner:** asked to plan a fix for "no built in video player support", picked "Send to
+  designer", and after the designer's lock ("Lock my picks"), "Build, with Save".
+- **What was built** (DESIGN.md "A video: the viewer, the bar, the slideshow"):
+  - A tap on a video card opens the viewer (`?view=`), playing from the card's moment and muted as
+    the card was (`handVideo` in `src/player/intent.ts`). A link or a reload plays it from the start,
+    muted as Settings' "Mute videos" says. Videos no longer go to a paused slideshow, nor to their
+    post's page when no feed is behind them.
+  - The viewer: the feed's glass disc as Play and Pause, the video bar under the four buttons
+    (`src/player/VideoBar.tsx`), the spinner in the disc after 400 ms without data, and for a video
+    that won't load, its sample picture at 50%, the refresh glyph and the toast with Open. Space,
+    M, Shift with an arrow (5 s), the arrows on the focused track (5 s). A click on the video plays
+    or pauses it on a computer. The pointer over the track shows its time.
+  - The slideshow, paused on a video: the bar in the progress bar's place; Shift with an arrow
+    seeks there too. Playing, the timer is as before.
+  - "Save video": the `/media/…` pass-through (`next.config.ts`) and `mediaPath` take `webm` and
+    `mp4` too. Its two toasts swap "picture" for "video" ("The video is ready", "Open the full
+    video instead"): the builder's words, not drawn; the designer may redraw them.
+- **Builder's calls, inside the design:**
+  - Mute in the viewer and the slideshow is the app's setting (Settings › Slideshow, "Mute videos").
+    The card's mute stays the card's own (each card starts muted, as UX.md has it); the viewer
+    starts from it when a card opens it. DESIGN.md calls the card's mute "one setting for the app";
+    making every card share it would change the feed (unmute one, and every video after it plays
+    aloud), so it is left for the designer and the owner.
+  - The bar pauses the video under the finger (so the frame shown is the one under the thumb) and
+    plays it again on release if it was playing.
+  - In the slideshow the timer's bar stays under the video bar, hidden and held, so it carries on
+    from where it was when Play comes back (a CSS animation restarts if its element goes away).
+  - The buttons leave 2.5 s after `play`, not `playing`: a looping video's seek back to its start
+    fires `playing` again and kept them up for ever.
+  - A drag on the track is its own in the slideshow too: its pointer handler skips `[role=slider]`,
+    as it skips buttons.
+  - The viewer zooms a video as it zooms a picture (its fit box reads the video's own size).
+- **Not checked:** a real phone and finger, a long real e621 video (seeking far, buffering), and
+  "Save video" on a phone's share sheet with a large file. The e2e clip is 1.93 s; the mock now
+  answers byte ranges, without which a browser can't seek in it.
+- **Tests:** `e2e/video.spec.ts` (the tap and its hand-off, the bar's place at a phone's and a
+  computer's size, a drag that seeks and never closes, the failed video, the keys, Save video, the
+  slideshow paused on a video). Rewritten for the new rule: `e2e/viewer.spec.ts` (a video plays in
+  the viewer; a video's link before its feed answers), `e2e/post-page.spec.ts` (a video with no
+  feed behind it).
+
+## 2026-11-30 — Save video's two toasts (owner: "Yes, write them")
+- Save's two toasts for a save that cannot finish in one tap said "picture". The designer raised
+  that a video needs its own words. Before they were drawn, the builder shipped them in its build
+  with one word changed: "The video is ready" / "Tap Save again", and "Couldn't save it here" /
+  "Open the full video instead", with Open.
+- Asked "Use the builder's two video toasts as they are, and have me write them into the spec?",
+  the owner: "Yes, write them".
+- The words are the builder's. Everything else is the picture's toast, unchanged: the marks, the
+  action slot, 4 s and 6 s, and the place in the viewer.
+- Drawn in the mock under "A video that will not load".
+
+## 2026-11-30 — A video's Play is in the bar; a double tap plays or pauses (owner: "Play / pause")
+- The owner tried the builder's draft (PR 70) and told the builder, who sent it on at the owner's
+  "send to designer": "I think play should be on the bottom so that tapping the screen dismisses
+  the controls like it might in youtube, maybe with double tapping pressing play/pause".
+- Drawn first in the mock, then shown. The builder had handed the question to the designer.
+  Asked "A double tap on a video: play/pause, or zoom?", the owner: "Play / pause".
+- The owner's: Play at the bottom; a tap anywhere on the video shows or hides the controls; a
+  double tap plays or pauses.
+- What it replaces. The feed's disc in the middle as the play button (the designer's pick inside
+  "Lock my picks"). And, for a video only, the viewer's double tap that zooms (owner, 2026-11-27:
+  "Zoom"); a picture keeps it. A video zooms by pinch only.
+- The designer's: Play as a 44 glass button with a 22 glyph at the bar's left end, under Favorite;
+  the two times staying in the one line (the track is 151 wide on a 375 phone and starts 112 from
+  the left; it was 207 and 56); the disc kept as a sign that never takes a tap, for the spinner and
+  for a 0.7 s flash after a double tap, a click or Space; the double tap working with the controls
+  hidden and leaving them as they were; Try again in Play's place when a video will not load.
+- Offered and not picked: the two times under the track's ends (track 231, bar 22 taller). The
+  owner was told that the answer about the double tap locks the one line unless they said "under".
+- The builder's questions, answered: the spinner stays centred and Try again moves to the play
+  button; the slideshow paused on a video is unchanged, with no Play in its bar; on a computer a
+  click on the video still plays or pauses; Space is unchanged; the track's inset is 112.
+- Checked in the mock in a browser: a tap, a double tap, the drag and mute. Not tried with a real
+  video or a finger, and not against the builder's PR.
+
+## 2026-11-30 — Built: a video's Play is in the bar, a double tap plays or pauses (builder)
+- **The owner,** trying PR 70's preview: "I think play should be on the bottom so that tapping the
+  screen dismisses the controls like it might in youtube, maybe with double tapping pressing
+  play/pause"; then "send to designer". The designer's lock is the entry above.
+- **Built** (DESIGN.md "A video: the viewer, the bar, the slideshow"):
+  - Play, Pause or Try again is at the bar's left end (`VideoBar`'s `play`, the viewer only). It is
+    centred under Favorite, and the track starts 112 in.
+  - The disc in the middle never takes a tap. It shows the spinner (`role="status"`, "Loading"),
+    or a 0.7 s flash after a double tap, a click on a computer or Space.
+  - A tap shows or hides the controls, paused or playing. A double tap plays or pauses and leaves
+    them as they were. A video zooms by pinch only.
+  - The slideshow's bar has no Play.
+- **Builder's calls:**
+  - Playing no longer brings the controls back by itself (it did when the disc was the button).
+    Pausing stops their 2.5 s timer, so they never leave while paused.
+  - Found while building, and fixed: a tap on a phone also sends the browser's compatibility mouse
+    events. The viewer took them for a mouse, so a double tap brought the controls back. A tap on
+    the bar's Play also held them up for good, as if a pointer rested there. A mouse's moves and
+    hover now count only for a mouse or a pen (`pointerType` not "touch"), in a comic too. Try
+    again keeps keyboard focus when the bar starts afresh; Play flashes only once the video really
+    plays.
+- **Tests:** `e2e/video.spec.ts`, 10 tests. Real touch drives:
+  - a tap hiding the controls while paused;
+  - a double tap playing with the Play flash, without zooming and with the controls left hidden;
+  - a double tap pausing with the Pause flash;
+  - a tap on Play, after which the controls still leave.
+  The 375 geometry is: Play under Favorite, the track at 112 and 151 wide, mute under Save. Try
+  again is on Play with the middle empty. The slideshow's bar has no Play.
+- **Not checked:** a real phone, or a real e621 video.
+
 ## 2026-11-30 — Following marks seen after 0.5 s at rest, not 1.5 s (owner: "shorten it")
 - **The owner,** trying the computer: scrolling past the two new posts didn't clear them; then "Oh it
   just took a very long time". Told what the wait is made of (a screen past the divider, 1.5 s at

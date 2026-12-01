@@ -197,10 +197,19 @@ Every feed screen shares one layout: **header** (title, actions on the right), *
     from ⋯ › Play from here. In the viewer a double tap zooms; it does not favorite there.
   - **Grid tiles (owner, 2026-11-27: "Keep list behavior"):** a tap on a grid tile does not open the
     viewer. It turns the feed to a list at that post, as it has since 2026-11-26.
+  - **Videos, changed 2026-11-30 (owner: "Lock my picks"; DESIGN.md "A video: the viewer, the bar, the
+    slideshow"):** a single tap on a video in a feed opens it in the viewer, playing from the same
+    moment. It no longer plays or pauses in place. The mute button on the card is unchanged. In the
+    viewer a bar under the buttons holds Play, the track that seeks, and mute.
+  - **Videos in the viewer, changed again 2026-11-30 after the owner tried the build (owner: "Play /
+    pause"):** nothing in the middle of the video is a button. A tap anywhere on it shows or hides
+    the controls. A double tap plays or pauses, and the disc flashes to say which. A video zooms by
+    pinch only; a picture keeps the double tap that zooms.
   - **Double tap** favorites (never unfavorites) with one big heart over the picture.
   - Videos: one live `<video>` at a time (the card nearest the middle, muted, `playsinline`); others are
     posters with a ▶ glyph. A mute button sits bottom-right. If autoplay is blocked (Low Power Mode) the
-    poster and glyph stay until tapped. With reduced motion, feeds don't autoplay.
+    poster and glyph stay until tapped. With reduced motion, feeds don't autoplay. (Since 2026-11-30 that
+    tap opens the viewer, and the video plays there.)
 - **♥ button** toggles, optimistic, rolls back with a toast on failure.
 - **Signed out:** ♥, double tap and [+ Follow] open the sign-in sheet; after sign-in the action you
   tapped is carried out.
@@ -452,6 +461,9 @@ appends to it as it goes (the feed grows too).
 
 - Controls auto-hide after 2.5 s while playing (stay while paused or while focus is inside them);
   single tap toggles them (250 ms double-tap guard).
+- **Paused on a video (owner, 2026-11-30):** the progress bar becomes the video bar: the time, a track
+  you can drag, the length and mute. A drag on it never changes the slide. Playing, the bar is the
+  slide's timer, as before.
 - **Gestures:** swipe left/right = next/previous; swipe down = close; double tap = favorite + burst
   (never seeks). Swipes starting within 24 px of the left edge are left to Back (closes the player only);
   other edges are left to the OS.
@@ -476,6 +488,8 @@ appends to it as it goes (the feed grows too).
   post alone, shows it, toast "Couldn't restore your place".
 - Desktop keys unchanged: ← → space F I L C O Esc; G / T close the player into the screen's grid / feed;
   S opens Settings.
+- **Keys on a video in the viewer (owner, 2026-11-30):** Shift ← and Shift → move 5 s; ← → alone are
+  unchanged; Space plays and pauses; M mutes.
 
 ### Comic `/comic/<pool id>` and the reader (2026-11-28)
 
@@ -566,7 +580,10 @@ A grouped list; on phone each group is a sub-page, on desktop all on one page.
 | Swipe from the left 20 px | Pushed screens, player, sheets | Back (browser gesture; our own in the installed app) |
 | Pull down at top | Following, For You, Artists, Artist, Results, Favorites | Refresh (§4) |
 | Single tap image | Cards, grid tiles | Player, paused on it |
-| Single tap video | Cards | Play / pause |
+| Single tap video | Cards | Opens the viewer, playing (since 2026-11-30; before: play / pause) |
+| Drag on the video bar | Viewer; player paused on a video | Seeks. Never closes, turns a page or changes the slide |
+| Single tap video | Viewer | Shows or hides the controls |
+| Double tap video | Viewer | Plays or pauses; the disc flashes. Never seeks, never zooms (since 2026-11-30) |
 | Double tap media | Cards, player | Favorite (never unfavorites) + big heart |
 | Hold a tag (450 ms) | Tag strips | Targets: Search/Pin, Blacklist (drag or tap) |
 | Long-press tile | Grid | Tile menu |

@@ -4,14 +4,15 @@
  * The picture viewer (`?view=<postId>`, DESIGN.md "A post on its own"): one picture full screen, to
  * zoom and save, without the slideshow. The player's room and glass: ✕, the artist's row, and
  * Favorite, Post info, Share and Save. One tap shows or hides the buttons; a double tap zooms (it
- * does not favorite here); pinch zooms 1 to 5 times, a drag moves a zoomed picture, and a drag down
- * on an unzoomed one closes. On a computer the wheel zooms and Post info stands beside the picture.
+ * does not favorite here; on a video it plays or pauses); pinch zooms 1 to 5 times, a drag moves a
+ * zoomed picture, and a drag down on an unzoomed one closes. On a computer the wheel zooms and Post
+ * info stands beside the picture.
  */
 import { ChevronLeft, ChevronRight, CircleAlert, Download, EyeOff, Heart, Info, Maximize, Minimize, Pause, Play, RefreshCw, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
 import { turnMark } from "@/feed/motion";
-import { searchPosts } from "@/lib/e621/client";
+import { postPageUrl, searchPosts } from "@/lib/e621/client";
 import { mediaKind, type Post } from "@/lib/e621/types";
 import { ago, artists, compact } from "@/lib/feed/format";
 import { displayUrl } from "@/lib/slideshow/media";
@@ -29,7 +30,8 @@ import { getFeeds } from "@/state/feeds";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { sharePost } from "@/screens/actions";
-import { openPaused } from "./intent";
+import { dropVideoHand, videoHanded } from "./intent";
+import { SEEK_STEP_SEC, VideoBar, seekBy } from "./VideoBar";
 import { savePost } from "./save";
 import { act, actionLook } from "@/shell/toastLook";
 import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } from "./sheets";
@@ -38,6 +40,8 @@ import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/f
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 
+/** The disc's flash after a double tap, a click or Space: in 100 ms, held 300, out 300. */
+const FLASH_MS = 700;
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
 const MAX_ZOOM = 5;
@@ -66,11 +70,11 @@ interface View {
 }
 const FIT: View = { s: 1, x: 0, y: 0 };
 
-/** How long a link waits, once the sign-in is settled, for its screen's feed before it's taken as having none. */
-const FEED_WAIT_MS = 2000;
+/** A video that waits this long for data shows the spinner in its disc (the designer's number). */
+const VIDEO_WAIT_MS = 400;
 
 /** The post: from the screen's feed when it is there, else asked of e621 (a reload, a link). */
-function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean } {
+function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   const feed = reg.bound(base.key);
@@ -93,20 +97,7 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
     };
   }, [id, inFeed, got, creds, user]);
   const post = inFeed ?? got?.post ?? null;
-  // Whether "not in the feed" means anything yet: a reload asks for the post and the feed's first page
-  // together, and the post can come first.
-  // No feed binds before the sign-in is settled, so the wait starts from then; only a video waits.
-  const ready = useStore(getSession().store, (s) => s.ready);
-  const [late, setLate] = useState(false);
-  const waiting = ready && !inFeed && post !== null && mediaKind(post) === "video";
-  useEffect(() => {
-    if (!waiting) return;
-    const t = setTimeout(() => setLate(true), FEED_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [waiting]);
-  const q = feed?.queue;
-  const feedAnswered = ready && ((!!q && (q.posts.length > 0 || q.exhausted || q.error !== null)) || late);
-  return { post, missing: !inFeed && got !== null && got.post === null, inFeed: inFeed !== null, feedAnswered };
+  return { post, missing: !inFeed && got !== null && got.post === null };
 }
 
 /** The viewer, or the comic reader when the route names one (it shares the viewer's place in the shell). */
@@ -170,7 +161,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const nav = getNav();
   const id = reading ? String(top.route.read!.page) : (top.route.view ?? "");
   const sheet = top.sheet;
-  const { post, missing, inFeed, feedAnswered } = useViewedPost(base, id);
+  const { post, missing } = useViewedPost(base, id);
   const [now] = useState(() => Date.now());
   const [controls, setControlsState] = useState(chromeShown);
   const setControls = (f: (c: boolean) => boolean) =>
@@ -266,26 +257,21 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     }, TURN_MS);
   };
 
-  // Videos don't open the viewer in this pass (DESIGN.md): a video tile, or a link to one, opens the
-  // player paused in this entry's place.
+  // A video plays here since 2026-11-30 (DESIGN.md "A video: the viewer, the bar, the slideshow"):
+  // the disc plays and pauses, the bar under the buttons seeks. The reader plays a comic's video page
+  // by its own timer, and says so when a page can't be shown.
   const video = post !== null && mediaKind(post) === "video";
-  // the reader plays a comic's video page itself, and says so when a page can't be shown
   const hidden =
     post !== null && (displayUrl(post, "sample") === null || (!revealed.has(post.id) && blacklistedBy(parseBlacklist(blacklist), post, { username }) !== null));
-  // What the viewer can't show goes to the post's own page, which plays it or says why (a review,
-  // 2026-11-27: these sat on a loader): a video with no feed for the player to find it in, a picture
-  // e621 hides from you, a post on your blacklist you haven't chosen to see there.
-  const away = !reading && post !== null && ((video && !inFeed && feedAnswered) || hidden);
+  // What the viewer can't show goes to the post's own page, which says why (a review, 2026-11-27:
+  // these sat on a loader): a post e621 hides from you, one on your blacklist you haven't chosen to see.
+  const away = !reading && post !== null && hidden;
   useEffect(() => {
     if (!away || !post) return;
     nav.replace({ screen: { kind: "post", id: post.id }, play: null });
   }, [away]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    // the player plays it from the feed: wait until it's there (or `away` takes it to its page)
-    if (reading || !video || !inFeed || away) return;
-    openPaused(true);
-    nav.replace({ screen: top.route.screen, play: id });
-  }, [video, inFeed, away]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** a video in the viewer (not the reader): the disc and the bar */
+  const vid = video && !reading && !hidden;
 
   // Closing lands the feed on this post, as the player's close does.
   useLayoutEffect(
@@ -303,13 +289,14 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const pic = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const view = useRef<View>(FIT);
-  /** the picture's box at fit, for keeping a zoomed picture over the screen */
+  /** the picture's (or the video's) box at fit, for keeping a zoomed picture over the screen */
   const fitBox = () => {
     const st = stage.current?.getBoundingClientRect();
-    const im = img.current;
-    if (!st || !im || !im.naturalWidth) return { w: st?.width ?? 0, h: st?.height ?? 0, W: st?.width ?? 0, H: st?.height ?? 0 };
-    const k = Math.min(st.width / im.naturalWidth, st.height / im.naturalHeight);
-    return { w: im.naturalWidth * k, h: im.naturalHeight * k, W: st.width, H: st.height };
+    const nw = img.current?.naturalWidth || clip.current?.videoWidth || 0;
+    const nh = img.current?.naturalHeight || clip.current?.videoHeight || 0;
+    if (!st || !nw || !nh) return { w: st?.width ?? 0, h: st?.height ?? 0, W: st?.width ?? 0, H: st?.height ?? 0 };
+    const k = Math.min(st.width / nw, st.height / nh);
+    return { w: nw * k, h: nh * k, W: st.width, H: st.height };
   };
   const clamp = (v: View): View => {
     const s = Math.min(MAX_ZOOM, Math.max(1, v.s));
@@ -413,26 +400,143 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const clip = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = clip.current;
-    if (!v) return;
+    if (!v || !reading) return;
     if (running) void v.play().catch(() => {});
     else v.pause();
-  }, [running, loaded]);
+  }, [running, loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- `reading` is this page's for its life
   const bar = useRef<HTMLDivElement>(null);
+
+  // ---- a video in the viewer (DESIGN.md "A video: the viewer, the bar, the slideshow") -------------
+  // It carries on from the moment its card had reached, with sound as the card's mute says (a link or
+  // a reload: as Settings' "Mute videos" says).
+  const [handed] = useState(() => videoHanded(Number(id)));
+  useEffect(() => dropVideoHand(Number(id)), []); // eslint-disable-line react-hooks/exhaustive-deps -- this page's post
+  const [muted, setMuted] = useState(() => handed?.muted ?? getPrefs().store.get().playback.videoMuted);
+  const [playing, setPlaying] = useState(false);
+  /** no data for 400 ms: the disc holds the spinner */
+  const [waitLong, setWaitLong] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** a fresh <video> for each try after a failure */
+  const [tries, setTries] = useState(0);
+  /** the bar is under a finger: everything else leaves */
+  const [scrub, setScrub] = useState(false);
+  const scrubbing = useRef(false);
+  const waitTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(waitTimer.current), []);
+  const waitStart = () => {
+    clearTimeout(waitTimer.current);
+    waitTimer.current = setTimeout(() => setWaitLong(true), VIDEO_WAIT_MS);
+  };
+  const waitEnd = () => {
+    clearTimeout(waitTimer.current);
+    setWaitLong(false);
+  };
+  /** Try again had focus: the fresh bar's Play takes it (the bar starts afresh with each try). */
+  const refocusPlay = useRef(false);
+  const retry = () => {
+    refocusPlay.current = !!document.activeElement?.matches("[data-testid=video-play]");
+    setFailed(false);
+    setPlaying(false);
+    setTries((t) => t + 1);
+  };
+  useEffect(() => {
+    if (!refocusPlay.current) return;
+    refocusPlay.current = false;
+    box.current?.querySelector<HTMLElement>("[data-testid=video-play]")?.focus();
+  }, [tries]);
+  const togglePlay = () => {
+    if (failed) return retry();
+    const v = clip.current;
+    if (!v) return;
+    if (v.paused) void v.play().catch(() => {});
+    else v.pause();
+  };
+  /** Played or paused by anything but the Play button (a double tap, a click, Space): the disc flashes
+   * what it now does, for 0.7 s. */
+  const [flash, setFlash] = useState<{ play: boolean; n: number } | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
+  const showFlash = (on: boolean) => {
+    // (the spinner holds the middle while it waits)
+    if (waitLong) return;
+    setFlash((f) => ({ play: on, n: (f?.n ?? 0) + 1 }));
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS);
+  };
+  const togglePlayFlash = () => {
+    const v = clip.current;
+    if (failed || !v) return togglePlay();
+    // Play flashes once it really plays (a refused play() stays paused, and says nothing)
+    if (v.paused)
+      void v
+        .play()
+        .then(() => showFlash(true))
+        .catch(() => {});
+    else {
+      v.pause();
+      showFlash(false);
+    }
+  };
+  /** After a double tap, a click or Space: the buttons, and their timer by what the video now does. */
+  const pokeVideo = () => {
+    setControls(() => true);
+    const v = clip.current;
+    stepAside(!!v && !v.paused);
+  };
+  /** Mute is the app's one setting (Settings › Slideshow, "Mute videos"). */
+  const mute = () => {
+    const m = !muted;
+    setMuted(m);
+    getPrefs().setPlayback({ ...getPrefs().store.get().playback, videoMuted: m });
+  };
+  const videoFailed = () => {
+    waitEnd();
+    setFailed(true);
+    // (its <video> goes, with no pause event)
+    setPlaying(false);
+    if (!post) return;
+    const pid = post.id;
+    // the failed Save's toast, with other words (straight from the tap on Open, so no browser blocks the tab)
+    toast("Couldn't play this video", {
+      description: "Open it on e621 instead",
+      icon: <CircleAlert data-tone="danger" />,
+      ...actionLook(),
+      action: act("Open", () => void window.open(postPageUrl(pid), "_blank", "noopener")),
+    });
+  };
+  const onScrub = (on: boolean) => {
+    scrubbing.current = on;
+    setScrub(on);
+    if (on) clearTimeout(hideTimer.current);
+  };
+
   // while it plays, the buttons step aside after 2.5 s, as in the player; a tap brings them back
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const hovering = useRef(false);
+  /** Keyboard focus on one of the buttons (or the bar) keeps them in sight (a click's focus doesn't). */
+  const focusInside = () => {
+    const a = document.activeElement;
+    return !!a && !!box.current?.querySelector(".player-chrome")?.contains(a) && a.matches(":focus-visible");
+  };
   /** The buttons come back (a move, a key, a tap) and, while it plays, step aside again after 2.5 s. */
   const stepAside = (playing: boolean) => {
     clearTimeout(hideTimer.current);
     if (playing)
       hideTimer.current = setTimeout(() => {
-        if (!hovering.current) setControls(() => false);
+        if (!hovering.current && !scrubbing.current && !focusInside()) setControls(() => false);
       }, HIDE_CONTROLS_MS);
   };
+  // the pointer over the bottom row keeps it (a mouse's or a pen's: a finger's tap would hold it for ever)
+  const hover = (e: React.PointerEvent) => {
+    if (e.pointerType !== "touch") hovering.current = true;
+  };
+  const unhover = () => {
+    hovering.current = false;
+  };
   const poke = () => {
-    if (!reading) return;
+    if (!reading && !vid) return;
     setControls(() => true);
-    stepAside(!reading.paused);
+    stepAside(reading ? !reading.paused : playing);
   };
   const play = (on: boolean) => {
     if (!reading) return;
@@ -570,16 +674,25 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         }
         return;
       }
+      // a video plays or pauses (owner: "Play / pause"); it zooms by pinch only
+      if (vid) return togglePlayFlash();
       if (view.current.s > 1.01) paint(FIT, true);
       else zoomAt(TAP_ZOOM, ...fromCentre(e.clientX, e.clientY), true);
       return;
     }
     lastTap.current = t;
+    const mouse = e.pointerType === "mouse";
     tapTimer.current = setTimeout(() => {
+      // on a computer a click on the video plays or pauses it
+      if (vid && mouse) {
+        togglePlayFlash();
+        return pokeVideo();
+      }
       const shown = !controls;
       setControls(() => shown);
       // shown again while it plays: they step aside again in 2.5 s
       if (reading) stepAside(shown && !reading.paused);
+      else if (vid) stepAside(shown && playing);
     }, DOUBLE_TAP_MS);
   };
   const onPointerCancel = (e: React.PointerEvent) => {
@@ -619,11 +732,11 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     setSaving(true);
     const r = await savePost(post, by).finally(() => setSaving(false));
     // DESIGN.md, the viewer's Save: two-line toasts; the failed one offers "Open" (6 s, with the ring)
-    if (r === "again") toast("The picture is ready", { description: "Tap Save again", icon: <Download /> });
+    if (r === "again") toast(video ? "The video is ready" : "The picture is ready", { description: "Tap Save again", icon: <Download /> });
     else if (r === "failed") {
       const url = post.files.original.url;
       toast("Couldn't save it here", {
-        description: "Open the full picture instead",
+        description: video ? "Open the full video instead" : "Open the full picture instead",
         icon: <CircleAlert data-tone="danger" />,
         // straight from the tap on Open, so no browser blocks the tab
         ...(url && { ...actionLook(), action: act("Open", () => void window.open(url, "_blank", "noopener")) }),
@@ -634,6 +747,23 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (sheet && e.key !== "Escape") return;
+    if (vid) {
+      // (Space on a focused button is that button's own; on the track it plays and pauses)
+      if (e.key === " " && !(e.target as Element | null)?.closest?.("button")) {
+        e.preventDefault();
+        togglePlayFlash();
+        return pokeVideo();
+      }
+      if (e.key === "m" || e.key === "M") {
+        mute();
+        return poke();
+      }
+      if (e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault();
+        seekBy(clip.current, e.key === "ArrowLeft" ? -SEEK_STEP_SEC : SEEK_STEP_SEC);
+        return poke();
+      }
+    }
     if (reading) {
       // the player's keys (UX §8), with ← → turning the page
       if (e.key === " ") {
@@ -690,8 +820,9 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
 
   const src = post ? displayUrl(post, "sample") : null;
   const full = post?.files.original.url ?? null;
-  // paused, the reader keeps its buttons, as the player does
-  const showControls = (controls || !!reading?.paused) && !zoomed;
+  // paused, the reader keeps its buttons, as the player does; so does a paused video, and one being dragged
+  const showControls = (controls || !!reading?.paused || (vid && scrub)) && !zoomed;
+  const poster = post?.files.sample.jpg ?? post?.files.preview.jpg ?? undefined;
 
   const ended = !!reading?.ended;
   // the end's way back: to the slide the reader was opened from, or to the comic's page
@@ -703,7 +834,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       className={reading ? "player viewer reader" : "player viewer"}
       role="dialog"
       aria-modal="true"
-      aria-label={reading ? "Comic" : "Picture"}
+      aria-label={reading ? "Comic" : video ? "Video" : "Picture"}
       tabIndex={-1}
       data-controls={showControls || undefined}
       data-info={sheet === "player-info" || undefined}
@@ -715,7 +846,10 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       data-pages={list ? "" : undefined}
       data-ended={ended || undefined}
       data-paused={reading ? reading.paused || undefined : undefined}
-      onMouseMove={reading ? poke : undefined}
+      data-video={vid || undefined}
+      data-scrub={scrub || undefined}
+      // a mouse or a pen: a tap's compatibility mouse events would bring the buttons back after a double tap
+      onPointerMove={reading || vid ? (e) => e.pointerType !== "touch" && poke() : undefined}
     >
       <div
         ref={stage}
@@ -726,10 +860,54 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         onPointerCancel={onPointerCancel}
         data-testid="viewer-stage"
       >
-        {post && src && !hidden && (!video || reading) && (
+        {post && src && !hidden && (
           <div ref={pic} className="viewer-pic" data-testid="viewer-pic">
             {/* eslint-disable @next/next/no-img-element -- e621's CDN, shown as is */}
-            {video ? (
+            {vid && failed ? (
+              poster && <img src={poster} alt="" draggable={false} className="video-failed" data-testid="video-failed" />
+            ) : vid ? (
+              <video
+                key={tries}
+                ref={clip}
+                src={src}
+                poster={poster}
+                playsInline
+                loop
+                autoPlay
+                muted={muted}
+                onLoadStart={waitStart}
+                onLoadedMetadata={(e) => {
+                  // from the card's moment (the first try only: a retry starts where it can)
+                  const v = e.currentTarget;
+                  if (handed && handed.time > 0 && tries === 0) v.currentTime = Number.isFinite(v.duration) ? Math.min(handed.time, v.duration) : handed.time;
+                }}
+                onLoadedData={() => {
+                  setLoaded(true);
+                  waitEnd();
+                }}
+                onWaiting={waitStart}
+                onCanPlay={waitEnd}
+                onSeeked={waitEnd}
+                onPlaying={() => {
+                  waitEnd();
+                  setPlaying(true);
+                }}
+                // the buttons leave 2.5 s after it starts playing (`play`, not `playing`: a loop's
+                // seek back to the start fires `playing` again, and would keep them up for ever)
+                // (shown or hidden, they stay as they are: a double tap leaves them alone)
+                onPlay={() => {
+                  if (!scrubbing.current) stepAside(true);
+                }}
+                onPause={() => {
+                  setPlaying(false);
+                  waitEnd();
+                  // paused, they don't leave by themselves
+                  clearTimeout(hideTimer.current);
+                }}
+                onError={videoFailed}
+                data-testid="viewer-video"
+              />
+            ) : video ? (
               <video
                 ref={clip}
                 src={src}
@@ -747,9 +925,25 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           </div>
         )}
       </div>
-      {post && !loaded && !hidden && !ended && (
+      {post && !loaded && !hidden && !ended && !vid && (
         <div className="player-center">
           <Loader step={{ phase: "media" }} size="md" bare delayMs={600} label={video ? "Loading video" : "Loading image"} icons={[ImageIcon]} />
+        </div>
+      )}
+      {vid && !failed && (waitLong || flash) && (
+        // the disc is a sign, never a button: a tap on it is a tap on the video
+        <div className="player-center">
+          {waitLong ? (
+            <div className="video-disc" role="status" aria-label="Loading" data-wait="" data-testid="video-disc">
+              <span className="video-spin" aria-hidden />
+            </div>
+          ) : (
+            flash && (
+              <div key={flash.n} className="video-disc" aria-hidden data-flash={flash.play ? "play" : "pause"} data-testid="video-disc">
+                {flash.play ? <Play className="solid" data-play="" /> : <Pause className="solid" />}
+              </div>
+            )
+          )}
         </div>
       )}
       {reading && post && hidden && !ended && (
@@ -785,7 +979,16 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         </div>
       )}
 
-      <div className="player-chrome" aria-hidden={!(showControls || ended) || undefined} data-testid="controls" data-visible={showControls || ended}>
+      <div
+        className="player-chrome"
+        aria-hidden={!(showControls || ended) || undefined}
+        data-testid="controls"
+        data-visible={showControls || ended}
+        // a Tab into them brings them back, and they stay while it is there
+        onFocus={(e) => {
+          if (vid && e.target.matches(":focus-visible")) poke();
+        }}
+      >
         <div className="player-top">
           <button type="button" className="art-circle" aria-label="Close" onClick={close} data-testid="viewer-close">
             <X aria-hidden />
@@ -812,7 +1015,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           </>
         )}
         {post && reading && !ended && (
-          <div className="player-bottom" onMouseEnter={() => (hovering.current = true)} onMouseLeave={() => (hovering.current = false)}>
+          <div className="player-bottom" onPointerEnter={hover} onPointerLeave={unhover}>
             <div className="player-lead">
               {comic && <ComicBar comic={comic} up />}
               <div className="player-who">
@@ -883,7 +1086,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           </div>
         )}
         {post && !reading && (
-          <div className="player-bottom">
+          <div className="player-bottom" onPointerEnter={hover} onPointerLeave={unhover}>
             {comic && <ComicBar comic={comic} />}
             <button
               type="button"
@@ -931,7 +1134,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
               <button
                 type="button"
                 className="art-circle"
-                aria-label="Save"
+                aria-label={video ? "Save video" : "Save"}
                 aria-busy={saving || undefined}
                 onClick={() => void save()}
                 data-testid="save-button"
@@ -939,6 +1142,17 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                 <Download aria-hidden />
               </button>
             </div>
+            {vid && (
+              <VideoBar
+                key={tries}
+                find={() => clip.current}
+                muted={muted}
+                onMute={mute}
+                onScrub={onScrub}
+                length={post.files.meta.duration}
+                play={{ playing, failed, onToggle: togglePlay }}
+              />
+            )}
           </div>
         )}
       </div>

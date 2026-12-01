@@ -192,6 +192,29 @@ the mock, "Back to top".
 Still open from the same day, drawn and waiting for your pick: how the sidebar's tabs follow the
 wheel.
 
+9. **A video opens in the viewer and has a bar you can drag (you: "Lock my picks").** You asked
+   for it through the builder: "it's impossible to open a video and scrub through it". Drawn in
+   the mock, "A video you can open and scrub".
+10. **The three picks you locked:** a tap on a video opens it, and no longer pauses it in the feed;
+    in the slideshow the bar shows only while it is paused on a video; on a computer Shift with an
+    arrow moves 5 seconds.
+11. **Mine in it:** the disc as the play button, the bar's row and its measurements, what leaves
+    while you drag, the spinner, the failed video's toast, Space and M, and keeping Save. Nobody
+    has tried any of it with a real video.
+12. ~~**A video has no Save button (you: "save goes").**~~ **Save stays for a video (you: "save
+    stays").** You had told the builder "Build, with Save" and me "save goes"; asked which
+    stands, you said "save stays". The row is the picture's four buttons, with "Save video", and
+    mute sits under Save. A video is often 10 to 100 MB through the app's server.
+13. **Save video's two toasts (you: "Yes, write them").** "The video is ready" and "Open the full
+    video instead": the picture's toasts with one word changed. The builder wrote the words.
+14. **Play is in a video's bar, and a double tap plays or pauses (you: "Play / pause").** You tried
+    the build and said play should be on the bottom, so that a tap on the screen dismisses the
+    controls. Nothing in the middle of the video is a button now. This replaces the disc as the
+    play button (item 11) and, for a video, the double tap that zooms. A video zooms by pinch.
+15. **Mine in it:** where Play sits and its size, the two times staying in the one line (the track
+    is 151 wide; it was 207), the 0.7 s flash, the spinner staying in the middle, and Try again in
+    Play's place. Nobody has tried it with a real video.
+
 ## Picked (2026-11-28, the features page)
 
 You asked for a features overview page. Of three drawn ways you picked the list ("Actually let's go

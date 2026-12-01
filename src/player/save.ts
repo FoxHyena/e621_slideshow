@@ -7,9 +7,9 @@
  */
 import type { Post } from "@/lib/e621/types";
 
-const FILE = /^https:\/\/static1\.e621\.net\/data\/([0-9a-f]{2}\/[0-9a-f]{2}\/[0-9a-f]{32}\.(?:png|jpe?g|gif|webp))$/;
+const FILE = /^https:\/\/static1\.e621\.net\/data\/([0-9a-f]{2}\/[0-9a-f]{2}\/[0-9a-f]{32}\.(?:png|jpe?g|gif|webp|webm|mp4))$/;
 
-/** The same-origin path for a post's full file, or null when e621 gave no file (or not an image). */
+/** The same-origin path for a post's full file (a picture or, since 2026-11-30, a video), or null when e621 gave none. */
 export function mediaPath(post: Post): string | null {
   const m = post.files.original.url?.match(FILE);
   return m ? `/media/${m[1]}` : null;
@@ -38,7 +38,9 @@ export async function savePost(post: Post, artist: string | null): Promise<SaveR
       const res = await fetch(path, { credentials: "omit" });
       if (!res.ok) return "failed";
       const blob = await res.blob();
-      file = new File([blob], fileName(post, artist), { type: blob.type || "image/png" });
+      // (a host that names no type: by the file's own extension)
+      const ext = post.files.meta.ext;
+      file = new File([blob], fileName(post, artist), { type: blob.type || (ext === "webm" || ext === "mp4" ? `video/${ext}` : "image/png") });
     } catch {
       return "failed";
     }

@@ -50,7 +50,7 @@ const TARGETS: { value: VisitTarget; label: string }[] = [
 const linkVisit = (base: Entry) => base.route.screen.kind === "results" && decodeResults(base.route.screen.params).link?.kind === "share";
 
 /** Change playback: your defaults, or on a link, this visit (and your defaults too when asked). */
-function usePlaybackSetter(base: Entry) {
+export function usePlaybackSetter(base: Entry) {
   const target = useStore(visitTarget, (t) => t[base.key] ?? "visit");
   const fromLink = linkVisit(base);
   const set = (patch: Partial<PlaybackSettings>) => {
