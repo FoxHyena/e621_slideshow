@@ -233,14 +233,72 @@ describe("O9.1–O9.3 in the feed: twins dropped by the P9 rule, nothing wrongly
     expect(q.dropped).toBe(1);
   });
 
-  it("O9.2 · a multi-page submission is kept, though a page's bytes are on e621", async () => {
-    const q = merged(new Fake([e6At(10, 9, hex(100))]), new Fake([(() => { const p = ibPost(1, 3); p.ib = { ...p.ib!, created: at(8) }; return p; })()]));
+  const multiAt = (sub: number, pages: number, day: number) => {
+    const p = ibPost(sub, pages);
+    p.ib = { ...p.ib!, created: at(day) };
+    return p;
+  };
+  const cites = (id: number, day: number, src: string, md5 = hex(900000 + id)) => e6Post(id, md5, {}, { created_at: at(day), sources: [src] });
+
+  it("O9.2 · a multi-page submission keeps its pages; its e621 copy (newer, the submission loaded) goes (owner 2026-12-01)", async () => {
+    // hex(101) is page 2's: the e621 copy of a later page counts too
+    const q = merged(new Fake([e6At(10, 9, hex(101))]), new Fake([multiAt(1, 3, 8)]));
     await drain(q);
-    expect(q.posts.map((p) => p.id)).toEqual([e6Id(10), ibKey(1, 0)]);
+    expect(q.posts.map((p) => p.id)).toEqual([ibKey(1, 0)]);
+    expect(q.posts[0].ib?.pages).toHaveLength(3);
+    expect(q.dropped).toBe(1);
+  });
+
+  it("O9.2 · the multi-page submission comes first: a later e621 copy of any page is dropped", async () => {
+    const q = merged(new Fake([e6At(11, 2), e6At(10, 1, hex(102))]), new Fake([multiAt(1, 3, 9)]));
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([ibKey(1, 0), e6Id(11)]);
+    expect(q.dropped).toBe(1);
+  });
+
+  it("O9.2 · an e621 copy shown before its multi-page submission was loaded stays (nothing shown is taken back), and so does the submission", async () => {
+    // a page of one: when e621's copy is taken, Inkbunny's head is an older post, the submission (older still) not loaded yet
+    const q = merged(new Fake([e6At(10, 5, hex(100))], 1), new Fake([ibAt(2, 4), multiAt(1, 3, 3)], 1));
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(10), ibKey(2, 0), ibKey(1, 0)]);
     expect(q.dropped).toBe(0);
   });
 
-  it("O9.3 · the same source with other bytes is kept: only the file decides", async () => {
+  it("O9.3 · an e621 post whose source links to a single-page submission is its copy, whatever the bytes", async () => {
+    for (const src of ["https://inkbunny.net/s/1", "inkbunny.net/s/1-p1-#pictop", "https://www.inkbunny.net/submissionview.php?id=1&page=1"]) {
+      const q = merged(new Fake([cites(10, 9, src)]), new Fake([ibAt(1, 8)]));
+      await drain(q);
+      expect(q.posts.map((p) => p.id), src).toEqual([e6Id(10)]);
+      expect(q.twinOf(e6Id(10))?.ib?.sub).toBe(1);
+    }
+  });
+
+  it("O9.3 · the Inkbunny post went out before its e621 copy by source link was loaded: the copy is dropped, and the survivor carries its heart", async () => {
+    const e6 = cites(10, 1, "https://inkbunny.net/s/1");
+    e6.stats = { ...e6.stats, is_favorited: true, fav_count: 7 };
+    // e621 a post at a time: the copy isn't in its buffer when the Inkbunny post is taken
+    const q = merged(new Fake([e6At(11, 2), e6], 1), new Fake([ibAt(1, 9)]));
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([ibKey(1, 0), e6Id(11)]);
+    expect(q.posts[0].both).toEqual({ id: e6Id(10), faved: true, favs: 7 });
+  });
+
+  it("O9.3 · a multi-page submission named by an e621 source keeps its pages; the copy goes", async () => {
+    const q = merged(new Fake([cites(10, 9, "https://inkbunny.net/s/1-p2")]), new Fake([multiAt(1, 3, 8)]));
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([ibKey(1, 0)]);
+    expect(q.posts[0].both).toBeUndefined(); // a heart is per submission: no shared heart for a page
+  });
+
+  it("O9.3 · a source naming another submission, or another site, is no match", async () => {
+    for (const src of ["https://inkbunny.net/s/12", "https://inkbunny.net/user/1", "https://example.com/inkbunny.net/s/1", "https://inkbunny.net/s/1abc"]) {
+      const q = merged(new Fake([cites(10, 9, src)]), new Fake([ibAt(1, 8)]));
+      await drain(q);
+      expect(q.posts, src).toHaveLength(2);
+    }
+  });
+
+  it("O9.3 · other bytes and no source link: both kept", async () => {
     const e = new Fake([e6At(10, 9, hex(999))]);
     e.posts = [];
     const q = merged(e, new Fake([ibAt(1, 8)]));

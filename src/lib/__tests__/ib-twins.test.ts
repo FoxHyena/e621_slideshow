@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "@/lib/e621/types";
 import { e6Id } from "@/lib/ib/ids";
-import { e621Copies, isTwin, SHOWN_CAP, ShownMd5s, twinVerdict } from "@/lib/ib/twins";
+import { citedSubmissions, e621Copies, isCopyOf, isTwin, SHOWN_CAP, ShownMd5s, twinVerdict } from "@/lib/ib/twins";
 import { e6Post, hex, ibPost } from "./ib-bridge-fixtures";
 
 /** Cross-posted art shows once, and nothing is wrongly dropped (PLAN P9, O9.1–O9.3). */
@@ -61,17 +61,42 @@ describe("O9.2: a multi-page submission is kept and linked", () => {
   });
 });
 
-describe("O9.3: the same source with different bytes is kept", () => {
-  it("O9.3 · an e621 post that cites the Inkbunny page as its source, with other bytes, is not a twin", () => {
+describe("O9.3: an e621 source linking to the submission is the same art (owner 2026-12-01, \"Pages + source links\")", () => {
+  it("O9.3 · an e621 post that cites the Inkbunny page as its source, with other bytes, is its twin", () => {
     const ib = ibPost(1);
     const cites = e6Post(10, hex(424242), { general: ["fox"] }, { sources: ["https://inkbunny.net/s/1", "https://inkbunny.net/s/1-p0-"] });
-    expect(isTwin(ib, shown(cites))).toBe(false);
-    expect(twinVerdict(ib, shown(cites))).toEqual({ drop: false, links: [] });
+    expect(isTwin(ib, shown(cites))).toBe(true);
+    expect(twinVerdict(ib, shown(cites))).toEqual({ drop: true, links: [e6Id(10)] });
   });
 
-  it("O9.3 · the source never decides: the same bytes with no source at all are still a twin", () => {
+  it("O9.3 · the same bytes with no source at all are still a twin", () => {
     const bare = e6Post(10, hex(100), { general: ["fox"] }, { sources: [] });
     expect(isTwin(ibPost(1), shown(bare))).toBe(true);
+  });
+
+  it("reads the submission from the link forms Inkbunny uses, each once, and nothing else", () => {
+    const p = e6Post(10, hex(1), {}, {
+      sources: ["https://inkbunny.net/s/3996711", "http://www.inkbunny.net/s/3996711-p2-#pictop", "inkbunny.net/submissionview.php?id=42", "https://inkbunny.net/submissionview.php?page=2&id=43", "https://inkbunny.net/Meesh", "https://inkbunny.net/s/0", "https://evil.example/inkbunny.net/s/5", "https://inkbunny.net.example/s/6", "https://inkbunny.net/s/7x"],
+    });
+    expect(citedSubmissions(p)).toEqual([3996711, 42, 43]);
+    expect(citedSubmissions(ibPost(1))).toEqual([]);
+    expect(citedSubmissions(e6Post(1, hex(1), {}, { sources: undefined }))).toEqual([]);
+  });
+
+  it("a multi-page submission's copy: any page's bytes, or a link to it", () => {
+    const multi = ibPost(7, 3);
+    expect(isCopyOf(e6Post(1, hex(702)), multi)).toBe(true);
+    expect(isCopyOf(e6Post(1, hex(1), {}, { sources: ["https://inkbunny.net/s/7"] }), multi)).toBe(true);
+    expect(isCopyOf(e6Post(1, hex(1)), multi)).toBe(false);
+    expect(isTwin(multi, shown(e6Post(1, hex(1), {}, { sources: ["https://inkbunny.net/s/7"] })))).toBe(false); // never dropped itself
+  });
+
+  it("the shown set forgets a cited submission with the post that cited it", () => {
+    const s = new ShownMd5s(1);
+    s.add(e6Post(1, hex(1), {}, { sources: ["https://inkbunny.net/s/5"] }));
+    expect(s.citing(5)).toBe(e6Id(1));
+    s.add(e6Post(2, hex(2)));
+    expect(s.citing(5)).toBeUndefined();
   });
 });
 
