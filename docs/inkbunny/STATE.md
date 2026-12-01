@@ -82,3 +82,8 @@ Screenshots retaken (28 a size) in the session's `shots-s1-r2`.
 14 findings (3 important, the rest nits): all fixed or answered, 4 declined (REVIEWS "S1 UX and design round 2", DECISIONS 2026-11-30). Results: unit 850; `tsc` and `eslint` clean; full e2e (3633) 385 passed, 20 skipped, 8 failed: the 7 environment-only ones plus `settings.spec.ts:76` (a known flake; the file passes alone); `ib-round1` 22 and the other Inkbunny specs pass. Budget (3634, stopped): first load 196.3 KB, 408.0 KB with idle prefetch. Shots in `shots-s1-r3` (31 a size).
 
 Open follow-ups (S1 UX): e621's TagInput suggestions are as wide as the input, so long tag names truncate at 375 the same way Inkbunny's did; not changed here (e621 is out of scope).
+
+## S1 UX and design round 3 (results)
+
+See REVIEWS "S1 UX and design round 3". Open follow-ups (S1 UX): Popular's grid toggle; the "Show Inkbunny" row's place at 1280 vs 375; the post page's two ⋯ / Share paths, Post info's initial focus on the artist row, the Play FAB over the first chip at 375 and the 1280 single column for Artist, Popular and Search are the same as e621's (inherited).
+Round 3 results: unit 850; `tsc` and `eslint` clean; full e2e (3633) 395 passed, 20 skipped, 8 failed: the 7 environment-only ones plus `states-v6.spec.ts:61` (a flake; the file passes alone, 16/16). Budget (3634, stopped): first load 196.3 KB, 408.3 KB with idle prefetch. Shots in `shots-s1-r4`.

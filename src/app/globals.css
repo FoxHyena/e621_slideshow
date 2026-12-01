@@ -6832,6 +6832,17 @@ li[data-state="done"] .first-step-n svg,
 .post-info-panel > .info-kind:first-child .info-label {
   margin-top: 0;
 }
+/* an Inkbunny post's title: the panel's first line */
+.post-title {
+  margin: 0 0 12px;
+  font-family: var(--font-rounded);
+  font-size: var(--text-headline);
+  line-height: var(--text-headline--line-height);
+  font-weight: 600;
+  word-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
 /* An Inkbunny description: plain text, its own line breaks kept (UX §6). */
 .post-desc-plain {
   white-space: pre-line;
@@ -8203,7 +8214,7 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   position: static;
 }
 .search-form[data-ib]:has(.suggest) + .ib-note {
-  display: none;
+  visibility: hidden;
 }
 .ib-note {
   margin: 8px 0 12px;

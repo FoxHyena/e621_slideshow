@@ -266,13 +266,13 @@ test.describe("round 2", () => {
     await expect(page.getByTestId("ib-search-note")).toBeHidden();
   });
 
-  test("a locked comic: the lock block alone, no Pages header, no tiles; a locked post's well has no second Open on Inkbunny", async ({ page }) => {
+  test("a locked comic: the lock block alone, no Pages header, no tiles; a locked post has one Open on Inkbunny (its well's)", async ({ page }) => {
     await setup(page);
     await page.goto("/ib-comic/8001");
     await expect(page.getByTestId("ib-blocked").locator("svg.lucide-lock")).toBeVisible();
     await expect(page.getByText("Pages", { exact: true })).toHaveCount(0);
     await page.goto("/ib-post/8001");
-    await expect(page.getByTestId("post-gate").getByTestId("open-on-inkbunny")).toHaveCount(0);
+    await expect(page.getByTestId("post-gate").getByTestId("open-on-inkbunny")).toHaveCount(1);
     await expect(page.getByText("Open on Inkbunny")).toHaveCount(1);
     // the sentence fits on one line
     const small = page.getByTestId("post-gate").locator("small");
@@ -317,3 +317,92 @@ for (const on of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
+
+plain("an e621 post's ⋯ head is exactly its number, in mono, with no site word and no plain-face mark (Inkbunny off)", async ({ page }) => {
+  await mockE621(page);
+  await page.goto("/search?tags=wolf");
+  await page.locator('[data-post-id="1149"] [data-testid=card-menu]').click();
+  const line = page.getByTestId("sheet-post").locator(".sheet-ctx small");
+  await expect(line).toHaveText("#1149");
+  await expect(line).not.toHaveAttribute("data-plain", /.*/);
+  expect(await line.evaluate((n) => getComputedStyle(n).fontFamily)).toMatch(/mono|Menlo/i);
+});
+
+test.describe("round 3", () => {
+  test("a card in a feed leaves 'page N of M' to its pill; the post page's own header keeps it (pageWords = tagless)", async ({ page }) => {
+    await setup(page);
+    await page.goto(`/ib-artist/${A}`);
+    await expect(cards(page).first().locator(".post-when")).not.toContainText("page");
+    await page.goto("/ib-post/9000/2");
+    await expect(cards(page).first().locator(".post-when")).toContainText("page 2 of 3");
+  });
+
+  test("the artist-not-found Search turns Inkbunny on (with its toast) and opens Inkbunny search", async ({ page }) => {
+    const mock = await setup(page, false);
+    mock.users = [];
+    await page.goto("/ib-artist/Nobody_Here");
+    await expect(page.getByTestId("ib-artist-missing")).toContainText("No Inkbunny artist called “Nobody_Here”");
+    await page.getByTestId("ib-artist-missing").getByRole("button", { name: "Search" }).click();
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("Inkbunny turned on");
+    await expect(page).toHaveURL(/\/search$/);
+    await expect(page.getByTestId("ib-search-text")).toBeVisible();
+  });
+
+  test("a blocked post's lock well carries the one Open on Inkbunny (tonal, alone); no row under the info panel; the row keeps its number alone", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/8001");
+    const open = page.getByTestId("post-gate").getByTestId("open-on-inkbunny");
+    await expect(open).toHaveClass(/btn-tonal/);
+    await expect(page.getByTestId("post-e621")).toHaveCount(0);
+    await expect(page.getByText("Open on Inkbunny")).toHaveCount(1);
+    // a post that shows has the row, and its subtitle has no page words
+    await page.goto("/ib-post/9000/2");
+    await expect(page.getByTestId("post-e621").locator("small")).toHaveText("Post #9000");
+  });
+
+  test("the way out is tonal where it stands alone (a missing post, Inkbunny off, a locked comic) and quiet under a main action", async ({ page }) => {
+    const mock = await setup(page);
+    await page.goto("/ib-post/424242");
+    await expect(page.getByTestId("post-missing").getByTestId("open-on-inkbunny")).toHaveClass(/btn-tonal/);
+    await page.goto("/ib-comic/8001");
+    await expect(page.getByTestId("ib-blocked").getByTestId("open-on-inkbunny")).toHaveClass(/btn-tonal/);
+    mock.override = () => ({ status: 503, body: { result: "off" } });
+    await page.goto("/ib-post/9001");
+    await expect(page.getByTestId("ib-ask-failed").getByTestId("open-on-inkbunny")).toHaveClass(/btn-tonal/);
+    mock.override = (s) => (s === "submissions" ? { status: 502, body: { result: "upstream" } } : null);
+    await page.goto("/ib-post/9001");
+    await expect(page.getByTestId("ib-ask-failed").getByTestId("open-on-inkbunny")).toHaveClass(/btn-quiet/);
+  });
+
+  test("an Inkbunny post's title is the info panel's first line", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/9000");
+    await expect(page.getByTestId("post-title")).toHaveText("Made-up Tale");
+    expect(await page.getByTestId("post-info").evaluate((n) => (n.firstElementChild as HTMLElement).dataset.testid)).toBe("post-title");
+  });
+
+  test("the empty artist is a snoozing Goo with lower-case scraps; the guests state has no chips and a non-breaking hyphen; Popular's wider span says what it shows", async ({ page }) => {
+    const mock = await setup(page);
+    mock.users = [{ id: "5", value: "Quiet_Person" }];
+    await page.goto("/ib-artist/Quiet_Person?s=scraps");
+    await expect(page.getByTestId("ib-artist-empty")).toContainText("Quiet Person hasn’t posted any scraps.");
+    await expect(page.getByTestId("chip-media")).toBeVisible();
+    await page.goto("/ib-artist/Shy_Artist");
+    const guests = page.getByTestId("ib-artist-guests");
+    await expect(guests).toContainText("signed\u2011in members");
+    await expect(page.getByTestId("chip-media")).toHaveCount(0);
+  });
+
+  test("the keyword note keeps its space while suggestions are open", async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+    await page.goto("/search");
+    const note = page.getByTestId("ib-search-note");
+    const before = (await note.boundingBox())!;
+    await page.getByTestId("ib-search-text").fill("fox");
+    await expect(page.getByTestId("ib-suggest")).toBeVisible({ timeout: 10_000 });
+    await expect(note).toHaveCSS("visibility", "hidden");
+    expect((await note.boundingBox())!.y).toBe(before.y);
+  });
+});

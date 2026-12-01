@@ -1017,3 +1017,22 @@ Three fresh reviewers read 6df4899: UX, design, and a code review for e621 regre
 | D2 | declined: Popular's heading and the chip's green ring | UX §5's words; the ring is DESIGN's selected state |
 | D3 | declined: co-credited artists in lower case | only the uploader's case is known |
 | D4 | declined: Results without the site switch | not in the spec; the theme and the footnote carry it |
+
+## S1 UX and design round 3
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | the artist-not-found Search lands on e621 search with Inkbunny off | fixed: it goes through `ensureInkbunnyOn` (the "Inkbunny turned on · Undo" toast), then opens Inkbunny search; e2e from a cold `/ib-artist/Nobody_Here`; shots 32 and 33 |
+| 2 | blocked post: Open on Inkbunny in the lock well, no row under the info panel | fixed for guest and friends-only posts (`blockedWell`); the wording stays: UX §11 fixes "Sign in to Inkbunny to see this post" (its Sign in button is S2's, the `TODO(S2)` stays), so `ibBlockedWords` and its tests are unchanged; e2e (`ib-post`, `ib-round1`) |
+| 3 | the row's subtitle carries page words | fixed: "Post #9000" (`postLabelParts().id`); e621's reads as before; e2e |
+| 4 | a quiet button never stands alone | fixed: `OpenOnInkbunny` has `tonal`; used for the missing post, the locked comic, the post-page well, and a panel with no main action (off, cap: `SitePanel.extra` may be a function of "no main action", the artist feed's too); quiet under Try now / Try again; comment fixed; e2e |
+| 5 | shots 28 and 30 | fixed: 28 removed (the row is in view in 23 at both sizes); 30 scrolls to the end, "That's everything" and "2 posts need you signed in to Inkbunny" above the tab bar |
+| 6 | show the title | fixed: an Inkbunny post's title is the info panel's first line (`post-title`); e2e |
+| 7 | Popular-empty button label | fixed: "Show this week" / "Show this month"; e2e |
+| 8 | empty artist mood and wording | fixed: snooze Goo for the default empty; "scraps" lower case; the name is spaced ("Quiet Person") |
+| 9 | non-breaking hyphen | fixed: "signed‑in members"; e2e |
+| 10 | curly quotes | fixed: “X” in the not-found head and the Results empty sentence; tests updated |
+| 11 | chips on the guests block | fixed: hidden there only; every other empty state keeps them, as e621's artist page does; e2e |
+| 12 | code nits | fixed: (a) the note is `visibility: hidden` while suggestions are open, so nothing jumps; (b) an e621 ⋯ head test opens ⋯ and asserts exactly `#1149`, mono, no `data-plain`; (c) the player test asserts "page 2" in the pill after →; (d) a test for `pageWords = tagless` (feed card without, post page with) |
+| D1 | two ⋯ / Share paths on the post page; Post info opening on the artist row; the Play FAB over the first chip at 375; the 1280 single column for Artist, Popular and Search | declined: each is the same code as e621's (`PostFrame`, `Sheet`, `PlayFab`, the 600 column of e621's artist page); follow-ups in STATE |
+| D2 | Popular grid toggle; the switch row's position at 1280 vs 375 | declined: UX.md asks for neither; follow-ups |

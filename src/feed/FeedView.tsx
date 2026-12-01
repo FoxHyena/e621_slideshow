@@ -119,7 +119,7 @@ export interface FeedViewProps {
   /** For You: holding a tag offers Pin in place of Search */
   recommended?: boolean;
   /** an Inkbunny feed's way out to its page on Inkbunny, in the busy, off and unreachable panels' own actions (UX §0.5) */
-  siteOut?: ReactNode;
+  siteOut?: ReactNode | ((lone: boolean) => ReactNode);
   /** cards offer Follow for artists you don't follow (For You, Results, Favorites) */
   follow?: boolean;
   /** For You: the tags it picked each post for, marked and first in the card's tag row (same array per post, for memo) */

@@ -102,6 +102,9 @@ for (const { tag, viewport } of SIZES) {
       await shot(page, tag, "29-artist-guests-hidden");
       await page.goto("/ib-artist/Mixed_Artist");
       await page.getByTestId("feed-end").waitFor();
+      // the end of the feed, its footnote above the tab bar
+      await page.getByTestId("feed-end").scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.querySelector("[data-testid=feed-end]")?.scrollIntoView({ block: "center" }));
       await shot(page, tag, "30-end-of-feed-gap");
       await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
       await page.goto("/search?span=day");
@@ -177,10 +180,15 @@ for (const { tag, viewport } of SIZES) {
       await setup(page, false);
       await page.goto("/ib-post/9000");
       await shot(page, tag, "23-cold-link-inkbunny-off");
-      await page.getByTestId("ib-show-row").scrollIntoViewIfNeeded();
-      await shot(page, tag, "28-cold-link-switch-row");
       await page.goto("/settings");
       await shot(page, tag, "24-settings");
+      // a cold artist that isn't there: its Search turns Inkbunny on, with the toast
+      await page.goto("/ib-artist/Nobody_Here");
+      await page.getByTestId("ib-artist-missing").waitFor();
+      await shot(page, tag, "32-cold-artist-not-found");
+      await page.getByTestId("ib-artist-missing").getByRole("button", { name: "Search" }).click();
+      await page.getByTestId("ib-search-text").waitFor();
+      await shot(page, tag, "33-cold-artist-search-turned-on", 600);
     });
   });
 }

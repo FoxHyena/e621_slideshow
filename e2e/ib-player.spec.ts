@@ -50,6 +50,8 @@ test.describe("the player steps through every page (UX §6)", () => {
     await at(page, 9000, 1);
     await expect(page).toHaveURL(/[?&]play=ib9000\.1(&|$)/);
     await expect(player(page).locator(".post-time")).not.toContainText("page");
+    // the pill says the page the bar no longer does
+    await expect(player(page).getByTestId("slide-comic")).toContainText("page 2");
     // a swipe left (touch) turns the page too; a swipe right turns back
     const swipe = (from: number, to: number) =>
       page.evaluate(

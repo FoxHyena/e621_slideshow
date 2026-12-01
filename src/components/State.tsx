@@ -69,7 +69,7 @@ interface PanelProps {
   onRetry?: () => void;
   onNow?: () => void;
   waitMs?: number;
-  extra?: ReactNode;
+  extra?: ReactNode | ((lone: boolean) => ReactNode);
 }
 type Panel = (p: PanelProps) => ReactNode;
 const plain = (head: string, act: string): { default: Panel } => ({
@@ -115,7 +115,7 @@ export function SlowDownPanel(p: { waitMs: number; onNow: () => void }) {
  * An Inkbunny feed's busy, unreachable, off, cap and bug states (UX §12), in their own words by cause: a
  * panel where the first post would be, or a row at the foot of the posts shown.
  */
-export function SitePanel(p: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode }) {
+export function SitePanel(p: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode | ((lone: boolean) => ReactNode) }) {
   return (
     <Suspense fallback={<div className="state-panel" aria-busy />}>
       <LazySite {...p} />

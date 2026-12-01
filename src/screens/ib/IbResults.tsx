@@ -48,7 +48,7 @@ export function IbResultsScreen({ params }: { params: string }) {
       mood="look"
       screen
       head="No submissions match"
-      text={stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 || mediaLabel(r.media) !== null ? ibNoMatch(mediaLabel(r.media) !== null ? 1 : 0, stats) : `Inkbunny matched no keywords for ‘${r.text}’.`}
+      text={stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 || mediaLabel(r.media) !== null ? ibNoMatch(mediaLabel(r.media) !== null ? 1 : 0, stats) : `Inkbunny matched no keywords for “${r.text}”.`}
       testId="ib-results-empty"
       actions={
         <button type="button" className="btn-tonal" onClick={() => getNav().openSheet("edit")}>

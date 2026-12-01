@@ -560,3 +560,8 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **Suggestions for Inkbunny span the row** (back to Search) by moving the list's positioning to the row for `.search-form[data-ib]`; e621's list is unchanged.
 - **One face per artist is the posts' face**: the artist header reads the avatar from the artist's posts only; no extra ask for the autosuggest icon.
 - **A locked comic is the post page's lock block**, with its own Open on Inkbunny (the links row is dropped there) and no tiles.
+
+## 2026-11-30 - S1 UX and design round 3
+
+- **A quiet button never stands alone** (DESIGN "Buttons"): Open on Inkbunny is tonal where it is a state's only action, quiet under Try now / Try again; `SitePanel.extra` can be a function of whether the panel has a main action.
+- **The blocked post's way out is in its well** (the comic page's is too), so the links row isn't drawn there; UX §11's guest words stay until S2 adds the Sign in beside it.

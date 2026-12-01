@@ -94,7 +94,7 @@ test("a name Inkbunny doesn't know, and a quiet artist (Scraps)", async ({ page 
   const mock = await setup(page);
   mock.users = [{ id: "77", value: ARTIST }, { id: "78", value: "Other_Artist" }];
   await page.goto("/ib-artist/Nobody_Here");
-  await expect(page.getByTestId("ib-artist-missing")).toContainText("No Inkbunny artist called ‘Nobody_Here’");
+  await expect(page.getByTestId("ib-artist-missing")).toContainText("No Inkbunny artist called “Nobody_Here”");
   // exactly one lookup decided it, and only after the feed came back empty
   expect(mock.calls.filter((c) => c.script === "username_autosuggest" && c.fields.username === "Nobody_Here")).toHaveLength(1);
 
@@ -102,7 +102,7 @@ test("a name Inkbunny doesn't know, and a quiet artist (Scraps)", async ({ page 
   const before = mock.calls.filter((c) => c.script === "username_autosuggest").length;
   await page.goto("/ib-artist/Other_Artist?s=scraps");
   await expect(page.getByTestId("ib-artist-empty")).toContainText("Nothing here yet");
-  await expect(page.getByTestId("ib-artist-empty")).toContainText("hasn’t posted any Scraps");
+  await expect(page.getByTestId("ib-artist-empty")).toContainText("hasn’t posted any scraps");
   // (the lane is a second a call: give a lookup time to show itself)
   await page.waitForTimeout(2500);
   expect(mock.calls.filter((c) => c.script === "username_autosuggest")).toHaveLength(before);
@@ -272,7 +272,7 @@ test("Results with no match: No submissions match", async ({ page }) => {
   await setup(page);
   await page.goto("/search?site=ib&text=zzzzzz");
   await expect(page.getByTestId("ib-results-empty")).toContainText("No submissions match");
-  await expect(page.getByTestId("ib-results-empty")).toContainText("Inkbunny matched no keywords for ‘zzzzzz’.");
+  await expect(page.getByTestId("ib-results-empty")).toContainText("Inkbunny matched no keywords for “zzzzzz”.");
 });
 
 test("Popular: the empty state of Search on Inkbunny, by favorites, with Today · Week · Month (UX §5)", async ({ page }) => {
@@ -312,6 +312,7 @@ test("Popular with nothing for the span: Nothing popular today yet, and Week", a
   await page.getByTestId("chip-ib-days").click();
   await page.getByTestId("days-1").click();
   await expect(page.getByTestId("ib-popular-empty")).toContainText("Nothing popular today yet");
+  await expect(page.getByTestId("ib-popular-wider")).toHaveText(/^Show this (week|month)$/);
   await page.getByTestId("ib-popular-wider").click();
   await expect(cards(page).first()).toBeVisible();
 });

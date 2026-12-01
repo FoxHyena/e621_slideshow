@@ -126,8 +126,10 @@ function Countdown({ waitMs, until }: { waitMs: number; until?: number | null })
  * shown. e621's panels above are untouched; this one picks words by cause. `extra` is a lesser way out in the panel's own
  * actions, 4 under the main one (Open on Inkbunny, UX §0.5), or the only one where the cause has none (off).
  */
-export function SitePanel({ cause, waitMs, until, onNow, onRetry, row, extra }: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode }) {
+export function SitePanel({ cause, waitMs, until, onNow, onRetry, row, extra }: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode | ((lone: boolean) => ReactNode) }) {
   const words = ibStateWords(cause);
+  // a function gets whether the panel has no main action, so a lone way out can be tonal (a quiet button never stands alone)
+  const out = typeof extra === "function" ? extra(!words.action) : extra;
   const text = words.text === null ? <Countdown waitMs={waitMs} until={until} /> : words.text;
   const label = words.action === "now" ? "Try now" : "Try again";
   const act = words.action === "now" ? onNow : onRetry;
@@ -147,10 +149,10 @@ export function SitePanel({ cause, waitMs, until, onNow, onRetry, row, extra }: 
   return (
     <div className="state-panel" role={cause === "cap" ? "status" : "alert"} data-testid={`ib-state-${cause}`}>
       <StateBlock mood={words.mood} size={96} head={words.head} text={text} actions={
-          (words.action || extra) && (
+          (words.action || out) && (
             <>
               {words.action && <TryAgain label={label} onClick={act} testId="state-retry" />}
-              {extra}
+              {out}
             </>
           )
         }

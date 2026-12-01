@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { Seg } from "@/components/v6";
 import { OpenOnInkbunny } from "@/components/IbAskPanel";
+import { ensureInkbunnyOn } from "@/screens/ibTurnOn";
 import { OnE621, SheetContext } from "@/components/SheetParts";
 import { StateBlock } from "@/components/State";
 import type { QueueStats } from "@/lib/slideshow/queue";
@@ -119,16 +120,20 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
         <StateBlock
           mood="look"
           screen
-          head={`No Inkbunny artist called ‘${name}’`}
+          head={`No Inkbunny artist called “${name}”`}
           text="Check the spelling, or search Inkbunny."
           actions={
             <button
               type="button"
               className="btn-tonal"
-              onClick={() => {
-                getPrefs().setSearchSite("ib");
-                getNav().push({ screen: { kind: "search" }, play: null });
-              }}
+              onClick={() =>
+                // with Inkbunny off (a cold link) this turns it on first, with its toast (UX §13); Search then opens on Inkbunny
+                void ensureInkbunnyOn().then((on) => {
+                  if (!on) return;
+                  getPrefs().setSearchSite("ib");
+                  getNav().push({ screen: { kind: "search" }, play: null });
+                })
+              }
             >
               <Search aria-hidden className="state-icon" />
               Search
@@ -146,7 +151,9 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   const mediaOn = mediaLabel(view.media) !== null;
   // Favorites of a name the lookup hasn't confirmed can't say "hasn't favorited anything"
   const favsSettled = learned.has(key) || (missing?.name === key && missing.known === "yes");
+  const guestsOnly = !!q && !!stats && q.exhausted && posts.length === 0 && !q.error && emptyKind(view.segment, stats, unavailable, mediaOn) === "guests";
   const emptyState = (stats: QueueStats) => {
+    const who = shown.replaceAll("_", " ");
     switch (emptyKind(view.segment, stats, unavailable, mediaOn)) {
       case "guests":
         // everything they have is for signed-in members: say so, and leave the way out (UX §3, §11)
@@ -155,7 +162,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
             mood="look"
             screen
             head="This artist hides their work from guests"
-            text="Their submissions are for signed-in members."
+            text="Their submissions are for signed‑in members."
             testId="ib-artist-guests"
             actions={
               // TODO(S2): Sign in (gold) beside this, once Inkbunny sign-in exists
@@ -171,15 +178,15 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
         return <StateBlock mood="look" screen head="No posts match" text={ibNoMatch(mediaOn ? 1 : 0, stats)} testId="ib-artist-empty" />;
       case "friends":
         return (
-          <StateBlock mood="look" screen head="Nothing to show" text={`${shown} has ${unavailable === 1 ? "a submission" : "submissions"} only friends can see.`} testId="ib-artist-empty" />
+          <StateBlock mood="look" screen head="Nothing to show" text={`${who} has ${unavailable === 1 ? "a submission" : "submissions"} only friends can see.`} testId="ib-artist-empty" />
         );
       default:
         return (
           <StateBlock
-            mood="look"
+            mood="snooze"
             screen
             head="Nothing here yet"
-            text={view.segment === "favs" ? (favsSettled ? `${shown} hasn’t favorited anything.` : "Inkbunny showed no favorites for this name.") : `${shown} hasn’t posted any ${view.segment === "scraps" ? "Scraps" : "submissions"}.`}
+            text={view.segment === "favs" ? (favsSettled ? `${who} hasn’t favorited anything.` : "Inkbunny showed no favorites for this name.") : `${who} hasn’t posted any ${view.segment === "scraps" ? "scraps" : "submissions"}.`}
             testId="ib-artist-empty"
           />
         );
@@ -214,13 +221,16 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
             onChange={(segment) => go({ ...view, segment, order: segment === "favs" ? "new" : view.order })}
           />
         </div>
-        <IbChips
-          media={view.media}
-          onMedia={(media) => go({ ...view, media })}
-          order={view.segment === "favs" ? undefined : view.order}
-          onOrder={(order) => go({ ...view, order })}
-        />
-        <FeedBody feed={feed} grid={grid} route={route} empty={emptyState} onTag={onIbTag} siteOut={siteHref ? <OpenOnInkbunny href={siteHref} /> : undefined} />
+        {/* nothing to filter when everything they have is for members; every other empty state keeps the chips, as e621's artist page does (a filter may be what emptied it) */}
+        {!guestsOnly && (
+          <IbChips
+            media={view.media}
+            onMedia={(media) => go({ ...view, media })}
+            order={view.segment === "favs" ? undefined : view.order}
+            onOrder={(order) => go({ ...view, order })}
+          />
+        )}
+        <FeedBody feed={feed} grid={grid} route={route} empty={emptyState} onTag={onIbTag} siteOut={siteHref ? (lone: boolean) => <OpenOnInkbunny href={siteHref} tonal={lone} /> : undefined} />
         <PlayFab feed={feed} route={route} />
         {sheet === MENU && <ArtistMenu name={name} shown={shown} icon={who?.icon ?? null} />}
         {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}

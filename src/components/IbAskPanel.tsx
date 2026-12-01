@@ -50,12 +50,13 @@ export function askError(e: unknown, until?: number | null): IbAskError {
 }
 
 /**
- * The quiet way out (DESIGN.md "States"): a 44 button with its 18 icon inline, to a submission (`sub`) or any Inkbunny page
- * (`href`, an artist's). It stands in a state's `.state-acts`, 4 under the main action or alone where there is none.
+ * The way out to Inkbunny (DESIGN.md "States"): a 44 button with its 18 icon inline, to a submission (`sub`) or any Inkbunny page
+ * (`href`, an artist's). Quiet under a state's main action (Try now, Try again); `tonal` where it is the state's only action,
+ * since a quiet button never stands alone (DESIGN.md "Buttons", Quiet).
  */
-export function OpenOnInkbunny({ sub, href }: { sub?: number; href?: string }) {
+export function OpenOnInkbunny({ sub, href, tonal = false }: { sub?: number; href?: string; tonal?: boolean }) {
   return (
-    <a className="btn-quiet" href={href ?? ibPageUrl(sub ?? 0)} target="_blank" rel="noopener" data-testid="open-on-inkbunny">
+    <a className={tonal ? "btn-tonal" : "btn-quiet"} href={href ?? ibPageUrl(sub ?? 0)} target="_blank" rel="noopener" data-testid="open-on-inkbunny">
       <ExternalLink aria-hidden className="state-icon" />
       Open on Inkbunny
     </a>
@@ -70,7 +71,7 @@ export function IbAskFailed({ sub, error, auto = true, onRetry, onNow }: { sub: 
   return (
     <div className="ib-ask ib-ask-hit" data-testid="ib-ask-failed">
       {/* keyed by the answer: a second busy answer counts its own wait */}
-      <SitePanel key={error.n} cause={error.cause} waitMs={BUSY_MS} until={error.until} onNow={onNow} onRetry={onRetry} row={false} extra={<OpenOnInkbunny sub={sub} />} />
+      <SitePanel key={error.n} cause={error.cause} waitMs={BUSY_MS} until={error.until} onNow={onNow} onRetry={onRetry} row={false} extra={(lone) => <OpenOnInkbunny sub={sub} tonal={lone} />} />
     </div>
   );
 }
@@ -79,7 +80,7 @@ export function IbAskFailed({ sub, error, auto = true, onRetry, onNow }: { sub: 
 export function IbMissing({ sub, testId = "ib-missing" }: { sub: number; testId?: string }) {
   return (
     <div className="ib-ask-hit">
-      <StateBlock mood="look" screen head="This post isn't on Inkbunny" text="It was deleted, or the link is wrong." testId={testId} actions={<OpenOnInkbunny sub={sub} />} />
+      <StateBlock mood="look" screen head="This post isn't on Inkbunny" text="It was deleted, or the link is wrong." testId={testId} actions={<OpenOnInkbunny sub={sub} tonal />} />
     </div>
   );
 }
@@ -101,7 +102,7 @@ export function IbBlocked({ sub, kind }: { sub: number; kind: "guest" | "friends
       {kind === "hidden" ? <Ban aria-hidden /> : <Lock aria-hidden />}
       <b>{ibBlockedWords(kind)}</b>
       {text && <small>{text}</small>}
-      <OpenOnInkbunny sub={sub} />
+      <OpenOnInkbunny sub={sub} tonal />
     </div>
   );
 }

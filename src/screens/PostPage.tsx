@@ -37,11 +37,11 @@ import { useStore } from "@/state/store";
 import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from "./actions";
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
-import { e6Id, e6Number, ibKey, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
-import { plainDescription, postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
+import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
+import { plainDescription, postLabelParts, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { ibCore } from "@/shell/lazy";
 import { PostIdWords, SiteWord } from "@/components/PostFoot";
-import { IbAskFailed, IbMissing } from "@/components/IbAskPanel";
+import { IbAskFailed, IbMissing, OpenOnInkbunny } from "@/components/IbAskPanel";
 import { useIbSubmission } from "@/feed/comics";
 import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
 
@@ -312,7 +312,7 @@ export function PostBody({ post }: { post: Post }) {
       <div className="post-page-side">
         {!ib && <ComicGroup post={post} />}
         <TagsPanel post={post} hold={hold} />
-        <Links post={post} />
+        <Links post={post} hideOpen={blockedWell(post)} />
         {ib ? <ShowInkbunny /> : <MoreFrom post={post} />}
       </div>
       <TagActionsOverlay hold={hold} onAction={act} targets={tagTargets(false, true)} />
@@ -325,17 +325,26 @@ export function PostBody({ post }: { post: Post }) {
  * friends-only one is for the artist's friends; any other says Inkbunny sent none. Each has the way out
  * to Inkbunny itself.
  */
+/** A guest-blocked or friends-only Inkbunny post: its lock well carries Open on Inkbunny, so no separate row under the page. */
+const blockedWell = (post: Post): boolean => !!post.ib && !post.files.original.url && (post.ib.blocked === "guest" || post.ib.blocked === "friends");
+
 function IbGate({ post, now }: { post: Post; now: number }) {
   const why = post.ib?.blocked;
-  // the page's own "Open on Inkbunny" row is under it: one way out, not two (round 2, #10)
+  // the way out is in the well, the state's only action, and the links row under the info panel isn't drawn for it (`blockedWell`)
+  const open = <OpenOnInkbunny sub={post.ib?.sub ?? submissionOf(post.id)} tonal />;
   if (why === "guest")
     return (
       <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Sign in to Inkbunny to see this post" text="Inkbunny hides it from guests.">
         {/* TODO(S2): the compact Sign in; the sign-in sheet arrives with S2 */}
+        {open}
       </Gate>
     );
   if (why === "friends")
-    return <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Only the artist's friends can see this" text="Inkbunny shows it to their friends only." />;
+    return (
+      <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Only the artist's friends can see this" text="Inkbunny shows it to their friends only.">
+        {open}
+      </Gate>
+    );
   return <Gate post={post} now={now} icon={<Ban aria-hidden />} head="This post can't be shown here" text="Inkbunny didn't send a picture for it." />;
 }
 
@@ -378,6 +387,12 @@ function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagH
   const f = post.files;
   return (
     <section className="post-info-panel" aria-label="About this post" data-testid="post-info">
+      {/* an Inkbunny post has a title (e621's have none) */}
+      {ib?.title.trim() && (
+        <h2 className="post-title" data-testid="post-title">
+          {ib.title.trim()}
+        </h2>
+      )}
       {text && ib && (
         <>
           <h3 className="info-label">Description</h3>
@@ -451,8 +466,9 @@ function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagH
 }
 
 /** Source (its site) and Open on e621. */
-function Links({ post }: { post: Post }) {
+function Links({ post, hideOpen }: { post: Post; hideOpen: boolean }) {
   const src = sourceOf(post);
+  if (hideOpen && !src) return null;
   return (
     <div className="list-group post-links">
       {src && (
@@ -467,16 +483,18 @@ function Links({ post }: { post: Post }) {
           <ExternalLink aria-hidden className="row-chev row-ext" />
         </a>
       )}
+      {!hideOpen && (
       <a className="list-row" href={sitePostUrl(post.id)} target="_blank" rel="noopener" data-testid="post-e621">
         <span className="row-well" aria-hidden>
           <ExternalLink />
         </span>
         <span className="row-text">
           <b>Open on {siteName(siteOf(post.id))}</b>
-          <small>Post {postLabel(post)}</small>
+          <small>Post {postLabelParts(post).id}</small>
         </span>
         <ChevronRight aria-hidden className="row-chev" />
       </a>
+      )}
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { FeedBody, PlayFab, PostMenu, postSheet } from "@/screens/feedParts";
 import { IbChips } from "./IbChips";
 import { IbSearchField } from "./IbSearchField";
 import { openIbArtist, openIbResults, replaceScreen } from "./nav";
-import { DAYS_LABEL, daysOfSpan, ibNoMatch, POPULAR_HEAD, spanParams, type Media } from "./params";
+import { daysOfSpan, ibNoMatch, POPULAR_HEAD, spanParams, type Media } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
 
@@ -117,7 +117,7 @@ function Popular() {
             actions={
               more && (
                 <button type="button" className="btn-tonal" onClick={() => setDays(more)} data-testid="ib-popular-wider">
-                  {DAYS_LABEL[more]}
+                  Show {POPULAR_HEAD[more]}
                 </button>
               )
             }
