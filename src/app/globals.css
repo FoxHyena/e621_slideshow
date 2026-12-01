@@ -1156,7 +1156,7 @@ html {
   transition: transform 500ms var(--ease-slide);
 }
 /* the lit pill is the indicator's one child-less drawing, so its width can change (the switch arriving or going: the tabs go 84 to
-   65.5 and back) without any layout beyond itself: it is centred on the indicator, which turns about the bend as ever */
+   65.5 and back on a 375 phone; under 360 the switch is 46 and they get a little more) without any layout beyond itself: it is centred on the indicator, which turns about the bend as ever */
 .tube-ind::before {
   content: "";
   position: absolute;

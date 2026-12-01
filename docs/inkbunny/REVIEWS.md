@@ -1712,3 +1712,6 @@ Vercel was unaffected (its request URL carries the real host), which is why O1â€
 (eab954f): the page's own origin is also `<protocol>//<Host>`. Test: routes.test.ts "a server bound to 0.0.0.0 â€¦"
 (mutation-checked); checked on the rebuilt server with an unlisted script (no Inkbunny call): localhost and LAN
 origins reach the route, another origin still gets 403.
+
+## S5 the narrow switch (code review, fresh agent)
+No bugs found. Three nits, all taken: the e2e now also checks a tab's width at 359 and 360 (not only 320), the `.tube-ind::before` comment says what happens under 360, and the mark's size is read from its layout width (`offsetWidth`): its bounding box is turned with the bar's end and measured 27.4. The reviewer's expected tab width at 359 (about 56.5) was wrong: measured 67, as the geometry says (`tubeWidth(359)` is 327, just under the line). 52 e2e pass (ib-switch, ib-goo, video); 12 tube unit tests. Not checked: a real phone under 360.

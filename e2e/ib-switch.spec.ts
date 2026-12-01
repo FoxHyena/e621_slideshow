@@ -634,6 +634,10 @@ test.describe("on a phone narrower than 360 (owner: A. Mark only)", () => {
         expect(m.tab).toBeGreaterThanOrEqual(56);
         expect(m.tab).toBeLessThanOrEqual(58);
         expect(m.gap).toBeGreaterThan(3.5);
+      } else {
+        // a 327 bar: the 20 the switch gives back goes to the tabs here too (61.8 each at 360, with the name)
+        expect(m.tab).toBeGreaterThanOrEqual(66);
+        expect(m.tab).toBeLessThanOrEqual(68);
       }
       await sw(page).click();
       await expect(page.getByTestId("site-menu").getByRole("menuitemradio")).toHaveText(["eLicks21", "stInkBunny", "Both"].map((t) => new RegExp(t)));
@@ -649,6 +653,9 @@ test.describe("on a phone narrower than 360 (owner: A. Mark only)", () => {
     await expect(sw(page)).toContainText("eLicks21");
     const m = await measure(page);
     expect(m.w).toBe(66);
+    // the designer's measure on a 360 phone: each tab 61.8
+    expect(m.tab).toBeGreaterThanOrEqual(61);
+    expect(m.tab).toBeLessThanOrEqual(63);
   });
 
   test("turning the phone (or a window narrowed past 360) changes it at once", async ({ page }) => {
