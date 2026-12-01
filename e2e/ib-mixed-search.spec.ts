@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, ibOn, mockInkbunny, pickSite, siteIs, test, type IbMock, type IbMockSub } from "./ib-mock";
+import { expect, ibOn, ibSignedIn, mockInkbunny, pickSite, siteIs, test, type IbMock, type IbMockSub } from "./ib-mock";
 import { mockE621, type E621Mock, type MockPostSpec } from "./mock";
 
 /**
@@ -331,5 +331,55 @@ test.describe("a visitor without Inkbunny", () => {
     await page.goto("/search?site=both&text=fox");
     await expect.poll(() => shown(page)).toEqual(["e5001", "ib9001", "e5002", "ib9002", "e5003", "ib9003"]);
     await expect(page.getByTestId("site-switch")).toHaveAttribute("data-site-is", "e6");
+  });
+});
+
+test.describe("the guest session is warmed as Search on Both opens", () => {
+  test("login and the rating start on opening, and the first suggestion call is not queued behind them", async ({ page }) => {
+    const { ib } = await setup(page);
+    ib.keywords = [{ value: "foxes", count: 12 }];
+    // a slow login (as on a first visit): without the warm-up the first autosuggest would wait for it
+    ib.loginDelay = 1500;
+    await page.goto("/search");
+    await expect(box(page)).toBeVisible();
+    await expect.poll(() => ib.calls.map((c) => c.script).filter((s) => s === "login" || s === "userrating"), { timeout: 8000 }).toEqual(["login", "userrating"]);
+    // nothing but the session was asked for before anything was typed
+    expect(ib.calls.filter((c) => c.script !== "login" && c.script !== "userrating")).toHaveLength(0);
+    await page.waitForTimeout(1300);
+    const t0 = Date.now();
+    await box(page).fill("fox");
+
+    await expect.poll(() => ib.calls.some((c) => c.script === "search_autosuggest")).toBe(true);
+    const delay = Date.now() - t0;
+    console.log(`first Inkbunny suggestion call ${delay} ms after typing (login delay 1500 ms)`);
+    // the debounce (250 ms) and a little: not a login's 1.5 s on top
+    expect(delay).toBeLessThan(1100);
+    // one session, not a second login for the autosuggest
+    expect(ib.calls.filter((c) => c.script === "login")).toHaveLength(1);
+  });
+
+  test("no warm-up on eLicks21's Search", async ({ page }) => {
+    const { ib } = await setup(page, { site: "e6" });
+    await page.goto("/search");
+    await expect(page.getByTestId("search-tags")).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(ib.calls).toHaveLength(0);
+  });
+
+  test("no warm-up with Inkbunny off", async ({ page }) => {
+    const { ib } = await setup(page, { ibOff: true });
+    await page.goto("/search");
+    await expect(page.getByTestId("search-tags")).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(ib.calls).toHaveLength(0);
+  });
+
+  test("signed in, nothing is started: the member's session is there", async ({ page }) => {
+    const { ib } = await setup(page);
+    await ibSignedIn(page, ib);
+    await page.goto("/search");
+    await expect(box(page)).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(ib.calls.filter((c) => c.script === "login")).toHaveLength(0);
   });
 });

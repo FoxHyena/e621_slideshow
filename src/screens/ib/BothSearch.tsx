@@ -6,13 +6,16 @@
  * (`SearchScreen`), which has this in place of e621's tag form. Lazily loaded with Inkbunny's other screens.
  */
 import { ChevronLeft } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { warmIbGuest } from "@/lib/ib/client";
 import { getNav } from "@/nav/history";
 import { BothSearchField } from "./BothSearchField";
 import { openBothResults, openIbArtist } from "./nav";
 
 export function BothSearchForm() {
   const [text, setText] = useState("");
+  // Inkbunny's guest session takes a login and a rating on its lane: start it as the screen opens, not at the first autosuggest
+  useEffect(() => warmIbGuest(), []);
   return (
     <form
       className="search-form"

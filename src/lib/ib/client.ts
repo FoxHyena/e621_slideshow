@@ -339,6 +339,17 @@ export function ibCall<T extends Reply = Reply>(script: IbScript, fields: Record
 }
 
 /**
+ * Start the guest session now (login and the Adult rating) when there is neither a member nor a kept guest, so the first call of a
+ * screen that is about to ask finds it made: Search on Both (S6 warm-up). It goes through the lane like any call, so Inkbunny still
+ * sees at most a request a second. Nothing to do when signed in or a guest is alive; a failure is left for the call that needs it.
+ */
+export function warmIbGuest(): void {
+  if (memberSid || guestInMemory || readGuest()) return;
+  // asked again inside the task: a second ask (React runs an effect twice in development) finds the first one done
+  ibOwn(async () => void ((memberSid || guestInMemory || readGuest()) ? null : await renewGuest())).catch(() => {});
+}
+
+/**
  * One call of a sign-in or sign-out's own, through the lane (so it keeps the second between calls and
  * its place after the feeds' calls) and not dropped by the account change it makes. It gets no epoch
  * check: it is the thing that changes the epoch.
