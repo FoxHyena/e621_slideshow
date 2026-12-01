@@ -10,7 +10,7 @@ import { useState } from "react";
 import { getNav } from "@/nav/history";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
-import { useSiteChoice } from "@/state/site";
+import { useSwitch } from "@/state/site";
 import { useStore } from "@/state/store";
 import { IbSearchField } from "./IbSearchField";
 import { openIbArtist, openIbResults } from "./nav";
@@ -19,7 +19,7 @@ export function IbSearchPane() {
   const history = useStore(getPrefs().store, (p) => p.ib.history);
   const signedIn = useStore(getIbFlags().store, (f) => f.user !== null);
   // on Both, Favorites lists both sites: its row says so
-  const both = useSiteChoice() === "both";
+  const both = useSwitch().choice === "both";
   const [text, setText] = useState("");
   const typing = text.trim() !== "";
   const search = (t: string) => openIbResults(t);

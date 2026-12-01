@@ -30,7 +30,7 @@ import { getArtists } from "@/state/artists";
 import { FOLLOW_LIMIT, getFollows } from "@/state/follows";
 import { getFollowing } from "@/state/following";
 import { getRec } from "@/state/rec";
-import { useSiteChoice } from "@/state/site";
+import { useSwitch } from "@/state/site";
 import { getIbFlags } from "@/state/ibFlags";
 import { IbNag, IbWatchRows } from "@/shell/lazy";
 import { getSession } from "@/state/session";
@@ -56,7 +56,7 @@ export function ArtistsScreen() {
   const { sheet } = useScreen();
   const session = useStore(getSession().store, (s) => ({ ready: s.ready, signedIn: !!s.creds && !!s.user && !s.link }), shallow);
   // the switch (S5): eLicks21 lists who you follow on e621, stInkBunny who you watch on Inkbunny, Both the two lists (UX §16)
-  const choice = useSiteChoice();
+  const choice = useSwitch().choice;
   const ibSignedIn = useStore(getIbFlags().store, (f) => f.on && f.user !== null);
   const ib = choice !== "e6" && ibSignedIn;
   const follows = useStore(getFollows().store, (s) => ({ user: s.user, status: s.status, n: s.followed.size }), shallow);

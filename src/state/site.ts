@@ -18,11 +18,6 @@ export function useSourcesMode(): SourcesMode {
   return sourcesMode({ e6: creds, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
 }
 
-/** The site the whole app is on: eLicks21, stInkBunny or Both. Always e621 with Inkbunny off. */
-export function useSiteChoice(): FeedSite {
-  return useSwitch().choice;
-}
-
 /** The switch as the tab bar and the sidebar need it: whether it stands at all (Inkbunny on), and the site it is on. */
 export function useSwitch() {
   const mode = useSourcesMode();

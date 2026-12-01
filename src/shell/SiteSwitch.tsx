@@ -17,7 +17,7 @@ import { createPortal, flushSync } from "react-dom";
 import { SiteMark, SiteName, SITE_LABEL } from "@/components/SiteMark";
 import { runTransition } from "@/nav/transition";
 import { getPrefs } from "@/state/prefs";
-import { currentSite, useSiteChoice } from "@/state/site";
+import { currentSite, useSwitch } from "@/state/site";
 import { SWITCH_SITES, type FeedSite } from "@/state/sources";
 import { CAP, capTransform, type TubeGeo } from "./tube";
 
@@ -51,7 +51,7 @@ function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }
 export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
   const variant = geo ? "bar" : "side";
   const style: CSSProperties | undefined = geo ? { transform: capTransform(geo, "cap"), width: CAP, marginLeft: -CAP / 2 } : undefined;
-  const site = useSiteChoice();
+  const site = useSwitch().choice;
   const btn = useRef<HTMLButtonElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [hot, setHot] = useState<FeedSite | null>(null);

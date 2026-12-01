@@ -30,7 +30,7 @@ import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
 import { getIbFlags } from "@/state/ibFlags";
-import { useSiteChoice } from "@/state/site";
+import { useSwitch } from "@/state/site";
 import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
 import { BothFollowingScreen, IbFollowingScreen, IbNag, SignInE621Row } from "@/shell/lazy";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
@@ -118,6 +118,8 @@ export function FollowingScreen() {
   const [grid, setGrid] = useState(false);
   // Inkbunny's inbox, when Inkbunny is on and signed in and the chip (or the lone sign-in) says so (UX §16)
   const { mode, site, chip, onBoth } = useFollowingSite(session.creds !== null && !session.link);
+  // e621 signed in, Inkbunny not: the row to sign in (on Both, the banner)
+  const nag = <Nag text="Sign in to Inkbunny to see its new posts" both={onBoth ? "e6" : undefined} />;
 
   useEffect(() => {
     // an Inkbunny screen asks e621 for nothing (the marker is read when e621's own feed shows)
@@ -186,13 +188,13 @@ export function FollowingScreen() {
           <FirstRun
             key={session.user?.name}
             // a first run (no follows yet) keeps the "Sign in to Inkbunny" row under the title too (UX §16 row 5)
-            head={mode === 5 ? (right) => <>{head(right)}<Nag text="Sign in to Inkbunny to see its new posts" both={onBoth ? "e6" : undefined} /></> : head}
+            head={mode === 5 ? (right) => <>{head(right)}{nag}</> : head}
             popular={<Popular grid={grid} />} browsing={(on) => setBrowsingAs(on ? (session.user?.name ?? null) : null)} hasFollows={browsing && !noOne} />
         </Suspense>
       ) : (
         <>
           {head()}
-          {mode === 5 && <Nag text="Sign in to Inkbunny to see its new posts" both={onBoth ? "e6" : undefined} />}
+          {mode === 5 && nag}
           {!session.ready || (signedIn && (fs.status === "idle" || fs.status === "loading")) ? (
             <div className="feed-list" data-testid="feed-waiting" />
           ) : !signedIn ? (
@@ -541,7 +543,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
  */
 function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; chip: FeedSite; onBoth: boolean } {
   const flags = useStore(getIbFlags().store, (f) => f);
-  const choice = useSiteChoice();
+  const choice = useSwitch().choice;
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
   const chip = feedSite(mode, choice);
   return { mode, site: chip === "ib" ? "ib" : "e6", chip, onBoth: choice === "both" };

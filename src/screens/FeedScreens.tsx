@@ -36,7 +36,7 @@ import { getFeeds, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { getIbFlags } from "@/state/ibFlags";
-import { useSiteChoice } from "@/state/site";
+import { useSwitch } from "@/state/site";
 import { feedSite, sourcesMode } from "@/state/sources";
 import { BothFavoritesScreen, IbFavoritesScreen, IbNag } from "@/shell/lazy";
 import { TagText, tagText } from "@/components/TagText";
@@ -288,7 +288,7 @@ export function FavoritesScreen({ params }: { params: string }) {
   const e6 = useStore(getSession().store, (s) => !!s.creds && !!s.user);
   const link = useStore(getSession().store, (s) => s.link);
   const flags = useStore(getIbFlags().store, (f) => f);
-  const choice = useSiteChoice();
+  const choice = useSwitch().choice;
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
   const site = feedSite(mode, choice);
   // Both with one site signed in shows that site's favorites, with the two-line banner (S5)

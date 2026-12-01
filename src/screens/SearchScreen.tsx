@@ -10,7 +10,7 @@ import { Seg } from "@/components/v6";
 import { IbSearchPane } from "@/shell/lazy";
 import { bothFavLine, ibFavCount } from "@/state/favTotals";
 import { getIbFlags } from "@/state/ibFlags";
-import { useSiteChoice } from "@/state/site";
+import { useSwitch } from "@/state/site";
 import { TagText, tagText } from "@/components/TagText";
 import { SORT_LABEL } from "@/lib/feed/filters";
 import type { Order } from "@/lib/settings";
@@ -52,7 +52,7 @@ export function SearchScreen() {
   const favCount = useStore(getArtists().store, (a) => (me && a.user === me ? a.favorites : 0));
   // Search follows the app-wide switch (S5): eLicks21 and stInkBunny are that site's Search; on Both it asks which one, as it
   // did before the switch (its own choice, kept apart). With Inkbunny off the switch is e621's alone (UX §1, §5).
-  const choice = useSiteChoice();
+  const choice = useSwitch().choice;
   const savedSite = useStore(getPrefs().store, (p) => p.ib.searchSite);
   const ibUserNow = useStore(getIbFlags().store, (f) => f.user);
   // only the signed-in account's own count
