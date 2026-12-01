@@ -95,24 +95,15 @@ describe("names are case-blind in a feed's key (S1f round 1)", () => {
   });
 });
 
-describe("the address: blank text and Popular's span (S1f round 1)", () => {
-  it("a blank text is Search, not Results; the span is kept for Inkbunny only, Week left off", async () => {
+describe("the address: blank text (S1f round 1)", () => {
+  it("a blank text is Search, not Results", async () => {
     const { parseRoute, screenPath } = await import("@/nav/routes");
     expect(parseRoute("/search", "?site=ib&text=", true).screen).toEqual({ kind: "search" });
     expect(parseRoute("/search", "?site=ib&text=%20%20", true).screen).toEqual({ kind: "search" });
     expect(parseRoute("/search", "?site=ib&text=fox", true).screen.kind).toBe("results");
-    expect(parseRoute("/search", "?span=day", true).screen).toEqual({ kind: "search", params: "span=day" });
-    expect(parseRoute("/search", "?span=month&x=1", true).screen).toEqual({ kind: "search", params: "span=month" });
-    expect(parseRoute("/search", "?span=week", true).screen).toEqual({ kind: "search" });
-    expect(parseRoute("/search", "?span=day", false).screen).toEqual({ kind: "search" });
-    expect(screenPath({ kind: "search", params: "span=day" })).toBe("/search?span=day");
+    // Popular's span is no longer in the address (S5: Popular is a tab, whose address has no parameters)
+    expect(parseRoute("/search", "?span=day", true).screen).toEqual({ kind: "search" });
     expect(screenPath({ kind: "search" })).toBe("/search");
-    expect(params.daysOfSpan("span=day")).toBe(1);
-    expect(params.daysOfSpan("span=month")).toBe(30);
-    expect(params.daysOfSpan(undefined)).toBe(7);
-    expect(params.spanParams(7)).toBeUndefined();
-    expect(params.spanParams(1)).toBe("span=day");
-    expect(params.spanParams(30)).toBe("span=month");
   });
 });
 
@@ -529,9 +520,8 @@ describe("round 2: the empty states, the notes, the panels", () => {
     expect(k("gallery", stats(), 0, false)).toBe("quiet");
   });
 
-  it("Search's span changes in place: the screen's key ignores it", async () => {
+  it("a results address names its screen", async () => {
     const { screenKey } = await import("@/nav/routes");
-    expect(screenKey({ kind: "search", params: "span=day" })).toBe(screenKey({ kind: "search" }));
     expect(screenKey({ kind: "results", params: "tags=a" })).toBe("/search?tags=a");
   });
 

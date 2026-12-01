@@ -19,16 +19,15 @@ import { getSession } from "@/state/session";
 import { THEME_COLOR, themeFor } from "@/nav/theme";
 import { ibLinkOut } from "@/nav/postLinks";
 import { IB_WORKER } from "@/lib/ib/worker";
-import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
-import { sourcesMode } from "@/state/sources";
+import { useSiteChoice, useSourcesMode } from "@/state/site";
 import { useStore } from "@/state/store";
 import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
 import { BackToTop } from "./BackToTop";
-import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbComicScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
 import { SITE_NAME } from "@/lib/site";
 
@@ -262,6 +261,8 @@ export default function Shell() {
   }, [held]);
 
   const rail = useRail();
+  // the second tab is Popular on stInkBunny (S5), For You on eLicks21 and Both
+  const stInkBunny = useSiteChoice() === "ib";
   const barHidden = overlay?.route.play != null || !!overlay?.route.view || !!overlay?.route.read;
   const ctx = (e: Entry, visible: boolean) => ({
     entry: e,
@@ -292,7 +293,7 @@ export default function Shell() {
           <section ref={ref} data-id={t} className="screen" data-screen={t}>
             {(t === "for-you" || t === "following" || t === "artists") && roots[t] ? (
               <ScreenContext value={ctx(curRoot === t ? cur : roots[t]!, curRoot === t)}>
-                <Suspense fallback={null}>{t === "following" ? <FollowingScreen /> : t === "artists" ? <ArtistsScreen /> : <ForYouScreen />}</Suspense>
+                <Suspense fallback={null}>{t === "following" ? <FollowingScreen /> : t === "artists" ? <ArtistsScreen /> : stInkBunny ? <IbPopularScreen /> : <ForYouScreen />}</Suspense>
               </ScreenContext>
             ) : rail && roots[t] ? (
               // on a computer Settings is one page, its sheets (keyboard shortcuts, choices) over it
@@ -348,17 +349,14 @@ export default function Shell() {
 }
 
 /**
- * Which site's colours the screen wears (docs/inkbunny/UX.md §14): the top entry's address, the saved
- * chips and who is signed in, decided in the render that swaps the screen, so the colours change with
+ * Which site's colours the screen wears (docs/inkbunny/UX.md §14): the top entry's address, the switch
+ * and who is signed in, decided in the render that swaps the screen, so the colours change with
  * the content and a reload shows the same ones.
  */
 function useSite(top: Entry): "e6" | "ib" {
-  const ib = useStore(getPrefs().store, (p) => p.ib);
-  const flags = useStore(getIbFlags().store, (f) => f);
-  const e6 = useStore(getSession().store, (s) => s.creds !== null);
-  const link = useStore(getSession().store, (s) => s.link);
-  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
-  const site = themeFor(top.route, { chips: ib.chips, searchSite: ib.searchSite, mode });
+  const saved = useStore(getPrefs().store, (p) => p.ib.site);
+  const mode = useSourcesMode();
+  const site = themeFor(top.route, { site: saved, mode });
   useLayoutEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[site]);
     // on <html> too, for Inkbunny only: the window behind the sidebar is Ground on a computer, and html

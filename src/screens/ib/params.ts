@@ -114,13 +114,5 @@ export function emptyKind(segment: Segment, stats: { blacklisted: number; hidden
   return "quiet";
 }
 
-/** Popular's span in the Search URL: `span=day|month`; Week, the default, is left off. */
-export const SPAN_DAYS = { day: 1, week: 7, month: 30 } as const;
-export const daysOfSpan = (params: string | undefined): number => {
-  const s = new URLSearchParams(params).get("span");
-  return s === "day" ? 1 : s === "month" ? 30 : 7;
-};
-export const spanParams = (days: number): string | undefined => (days === 1 ? "span=day" : days === 30 ? "span=month" : undefined);
-
 /** Popular's heading by span. */
 export const POPULAR_HEAD: Record<number, string> = { 1: "today", 7: "this week", 30: "this month" };

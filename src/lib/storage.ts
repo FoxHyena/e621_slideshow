@@ -228,13 +228,22 @@ export const storage = {
   },
   /** Off removes the key; the chips and Search's site stay (ENGINEERING §6: "always") and fall back while it's off. */
   saveIbOn: (on: boolean) => write("sources", on ? { e6: true, ib: true } : null),
-  /** A feed's saved site chip (UX §16), or null. */
-  loadFeedChip: (feed: "following" | "favorites"): "e6" | "ib" | "both" | null => {
-    const v = read<unknown>(`feed-chip:${feed}`, null);
-    return v === "e6" || v === "ib" || v === "both" ? v : null;
+  /**
+   * The app-wide site switch (S5, docs/inkbunny/UX.md §13): eLicks21, stInkBunny or Both, or null while none was picked.
+   * Migration: an older build never wrote `site`; until the first pick the choice is read from what its per-screen chips
+   * saved (Following's first, then Favorites'). The first pick writes `site`, after which the old keys are ignored.
+   */
+  loadSite: (): "e6" | "ib" | "both" | null => {
+    const ok = (v: unknown): v is "e6" | "ib" | "both" => v === "e6" || v === "ib" || v === "both";
+    const v = read<unknown>("site", null);
+    if (ok(v)) return v;
+    const a = read<unknown>("feed-chip:following", null);
+    if (ok(a)) return a;
+    const b = read<unknown>("feed-chip:favorites", null);
+    return ok(b) ? b : null;
   },
-  saveFeedChip: (feed: "following" | "favorites", v: "e6" | "ib" | "both" | null) => write(`feed-chip:${feed}`, v),
-  /** Search home's site (UX §5); e621 unless set. */
+  saveSite: (v: "e6" | "ib" | "both") => write("site", v),
+  /** Search home's site (UX §5), asked only while the switch is on Both; e621 unless set. */
   loadSearchSite: (): "e6" | "ib" => (read<unknown>("search-site", null) === "ib" ? "ib" : "e6"),
   saveSearchSite: (site: "e6" | "ib") => write("search-site", site === "ib" ? "ib" : null),
   /**

@@ -1,13 +1,18 @@
 "use client";
 
-import { Droplets, Rss, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
+import { Droplets, Flame, Rss, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Tab } from "@/nav/routes";
 import { calm } from "@/feed/motion";
 import { getGoo } from "@/state/goo";
+import { useSiteChoice, useSourcesMode } from "@/state/site";
+import { ibShown } from "@/state/sources";
 import { liveGoo, type GooBar } from "./gooLive";
 import { useRail } from "./rail";
-import { TAB_COUNT, tabAngle, tabTransform, tubeGeo, type TubeGeo } from "./tube";
+import { CAP, capTransform, TAB_COUNT, tabAngle, tabTransform, tubeGeo, type TubeGeo } from "./tube";
+
+/** The site switch (S5), its own chunk: only Inkbunny-on loads it. */
+const SiteSwitch = lazy(() => import("./SiteSwitch"));
 
 const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "following", label: "Following", Icon: Rss },
@@ -15,6 +20,9 @@ const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "artists", label: "Artists", Icon: Users },
   { tab: "settings", label: "Settings", Icon: Settings },
 ];
+
+/** The second tab: Popular on stInkBunny, For You everywhere else (S5). */
+const POPULAR = { tab: "for-you" as Tab, label: "Popular", Icon: Flame };
 
 /** On a computer: the sidebar, its own chunk (a phone never loads it). */
 const Sidebar = lazy(() => import("./Sidebar"));
@@ -91,7 +99,10 @@ interface Scroll {
 
 function Tube({ current, onTab, hidden }: Props) {
   const W = tubeWidth(useViewportWidth());
-  const g = useMemo<TubeGeo>(() => tubeGeo(W), [W]);
+  // the switch stands at the right end while Inkbunny is on (S5); the four tabs share what is left
+  const sw = ibShown(useSourcesMode());
+  const tabs = useSiteChoice() === "ib" ? TABS.map((t) => (t.tab === "for-you" ? POPULAR : t)) : TABS;
+  const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? CAP : 0), [W, sw]);
   const uid = useId().replace(/:/g, "");
   const nav = useRef<HTMLElement>(null);
   const gg = useRef<SVGGElement>(null);
@@ -99,7 +110,7 @@ function Tube({ current, onTab, hidden }: Props) {
   const gleam = useRef<HTMLSpanElement>(null);
   const secret = useRef<HTMLButtonElement>(null);
   const sc = useRef<Scroll>({ s: 0, v: 0, to: 0, raf: 0, last: 0, raw: 0, wheel: 0 });
-  const idx = Math.max(0, TABS.findIndex((t) => t.tab === current));
+  const idx = Math.max(0, tabs.findIndex((t) => t.tab === current));
   // The new tab's icon hops; the first paint doesn't.
   const [hop, setHop] = useState({ tab: current, n: 0 });
   if (hop.tab !== current) setHop({ tab: current, n: hop.n + 1 });
@@ -280,7 +291,7 @@ function Tube({ current, onTab, hidden }: Props) {
   const box = { width: W, height: g.H, viewBox: `0 0 ${W} ${g.H}`, "aria-hidden": true } as const;
   const cy = 32 + g.R;
   const rot = (k: number) => `rotate(${((tabAngle(g, k) * 180) / Math.PI).toFixed(3)} ${W / 2} ${cy.toFixed(2)})`;
-  const copies = [...TABS.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), { key: "goo", label: "Goo", Icon: Droplets }];
+  const copies = [...tabs.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), { key: "goo", label: "Goo", Icon: Droplets }];
 
   return (
     <nav
@@ -308,7 +319,7 @@ function Tube({ current, onTab, hidden }: Props) {
       </svg>
       <span className="tube-clip" style={clip(g.di)}>
         <span className="tube-rail">
-          {TABS.map(({ tab, label, Icon }, k) => {
+          {tabs.map(({ tab, label, Icon }, k) => {
             const on = tab === current;
             return (
               <a
@@ -350,6 +361,14 @@ function Tube({ current, onTab, hidden }: Props) {
           </button>
         </span>
       </span>
+      {sw && (
+        <>
+          <i className="tube-div" aria-hidden style={{ transform: capTransform(g, "divider") }} />
+          <Suspense fallback={null}>
+            <SiteSwitch style={{ transform: capTransform(g, "cap"), width: CAP, marginLeft: -CAP / 2 }} />
+          </Suspense>
+        </>
+      )}
       <svg className="tube-goo" {...box}>
         <defs>
           <filter id={`goo-bar-${uid}`} filterUnits="userSpaceOnUse" x={-40} y={-40} width={W + 80} height={190} colorInterpolationFilters="sRGB">

@@ -15,8 +15,8 @@
  * Settings; it throws ten drops into the pool. Not with icons only. Not designed yet, so not here:
  * the wipe's control on a computer.
  */
-import { CircleUser, Droplets, Rss, Search, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { CircleUser, Droplets, Flame, Rss, Search, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Avatar, { AppMark } from "@/components/Avatar";
 import { Pool } from "@/components/Pool";
 import { Wordmark } from "@/components/Wordmark";
@@ -26,6 +26,8 @@ import { getFollows } from "@/state/follows";
 import { newOnFollowing } from "@/state/following";
 import { getGoo } from "@/state/goo";
 import { getIbFlags } from "@/state/ibFlags";
+import { useSiteChoice, useSourcesMode } from "@/state/site";
+import { ibShown } from "@/state/sources";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 
@@ -35,6 +37,11 @@ const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "artists", label: "Artists", Icon: Users },
   { tab: "settings", label: "Settings", Icon: Settings },
 ];
+
+/** The site switch (S5): the sidebar's answer to the tab bar's right end. Its own chunk, shared with the tab bar's. */
+const SiteSwitch = lazy(() => import("./SiteSwitch"));
+/** Popular is the second tab on stInkBunny */
+const POPULAR = { tab: "for-you" as Tab, label: "Popular", Icon: Flame };
 
 const NARROW = "(max-width: 1099px)";
 function useNarrow(): boolean {
@@ -75,7 +82,9 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
   const ibOn = useStore(getIbFlags().store, (f) => f.on);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
   const followsUser = useStore(getFollows().store, (f) => f.user);
-  const idx = Math.max(0, TABS.findIndex((t) => t.tab === current));
+  const sw = ibShown(useSourcesMode());
+  const tabs = useSiteChoice() === "ib" ? TABS.map((t) => (t.tab === "for-you" ? POPULAR : t)) : TABS;
+  const idx = Math.max(0, tabs.findIndex((t) => t.tab === current));
   // the rail scrolled one row past Settings, showing the secret "Goo" row
   const [open, setOpen] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -148,6 +157,11 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
         <AppMark className="side-mark" />
         <Wordmark className="side-name" />
       </div>
+      {sw && (
+        <Suspense fallback={null}>
+          <SiteSwitch variant="side" />
+        </Suspense>
+      )}
       <div
         ref={tabsRef}
         className="side-tabs"
@@ -162,7 +176,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
       >
         <div className="side-rail">
           <span className="side-ind" aria-hidden style={{ transform: `translateY(${idx * 48}px)` }} />
-          {TABS.map(({ tab, label, Icon }) => (
+          {tabs.map(({ tab, label, Icon }) => (
             <a
               key={tab}
               href={hrefOf(tab)}

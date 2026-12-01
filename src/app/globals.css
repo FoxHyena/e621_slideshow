@@ -1187,6 +1187,302 @@ html {
   outline: 2px solid var(--color-gold);
   outline-offset: -2px;
 }
+/* The site switch (S5, DESIGN.md "One switch for both sites", src/shell/SiteSwitch.tsx): the tab bar's right end, after a
+   divider; the four tabs are what is left of the bar. Sizes and times are the designer's. */
+.tube-div {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  width: 1.5px;
+  height: 26px;
+  margin-left: -0.75px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  transform-origin: 50% calc(13px + var(--R));
+  pointer-events: none;
+}
+.tube-cap {
+  justify-content: flex-end;
+  padding: 0 0 7px;
+  border: 0;
+  background: none;
+  touch-action: none;
+  cursor: pointer;
+}
+.sitemark {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.sitemark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sitemark-ear {
+  transform-origin: 0 0;
+}
+.sitemark[data-live] .sitemark-ear {
+  animation: sw-ear 550ms cubic-bezier(0.3, 1.6, 0.5, 1) 160ms both;
+}
+@keyframes sw-ear {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* the face: the mark, and the name under it (the tab bar's) or beside it (the sidebar's) */
+.sw-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+}
+.sw-face .wm,
+.sw-bub .wm {
+  font-weight: 500;
+  color: inherit;
+  letter-spacing: normal;
+}
+.sw-face .wm {
+  font-size: var(--text-tab);
+  line-height: var(--text-tab--line-height);
+}
+.sw-face .wm i,
+.sw-bub .wm i {
+  opacity: 0.72;
+  color: inherit;
+}
+.sw-face[data-roll="1"] {
+  animation: sw-in 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.sw-face[data-roll="-1"] {
+  animation: sw-in-down 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes sw-in {
+  from {
+    translate: 0 24px;
+    scale: 1 0.35;
+    opacity: 0;
+  }
+}
+@keyframes sw-in-down {
+  from {
+    translate: 0 -24px;
+    scale: 1 0.35;
+    opacity: 0;
+  }
+}
+.tube-cap:active .sitemark,
+.side-switch:active .sitemark {
+  transform: scale(0.9);
+}
+.sitemark {
+  transition: transform 200ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+/* the bubbles: three discs in a column, the name in a pill beside each; the art behind is shaded */
+.sw-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: radial-gradient(115% 100% at 100% 100%, rgba(0, 0, 0, 0.6), transparent 72%);
+  animation: sw-dim 200ms ease-out both;
+}
+.sw-scrim[data-variant="side"] {
+  background: radial-gradient(115% 100% at 0 0, rgba(0, 0, 0, 0.6), transparent 72%);
+}
+@keyframes sw-dim {
+  from {
+    opacity: 0;
+  }
+}
+.sw-bubbles {
+  position: fixed;
+  z-index: 59;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+.sw-bubbles[data-variant="side"] {
+  align-items: flex-start;
+}
+.sw-bub {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation: sw-rise 420ms cubic-bezier(0.3, 1.45, 0.5, 1) both;
+  animation-delay: calc(var(--n) * 45ms);
+}
+.sw-bubbles[data-variant="side"] .sw-bub {
+  flex-direction: row;
+}
+.sw-bub > i {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--color-bar);
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+  transition: transform 160ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.sw-bub > i .sitemark {
+  width: 28px;
+  height: 28px;
+}
+.sw-bub > b {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--color-bar);
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 6px 18px rgba(0, 0, 0, 0.4);
+  font-family: var(--font-rounded);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 32px;
+  white-space: nowrap;
+}
+.sw-bub[aria-checked="true"] > i {
+  box-shadow:
+    var(--inset-shadow-lit),
+    inset 0 0 0 2px var(--color-gold),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.sw-bub[aria-checked="true"] > b {
+  color: var(--color-gold);
+}
+.sw-bub:active > i {
+  transform: scale(0.94);
+}
+.sw-bub[data-hot] > i {
+  transform: scale(1.14);
+}
+.sw-bub[data-hot] > b {
+  color: var(--color-fg);
+}
+.sw-bub:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+@keyframes sw-rise {
+  from {
+    transform: translateY(calc(var(--d) * 60px + 40px)) scale(0.3);
+    opacity: 0;
+  }
+}
+/* on a computer: the same button in the sidebar, under the app's name */
+.side-switch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-top: 8px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-well);
+  box-shadow: var(--shadow-sunk);
+  color: var(--color-link);
+  font-family: var(--font-rounded);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.side-switch .sw-face {
+  flex-direction: row;
+  gap: 10px;
+}
+.side-switch .sw-face .wm {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: 600;
+}
+.side-switch:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+@media (max-width: 1099px) {
+  .side-switch {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .side-switch .sw-face .wm {
+    display: none;
+  }
+}
+/* the new colours are uncovered, never faded (DESIGN.md "One switch"): a circle from the switch after a pick, a rise from the
+   bar after a flick. The tab bar's own colours change at once under it. */
+:root[data-nav="switch"]::view-transition-old(root),
+:root[data-nav="roll"]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-nav="switch"]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: sw-circle 560ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+:root[data-nav="roll"]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: sw-bar 640ms cubic-bezier(0.4, 0.1, 0.3, 1) both;
+}
+:root[data-nav="switch"]::view-transition-group(root),
+:root[data-nav="roll"]::view-transition-group(root) {
+  animation-duration: 640ms;
+}
+:root[data-nav="switch"]::view-transition-old(tabbar),
+:root[data-nav="roll"]::view-transition-old(tabbar) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-nav="switch"]::view-transition-new(tabbar),
+:root[data-nav="roll"]::view-transition-new(tabbar) {
+  animation: none;
+}
+@keyframes sw-circle {
+  from {
+    clip-path: circle(0px at var(--sw-x) var(--sw-y));
+  }
+  to {
+    clip-path: circle(var(--sw-r) at var(--sw-x) var(--sw-y));
+  }
+}
+@keyframes sw-bar {
+  0% {
+    clip-path: ellipse(150% 0px at 50% 100%);
+  }
+  14% {
+    clip-path: ellipse(150% 122px at 50% 100%);
+  }
+  100% {
+    clip-path: ellipse(150% 1150px at 50% 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-bub,
+  .sw-scrim,
+  .sw-face,
+  .sitemark-ear,
+  .sitemark {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 /* The goo: white shapes under the bar's blur-and-threshold filter, so the bead, necks and drips
    read as one liquid (src/shell/gooBar.ts). It runs over the tabs; an ink copy of each icon and
    label, masked to the goo, shows through wherever it covers one. */

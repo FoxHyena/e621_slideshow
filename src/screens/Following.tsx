@@ -30,9 +30,9 @@ import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
 import { getIbFlags } from "@/state/ibFlags";
-import { chipSites, feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
+import { useSiteChoice } from "@/state/site";
+import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
 import { BothFollowingScreen, IbFollowingScreen, IbNag, SignInE621Row } from "@/shell/lazy";
-import { SiteChip } from "./SiteChip";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
@@ -117,7 +117,7 @@ export function FollowingScreen() {
   const fresh = useStore(newOnFollowing, (n) => n);
   const [grid, setGrid] = useState(false);
   // Inkbunny's inbox, when Inkbunny is on and signed in and the chip (or the lone sign-in) says so (UX §16)
-  const { mode, site, chip, sites } = useFollowingSite(session.creds !== null && !session.link);
+  const { mode, site, chip } = useFollowingSite(session.creds !== null && !session.link);
 
   useEffect(() => {
     // an Inkbunny screen asks e621 for nothing (the marker is read when e621's own feed shows)
@@ -161,13 +161,13 @@ export function FollowingScreen() {
   if (chip === "both")
     return (
       <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
-        <BothFollowingScreen siteChip={sites ? <SiteChip site={chip} sites={sites} /> : undefined} />
+        <BothFollowingScreen />
       </Suspense>
     );
   if (site === "ib")
     return (
       <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
-        <IbFollowingScreen siteChip={sites ? <SiteChip site={chip} sites={sites} /> : undefined} below={mode === 3 ? <Suspense fallback={null}><SignInE621Row /></Suspense> : undefined} />
+        <IbFollowingScreen below={mode === 3 ? <Suspense fallback={null}><SignInE621Row /></Suspense> : undefined} />
       </Suspense>
     );
 
@@ -200,7 +200,7 @@ export function FollowingScreen() {
           ) : fs.status === "error" ? (
             <ErrorPanel error={fs.error ?? "e621 didn't answer"} onRetry={() => void following.load()} testId="following-error" />
           ) : (
-            <FollowingFeed fs={fs} grid={grid} sheet={sheet} siteChip={sites ? <SiteChip site={chip} sites={sites} /> : undefined} />
+            <FollowingFeed fs={fs} grid={grid} sheet={sheet} />
           )}
         </>
       )}
@@ -209,7 +209,7 @@ export function FollowingScreen() {
   );
 }
 
-function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid: boolean; sheet: string | null; siteChip?: ReactNode }) {
+function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean; sheet: string | null }) {
   const { entry, visible, play } = useScreen();
   const following = getFollowing();
   const filters = useStore(getPrefs().store, (p) => p.following);
@@ -450,7 +450,6 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
           label
         )}
       </p>
-      {siteChip}
       <ChipsRow filters={filters} chips={CHIPS} onChange={change} />
       {(fs.newer || fs.stale || newer) && (
         <div className="top-pill-row">
@@ -537,15 +536,15 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
 }
 
 /**
- * Which site Following shows (UX §16): UX's table decides by sign-in and the saved chip. Both is its own screen
+ * Which site Following shows (UX §16): the app-wide switch, as far as sign-in allows. Both is its own screen
  * (`BothFollowingScreen`, in the Inkbunny chunk); `site` is what the other two screens need.
  */
-function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; chip: FeedSite; sites: readonly FeedSite[] | null } {
+function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; chip: FeedSite } {
   const flags = useStore(getIbFlags().store, (f) => f);
-  const saved = useStore(getPrefs().store, (p) => p.ib.chips.following);
+  const choice = useSiteChoice();
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
-  const chip = feedSite("following", mode, saved);
-  return { mode, site: chip === "ib" ? "ib" : "e6", chip, sites: chipSites("following", mode) };
+  const chip = feedSite(mode, choice);
+  return { mode, site: chip === "ib" ? "ib" : "e6", chip };
 }
 
 /** The "Sign in to Inkbunny" row, from the Inkbunny chunk (it is only there while Inkbunny is on). */

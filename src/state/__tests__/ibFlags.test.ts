@@ -111,18 +111,33 @@ describe("ibFlags: what the first load knows about Inkbunny (ENGINEERING §2)", 
   });
 });
 
-describe("prefs: the chips and Search's site (UX §16, ENGINEERING §6)", () => {
-  it("saved chips and the search site come back on a cold load; junk reads as unset", async () => {
+describe("prefs: the switch and Search's site (UX §16, ENGINEERING §6, S5)", () => {
+  it("the pick and the search site come back on a cold load; junk reads as unset", async () => {
     const { prefs } = await load("https://ib-worker.test");
-    expect(prefs.store.get().ib).toEqual({ on: false, chips: { following: null, favorites: null }, searchSite: "e6", history: [] });
-    prefs.setFeedChip("favorites", "both");
+    expect(prefs.store.get().ib).toEqual({ on: false, site: null, searchSite: "e6", history: [] });
+    prefs.setSite("both");
     prefs.setSearchSite("ib");
     vi.resetModules();
     ls.set("e6ss:v1:feed-chip:following", JSON.stringify("nope"));
     const again = (await load("https://ib-worker.test")).prefs.store.get().ib;
-    expect(again).toEqual({ on: false, chips: { following: null, favorites: "both" }, searchSite: "ib", history: [] });
+    expect(again).toEqual({ on: false, site: "both", searchSite: "ib", history: [] });
     // back to e621 removes the key
     (await import("../prefs")).getPrefs().setSearchSite("e6");
     expect(ls.has("e6ss:v1:search-site")).toBe(false);
+  });
+
+  it("an older build's chips become the pick until one is made: Following's first, then Favorites'; the pick then wins", async () => {
+    ls.set("e6ss:v1:feed-chip:favorites", JSON.stringify("ib"));
+    expect((await load("https://ib-worker.test")).prefs.store.get().ib.site).toBe("ib");
+    vi.resetModules();
+    ls.set("e6ss:v1:feed-chip:following", JSON.stringify("e6"));
+    expect((await load("https://ib-worker.test")).prefs.store.get().ib.site).toBe("e6");
+    vi.resetModules();
+    const { prefs } = await load("https://ib-worker.test");
+    prefs.setSite("both");
+    vi.resetModules();
+    expect((await load("https://ib-worker.test")).prefs.store.get().ib.site).toBe("both");
+    // the old keys are left as they were (a downgrade still finds them)
+    expect(ls.get("e6ss:v1:feed-chip:following")).toBe(JSON.stringify("e6"));
   });
 });

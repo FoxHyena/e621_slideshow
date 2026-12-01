@@ -5,7 +5,8 @@
  */
 import { flushSync } from "react-dom";
 
-export type NavDirection = "push" | "back" | "tab" | "none";
+/** `switch` and `roll` are the site switch's (S5): the new colours uncovered by a circle from the switch, or rising from the bar. */
+export type NavDirection = "push" | "back" | "tab" | "switch" | "roll" | "none";
 
 let token = 0;
 

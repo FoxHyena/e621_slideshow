@@ -6,7 +6,7 @@
  * the order chip says so). A cross-post shows once, as the e621 post. One site failing is a row, not an empty screen.
  * In the Inkbunny chunk (`src/shell/lazy.ts`): only a Favorites on Both's chip loads it.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { MergedQueue } from "@/lib/ib/merge";
@@ -23,7 +23,7 @@ import { useBothFavorites } from "./useBothFeed";
 /** The heart count this screen last saw, kept across its remounts: a heart given elsewhere since means the list is read again. */
 let seenChanged: number | null = null;
 
-export function BothFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
+export function BothFavoritesScreen() {
   const { entry, visible, sheet } = useScreen();
   const [media, onMedia] = useState(DEFAULT_FILTERS.media);
   const feed = useBothFavorites(media);
@@ -48,7 +48,6 @@ export function BothFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
         <h1 tabIndex={-1} className="screen-title">
           Your favorites
         </h1>
-        {siteChip}
         <IbChips media={media} onMedia={onMedia} fixedOrder="Newest uploads" />
         {q && <BothRow failures={q.failures} retry={() => q.retry()} />}
         <FeedBody

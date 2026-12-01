@@ -6,7 +6,7 @@
  * sets 1 star (e6-sync's behaviour). Signed out: the needs-sign-in block with a gold Sign in. Empty: "No Inkbunny
  * favorites yet". In this chunk (`src/shell/lazy.ts`): only an Inkbunny-on Favorites on Inkbunny's chip loads it.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { openIbSignIn } from "@/screens/actions";
@@ -24,7 +24,7 @@ import { useIbFeed } from "./useIbFeed";
 /** The heart count this screen last saw, kept across its remounts: a heart given elsewhere since means the list is read again. */
 let seenChanged: number | null = null;
 
-export function IbFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
+export function IbFavoritesScreen() {
   const { entry, visible } = useScreen();
   const { sheet } = useScreen();
   const user = useStore(getIbFlags().store, (f) => f.user);
@@ -48,7 +48,6 @@ export function IbFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
         <h1 tabIndex={-1} className="screen-title">
           Your favorites
         </h1>
-        {siteChip}
         {!user ? (
           <StateBlock
             mood="wave"

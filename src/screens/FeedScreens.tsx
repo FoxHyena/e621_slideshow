@@ -6,7 +6,7 @@
  * link agree; a filter change replaces this history entry and starts the feed over.
  */
 import { Link2, MoreHorizontal, Search, Star } from "lucide-react";
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   dateLabel,
@@ -36,9 +36,9 @@ import { getFeeds, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { getIbFlags } from "@/state/ibFlags";
-import { chipSites, feedSite, sourcesMode } from "@/state/sources";
+import { useSiteChoice } from "@/state/site";
+import { feedSite, sourcesMode } from "@/state/sources";
 import { BothFavoritesScreen, IbFavoritesScreen } from "@/shell/lazy";
-import { SiteChip } from "./SiteChip";
 import { TagText, tagText } from "@/components/TagText";
 import { useStore } from "@/state/store";
 import { blacklistLine, copyText, defaultFilters, onFeedTag, openArtist } from "./actions";
@@ -281,29 +281,22 @@ function ResultsMenu() {
 const FAVORITES_CHIPS: ChipId[] = ["media", "sort", "score"];
 
 /**
- * Favorites (UX §8, §16): with Inkbunny on there is a site chip, e621 · Inkbunny, and Both when both are signed in; the
- * Inkbunny side and Both are their own screens, in Inkbunny's chunk.
+ * Favorites (UX §8, §16): the app-wide switch decides the site (Both when both are signed in); the Inkbunny side and Both are
+ * their own screens, in Inkbunny's chunk.
  */
 export function FavoritesScreen({ params }: { params: string }) {
   const e6 = useStore(getSession().store, (s) => !!s.creds && !!s.user);
   const link = useStore(getSession().store, (s) => s.link);
   const flags = useStore(getIbFlags().store, (f) => f);
-  const saved = useStore(getPrefs().store, (p) => p.ib.chips.favorites);
+  const choice = useSiteChoice();
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
-  const sites = chipSites("favorites", mode);
-  const site = feedSite("favorites", mode, saved);
-  if (site === "ib" || site === "both") {
-    const chip = <SiteChip site={site} feed="favorites" sites={sites ?? undefined} />;
-    return (
-      <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
-        {site === "both" ? <BothFavoritesScreen siteChip={chip} /> : <IbFavoritesScreen siteChip={chip} />}
-      </Suspense>
-    );
-  }
-  return <E621Favorites params={params} siteChip={sites ? <SiteChip site="e6" feed="favorites" sites={sites} /> : undefined} />;
+  const site = feedSite(mode, choice);
+  if (site === "ib" || site === "both")
+    return <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>{site === "both" ? <BothFavoritesScreen /> : <IbFavoritesScreen />}</Suspense>;
+  return <E621Favorites params={params} />;
 }
 
-function E621Favorites({ params, siteChip }: { params: string; siteChip?: ReactNode }) {
+function E621Favorites({ params }: { params: string }) {
   const { entry, sheet } = useScreen();
   const filters = useMemo(() => decodeFilters(new URLSearchParams(params)), [params]);
   const spec = useMemo<FeedSpec>(() => ({ kind: "favorites", tags: "", filters }), [filters]);
@@ -334,7 +327,6 @@ function E621Favorites({ params, siteChip }: { params: string; siteChip?: ReactN
       <h1 tabIndex={-1} className="screen-title">
         Your favorites
       </h1>
-      {siteChip}
       {!ready ? (
         <div className="feed-list" data-testid="feed-waiting" />
       ) : !signedIn ? (

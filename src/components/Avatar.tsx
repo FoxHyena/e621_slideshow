@@ -33,9 +33,9 @@ export default function Avatar({ seed, className, fresh = false, photo }: { seed
 }
 
 /** The app mark's shapes (docs/path-a/icons/app-mark.svg): the rounded point-up hexagon and Play. */
-const HEX =
+export const HEX =
   "M-.097-.914A.194.194 0 0 1 .097-.914L.743-.541A.194.194 0 0 1 .84-.373L.84.373A.194.194 0 0 1 .743.541L.097.914A.194.194 0 0 1-.097.914L-.743.541A.194.194 0 0 1-.84.373L-.84-.373A.194.194 0 0 1-.743-.541Z";
-const TRI = "M.332-.071A.082.082 0 0 1 .332.071L-.104.323A.082.082 0 0 1-.228.252L-.228-.252A.082.082 0 0 1-.104-.323Z";
+export const TRI = "M.332-.071A.082.082 0 0 1 .332.071L-.104.323A.082.082 0 0 1-.228.252L-.228-.252A.082.082 0 0 1-.104-.323Z";
 
 /**
  * The app mark (DESIGN.md "Artist marks and the app mark", owner-picked "Inlay"): a point-up hexagon

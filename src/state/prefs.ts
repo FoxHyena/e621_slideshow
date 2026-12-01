@@ -10,7 +10,7 @@ import { DEFAULT_FILTERS, type Filters } from "@/lib/feed/filters";
 import { syncAccountBlacklist } from "@/lib/query/blacklist";
 import type { PlaybackSettings, SearchSettings } from "@/lib/settings";
 import { pushHistory, storage, type HistoryEntry, type SavedSearch } from "@/lib/storage";
-import type { ChipFeed, FeedSite } from "./sources";
+import type { FeedSite } from "./sources";
 import { createStore, type Store } from "./store";
 
 export interface Prefs {
@@ -31,9 +31,9 @@ export interface Prefs {
 export interface IbPrefs {
   /** The Sources switch */
   on: boolean;
-  /** The saved site chips; `feedSite` (src/state/sources.ts) decides what's shown */
-  chips: Record<ChipFeed, FeedSite | null>;
-  /** Search home's site */
+  /** The app-wide switch's saved pick (S5), or null until one is made; `siteChoice` (src/state/sources.ts) decides what's shown */
+  site: FeedSite | null;
+  /** Search home's site: asked only while the switch is on Both */
   searchSite: "e6" | "ib";
   /** Recent searches on Inkbunny: keywords, apart from e621's tags (UX §5) */
   history: HistoryEntry[];
@@ -64,7 +64,8 @@ export interface PrefsApi {
   setForYou(f: Filters): void;
   setFollowing(f: Filters): void;
   setIbOn(on: boolean): void;
-  setFeedChip(feed: ChipFeed, site: FeedSite): void;
+  /** The switch (eLicks21, stInkBunny, Both): one saved choice for the whole app. */
+  setSite(site: FeedSite): void;
   setSearchSite(site: "e6" | "ib"): void;
 }
 
@@ -110,7 +111,7 @@ export function createPrefs(): PrefsApi {
     following: loadFollowing(),
     ib: {
       on: storage.loadIbOn(),
-      chips: { following: storage.loadFeedChip("following"), favorites: storage.loadFeedChip("favorites") },
+      site: storage.loadSite(),
       searchSite: storage.loadSearchSite(),
       history: storage.loadIbHistory(),
     },
@@ -182,9 +183,9 @@ export function createPrefs(): PrefsApi {
       storage.saveIbOn(on);
       setIb((ib) => ({ ...ib, on }));
     },
-    setFeedChip(feed, site) {
-      storage.saveFeedChip(feed, site);
-      setIb((ib) => ({ ...ib, chips: { ...ib.chips, [feed]: site } }));
+    setSite(site) {
+      storage.saveSite(site);
+      setIb((ib) => (ib.site === site ? ib : { ...ib, site }));
     },
     setSearchSite(site) {
       storage.saveSearchSite(site);

@@ -17,6 +17,8 @@ export const BEND = 10;
 const PAD = 5;
 /** Four tabs, plus the secret fifth one past the end. */
 export const TAB_COUNT = 4;
+/** The site switch's width at the bar's right end (S5, DESIGN.md "One switch for both sites"): the four tabs share what is left. */
+export const CAP = 66;
 
 export interface TubeGeo {
   W: number;
@@ -28,6 +30,8 @@ export interface TubeGeo {
   H: number;
   /** each tab's length along the centre line */
   tw: number;
+  /** the room the switch takes at the right end (0 with no switch): the tabs sit that much left of centre, half of it */
+  cap: number;
   /** the outline */
   d: string;
   /** the track the capsule fills, PAD inside */
@@ -38,12 +42,12 @@ export interface TubeGeo {
 
 const f = (n: number) => +n.toFixed(2);
 
-export function tubeGeo(W: number, s = BEND): TubeGeo {
+export function tubeGeo(W: number, s = BEND, cap = 0): TubeGeo {
   const T = TUBE;
   const h = T / 2;
   if (!s) {
     const d = `M${h} 0H${W - h}A${h} ${h} 0 0 1 ${W - h} ${T}H${h}A${h} ${h} 0 0 1 ${h} 0Z`;
-    return { W, R: 0, th: 0, H: T, tw: (W - 2 * PAD) / TAB_COUNT, d, di: d, hi: `M${h} 0H${W - h}` };
+    return { W, R: 0, th: 0, H: T, tw: (W - 2 * PAD - cap) / TAB_COUNT, cap, d, di: d, hi: `M${h} 0H${W - h}` };
   }
   const c = W - T;
   const R = (c * c) / 4 / (2 * s) + s / 2;
@@ -53,13 +57,24 @@ export function tubeGeo(W: number, s = BEND): TubeGeo {
   const D = (k: number) =>
     `M${P(-th, R + k)}A${f(R + k)} ${f(R + k)} 0 0 1 ${P(th, R + k)}A${k} ${k} 0 0 1 ${P(th, R - k)}A${f(R - k)} ${f(R - k)} 0 0 0 ${P(-th, R - k)}A${k} ${k} 0 0 1 ${P(-th, R + k)}Z`;
   const o = f(R + h);
-  return { W, R, th, H: T + s, tw: (2 * R * th + T - 2 * PAD) / TAB_COUNT, d: D(h), di: D(h - PAD), hi: `M${P(-th, R + h)}A${o} ${o} 0 0 1 ${P(th, R + h)}` };
+  return { W, R, th, H: T + s, tw: (2 * R * th + T - 2 * PAD - cap) / TAB_COUNT, cap, d: D(h), di: D(h - PAD), hi: `M${P(-th, R + h)}A${o} ${o} 0 0 1 ${P(th, R + h)}` };
 }
 
 /** Where tab k sits: its angle about the bend's centre (radians), or its sideways shift. */
 export function tabAngle(g: TubeGeo, k: number): number {
-  const a = (k - (TAB_COUNT - 1) / 2) * g.tw;
+  const a = (k - (TAB_COUNT - 1) / 2) * g.tw - g.cap / 2;
   return g.R ? a / g.R : a;
+}
+
+/** Where the switch sits (its centre) and the divider before it: along the bar, as `tabAngle` is, from the middle. */
+export function capAngle(g: TubeGeo, part: "cap" | "divider"): number {
+  const a = 2 * g.tw - (part === "divider" ? g.cap / 2 : 0);
+  return g.R ? a / g.R : a;
+}
+
+export function capTransform(g: TubeGeo, part: "cap" | "divider"): string {
+  const a = capAngle(g, part);
+  return g.R ? `rotate(${a.toFixed(5)}rad)` : `translateX(${a.toFixed(2)}px)`;
 }
 
 export function tabTransform(g: TubeGeo, k: number): string {

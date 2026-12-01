@@ -2,9 +2,8 @@
 
 import { useEffect } from "react";
 import { StateBlock } from "@/components/State";
-import { getNav } from "@/nav/history";
 import { getIbWatches } from "@/state/ibWatches";
-import { getPrefs } from "@/state/prefs";
+import { openIbSearch } from "./nav";
 import { useStore } from "@/state/store";
 
 /** Where watching happens: Inkbunny itself (watching from the app is Tier 3). */
@@ -49,8 +48,7 @@ export function EmptyInbox() {
           className="btn-tonal"
           onClick={() => {
             // the inbox is Inkbunny's: its Search is too, whatever the Search was left on
-            getPrefs().setSearchSite("ib");
-            getNav().push({ screen: { kind: "search" }, play: null });
+            openIbSearch();
           }}
         >
           Find more artists

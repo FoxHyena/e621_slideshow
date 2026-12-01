@@ -25,7 +25,6 @@ import { getNav } from "@/nav/history";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
 import { getFeeds } from "@/state/feeds";
-import { getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
 import { copyText, openIbSignIn } from "@/screens/actions";
 import { getIbFlags } from "@/state/ibFlags";
@@ -34,7 +33,7 @@ import { ibArtistUrl } from "@/lib/ib/ids";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { IbArtistBridge } from "./ArtistBridge";
 import { IbChips } from "./IbChips";
-import { replaceScreen } from "./nav";
+import { openIbSearch, replaceScreen } from "./nav";
 import { artistSpec, countLine, decodeArtist, emptyKind, ibNoMatch, encodeArtist, SEGMENT_LABEL, type IbArtistView, type Segment } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
@@ -151,8 +150,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
                 // with Inkbunny off (a cold link) this turns it on first, with its toast (UX §13); Search then opens on Inkbunny
                 void ensureInkbunnyOn().then((on) => {
                   if (!on) return;
-                  getPrefs().setSearchSite("ib");
-                  getNav().push({ screen: { kind: "search" }, play: null });
+                  openIbSearch();
                 })
               }
             >

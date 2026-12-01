@@ -5,6 +5,7 @@ export { IbArtistScreen } from "./IbArtist";
 export { IbComicScreen } from "./IbComic";
 export { IbFavoritesScreen } from "./IbFavorites";
 export { IbFollowingScreen } from "./IbFollowing";
+export { IbPopularScreen } from "./IbPopular";
 export { IbResultsScreen } from "./IbResults";
 export { IbWatchRows } from "./IbWatchRows";
 export { IbSearchPane } from "./IbSearch";

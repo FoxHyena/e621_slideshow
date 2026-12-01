@@ -8,7 +8,7 @@ import { ChevronRight, ExternalLink, Heart, Star, Trash2 } from "lucide-react";
 import { Suspense } from "react";
 import { Seg } from "@/components/v6";
 import { IbSearchPane } from "@/shell/lazy";
-import { getIbFlags } from "@/state/ibFlags";
+import { useSiteChoice } from "@/state/site";
 import { TagText, tagText } from "@/components/TagText";
 import { SORT_LABEL } from "@/lib/feed/filters";
 import type { Order } from "@/lib/settings";
@@ -48,11 +48,12 @@ export function SearchScreen() {
   // known once your favorites have been read (Artists › Suggested, For You), as on Settings' account row
   const me = useStore(getSession().store, (x) => x.user?.name ?? null);
   const favCount = useStore(getArtists().store, (a) => (me && a.user === me ? a.favorites : 0));
-  // the site switch shows only while Inkbunny is on; a saved Inkbunny falls back to e621 when it's off (UX §1, §5)
-  const ibOn = useStore(getIbFlags().store, (f) => f.on);
+  // Search follows the app-wide switch (S5): eLicks21 and stInkBunny are that site's Search; on Both it asks which one, as it
+  // did before the switch (its own choice, kept apart). With Inkbunny off the switch is e621's alone (UX §1, §5).
+  const choice = useSiteChoice();
   const savedSite = useStore(getPrefs().store, (p) => p.ib.searchSite);
-  const site = ibOn && savedSite === "ib" ? "ib" : "e6";
-  const switcher = ibOn && (
+  const site = choice === "ib" || (choice === "both" && savedSite === "ib") ? "ib" : "e6";
+  const switcher = choice === "both" && (
     <Seg<"e6" | "ib">
       label="Site"
       testId="search-site"

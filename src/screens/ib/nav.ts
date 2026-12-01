@@ -3,6 +3,7 @@ import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import type { Route } from "@/nav/routes";
 import { getPrefs } from "@/state/prefs";
+import { currentSite } from "@/state/site";
 import { encodeArtist, type Segment } from "./params";
 
 /**
@@ -34,4 +35,15 @@ export function openIbResults(text: string): void {
   if (!t) return;
   getPrefs().addIbHistory(t);
   getNav().push({ screen: resultsScreen("ib", t), play: null });
+}
+
+/**
+ * Open Search on Inkbunny: stInkBunny's Search is Inkbunny's; on Both it is the Inkbunny half of the question it asks; from
+ * eLicks21 (a cold link, or a screen that only knows it is on Inkbunny) the switch goes to stInkBunny first.
+ */
+export function openIbSearch(): void {
+  const prefs = getPrefs();
+  if (currentSite() === "e6") prefs.setSite("ib");
+  else prefs.setSearchSite("ib");
+  getNav().push({ screen: { kind: "search" }, play: null });
 }

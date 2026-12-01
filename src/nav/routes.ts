@@ -25,8 +25,7 @@ export type Screen =
   | { kind: "tune" }
   /** `/features`: "What's inside", the app's features as a list (UX.md "Features") */
   | { kind: "features" }
-  /** `params`: Inkbunny's Popular span only (`span=day|month`, week is left off), so a reload keeps it */
-  | { kind: "search"; params?: string }
+  | { kind: "search" }
   | { kind: "results"; params: string }
   | { kind: "favorites"; params: string }
   /** `params`: the chips (the same filter params as Favorites), left out when none is set */
@@ -155,8 +154,7 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
       if (parts.length !== 1) return notFound(path);
       const e6Results = new URLSearchParams(params).get("tags") !== null;
       if (e6Results || (ib && isIbResults(params))) return { kind: "results", params };
-      const span = ib ? new URLSearchParams(params).get("span") : null;
-      return span === "day" || span === "month" ? { kind: "search", params: `span=${span}` } : { kind: "search" };
+      return { kind: "search" };
     }
     case "favorites":
       return parts.length === 1 ? { kind: "favorites", params } : notFound(path);
@@ -218,7 +216,7 @@ export function screenPath(s: Screen): string {
     case "features":
       return "/features";
     case "search":
-      return s.params ? `/search?${s.params}` : "/search";
+      return "/search";
     case "results":
       return `/search?${s.params}`;
     case "favorites":
@@ -292,7 +290,5 @@ export function tab(t: Tab): Route {
 
 /** A key that names "the same screen" for keeping it mounted (ignores `play`). */
 export function screenKey(s: Screen): string {
-  // Search's Popular span changes in place: the same screen, so a tap doesn't mount it again (a keyboard, a jump to the top)
-  if (s.kind === "search") return "/search";
   return screenPath(s);
 }

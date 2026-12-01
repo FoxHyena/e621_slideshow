@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bothFeedKey, timeKey, type BothEnv } from "@/lib/ib/bothFeeds";
 import { ibFeedKey, searchFields } from "@/lib/ib/feeds";
-import { chipSites, feedSite, sourcesMode } from "@/state/sources";
+import { feedSite, siteChoice, sourcesMode } from "@/state/sources";
 
 /** What Both's feeds are made of (S4a: PLAN P8's favorites key, UX §8, §16). */
 
@@ -58,21 +58,19 @@ describe("favorites are listed by upload date in Both (PLAN P8)", () => {
   });
 });
 
-describe("the chip's choices (UX §16)", () => {
-  it("Both is offered only when both are signed in, on Following and on Favorites", () => {
+describe("what Both shows under the switch (UX §16)", () => {
+  it("Both is Both only when both are signed in; with one signed in it is that side's feed", () => {
     const m = (e6: boolean, ibOn: boolean, ibSignedIn: boolean) => sourcesMode({ e6, ibOn, ibSignedIn });
-    expect(chipSites("following", m(true, true, true))).toEqual(["e6", "ib", "both"]);
-    expect(chipSites("favorites", m(true, true, true))).toEqual(["e6", "ib", "both"]);
-    expect(chipSites("favorites", m(true, true, false))).toEqual(["e6", "ib"]);
-    expect(chipSites("favorites", m(false, true, true))).toEqual(["e6", "ib"]);
-    expect(chipSites("following", m(true, true, false))).toBeNull();
+    expect(feedSite(m(true, true, true), "both")).toBe("both");
+    expect(feedSite(m(true, true, false), "both")).toBe("e6");
+    expect(feedSite(m(false, true, true), "both")).toBe("ib");
+    expect(feedSite(m(false, true, false), "both")).toBe("e6");
   });
 
-  it("default Both when both are signed in; a saved Both falls back when a side signs out", () => {
+  it("default Both when both are signed in; a saved pick holds", () => {
     const both = sourcesMode({ e6: true, ibOn: true, ibSignedIn: true });
-    expect(feedSite("favorites", both, null)).toBe("both");
-    expect(feedSite("favorites", both, "e6")).toBe("e6");
-    expect(feedSite("favorites", sourcesMode({ e6: true, ibOn: true, ibSignedIn: false }), "both")).toBe("e6");
-    expect(feedSite("favorites", sourcesMode({ e6: false, ibOn: true, ibSignedIn: true }), "both")).toBe("ib");
+    expect(siteChoice(both, null)).toBe("both");
+    expect(feedSite(both, siteChoice(both, "e6"))).toBe("e6");
+    expect(feedSite(both, siteChoice(both, "ib"))).toBe("ib");
   });
 });

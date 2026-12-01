@@ -22,6 +22,7 @@ import { IbQueue } from "@/lib/ib/queue";
 import { getNav } from "@/nav/history";
 import { paramId } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
+import { openIbSignIn } from "@/screens/actions";
 import { onIbTag } from "./tags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
@@ -73,7 +74,7 @@ const pillLabel = (n: { count: number; more: boolean } | null) => (!n || n.count
 /** Runs opened with "+N more" (by first post id): the session's, as on the e621 screen. */
 const expandedRuns = new Set<PostId>();
 
-export function IbFollowingScreen({ siteChip, below }: { siteChip?: ReactNode; below?: ReactNode }) {
+export function IbFollowingScreen({ below }: { below?: ReactNode }) {
   const user = useStore(getIbFlags().store, (f) => f.user);
   const fol = getIbFollowing();
   // the session's threshold is read (and made, on a first sign-in) before the feed is shown
@@ -91,8 +92,23 @@ export function IbFollowingScreen({ siteChip, below }: { siteChip?: ReactNode; b
   return (
     <GridSet value={setGrid}>
       <div className="screen-frame" data-grid={grid || undefined}>
-        {user && open ? <InboxFeed key={user} user={user} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} below={below} /> : head(null, null)}
-        {!open && <div className="feed-list" data-testid="feed-waiting" />}
+        {user && open ? <InboxFeed key={user} user={user} grid={grid} setGrid={setGrid} sheet={sheet} head={head} below={below} /> : head(null, null)}
+        {user && !open && <div className="feed-list" data-testid="feed-waiting" />}
+        {!user && (
+          // stInkBunny while signed out of Inkbunny: its own needs-sign-in block (S5; before the switch this screen was only reached signed in)
+          <StateBlock
+            mood="wave"
+            screen
+            head="Following lives on Inkbunny"
+            text="Sign in to Inkbunny to see its new posts"
+            testId="needs-sign-in"
+            actions={
+              <button type="button" className="btn-gold" onClick={openIbSignIn} data-testid="ib-following-sign-in">
+                Sign in
+              </button>
+            }
+          />
+        )}
       </div>
     </GridSet>
   );
@@ -104,7 +120,6 @@ function InboxFeed({
   setGrid,
   sheet,
   head,
-  siteChip,
   below,
 }: {
   user: string;
@@ -112,7 +127,6 @@ function InboxFeed({
   setGrid: (g: boolean) => void;
   sheet: string | null;
   head: (count: string | null, tools: ReactNode) => ReactNode;
-  siteChip?: ReactNode;
   below?: ReactNode;
 }) {
   const { entry, visible, play } = useScreen();
@@ -320,7 +334,6 @@ function InboxFeed({
           label
         )}
       </p>
-      {siteChip}
       <IbChips media={filters.media} onMedia={onMedia} hideFaved={filters.hideFaved} onHideFaved={onHideFaved} />
       {below}
       {(fs.newer || newer) && (

@@ -76,7 +76,7 @@ function scrollUpThen(then: () => void) {
 /** The pill's words, as each site's: "6 new posts", "30+ new posts", "New posts" before a count. */
 const pillLabel = (n: { count: number; more: boolean } | null) => (!n || n.count === 0 ? "New posts" : `${n.count}${n.more ? "+" : ""} new post${n.count === 1 && !n.more ? "" : "s"}`);
 
-export function BothFollowingScreen({ siteChip }: { siteChip?: ReactNode }) {
+export function BothFollowingScreen() {
   const session = useStore(getSession().store, (s) => s);
   const ibUser = useStore(getIbFlags().store, (f) => f.user);
   const following = getFollowing();
@@ -119,7 +119,7 @@ export function BothFollowingScreen({ siteChip }: { siteChip?: ReactNode }) {
     <GridSet value={setGrid}>
       <div className="screen-frame" data-grid={grid || undefined}>
         {ibUser && ibOpen && e6Known && session.user ? (
-          <BothFeed key={`${session.user.name}|${ibUser}|${tries}`} e6User={session.user.name} ibUser={ibUser} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} onStartRetry={startRetry} e6Failed={fs.status === "error" ? (fs.error ?? "e621 didn't answer") : fs.status !== "ready" ? "e621 didn't answer" : null} />
+          <BothFeed key={`${session.user.name}|${ibUser}|${tries}`} e6User={session.user.name} ibUser={ibUser} grid={grid} setGrid={setGrid} sheet={sheet} head={head} onStartRetry={startRetry} e6Failed={fs.status === "error" ? (fs.error ?? "e621 didn't answer") : fs.status !== "ready" ? "e621 didn't answer" : null} />
         ) : (
           <>
             {head(null, null)}
@@ -138,7 +138,6 @@ function BothFeed({
   setGrid,
   sheet,
   head,
-  siteChip,
   e6Failed: e6FailedAtStart,
   onStartRetry,
 }: {
@@ -148,7 +147,6 @@ function BothFeed({
   setGrid: (g: boolean) => void;
   sheet: string | null;
   head: (count: string | null, tools: ReactNode) => ReactNode;
-  siteChip?: ReactNode;
   e6Failed: string | null;
   /** e621's marker never came: Retry reads it again and builds the feed afresh (the thresholds are frozen per feed) */
   onStartRetry: () => void;
@@ -435,7 +433,6 @@ function BothFeed({
           label
         )}
       </p>
-      {siteChip}
       <ChipsRow filters={filters} chips={[...CHIPS]} onChange={change} />
       {q && <BothRow failures={failures} retry={() => {
         // e621's marker never came: read it again and start afresh; any other failed side (Inkbunny's) starts over too
