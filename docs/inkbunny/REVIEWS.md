@@ -1145,3 +1145,7 @@ One fresh code reviewer, looking for semantic conflicts between S3a (bridge UI) 
    signed-in user too. Now: signed out, the toast's Sign in opens Inkbunny's sheet (e2e); signed in, "Favorite it
    on Inkbunny for now" until S2c builds the heart.
 3. Stale "waits for S2's sign-in" comments in `favs.ts` → S2c.
+4. After the merge, `screens-v6` "if the filter menus can't load" failed every run: S3a's new lazy imports of
+   `actions.ts` and `toastLook.tsx` made the dev bundler put FilterSheets in a shared chunk (`src_0resul0…`),
+   so the test's `route(/FilterSheets/)` no longer caught it. Not a user-facing change. The test now aborts
+   whichever chunk *defines* the module (its Turbopack definition marker), so a chunk's name doesn't matter.

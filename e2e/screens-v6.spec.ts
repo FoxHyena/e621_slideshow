@@ -455,7 +455,14 @@ test("Review fixes: Post info counts real artists, and signed-out For You offers
 
 test("Review fixes: if the filter menus can't load, the sheet closes and says so", async ({ page }) => {
   await mockE621(page);
-  await page.route(/FilterSheets/, (r) => r.abort());
+  // the chunk that defines the filter sheets, whatever the dev bundler names it (it can share a chunk with
+  // other lazily loaded modules, so a name match isn't enough)
+  const defines = /"\[project\]\/src\/feed\/FilterSheets\.tsx \[app-client\] \(ecmascript\)",\s*\(\(/;
+  await page.route(/\/_next\/static\/chunks\/.+\.js/, async (r) => {
+    const res = await r.fetch();
+    const body = await res.text();
+    return defines.test(body) ? r.abort() : r.fulfill({ response: res, body });
+  });
   await page.goto("/search?tags=wolf");
   await page.getByTestId("chip-sort").click();
   await expect(page.getByText("Couldn't load the filters")).toBeVisible();
