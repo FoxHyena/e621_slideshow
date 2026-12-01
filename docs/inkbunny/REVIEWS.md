@@ -1112,3 +1112,23 @@ One fresh code reviewer: **clean** (0 important). Nits: (1) the sign-in sheet's 
 for now" (S2a branched before DECISIONS 2026-11-30) → fixed; (2) a signed-in user whose post still comes back
 guest-blocked reads "Sign in to Inkbunny to see this post" with a tonal Open on Inkbunny — only on an odd answer,
 the way out is there → accepted.
+
+## S3a review round 1 (on 6bd4... the S3a tip before fixes; two fresh reviewers: code, and "prove or break the obligations")
+
+Findings, checked against the code, all fixed unless noted:
+- **Material, fixed**: another e621 account's favorite flag stayed on posts already loaded (`ib.e6Stats` now carries its `reader`; `heartOf` ignores a flag read by another account and takes it out of the count).
+- **Material, fixed**: an Inkbunny artist named like an object key (`constructor`, `__proto__`) read an inherited value as an answer (`Object.hasOwn`; test).
+- **Material, fixed**: a late twin could overwrite a newer kept answer and its description (skipped unless the ask's own answer is still what is kept; test, mutation-checked).
+- **Material, fixed**: goo counted under the Inkbunny id (now `heartOf(post).id` at all five sites); the card celebrates a matched post's heart; the player and viewer labels read e621's count (`heartLabelCount`).
+- **Material (unproven), fixed**: `heartPops`/`heartLands` gates had no test (favs-heart-gates.test.ts); the cancelled-feed test now ignores the signal so only the queue's own guard holds; a failed tag lookup is asked again (test).
+- The e2e host check failed 35 Inkbunny specs (the artist bridge asks e621 on an Inkbunny screen by design): `isBridgeRequest` sets aside only `/artists.json`, `/tags.json` and `md5:` searches; any other e621 request still fails.
+- Nits fixed: stale in-memory artist answers after storage came back; `MEMO_MAX` 1,500; the twin lookup for a user-opened page is in the `user` lane; the UX §9 second pill is marked S2 (OBLIGATIONS OD.5).
+- Nits accepted (DECISIONS): a cold page waits up to 2.5 s for e621 and a late twin shows on the next open; no in-flight sharing between a feed's lookup and a page's; the post-info stat rows still show Inkbunny's count.
+
+## S3a review round 2 (one fresh reviewer on the whole diff; 0 material)
+
+Round-1 fixes verified in the code. Nits, fixed: a lookup across an account change returned memo hits read as the old account (now empty); a late match is held to your ratings again (test); the late-twin test was too weak to reach its guard (now mutation-checked). Accepted/recorded: a feed looks up page 1 of a multi-page submission only, so page 2+ in the viewer/player shows Inkbunny's heart (DECISIONS "known S3a limit"); the bridge asks in the `page` lane even for a feed's first page; integer-like artist names evict first in the answer store (≤300, harmless); DECISIONS' memo size corrected.
+Mutation checks (broken, watched fail, restored): the queue's `bridged()` call (5 failed); `heartOf` returning the post (5); a failed lookup remembered as a miss (1); the late-twin guard (1).
+Round 2 ends with nothing material, so S3a's review rounds are closed.
+
+Final numbers: unit 900; `tsc` and `eslint` clean; full e2e (3651) 409 passed, 20 skipped, 8 failed: the 7 environment-only ones plus `screens-v6.spec.ts:454` (the filter sheet's chunk failing to load in dev; the same family as :164, not touched by this diff); the Inkbunny specs 128/128 after the last fix. Budget (production build, port 3652, stopped): first load 196.9 KB of 200 (was 196.3), 409.2 KB with idle prefetch.

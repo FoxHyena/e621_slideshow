@@ -7,8 +7,11 @@ export const NOBODY = new Set(["unknown_artist", "anonymous_artist", "unknown_ar
 /** The order tags show in on a card (the artist tag is in the artist line, not here). */
 const TAG_ORDER: TagCategoryName[] = ["copyright", "character", "species", "general", "lore", "meta"];
 
-export function artists(post: Pick<Post, "tags">): string[] {
-  return (post.tags.artist ?? []).filter((t) => !NOT_ARTISTS.has(t));
+export function artists(post: Pick<Post, "tags"> & Partial<Pick<Post, "ib" | "uploader_name">>): string[] {
+  const all = (post.tags.artist ?? []).filter((t) => !NOT_ARTISTS.has(t));
+  // an Inkbunny post that joined its e621 twin carries e621's artist tags too (for the blacklist): only the Inkbunny artist is credited
+  const own = post.ib?.e6Id && post.uploader_name ? post.uploader_name.toLowerCase() : null;
+  return own ? all.filter((t) => t.toLowerCase() === own) : all;
 }
 
 /**

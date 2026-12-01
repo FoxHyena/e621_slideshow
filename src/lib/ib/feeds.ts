@@ -1,6 +1,7 @@
 import type { Rating } from "@/lib/e621/types";
 import type { SearchSettings } from "@/lib/settings";
 import type { Feed, Registry } from "@/state/feeds";
+import { lookupMatches } from "./bridgeFeed";
 import { ibCall, type IbCallOpts } from "./client";
 import { IbQueue, type IbCall, type IbSearchFields } from "./queue";
 
@@ -26,6 +27,8 @@ export interface IbFeedEnv {
   media: SearchSettings["media"];
   /** the Inkbunny account the feed is read as; null is the guest */
   user: string | null;
+  /** look each page's posts up on e621 (S3a); on unless a test says otherwise */
+  bridge?: boolean;
 }
 
 const NAME = /^[\w-]{1,64}$/;
@@ -100,6 +103,13 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
 /** The live feed for a spec, made on first ask (it doesn't fetch). */
 export function ibFeed(registry: Registry, spec: IbFeedSpec, env: IbFeedEnv, call: IbCall = ibCall): Feed {
   return registry.custom(ibFeedKey(spec, env), (onChange, rules) =>
-    new IbQueue(describe(spec), searchFields(spec, call), { ratings: env.ratings, media: env.media, rules, onChange, call }),
+    new IbQueue(describe(spec), searchFields(spec, call), {
+      ratings: env.ratings,
+      media: env.media,
+      rules,
+      onChange,
+      call,
+      bridge: env.bridge === false ? undefined : (posts, signal) => lookupMatches(posts, { signal, lane: "page" }),
+    }),
   );
 }

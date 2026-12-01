@@ -156,7 +156,8 @@ export function termMatches(
         return arg === "me" || (ctx.username ?? "").toLowerCase() === arg ? post.stats.is_favorited : false;
       case "ib":
         // an Inkbunny artist ("Blacklist this artist" on an Inkbunny post, UX §15): never an e621 one
-        return siteOf(post) === "ib" && (post.tags.artist ?? []).some((t) => t.toLowerCase() === arg);
+        // by the Inkbunny artist alone: a post that joined its e621 twin also holds e621's artist tags (S3a)
+        return siteOf(post) === "ib" && (post.uploader_name ? post.uploader_name.toLowerCase() === arg : (post.tags.artist ?? []).some((t) => t.toLowerCase() === arg));
       default:
         // Unknown metatag: treat as a literal tag (e.g. tags containing colons).
         break;

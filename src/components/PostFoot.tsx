@@ -40,6 +40,13 @@ export function PostIdWords({ post, mono = false, pageWords = true }: { post: Pi
       {mono ? <span className="post-id">{id}</span> : id}
       {/* where a line wraps (the bars), "page 2 of 3" stays together */}
       {pageWords && page && (mono ? <span className="post-when-page"> · {page}</span> : <> · <span className="nowrap">{page}</span></>)}
+      {/* an Inkbunny post whose file e621 has too (S3a, UX §0.3) */}
+      {post.ib?.e6Id && (
+        <>
+          {" · "}
+          <span className="nowrap" data-testid="post-also">Also on e621</span>
+        </>
+      )}
     </>
   );
 }

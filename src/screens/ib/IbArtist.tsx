@@ -30,6 +30,7 @@ import { useStore } from "@/state/store";
 import { copyText, openIbSignIn } from "@/screens/actions";
 import { getIbFlags } from "@/state/ibFlags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
+import { IbArtistBridge } from "./ArtistBridge";
 import { IbChips } from "./IbChips";
 import { replaceScreen } from "./nav";
 import { artistSpec, countLine, decodeArtist, emptyKind, ibNoMatch, encodeArtist, SEGMENT_LABEL, type IbArtistView, type Segment } from "./params";
@@ -216,6 +217,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
             {line ? `Inkbunny · ${line}` : "Inkbunny"}
           </span>
         </div>
+        <IbArtistBridge name={name} />
         <div className="ib-segs">
           <Seg<Segment>
             label="Show"

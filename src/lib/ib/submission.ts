@@ -1,6 +1,7 @@
 import type { Post } from "@/lib/e621/types";
 import { setOwner } from "@/lib/slideshow/pages";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
+import { bridgeSubmission, within } from "./bridgeFeed";
 import { ibCall, ibEpoch, IbError, isIbAbort, type IbLane } from "./client";
 
 /**
@@ -79,6 +80,27 @@ function waitFor<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
+/** How long a submission waits on e621 for its twin; a slower one joins the kept post when it comes (S3a). */
+export const TWIN_WAIT_MS = 2500;
+
+/**
+ * The submission with its e621 post found, every page asked at once (one `md5:` request): the post page
+ * and the viewer then have e621's tags, the e621 heart and the "Also on e621" row. e621 failing or being
+ * slow never fails the ask: the post goes on without, and a twin that comes late replaces what is kept.
+ */
+async function joinTwin(post: Post, k: string, describe: boolean, epoch: number): Promise<Post> {
+  const r = await within(bridgeSubmission(post, { lane: "user" }), TWIN_WAIT_MS, (joined) =>
+    // after this ask has kept its own answer (a macrotask later), so it can't be written over by it
+    setTimeout(() => {
+      // only if this ask's own answer is still what is kept: a newer one (a described ask, a refresh) isn't written over
+      if (epoch !== ibEpoch() || joined === post || kept.get(k)?.post !== post) return;
+      owned(joined, epoch);
+      keep(k, { post: joined, described: kept.get(k)?.described || describe }, epoch);
+    }, 0),
+  );
+  return !r.late && r.value ? r.value : post;
+}
+
 /** One ask, in the account as it is now. */
 function ask(sub: number, { describe = false, fresh = false, lane = "user" }: AskOpts): Promise<Post | null> {
   const epoch = ibEpoch();
@@ -102,6 +124,9 @@ function ask(sub: number, { describe = false, fresh = false, lane = "user" }: As
         } catch {
           throw new IbError("Something went wrong", "bug");
         }
+        return post ? joinTwin(post, k, describe, epoch) : post;
+      })
+      .then((post) => {
         if (epoch === ibEpoch()) {
           if (post) owned(post, epoch);
           keep(k, { post, described: describe }, epoch);

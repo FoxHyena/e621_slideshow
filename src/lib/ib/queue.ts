@@ -3,6 +3,8 @@ import { blacklistedBy, type BlacklistRule, type MatchContext } from "@/lib/quer
 import type { SearchSettings } from "@/lib/settings";
 import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
+import { bridgePosts } from "./bridge";
+import { BRIDGE_WAIT_MS, e621User, within } from "./bridgeFeed";
 import { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
 import { ibKey, submissionOf, type PostId } from "./ids";
 import { rememberSubmission } from "./submission";
@@ -33,6 +35,11 @@ export interface IbQueueOpts {
   onChange?: () => void;
   /** the lane call (tests pass a fake) */
   call?: IbCall;
+  /**
+   * Finds the e621 post of each Inkbunny post (S3a): matched posts gain e621's tags, so the blacklist
+   * sees them, and the e621 heart. Left out, nothing is looked up. It may throw; the feed goes on without.
+   */
+  bridge?: (posts: Post[], signal: AbortSignal) => Promise<ReadonlyMap<PostId, Post>>;
 }
 
 interface SearchReply {
@@ -205,7 +212,7 @@ export class IbQueue implements SlideQueue {
         const ids = (found.submissions ?? []).map((s) => String(s.submission_id)).filter((s) => /^[1-9]\d{0,9}$/.test(s));
         const pages = Number(found.pages_count ?? 0);
         const unseen = ids.filter((id) => !this.seen.has(ibKey(Number(id), 0))).slice(0, PAGE_SIZE);
-        const fresh = unseen.length ? await this.details(unseen, call) : [];
+        const fresh = await this.bridged(unseen.length ? await this.details(unseen, call) : [], signal);
         // the page counts as read only once its posts are in hand: a failed or cancelled details call
         // asks for the same page again (S1d round 1, #1)
         if (signal.aborted) return;
@@ -231,6 +238,39 @@ export class IbQueue implements SlideQueue {
         this.onChange();
       }
     }
+  }
+
+  /**
+   * The page's posts joined with their e621 twins before they are filtered, so the blacklist sees e621's
+   * tags. e621 is asked in its own lane and waited for only `BRIDGE_WAIT_MS`: a slow or failing e621 never
+   * holds an Inkbunny feed back; a match that comes late joins the posts already shown (`adopt`).
+   */
+  private async bridged(fresh: Post[], signal: AbortSignal): Promise<Post[]> {
+    const bridge = this.opts.bridge;
+    if (!bridge || fresh.length === 0 || signal.aborted) return fresh;
+    const r = await within(bridge(fresh, signal), BRIDGE_WAIT_MS, (m) => !signal.aborted && this.adopt(m));
+    if (r.late || !r.value || signal.aborted) return fresh;
+    return this.keepBridged(bridgePosts(fresh, r.value, e621User()));
+  }
+
+  /** Bridged posts are what the comic page and the viewer find when they open the submission. */
+  private keepBridged(posts: Post[]): Post[] {
+    for (const p of posts) if (p.ib?.e6Id) rememberSubmission(p, this.epoch);
+    return posts;
+  }
+
+  /** Matches that came after the posts were shown: they join the posts, and a blacklisted one goes (as `setRules` does). */
+  private adopt(matches: ReadonlyMap<PostId, Post>) {
+    if (matches.size === 0) return;
+    const joined = this.keepBridged(bridgePosts(this.posts, matches, e621User()));
+    // e621 may rate it stricter than Inkbunny did: your ratings apply again
+    const hidden = joined.filter((p) => blacklistedBy(this.rules, p, this.opts.ctx));
+    const rated = joined.filter((p) => !hidden.includes(p) && !this.opts.ratings[p.rating]);
+    const kept = joined.filter((p) => !hidden.includes(p) && !rated.includes(p));
+    this.stats.blacklisted += hidden.length;
+    this.stats.rated = (this.stats.rated ?? 0) + rated.length;
+    this.posts = kept;
+    this.onChange();
   }
 
   private async search(call: IbCallOpts): Promise<SearchReply> {

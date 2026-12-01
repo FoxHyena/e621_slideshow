@@ -12,8 +12,8 @@ import { postParam } from "@/nav/routes";
 import { askPost, hasKnownPost, knownPost } from "@/feed/postCache";
 import { revealed } from "@/feed/revealed";
 import { DText } from "@/lib/e621/dtext";
-import { ArrowUp, Ban, ChevronRight, ExternalLink, Heart, Link2, Lock, MoreHorizontal, Search, Share } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowRightLeft, ArrowUp, Ban, ChevronRight, ExternalLink, Heart, Link2, Lock, MoreHorizontal, Search, Share } from "lucide-react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
 import Avatar from "@/components/Avatar";
 import { InlineLoader } from "@/components/Loader";
@@ -40,7 +40,7 @@ import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
 import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { plainDescription, postLabelParts, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
-import { ibCore } from "@/shell/lazy";
+import { IbArtistBridge, ibCore } from "@/shell/lazy";
 import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import { IbAskFailed, IbMissing, OpenOnInkbunny } from "@/components/IbAskPanel";
 import { useIbSubmission } from "@/feed/comics";
@@ -314,6 +314,12 @@ export function PostBody({ post }: { post: Post }) {
         {!ib && <ComicGroup post={post} />}
         <TagsPanel post={post} hold={hold} />
         <Links post={post} hideOpen={blockedWell(post)} />
+        {/* an Inkbunny post that is also on e621: its artist's e621 side (S3a, UX §17) */}
+        {ib && post.ib?.e6Id && post.uploader_name && (
+          <Suspense fallback={null}>
+            <IbArtistBridge name={post.uploader_name} />
+          </Suspense>
+        )}
         {ib ? <ShowInkbunny /> : <MoreFrom post={post} />}
       </div>
       <TagActionsOverlay hold={hold} onAction={act} targets={tagTargets(false, true)} />
@@ -475,9 +481,23 @@ function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagH
 /** Source (its site) and Open on e621. */
 function Links({ post, hideOpen }: { post: Post; hideOpen: boolean }) {
   const src = sourceOf(post);
-  if (hideOpen && !src) return null;
+  // an Inkbunny post whose file e621 has too (S3a): the e621 post, in the app
+  const twin = siteOf(post.id) === "ib" ? post.ib?.e6Id : undefined;
+  if (hideOpen && !src && !twin) return null;
   return (
     <div className="list-group post-links">
+      {twin && (
+        <button type="button" className="list-row" onClick={() => getNav().push({ screen: postScreen(twin), play: null })} data-testid="post-also-e621">
+          <span className="row-well" aria-hidden>
+            <ArrowRightLeft />
+          </span>
+          <span className="row-text">
+            <b>Also on e621</b>
+            <small>Post #{e6Number(twin)}</small>
+          </span>
+          <ChevronRight aria-hidden className="row-chev" />
+        </button>
+      )}
       {src && (
         <a className="list-row" href={src.url} target="_blank" rel="noopener noreferrer nofollow" data-testid="post-source">
           <span className="row-well" aria-hidden>

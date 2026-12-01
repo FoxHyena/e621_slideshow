@@ -32,6 +32,8 @@ export interface IbMockSub {
   description?: string;
   /** a title (default `Made-up <id>`) */
   title?: string;
+  /** the file hashes of each page (32 hex digits; default: not hashes, so the bridge has nothing to look up) */
+  md5?: string[];
 }
 
 export interface IbMock {
@@ -78,7 +80,7 @@ function submission(s: IbMockSub, describe = false, member = false) {
     full_size_y: "1200",
     mimetype: s.mime ?? "image/png",
     submission_file_order: String(n),
-    full_file_md5: `md5${s.id}${n}`,
+    full_file_md5: s.md5?.[n] ?? `md5${s.id}${n}`,
     thumbnail_url_huge_noncustom: `${M}/thumbnails/huge/1/${s.id}_${n}.png`,
     thumb_huge_noncustom_x: "300",
     thumb_huge_noncustom_y: "225",
@@ -223,14 +225,24 @@ const E621 = /(^|\.)e621\.net$/;
  * Watch every request the page makes (O1.1, P1): the hosts it reaches, so a test can say that nothing
  * left for Inkbunny itself (inkbunny.net, *.metapix.net) or any host the mocks don't own.
  */
-export function watchHosts(page: Page): { hosts: Set<string>; strangers: () => string[] } {
+export function watchHosts(page: Page): { hosts: Set<string>; strangers: () => string[]; e621: URL[] } {
   const hosts = new Set<string>();
+  const e621: URL[] = [];
   page.on("request", (r) => {
     const u = new URL(r.url());
     if (u.protocol === "http:" || u.protocol === "https:") hosts.add(u.host);
+    if (E621.test(u.hostname) && u.hostname !== "static1.e621.net") e621.push(u);
   });
-  return { hosts, strangers: () => [...hosts].filter((h) => !OWNED.test(h)) };
+  return { hosts, strangers: () => [...hosts].filter((h) => !OWNED.test(h)), e621 };
 }
+
+/**
+ * What the bridge asks e621 for on an Inkbunny screen (S3a): a file-hash lookup of the posts shown, an
+ * artist by the link it lists, and whether a same-name tag is an artist. Anything else from e621 on an
+ * Inkbunny screen is still a stray.
+ */
+export const isBridgeRequest = (u: URL): boolean =>
+  u.pathname === "/artists.json" || u.pathname === "/tags.json" || (u.pathname === "/posts.json" && (u.searchParams.get("tags") ?? "").startsWith("md5:"));
 
 /**
  * What the host check objects to in a set of requested hosts: each stranger, and e621 on an Inkbunny
@@ -241,6 +253,12 @@ export function hostProblems(hosts: Iterable<string>, allowE621: boolean): strin
   const out = seen.filter((h) => !OWNED.test(h)).map((h) => `stranger: ${h}`);
   if (!allowE621) out.push(...seen.filter((h) => E621.test(h)).map((h) => `e621 on an Inkbunny screen: ${h}`));
   return out;
+}
+
+/** `hostProblems` for a watched page, the bridge's own asks to e621 set aside (see `isBridgeRequest`). */
+export function watchedProblems(w: ReturnType<typeof watchHosts>, allowE621: boolean): string[] {
+  const seen = w.e621.some((u) => !isBridgeRequest(u)) ? w.hosts : new Set([...w.hosts].filter((h) => h !== "e621.net"));
+  return hostProblems(seen, allowE621);
 }
 
 /**
@@ -255,7 +273,8 @@ export const test = base.extend<{ hosts: { seen: Set<string>; allowE621: () => v
       const w = watchHosts(page);
       let e621 = false;
       await use({ seen: w.hosts, allowE621: () => void (e621 = true) });
-      expect(hostProblems(w.hosts, e621), "a request left for a host it shouldn't").toEqual([]);
+      // the bridge's own asks aren't e621 being read on an Inkbunny screen: only another request is
+      expect(watchedProblems(w, e621), "a request left for a host it shouldn't").toEqual([]);
     },
     { auto: true },
   ],
