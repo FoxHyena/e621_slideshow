@@ -102,6 +102,18 @@ describe("what a visit knows of a post's twin (kept, asked once)", () => {
     expect((await lookupMatches([bare])).size).toBe(0);
     expect(spy).not.toHaveBeenCalled();
   });
+
+  it("a post with no hash yet (blocked for guests) is asked once a sign-in brings its file", async () => {
+    const spy = e621Has((h) => h === hex(100));
+    const blocked = ibPost(1);
+    blocked.ib = { ...blocked.ib!, md5: undefined };
+    expect((await lookupMatches([blocked])).size).toBe(0);
+    expect(spy).not.toHaveBeenCalled();
+    // signed in to Inkbunny: the same submission now has its file and hash
+    const shown = ibPost(1);
+    expect([...(await lookupMatches([shown])).keys()]).toEqual([shown.id]);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a whole submission: every page in one request", () => {

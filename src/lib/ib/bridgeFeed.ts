@@ -1,7 +1,7 @@
 import type { Lane } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { getSession } from "@/state/session";
-import { bridgePost, bridgePosts, lookupOnE621 } from "./bridge";
+import { bridgePost, bridgePosts, lookupHashes, lookupOnE621 } from "./bridge";
 import { isIb, type PostId } from "./ids";
 
 /**
@@ -81,7 +81,9 @@ export async function lookupMatches(posts: Post[], opts: MatchOpts = {}): Promis
     if (m) {
       keep(p.id, m);
       out.set(p.id, m);
-    } else if (!found.failed.has(p.id)) keep(p.id, null);
+    } else if (!found.failed.has(p.id) && lookupHashes([p]).length > 0) keep(p.id, null);
+    // a post with no hash (blocked for guests) wasn't asked: not "e621 has none", so a sign-in that
+    // brings its file asks then (S3a merge review, #1)
   }
   return out;
 }

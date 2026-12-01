@@ -129,6 +129,9 @@ test("the heart on a matched post favorites the e621 post, with e621's count (O-
   await card(page, 9001).getByTestId("card-fav").click();
   await expect(toast(page)).toContainText("Sign in to Inkbunny to favorite");
   expect(e6.favorites).toHaveLength(1);
+  // its Sign in opens Inkbunny's sheet (S2a), not e621's (S3a merge review, #2)
+  await toast(page).getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByTestId("ib-sign-in-username")).toBeVisible();
 });
 
 test("signed out of e621, the heart on a matched post offers e621's sign-in, which wears e621's colours over the Inkbunny screen (S1 → S3, O-S3a.9)", async ({ page, hosts }) => {

@@ -1132,3 +1132,16 @@ Mutation checks (broken, watched fail, restored): the queue's `bridged()` call (
 Round 2 ends with nothing material, so S3a's review rounds are closed.
 
 Final numbers: unit 900; `tsc` and `eslint` clean; full e2e (3651) 409 passed, 20 skipped, 8 failed: the 7 environment-only ones plus `screens-v6.spec.ts:454` (the filter sheet's chunk failing to load in dev; the same family as :164, not touched by this diff); the Inkbunny specs 128/128 after the last fix. Budget (production build, port 3652, stopped): first load 196.9 KB of 200 (was 196.3), 409.2 KB with idle prefetch.
+
+## S3a merge review (96c1c32)
+
+One fresh code reviewer, looking for semantic conflicts between S3a (bridge UI) and S2a (sign-in): **1 important,
+2 nits, all fixed**.
+1. A post blocked for guests has no file hash, so the lookup asked nothing and kept "e621 has none"; after an
+   Inkbunny sign-in brought its file, the memo still said none (no e621 tags for the blacklist, no "Also on
+   e621", no e621 heart). Fixed: a post with no hash isn't kept as a miss (`bridgeFeed.ts`); unit test, which
+   fails with the fix reverted.
+2. An unmatched Inkbunny post's heart said "Sign in to Inkbunny to favorite" with no way in, and said it to a
+   signed-in user too. Now: signed out, the toast's Sign in opens Inkbunny's sheet (e2e); signed in, "Favorite it
+   on Inkbunny for now" until S2c builds the heart.
+3. Stale "waits for S2's sign-in" comments in `favs.ts` → S2c.
