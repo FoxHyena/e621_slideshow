@@ -226,3 +226,13 @@ Use a submission you don't mind favoriting publicly (Inkbunny favorites are publ
 | F1, after aec1a22 and 3b2b426 | **pass**: the five guest-blocked posts lead, in Inkbunny's order, and the video plays. |
 | F2, F4 | **pass**: the gold New dots, and scrolling past marks them seen. |
 | F3, F5–F10 | not yet |
+
+### S2c owner walk, first try (2026-11-30, localhost:3630 on 9ca50d9)
+
+| # | Result |
+|---|---|
+| H1, H3, H4 | **pass**: the heart fills with no toast, shows on inkbunny.net, survives a reload; three in a row, no error. |
+| H8 | **pass** after 4a72cbd: one heart, Inkbunny's (the first try showed e621's heart plus an "Inkbunny" pill; the owner chose one heart). |
+| W1, W2 | **pass**: Artists › Following lists the watched artists; an artist page says "You watch them". The real `api_watchlist` shape is the one the app reads. |
+| F1, HF1 | **pass**: Inkbunny's favorites on the Favorites chip; hide favorited works on the inbox. |
+| H2, H5–H7, H9, W3 | not yet |
