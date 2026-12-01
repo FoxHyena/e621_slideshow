@@ -1384,6 +1384,45 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
 .ogf6 .ws i { width: 22px; height: 22px; border-radius: 999px; background: var(--well); box-shadow: var(--sunk); display: grid; place-items: center; color: var(--link); flex: none; }
 /* While the wheel is moving the sidebar's rail, the script places it; the 500 ms slide is for the keyboard. */
 .side6.follow .srail6 { transition: none; }
+
+/* A video you can scrub (2026-11-30, locked by the owner: "Lock my picks"). The bar is the slideshow timer's track with a thumb; the disc is the feed's. */
+.vbar6 { display: flex; align-items: center; gap: 12px; height: var(--h); font: var(--t-foot-r); font-variant-numeric: tabular-nums; color: #fff; }
+.vbar6 .vt { flex: none; min-width: 28px; } .vbar6 .vt.end { color: rgba(255,255,255,.74); text-align: right; }
+.vscrub6 { flex: 1; min-width: 0; height: var(--h); position: relative; cursor: pointer; touch-action: none; --x: calc(7px + var(--p, 0) * (100% - 14px)); border-radius: 999px; }
+.vscrub6 .trk { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 999px; background: rgba(255,255,255,.18); overflow: hidden; }
+.vscrub6 .trk i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; }
+.vscrub6 .ld { width: calc(var(--l, 1) * 100%); background: rgba(255,255,255,.38); }
+.vscrub6 .pl { width: var(--x); background: #fff; }
+.vscrub6 .th { position: absolute; top: 50%; left: var(--x); width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 999px; background: #fff; transition: scale .12s ease-out; }
+.vbub6 { position: absolute; left: var(--x); bottom: calc(50% + 34px); translate: -50% 0; opacity: 0; pointer-events: none; white-space: nowrap; transition: opacity .12s ease-out; }
+.vbub6.hov { left: calc(7px + var(--hp, 0) * (100% - 14px)); bottom: calc(50% + 14px); opacity: 1; }
+.vscrub6 .hv { position: absolute; top: 50%; left: calc(7px + var(--hp, 0) * (100% - 14px)); width: 2px; height: 12px; margin: -6px 0 0 -1px; border-radius: 1px; background: rgba(255,255,255,.74); }
+.scrub .vscrub6 .th { scale: 1.4286; }
+.scrub .vbub6:not(.hov) { opacity: 1; }
+.vdisc6 { position: absolute; z-index: 3; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 999px; background: rgba(2,15,35,.5); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); display: grid; place-items: center; color: #fff; transition: opacity .2s ease-out, transform .1s ease-out; }
+.vdisc6:active { transform: scale(.94); }
+.vdisc6 .spin6 { width: 26px; height: 26px; border-width: 2.5px; }
+.view6.vid6 .bs { height: 320px; }
+.view6 :is(.pwho6, .prow6) { transition: opacity .2s ease-out; }
+.view6[data-chrome="0"] .vdisc6:not(.wait) { opacity: 0; pointer-events: none; }
+.view6.scrub :is(.ts, .ptop6, .pwho6, .prow6, .vdisc6) { opacity: 0; pointer-events: none; }
+i.vfr { background-size: 118% 118% !important; background-position: calc(var(--vt, 0) * 100%) 50% !important; }
+.dvid6 .vdisc6 { left: calc((100% - 376px) / 2); }
+.dvid6 .stage i { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.vbars6 { background: #000; padding: 4px 16px 12px; display: flex; flex-direction: column; }
+.vbars6 small { font: var(--t-foot); color: rgba(255,255,255,.74); margin-top: 12px; }
+.vbars6 small.up { margin-bottom: 36px; }
+.vfail6 { background: #000; }
+.vfail6 .fr { position: relative; aspect-ratio: 16 / 9; }
+.vfail6 .fr i { position: absolute; inset: 0; opacity: .5; }
+.vsl6 .vbar6 { display: none; }
+#root[data-vslide="paused"] .vsl6.paused .vbar6, #root[data-vslide="always"] .vsl6 .vbar6 { display: flex; }
+#root[data-vslide="paused"] .vsl6.paused .pbar6, #root[data-vslide="always"] .vsl6 .pbar6 { display: none; }
+#root:not([data-vopen="tap"]) .vo-a, #root:not([data-vopen="well"]) .vo-b { display: none; }
+#root:not([data-vkeys="shift"]) .vk-a, #root:not([data-vkeys="arrows"]) .vk-b { display: none; }
+#root:not([data-vslide="paused"]) .vs-a, #root:not([data-vslide="always"]) .vs-b, #root:not([data-vslide="never"]) .vs-c { display: none; }
+.vnote6 { max-width: 70ch; margin: 12px 0 0; color: var(--dim); font-size: 14px; } .vnote6 b { color: var(--fg); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .vscrub6 .th, .vbub6, .vdisc6 { transition: none; } }
 /* The features page (2026-11-28, picked by the owner: the list) adds no rules. It is the grouped list as it stands. */
 </style>
 
@@ -1401,6 +1440,80 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
       <feColorMatrix mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"/>
     </filter>
   </defs></svg>
+
+  <section id="video" aria-label="A video you can open and scrub">
+    <h2 class="pg-h2" style="margin-top:40px">A video you can open and scrub</h2>
+    <p class="pg-p dimtxt"><span class="prop6">Locked by you: "Lock my picks"</span>You said: "we have no built in video player support, so it's impossible to open a video and scrub through it and whatnot." So a video opens in the picture viewer, the room a picture already opens in, and gets one new row: a bar you can drag. Nothing else is new: the disc is the feed's, the track is the slideshow timer's, the buttons are the viewer's. Three things were yours to pick. You locked the three I had picked; each switch still shows what was not picked. The rest is my call and is listed at the end. The pictures are stand-ins; a stand-in drifts sideways as its time moves, so you can see a scrub.</p>
+
+    <h2 class="pg-h2" style="margin-top:32px">1. A video in the viewer</h2>
+    <p class="pg-p dimtxt">The viewer as it is for a picture, with two additions. The play disc from the feed stands in the middle of the video and is now a button. Under the four buttons is the video bar: the time, a track you can drag, the length, and mute. The first phone is live and starts paused. Press the disc, drag the track, tap the video. The other two are still pictures.</p>
+    <div class="cols" style="margin-top:24px">
+      <section class="col" aria-label="A video in the viewer">
+        <div class="col-head"><h2 class="pg-h3">Live: open, paused</h2><p>While it plays, the buttons leave after 2.5 seconds, as in the slideshow. A tap brings them back. Paused, they stay. A double tap zooms, as on a picture.</p></div>
+        <div class="phone-holder" id="s-vid"></div>
+        <div class="under" id="u-vid"></div>
+      </section>
+      <section class="col" aria-label="While you drag">
+        <div class="col-head"><h2 class="pg-h3">While you drag</h2><p>The thumb grows, a pill above it says the time, and everything but the bar leaves, so you see the frame you are on. A drag that starts on the bar never closes the viewer and never turns the page.</p></div>
+        <div class="phone-holder" id="s-vdrag"></div>
+      </section>
+      <section class="col" aria-label="Waiting for the video">
+        <div class="col-head"><h2 class="pg-h3">Waiting for the video</h2><p>If the video stops for more than 400 ms to load, the disc holds the app's spinner. The lighter part of the track is what has loaded. The spinner shows by itself when the buttons are hidden.</p></div>
+        <div class="phone-holder" id="s-vwait"></div>
+        <div class="under" id="u-vwait"></div>
+      </section>
+    </div>
+    <div class="dframes6" style="margin-top:48px">
+      <figure class="dfig6"><figcaption><h2 class="pg-h3">On a computer</h2><p>The same bar, across the picture's width, over the row the viewer already has. With the pointer over the track, a pill shows the time under the pointer before you click. A click on the video plays or pauses it.</p></figcaption><div class="desk-holder" id="d-vid"></div></figure>
+    </div>
+
+    <h2 class="pg-h2" style="margin-top:48px">2. How a video opens from the feed</h2>
+    <p class="pg-p dimtxt"><span class="prop6">Locked by you: a tap</span>Today a tap on a video plays or pauses it where it is, and nothing opens it.</p>
+    <div class="optrow" style="margin:16px 0 0"><div class="optg"><span>A video opens with</span><div class="pick" data-opt="vopen"><button type="button" data-v="tap" aria-pressed="true">A tap (locked)</button><button type="button" data-v="well" aria-pressed="false">A footer well</button></div></div></div>
+    <p class="vnote6 vo-a"><b>A tap opens the viewer,</b> as a tap on a picture does. The video carries on from the same moment. Mute stays on the card. What you lose: pausing a video inside the feed. Videos in a feed already start by themselves, so the tap had little to do.</p>
+    <p class="vnote6 vo-b"><b>The tap keeps playing and pausing.</b> A well at the left of the footer opens the viewer. It is the well a comic page uses, in the same place. What it costs: one more control on every video card, and a video that is also a comic page would need two wells there.</p>
+    <div class="cols" style="margin-top:20px"><section class="col"><div class="under" id="u-vopen" style="margin-top:0"></div></section></div>
+
+    <h2 class="pg-h2" style="margin-top:48px">3. The slideshow</h2>
+    <p class="pg-p dimtxt"><span class="prop6">Locked by you: while paused</span>Today a video slide plays and loops, and the thin bar under Play is the slide's timer. You cannot drag it.</p>
+    <div class="optrow" style="margin:16px 0 0"><div class="optg"><span>The video bar shows</span><div class="pick" data-opt="vslide"><button type="button" data-v="paused" aria-pressed="true">While paused (locked)</button><button type="button" data-v="always" aria-pressed="false">Always</button><button type="button" data-v="never" aria-pressed="false">Never</button></div></div></div>
+    <p class="vnote6 vs-a"><b>Pause the slideshow on a video and the timer turns into the video bar.</b> The video keeps looping, as it does now, and you can drag it. Press Play and the timer comes back. The timer is stopped while you scrub, so a scrub never changes when the slide ends.</p>
+    <p class="vnote6 vs-b"><b>Every video slide has the video bar, playing or paused.</b> A drag holds the slideshow while your finger is down. After it, the slide ends when the video does, or at "Longest video". The slide's timer is gone on video slides: the video bar is the timer.</p>
+    <p class="vnote6 vs-c"><b>As today.</b> To scrub a video you close the slideshow and open the video in the viewer.</p>
+    <div class="cols" style="margin-top:20px">
+      <section class="col" aria-label="Slideshow, paused on a video"><div class="col-head"><h2 class="pg-h3">Paused on a video</h2></div><div class="phone-holder" id="s-vspause"></div></section>
+      <section class="col" aria-label="Slideshow, playing a video"><div class="col-head"><h2 class="pg-h3">Playing a video</h2></div><div class="phone-holder" id="s-vsplay"></div></section>
+    </div>
+
+    <h2 class="pg-h2" style="margin-top:48px">4. The keys that seek, on a computer</h2>
+    <p class="pg-p dimtxt"><span class="prop6">Locked by you: Shift with an arrow</span>← and → already change the post. J and L, YouTube's keys, are taken: L is Favorite, and J and K step through posts in a feed.</p>
+    <div class="optrow" style="margin:16px 0 0"><div class="optg"><span>Seeking uses</span><div class="pick" data-opt="vkeys"><button type="button" data-v="shift" aria-pressed="true">Shift + arrows (locked)</button><button type="button" data-v="arrows" aria-pressed="false">Arrows alone</button></div></div></div>
+    <p class="vnote6 vk-a"><b>Shift with an arrow moves 5 seconds.</b> The arrows alone keep changing the post, on a picture and on a video.</p>
+    <p class="vnote6 vk-b"><b>On a video the arrows move 5 seconds,</b> and ↑ and ↓ change the post there. The arrows then mean one thing on a picture and another on a video.</p>
+    <div class="cols" style="margin-top:20px"><section class="col"><div class="under" id="u-vkeys" style="margin-top:0"></div></section></div>
+
+    <h2 class="pg-h2">What I decided in this pass</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Part</th><th>Drawn</th><th>Why, and the other option</th></tr></thead>
+      <tbody>
+        <tr><th>Where a video opens</th><td>The picture viewer. No new screen: ✕, the artist's row, Favorite, Post info, Share, Save, all as for a picture.</td><td>One room for one post, whatever it is. Other option: a screen of its own for videos.</td></tr>
+        <tr><th>Play and pause</th><td>The feed's 56 glass disc, in the middle of the video, now a button: it holds Pause while the video plays and Play while it is paused. It shows and leaves with the other buttons.</td><td>It is the part a video already wears in the feed, and the largest target for the thing you press most. Glass, not gold: gold stays the slideshow's Play. Other option: a play button at the left end of the bar, which leaves a track of 155 on a phone in place of 207.</td></tr>
+        <tr><th>The bar</th><td>One row, 44 tall, 16 under the four buttons, where the slideshow has its timer. From the left, 12 apart: the time now (white), the track, the length (74% white), mute. Both times are footnote-rounded with tabular figures.</td><td>The slideshow's bar stands in that place with a time beside it, so this is that bar grown, not a new part.</td></tr>
+        <tr><th>Mute</th><td>A 44 glass button with a 20 glyph, at the bar's right end, so it sits centred under Save. It is the feed card's mute: one setting for the whole app.</td><td>On the card it is 28 because it sits on the picture. Here it is in a row of 44 buttons.</td></tr>
+        <tr><th>The track</th><td>4 tall, white on 18% white, the slideshow timer's track. The part that has loaded is 38% white. A 14 white thumb that stays inside the track's ends.</td><td>The Tune slider is for panels (a blue fill, a 28 thumb, a well). On a picture the app uses white and glass.</td></tr>
+        <tr><th>Touch</th><td>The bar's touch area is 44 tall. A drag that starts there belongs to the bar: it never closes the viewer, never turns a comic's page and never changes the slide. The track begins 56 from the screen's left edge, clear of the swipe that goes back.</td><td>The builder asked that a drag on the bar must not turn the page.</td></tr>
+        <tr><th>While you drag</th><td>The thumb grows to 20 over 120 ms. A 28 glass pill, the player's count pill, holds the time; its bottom edge is 34 above the track. ✕, the artist's row, the four buttons and the disc fade out over 200 ms and come back when you let go. The video shows the frame under the thumb as you move.</td><td>Photos and YouTube clear the screen the same way. The pill is high enough to clear a thumb.</td></tr>
+        <tr><th>A tap, a double tap</th><td>A tap shows or hides the buttons. A double tap zooms. Both are the viewer's rules for a picture. Neither seeks.</td><td>The builder noted UX.md's rule that a double tap never seeks. It stands.</td></tr>
+        <tr><th>The buttons leave</th><td>2.5 seconds after the video starts playing. They stay while it is paused, while you drag, and while the keyboard's focus is on one of them.</td><td>2.5 seconds is the slideshow's number.</td></tr>
+        <tr><th>How it starts</th><td>Playing, from the moment it had reached in the feed, with sound as the card's mute says. It loops, as in the feed.</td><td>You opened it to watch it.</td></tr>
+        <tr><th>Waiting</th><td>After 400 ms without data the disc holds the checklist's spinner at 26 (a 2.5 ring, 0.8 s a turn). It shows by itself when the buttons are hidden.</td><td>400 ms so a quick seek does not flash it. The spinner is the app's one.</td></tr>
+        <tr><th>A video that will not load</th><td>The sample picture stays, dimmed. The disc holds the refresh glyph and tries again. A toast in the viewer's place: "Couldn't play this video", "Open it on e621 instead", with Open.</td><td>It is the failed Save's toast with other words.</td></tr>
+        <tr><th>On a computer</th><td>The bar spans the picture's width, 12 over the viewer's row. The pointer over the track shows the time under it in the same pill, 14 above the track, with a 2 by 12 mark on the track. A click on the video plays or pauses. Space plays and pauses, M mutes, and with focus on the track the arrows move it 5 seconds, as any slider does.</td><td>These are what every video player on a computer does. M is free today.</td></tr>
+        <tr><th>Reduced motion</th><td>The thumb and the pill change at once. The spinner holds still. The buttons still fade. The video still plays when you open it.</td><td>You asked for the video by opening it. In feeds, videos still do not start by themselves.</td></tr>
+        <tr><th>For the builder</th><td colspan="2">Save keeps its place for a video, labelled "Save video". Whether the app's pass-through can carry a video file is yours to answer; if it cannot, Save leaves the row for videos. The numbers 400 ms and "5 seconds" are mine. Nothing here has been tried with a real video.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
 
   <section id="open3" aria-label="Back to top, link previews and the sidebar's wheel">
     <h2 class="pg-h2" style="margin-top:40px">Back to top, link previews, and the sidebar's wheel</h2>
@@ -4046,6 +4159,72 @@ button.pwho6 b .ic { color: rgba(255,255,255,.6); flex: none; }
 
     // The sidebar's wheel: one live sidebar to try it on
     $('u-wheel').innerHTML = strip('Turn the wheel over the four tabs', 'Slowly, then fast, then past the end. With a trackpad the rail stays under your fingers; with a mouse wheel one click is one row.', `<div class="strip p6 goorow6"><figure><div class="scrop6 topc">${side('Following', '', 12, 40)}</div><span>Live</span></figure></div>`);
+  }
+
+  /* ================= A video you can open and scrub (2026-11-30, locked by the owner) ================= */
+  {
+    Object.assign(P, { volon: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>' });
+    rootEl.dataset.vopen = 'tap'; rootEl.dataset.vslide = 'paused'; rootEl.dataset.vkeys = 'shift';
+    const VLEN = 14, VART = art('mossy otter', 2), VP = { ...P3, isNew: false };
+    const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    const vbar = (o = {}) => { const t = o.t == null ? 5 : o.t;
+      return `<div class="vbar6" style="--p:${t / VLEN};--l:${o.loaded == null ? 1 : o.loaded}"><span class="vt" data-vnow>${fmt(t)}</span>
+        <div class="vscrub6" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="${VLEN}" aria-valuenow="${t}" aria-valuetext="${fmt(t)} of ${fmt(VLEN)}"><i class="trk"><i class="ld"></i><i class="pl"></i></i>${o.hover != null ? `<i class="hv" style="--hp:${o.hover / VLEN}"></i>` : ''}<i class="th"></i><span class="pcount6 vbub6" data-vbub>${fmt(t)}</span>${o.hover != null ? `<span class="pcount6 vbub6 hov" style="--hp:${o.hover / VLEN}">${fmt(o.hover)}</span>` : ''}</div>
+        <span class="vt end">${fmt(VLEN)}</span><button class="gl6 vmute6" type="button" aria-label="${o.sound ? 'Mute' : 'Unmute'}">${ic(o.sound ? 'volon' : 'vol', 20, 2.2)}</button></div>`; };
+    const vdisc = (st = 'play') => `<button class="vdisc6 ${st}" type="button" aria-label="${{ play: 'Play', pause: 'Pause', wait: 'Loading', retry: 'Try again' }[st]}">${st === 'wait' ? '<i class="spin6"></i>' : st === 'retry' ? ic('refresh', 24, 2.4) : ic(st, 26, 0, 'solid')}</button>`;
+    const vframe = t => `<i class="vfr" style="--art:${VART};--ar:16/9;--vt:${t / VLEN}"></i>`;
+    const vview = (o = {}) => viewer(vpage(vframe(o.t == null ? 5 : o.t)), '', `<div class="pbot6">${vwho('mossy otter', '3h ago · #4512288')}<div class="prow6">${vacts().replace('Save picture', 'Save video')}</div>${vbar(o)}</div>`, '', vdisc(o.disc))
+      .replace('view6"', `view6 vid6 ${o.cls || ''}"`);
+
+    $('s-vid').innerHTML = vview({ t: 5, disc: 'play' });
+    $('s-vdrag').innerHTML = vview({ t: 9, disc: 'pause', cls: 'scrub' });
+    $('s-vwait').innerHTML = vview({ t: 9, loaded: .7, disc: 'wait' });
+    $('u-vid').innerHTML = strip('The bar, by itself', 'Playing, with part of the video loaded. Then under a finger: a thumb of 20 and the time above it. Then at the end of the video.',
+      `<div class="strip p6 vbars6"><small>Playing</small>${vbar({ t: 5, loaded: .7, sound: true })}<small class="up">Under a finger</small><div class="scrub">${vbar({ t: 9, sound: true })}</div><small>At the end</small>${vbar({ t: VLEN, sound: true })}</div>`);
+    $('u-vwait').innerHTML = strip('A video that will not load', 'The sample picture stays, dimmed. The disc tries again. The toast is the one a failed Save shows, with other words; Open goes to e621.',
+      `<div class="strip p6 vfail6"><div class="fr"><i style="background:${VART}"></i>${vdisc('retry')}</div></div>` + vtoasts({ kind: 'bad', icon: 'alert', title: "Couldn't play this video", sub: 'Open it on e621 instead', action: 'Open' }));
+
+    // On a computer
+    $('d-vid').innerHTML = desk(`<div class="stage">${vframe(5)}</div><div class="ts"></div><div class="bs"></div>
+      <div class="dptop6"><button class="gl6" type="button" aria-label="Close">${ic('x', 22, 2.4)}</button><span class="r"><button class="gl6" type="button" aria-label="Full screen">${ic('full', 20, 2.2)}</button></span></div>${vdisc('pause')}
+      <div class="dpbot6">${vbar({ t: 5, loaded: .8, hover: 11, sound: true })}<div class="dpctl6">${vwho('mossy otter', '3h ago · #4512288')}<span></span><div class="acts">${vacts(true).replace('Save picture', 'Save video')}</div></div></div>
+      <aside class="sheet6 ipanel6" aria-label="Post info">${sinfo.replace(/<p class="why6">[\s\S]*?<\/p>/, '').replace('#4512290', '#4512288').replace(/1536 × 2048 · PNG · 2\.1 MB/, '1920 × 1080 · WebM · 8.4 MB')}</aside>`, 'dplayer6 dview6 dvid6');
+    dfit();
+
+    // How a video opens (locked: a tap)
+    const vcard = `<div class="strip p6 pad">${post(VP)}</div>`;
+    $('u-vopen').innerHTML = `<div class="vo-a">${strip('The card, as it is today', 'Nothing is added. A tap on the video opens the viewer; the mute button still mutes.', vcard)}</div>
+      <div class="vo-b">${strip('The card, with a well', 'A tap on the video plays or pauses, as today. The well at the left of the footer opens the viewer.', vcard.replace('<footer class="pf">', `<footer class="pf"><button class="cpill6" type="button" aria-label="Open the video">${ic('full', 16, 2.2)}Open</button>`))}</div>`;
+
+    // The slideshow on a video slide (locked: the bar while paused)
+    const vslide = playing => playerHTML(playing).replace('player6">', `player6 vsl6 ${playing ? 'playing' : 'paused'}">`)
+      .replace(/<div class="slide"><i style="[^"]*"><\/i><\/div>/, `<div class="slide"><i class="vfr" style="--art:${VART};aspect-ratio:16/9;--vt:${5 / VLEN}"></i></div>`)
+      .replace('<div class="pbar6"><i></i><span>4 s</span></div>', `<div class="pbar6"><i></i><span>9 s</span></div>${vbar({ t: 5, loaded: .8, sound: true })}`);
+    $('s-vspause').innerHTML = vslide(false); $('s-vsplay').innerHTML = vslide(true);
+
+    // Keys (locked: Shift with an arrow)
+    const keys = rows => `<div class="strip p6" style="padding:16px 0 0"><div class="group6 flat">${rows}</div></div>`;
+    const both = kb1('Space', 'Play and pause') + kb1('M', 'Mute');
+    $('u-vkeys').innerHTML = `<div class="vk-a">${strip('Keys in the viewer, on a video', 'Shift with an arrow seeks. The arrows alone are unchanged.', keys(kb1('Shift ←', 'Back 5 seconds') + kb1('Shift →', 'Forward 5 seconds') + kb1('← →', 'Previous and next post') + both))}</div>
+      <div class="vk-b">${strip('Keys in the viewer, on a video', 'The arrows seek on a video. Up and down change the post there.', keys(kb1('←', 'Back 5 seconds') + kb1('→', 'Forward 5 seconds') + kb1('↑ ↓', 'Previous and next post') + both))}</div>`;
+
+    // The live phone: the disc plays and pauses, the track drags, mute flips, and the buttons leave 2.5 s after it starts playing.
+    const live = $('s-vid').firstElementChild, bar = live.querySelector('.vbar6'), sc = live.querySelector('.vscrub6'), disc = live.querySelector('.vdisc6'), mute = live.querySelector('.vmute6');
+    const fr = live.querySelector('.vfr'), nowEl = live.querySelector('[data-vnow]'), bub = live.querySelector('[data-vbub]');
+    let t = 5, playing = false, sound = false, raf = 0, last = 0, hide = 0, drag = false;
+    const paint = () => { bar.style.setProperty('--p', t / VLEN); nowEl.textContent = bub.textContent = fmt(t); fr.style.setProperty('--vt', t / VLEN); sc.setAttribute('aria-valuenow', Math.round(t)); sc.setAttribute('aria-valuetext', `${fmt(t)} of ${fmt(VLEN)}`); };
+    const arm = () => { clearTimeout(hide); if (playing && !drag && live.dataset.chrome === '1') hide = setTimeout(() => { if (playing && !drag && !live.matches(':focus-within')) live.dataset.chrome = '0'; }, 2500); };
+    const tick = ts => { if (!playing) return; const dt = Math.min(.1, (ts - last) / 1000); last = ts; if (!drag) { t = (t + dt) % VLEN; paint(); } raf = requestAnimationFrame(tick); };
+    const setPlay = on => { playing = on; disc.innerHTML = ic(on ? 'pause' : 'play', 26, 0, 'solid'); disc.setAttribute('aria-label', on ? 'Pause' : 'Play'); cancelAnimationFrame(raf); if (on) { last = performance.now(); raf = requestAnimationFrame(tick); } disc.blur(); arm(); };
+    disc.addEventListener('click', () => setPlay(!playing));
+    mute.addEventListener('click', () => { sound = !sound; mute.innerHTML = ic(sound ? 'volon' : 'vol', 20, 2.2); mute.setAttribute('aria-label', sound ? 'Mute' : 'Unmute'); mute.blur(); arm(); });
+    const seek = e => { const r = sc.getBoundingClientRect(), z = r.width / sc.offsetWidth; t = Math.min(VLEN - .01, clamp((e.clientX - r.left - 7 * z) / (r.width - 14 * z), 0, 1) * VLEN); paint(); };
+    sc.addEventListener('pointerdown', e => { drag = true; sc.setPointerCapture(e.pointerId); live.classList.add('scrub'); clearTimeout(hide); seek(e); e.preventDefault(); });
+    sc.addEventListener('pointermove', e => { if (drag) seek(e); });
+    const drop = () => { if (!drag) return; drag = false; live.classList.remove('scrub'); sc.blur(); arm(); };
+    sc.addEventListener('pointerup', drop); sc.addEventListener('pointercancel', drop);
+    sc.addEventListener('keydown', e => { const d = e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0; if (!d) return; e.preventDefault(); t = clamp(t + d, 0, VLEN - .01); paint(); arm(); });
+    new MutationObserver(arm).observe(live, { attributes: true, attributeFilter: ['data-chrome'] });
   }
 
   // The viewer's hands, enough to try them: one tap hides the buttons, a double tap zooms, a sideways drag turns a comic's page.

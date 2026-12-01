@@ -192,6 +192,16 @@ the mock, "Back to top".
 Still open from the same day, drawn and waiting for your pick: how the sidebar's tabs follow the
 wheel.
 
+9. **A video opens in the viewer and has a bar you can drag (you: "Lock my picks").** You asked
+   for it through the builder: "it's impossible to open a video and scrub through it". Drawn in
+   the mock, "A video you can open and scrub".
+10. **The three picks you locked:** a tap on a video opens it, and no longer pauses it in the feed;
+    in the slideshow the bar shows only while it is paused on a video; on a computer Shift with an
+    arrow moves 5 seconds.
+11. **Mine in it:** the disc as the play button, the bar's row and its measurements, what leaves
+    while you drag, the spinner, the failed video's toast, Space and M, and keeping Save. Nobody
+    has tried any of it with a real video.
+
 ## Picked (2026-11-28, the features page)
 
 You asked for a features overview page. Of three drawn ways you picked the list ("Actually let's go

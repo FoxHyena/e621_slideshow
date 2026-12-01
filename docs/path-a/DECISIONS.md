@@ -2962,3 +2962,28 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Tests:** `e2e/seo.spec.ts` (the crawler's HTML, `noindex` elsewhere, robots and the sitemap, the
   plain page with and without scripts, the tab's title). Cold `/following` 192.1 KB of JS on the
   production build, CLS 0.
+
+## 2026-11-30 — A video opens in the viewer and has a bar you can drag (owner: "Lock my picks")
+- The owner, relayed by the builder, who had been told "Send to designer": "we have no built in
+  video player support, so it's impossible to open a video and scrub through it and whatnot."
+- Drawn in the mock with one live phone and three switches. Asked "Lock the video design with my
+  three picks?" with "Lock my picks" and "Change one", the owner: "Lock my picks".
+- The three picks, each mine first and locked by that answer:
+  - A tap on a video in a feed opens the viewer, as a tap on a picture does. Not picked: the tap
+    keeps playing and pausing and a footer well opens it. Told to the owner: pausing a video
+    inside the feed is lost.
+  - In the slideshow the video bar shows only while it is paused on a video. Not picked: always,
+    and never.
+  - On a computer Shift with an arrow moves 5 seconds; the arrows alone keep changing the post.
+    Not picked: the arrows alone seek on a video. J and L were not offered: L is Favorite.
+- Mine, listed in the mock's table and named to the owner before the lock: the video opens in the
+  picture viewer and not a screen of its own; play and pause is the feed's glass disc as a button;
+  the bar's row and every measurement; the thumb, the time pill and the controls leaving while
+  you drag; the spinner after 400 ms; the failed video's disc and toast; Space and M; "5 seconds";
+  Save kept for a video.
+- Why this shape: nothing is a new part. The disc is the feed's, the track is the slideshow
+  timer's, the pill is the player's count, the buttons are the viewer's, the spinner is the
+  checklist's, the toast is the failed Save's.
+- Not checked, and said so before the lock: a real video, a real finger, the running app. Two
+  things are the builder's to answer: whether Save's pass-through can carry a video file, and
+  whether a video keeps looping while the slideshow is paused (the slideshow rule assumes it does).
