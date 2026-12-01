@@ -233,15 +233,8 @@ export const storage = {
    * Migration: an older build never wrote `site`; until the first pick the choice is read from what its per-screen chips
    * saved (Following's first, then Favorites'). The first pick writes `site`, after which the old keys are ignored.
    */
-  loadSite: (): "e6" | "ib" | "both" | null => {
-    const ok = (v: unknown): v is "e6" | "ib" | "both" => v === "e6" || v === "ib" || v === "both";
-    const v = read<unknown>("site", null);
-    if (ok(v)) return v;
-    const a = read<unknown>("feed-chip:following", null);
-    if (ok(a)) return a;
-    const b = read<unknown>("feed-chip:favorites", null);
-    return ok(b) ? b : null;
-  },
+  loadSite: (): "e6" | "ib" | "both" | null =>
+    (["site", "feed-chip:following", "feed-chip:favorites"].map((k) => read<unknown>(k, null)).find((v) => v === "e6" || v === "ib" || v === "both") as "e6" | "ib" | "both" | undefined) ?? null,
   saveSite: (v: "e6" | "ib" | "both") => write("site", v),
   /** Search home's site (UX §5), asked only while the switch is on Both; e621 unless set. */
   loadSearchSite: (): "e6" | "ib" => (read<unknown>("search-site", null) === "ib" ? "ib" : "e6"),

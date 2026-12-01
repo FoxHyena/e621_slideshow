@@ -72,7 +72,7 @@ export function Sources() {
             title="Inkbunny"
             on={on || busy}
             disabled={busy}
-            set={(v) => (v ? void ensureInkbunnyOn() : getPrefs().setIbOn(false))}
+            set={(v) => (v ? void ensureInkbunnyOn(true) : getPrefs().setIbOn(false))}
             testId="sources-ib-switch"
           />
         </li>

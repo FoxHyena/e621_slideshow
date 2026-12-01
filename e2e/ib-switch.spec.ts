@@ -311,6 +311,30 @@ test.describe("on a phone", () => {
     await expect(banner).toHaveCount(0);
   });
 
+  test("first arrival: turning Inkbunny on in Settings brings the switch (on eLicks21) with one toast, once ever; off takes it away without one", async ({ page }) => {
+    await mockE621(page);
+    await mockInkbunny(page);
+    await page.goto("/settings/sources");
+    await expect(sw(page)).toHaveCount(0);
+    const wide = (await page.getByTestId("tab-following").boundingBox())!.width;
+    await page.getByRole("switch").first().click();
+    await expect(sw(page)).toHaveAttribute("data-site-is", "e6");
+    const toast = page.locator("[data-sonner-toast]").first();
+    await expect(toast).toContainText("Inkbunny is on");
+    await expect(toast).toContainText("Change sides at the end of the bar");
+    await expect(toast.getByRole("button")).toHaveCount(0);
+    // the tabs are narrower, and the app stays on eLicks21
+    await expect.poll(async () => (await page.getByTestId("tab-following").boundingBox())!.width).toBeLessThan(wide - 8);
+    await expect(shell(page)).toHaveAttribute("data-site", "e6");
+    // off: the switch goes, the tabs widen, no toast
+    await page.getByRole("switch").first().click();
+    await expect(sw(page)).toHaveCount(0);
+    await expect.poll(async () => (await page.getByTestId("tab-following").boundingBox())!.width).toBeGreaterThan(wide - 4);
+    // on again: the ordinary toast now (the welcome is once ever)
+    await page.getByRole("switch").first().click();
+    await expect(page.locator("[data-sonner-toast]").last()).toContainText("Inkbunny turned on");
+  });
+
   test("an older build's chip is the first pick: Following's, then Favorites'; picking wins from then on", async ({ page }) => {
     await setup(page);
     await page.addInitScript(() => {

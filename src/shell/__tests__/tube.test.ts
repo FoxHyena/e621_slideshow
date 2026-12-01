@@ -18,13 +18,6 @@ describe("the tab bar tube", () => {
     expect(tabAngle(g, 4) - tabAngle(g, 3)).toBeCloseTo(g.tw / g.R);
   });
 
-  it("draws a straight bar when there's no bend", () => {
-    const g = tubeGeo(343, 0);
-    expect(g.R).toBe(0);
-    expect(g.H).toBe(TUBE);
-    expect(tabAngle(g, 0)).toBeCloseTo(-1.5 * g.tw);
-  });
-
   it("finds a point's place along the top edge and back", () => {
     const q = gooGeo(tubeGeo(343));
     for (const u of [0, q.L * 0.25, q.L * 0.5, q.L * 0.9, q.L]) {

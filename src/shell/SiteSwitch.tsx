@@ -19,6 +19,7 @@ import { runTransition } from "@/nav/transition";
 import { getPrefs } from "@/state/prefs";
 import { currentSite, useSiteChoice } from "@/state/site";
 import { SWITCH_SITES, type FeedSite } from "@/state/sources";
+import { CAP, capTransform, type TubeGeo } from "./tube";
 
 /** A press held this long raises the bubbles under the thumb; a flick must be over before it. */
 const HOLD_MS = 200;
@@ -46,7 +47,10 @@ function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }
   });
 }
 
-export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar" | "side"; style?: CSSProperties }) {
+/** `geo`: the tab bar's geometry (the bar variant stands at its right end, after a divider); none in the sidebar. */
+export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
+  const variant = geo ? "bar" : "side";
+  const style: CSSProperties | undefined = geo ? { transform: capTransform(geo, "cap"), width: CAP, marginLeft: -CAP / 2 } : undefined;
   const site = useSiteChoice();
   const btn = useRef<HTMLButtonElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
@@ -235,6 +239,7 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
 
   return (
     <>
+      {geo && <i className="tube-div" aria-hidden style={{ transform: capTransform(geo, "divider") }} />}
       <button
         ref={btn}
         type="button"

@@ -417,7 +417,7 @@ For You is e621-only in every row.
 One app-wide choice, **eLicks21 · stInkBunny · Both**, in place of Following's chip, Favorites' chip and Search's switch. Only while
 Inkbunny is on (§1); with it off there is no switch and the app is as before. Saved as one key (`site`).
 
-- **Where.** A phone: the tab bar's right end after a divider, 66 wide (the four tabs 67 instead of 84): the side's mark and its
+- **Where.** A phone: the tab bar's right end after a divider, 66 wide (the four tabs 65.5 instead of 84): the side's mark and its
   name, nothing else. A computer (not drawn by the designer; proposed here): a row under the app's name in the sidebar, mark and
   name (mark only below 1100 px), the same bubbles opening to its right.
 - **Three hands.** A tap raises three bubbles (52 disc with the mark, the name in a pill) top to bottom eLicks21, stInkBunny, Both;

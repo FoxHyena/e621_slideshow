@@ -38,7 +38,7 @@ import { getSession } from "@/state/session";
 import { getIbFlags } from "@/state/ibFlags";
 import { useSiteChoice } from "@/state/site";
 import { feedSite, sourcesMode } from "@/state/sources";
-import { BothFavoritesScreen, IbFavoritesScreen, OneSiteBanner } from "@/shell/lazy";
+import { BothFavoritesScreen, IbFavoritesScreen, IbNag } from "@/shell/lazy";
 import { TagText, tagText } from "@/components/TagText";
 import { useStore } from "@/state/store";
 import { blacklistLine, copyText, defaultFilters, onFeedTag, openArtist } from "./actions";
@@ -295,7 +295,7 @@ export function FavoritesScreen({ params }: { params: string }) {
   const oneSide = choice === "both" && site !== "both" && (mode === 3 || mode === 5);
   const banner = oneSide ? (
     <Suspense fallback={null}>
-      <OneSiteBanner showing={site === "ib" ? "ib" : "e6"} />
+      <IbNag text="" both={site === "ib" ? "ib" : "e6"} />
     </Suspense>
   ) : undefined;
   if (site === "ib" || site === "both")

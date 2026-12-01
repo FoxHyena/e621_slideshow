@@ -50,10 +50,9 @@ function screenTheme(s: Screen, inputs: ThemeInputs): Site {
     case "tune":
       // e621's own pages: a link to one is e621's whatever the switch says
       return "e6";
-    case "root":
-      // a share link's params open Results, e621's
-      return s.params ? "e6" : switchTheme(inputs);
     default:
+      // a share link's params at `/` open Results, e621's
+      if (s.kind === "root" && s.params) return "e6";
       // Following, For You (Popular on stInkBunny), Artists, Search, Favorites, Settings, the features page: the switch's
       return switchTheme(inputs);
   }

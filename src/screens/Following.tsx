@@ -32,7 +32,7 @@ import { Goo } from "@/components/Goo";
 import { getIbFlags } from "@/state/ibFlags";
 import { useSiteChoice } from "@/state/site";
 import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
-import { BothFollowingScreen, IbFollowingScreen, IbNag, OneSiteBanner, SignInE621Row } from "@/shell/lazy";
+import { BothFollowingScreen, IbFollowingScreen, IbNag, SignInE621Row } from "@/shell/lazy";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
@@ -167,7 +167,7 @@ export function FollowingScreen() {
   if (site === "ib")
     return (
       <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
-        <IbFollowingScreen below={mode === 3 ? <Suspense fallback={null}>{onBoth ? <OneSiteBanner showing="ib" /> : <SignInE621Row />}</Suspense> : undefined} />
+        <IbFollowingScreen below={mode === 3 ? <Suspense fallback={null}><SignInE621Row both={onBoth} /></Suspense> : undefined} />
       </Suspense>
     );
 
@@ -186,13 +186,13 @@ export function FollowingScreen() {
           <FirstRun
             key={session.user?.name}
             // a first run (no follows yet) keeps the "Sign in to Inkbunny" row under the title too (UX §16 row 5)
-            head={mode === 5 ? (right) => <>{head(right)}{onBoth ? <Banner showing="e6" /> : <Nag text="Sign in to Inkbunny to see its new posts" />}</> : head}
+            head={mode === 5 ? (right) => <>{head(right)}<Nag text="Sign in to Inkbunny to see its new posts" both={onBoth ? "e6" : undefined} /></> : head}
             popular={<Popular grid={grid} />} browsing={(on) => setBrowsingAs(on ? (session.user?.name ?? null) : null)} hasFollows={browsing && !noOne} />
         </Suspense>
       ) : (
         <>
           {head()}
-          {mode === 5 && (onBoth ? <Banner showing="e6" /> : <Nag text="Sign in to Inkbunny to see its new posts" />)}
+          {mode === 5 && <Nag text="Sign in to Inkbunny to see its new posts" both={onBoth ? "e6" : undefined} />}
           {!session.ready || (signedIn && (fs.status === "idle" || fs.status === "loading")) ? (
             <div className="feed-list" data-testid="feed-waiting" />
           ) : !signedIn ? (
@@ -547,15 +547,8 @@ function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; 
   return { mode, site: chip === "ib" ? "ib" : "e6", chip, onBoth: choice === "both" };
 }
 
-/** Both with one site signed in: the two-line banner (S5), from the Inkbunny chunk. */
-const Banner = (p: { showing: "e6" | "ib" }) => (
-  <Suspense fallback={null}>
-    <OneSiteBanner {...p} />
-  </Suspense>
-);
-
 /** The "Sign in to Inkbunny" row, from the Inkbunny chunk (it is only there while Inkbunny is on). */
-const Nag = (p: { text: string }) => (
+const Nag = (p: { text: string; both?: "e6" | "ib" }) => (
   <Suspense fallback={null}>
     <IbNag {...p} />
   </Suspense>

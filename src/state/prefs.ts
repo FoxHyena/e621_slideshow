@@ -185,7 +185,7 @@ export function createPrefs(): PrefsApi {
     },
     setSite(site) {
       storage.saveSite(site);
-      setIb((ib) => (ib.site === site ? ib : { ...ib, site }));
+      setIb((ib) => ({ ...ib, site }));
     },
     setSearchSite(site) {
       storage.saveSearchSite(site);

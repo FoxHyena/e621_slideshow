@@ -18,17 +18,14 @@ export function sourcesMode({ e6, ibOn, ibSignedIn, link = false }: { e6: boolea
   return ((e6 ? 4 : 1) + ib) as SourcesMode;
 }
 
-const signedIn = (mode: SourcesMode) => ({ e6: mode >= 4, ib: mode === 3 || mode === 6 });
 
 /** The switch's three positions, always in this order (S5, UX §18). */
 export const SWITCH_SITES: readonly FeedSite[] = ["e6", "ib", "both"];
 
 /** What the switch shows by default, before the first pick: Both when both are signed in, else the signed-in side, else e621. */
 export function defaultSite(mode: SourcesMode): FeedSite {
-  const s = signedIn(mode);
-  if (s.e6 && s.ib) return "both";
-  if (s.ib) return "ib";
-  return "e6";
+  // row 6: both signed in; row 3: only Inkbunny
+  return mode === 6 ? "both" : mode === 3 ? "ib" : "e6";
 }
 
 /**

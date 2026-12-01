@@ -16,18 +16,18 @@
  * the wipe's control on a computer.
  */
 import { CircleUser, Droplets, Flame, Rss, Search, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Avatar, { AppMark } from "@/components/Avatar";
 import { Pool } from "@/components/Pool";
 import { Wordmark } from "@/components/Wordmark";
+import { LazySiteSwitch } from "./LazySiteSwitch";
 import type { Tab } from "@/nav/routes";
 import { livePool } from "@/shell/gooLive";
 import { getFollows } from "@/state/follows";
 import { newOnFollowing } from "@/state/following";
 import { getGoo } from "@/state/goo";
 import { getIbFlags } from "@/state/ibFlags";
-import { useSiteChoice, useSourcesMode } from "@/state/site";
-import { ibShown } from "@/state/sources";
+import { useSwitch } from "@/state/site";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 
@@ -38,8 +38,6 @@ const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "settings", label: "Settings", Icon: Settings },
 ];
 
-/** The site switch (S5): the sidebar's answer to the tab bar's right end. Its own chunk, shared with the tab bar's. */
-const SiteSwitch = lazy(() => import("./SiteSwitch"));
 /** Popular is the second tab on stInkBunny */
 const POPULAR = { tab: "for-you" as Tab, label: "Popular", Icon: Flame };
 
@@ -82,8 +80,8 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
   const ibOn = useStore(getIbFlags().store, (f) => f.on);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
   const followsUser = useStore(getFollows().store, (f) => f.user);
-  const sw = ibShown(useSourcesMode());
-  const tabs = useSiteChoice() === "ib" ? TABS.map((t) => (t.tab === "for-you" ? POPULAR : t)) : TABS;
+  const { shown: sw, choice } = useSwitch();
+  const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? POPULAR : t)) : TABS;
   const idx = Math.max(0, tabs.findIndex((t) => t.tab === current));
   // the rail scrolled one row past Settings, showing the secret "Goo" row
   const [open, setOpen] = useState(false);
@@ -157,11 +155,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
         <AppMark className="side-mark" />
         <Wordmark className="side-name" />
       </div>
-      {sw && (
-        <Suspense fallback={null}>
-          <SiteSwitch variant="side" />
-        </Suspense>
-      )}
+      {sw && <LazySiteSwitch />}
       <div
         ref={tabsRef}
         className="side-tabs"

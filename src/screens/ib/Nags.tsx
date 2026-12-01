@@ -8,7 +8,7 @@ import { openIbSignIn, openSignIn } from "../actions";
 /** "Not now" on a "Sign in to Inkbunny" row hides it for 30 days (UX §10, §16): `ib-nag-until`, kept on this device. */
 const NAG_KEY = "e6ss:v1:ib-nag-until";
 const NAG_MS = 30 * 86_400_000;
-export function IbNag({ text }: { text: string }) {
+export function IbNag({ text, both }: { text: string; /** on Both (S5): the two-line banner instead of the row, for the site showing */ both?: "e6" | "ib" }) {
   const [gone, setGone] = useState(() => {
     try {
       return Number(localStorage.getItem(NAG_KEY)) > Date.now();
@@ -16,6 +16,7 @@ export function IbNag({ text }: { text: string }) {
       return false;
     }
   });
+  if (both) return <OneSiteBanner showing={both} />;
   if (gone) return null;
   return (
     <div className="ib-nag" data-testid="ib-nag">
@@ -63,7 +64,8 @@ export function OneSiteBanner({ showing }: { showing: "e6" | "ib" }) {
 }
 
 /** Only Inkbunny signed in: e621's posts are one sign-in away (UX §16). */
-export function SignInE621Row() {
+export function SignInE621Row({ both }: { both?: boolean }) {
+  if (both) return <OneSiteBanner showing="ib" />;
   return (
     <div className="ib-nag" data-testid="following-e621-row">
       <span>Sign in with e621 to add e621 posts</span>

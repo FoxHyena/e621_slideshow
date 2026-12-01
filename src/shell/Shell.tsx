@@ -19,9 +19,7 @@ import { getSession } from "@/state/session";
 import { THEME_COLOR, themeFor } from "@/nav/theme";
 import { ibLinkOut } from "@/nav/postLinks";
 import { IB_WORKER } from "@/lib/ib/worker";
-import { getPrefs } from "@/state/prefs";
-import { useSiteChoice, useSourcesMode } from "@/state/site";
-import { useStore } from "@/state/store";
+import { useSwitch } from "@/state/site";
 import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
@@ -193,7 +191,8 @@ export default function Shell() {
   const overlay = isOverlay(top) ? top : null;
   const curRoot = rootOf(cur);
   const lit = curRoot ?? activeTab(cur.route.screen, cur.from);
-  const site = useSite(overlay ?? cur);
+  const sw = useSwitch();
+  const site = useSite(overlay ?? cur, sw);
 
   // Tab roots mount on first visit and then stay (adjusting state while rendering). Not for the
   // pre-boot `/`: a share link moves on to its Results, and Following would fetch for nothing.
@@ -262,7 +261,7 @@ export default function Shell() {
 
   const rail = useRail();
   // the second tab is Popular on stInkBunny (S5), For You on eLicks21 and Both
-  const stInkBunny = useSiteChoice() === "ib";
+  const stInkBunny = sw.choice === "ib";
   const barHidden = overlay?.route.play != null || !!overlay?.route.view || !!overlay?.route.read;
   const ctx = (e: Entry, visible: boolean) => ({
     entry: e,
@@ -353,9 +352,7 @@ export default function Shell() {
  * and who is signed in, decided in the render that swaps the screen, so the colours change with
  * the content and a reload shows the same ones.
  */
-function useSite(top: Entry): "e6" | "ib" {
-  const saved = useStore(getPrefs().store, (p) => p.ib.site);
-  const mode = useSourcesMode();
+function useSite(top: Entry, { saved, mode }: ReturnType<typeof useSwitch>): "e6" | "ib" {
   const site = themeFor(top.route, { site: saved, mode });
   useLayoutEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[site]);

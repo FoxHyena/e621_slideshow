@@ -5,14 +5,11 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExt
 import type { Tab } from "@/nav/routes";
 import { calm } from "@/feed/motion";
 import { getGoo } from "@/state/goo";
-import { useSiteChoice, useSourcesMode } from "@/state/site";
-import { ibShown } from "@/state/sources";
+import { useSwitch } from "@/state/site";
 import { liveGoo, type GooBar } from "./gooLive";
+import { LazySiteSwitch } from "./LazySiteSwitch";
 import { useRail } from "./rail";
-import { CAP, capTransform, TAB_COUNT, tabAngle, tabTransform, tubeGeo, type TubeGeo } from "./tube";
-
-/** The site switch (S5), its own chunk: only Inkbunny-on loads it. */
-const SiteSwitch = lazy(() => import("./SiteSwitch"));
+import { CAP, TAB_COUNT, tabAngle, tabTransform, tubeGeo, type TubeGeo } from "./tube";
 
 const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "following", label: "Following", Icon: Rss },
@@ -21,8 +18,6 @@ const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "settings", label: "Settings", Icon: Settings },
 ];
 
-/** The second tab: Popular on stInkBunny, For You everywhere else (S5). */
-const POPULAR = { tab: "for-you" as Tab, label: "Popular", Icon: Flame };
 
 /** On a computer: the sidebar, its own chunk (a phone never loads it). */
 const Sidebar = lazy(() => import("./Sidebar"));
@@ -100,8 +95,8 @@ interface Scroll {
 function Tube({ current, onTab, hidden }: Props) {
   const W = tubeWidth(useViewportWidth());
   // the switch stands at the right end while Inkbunny is on (S5); the four tabs share what is left
-  const sw = ibShown(useSourcesMode());
-  const tabs = useSiteChoice() === "ib" ? TABS.map((t) => (t.tab === "for-you" ? POPULAR : t)) : TABS;
+  const { shown: sw, choice } = useSwitch();
+  const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? { tab: t.tab, label: "Popular", Icon: Flame } : t)) : TABS;
   const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? CAP : 0), [W, sw]);
   const uid = useId().replace(/:/g, "");
   const nav = useRef<HTMLElement>(null);
@@ -161,7 +156,7 @@ function Tube({ current, onTab, hidden }: Props) {
     const el = nav.current;
     if (!el) return;
     const o = sc.current;
-    const max = g.tw;
+    const max = g.tw + g.cap;
     const put = () => el.style.setProperty("--sc", `${(g.R ? -o.s / g.R : 0).toFixed(5)}rad`);
     const band = (s: number) => {
       const b = (x: number) => x / (1 + x / 46);
@@ -299,6 +294,7 @@ function Tube({ current, onTab, hidden }: Props) {
       className="tube"
       aria-label="Tabs"
       data-hidden={hidden || undefined}
+      data-cap={sw || undefined}
       inert={hidden}
       style={{ width: W, height: g.H, marginLeft: -W / 2, ["--R" as string]: `${g.R.toFixed(2)}px`, ["--tw" as string]: `${g.tw.toFixed(2)}px` }}
     >
@@ -317,7 +313,7 @@ function Tube({ current, onTab, hidden }: Props) {
         <path className="ring" d={g.d} />
         <path d={g.hi} transform="translate(0 .5)" />
       </svg>
-      <span className="tube-clip" style={clip(g.dt)}>
+      <span className="tube-clip" style={clip(g.di)}>
         <span className="tube-rail">
           {tabs.map(({ tab, label, Icon }, k) => {
             const on = tab === current;
@@ -361,14 +357,7 @@ function Tube({ current, onTab, hidden }: Props) {
           </button>
         </span>
       </span>
-      {sw && (
-        <>
-          <i className="tube-div" aria-hidden style={{ transform: capTransform(g, "divider") }} />
-          <Suspense fallback={null}>
-            <SiteSwitch style={{ transform: capTransform(g, "cap"), width: CAP, marginLeft: -CAP / 2 }} />
-          </Suspense>
-        </>
-      )}
+      {sw && <LazySiteSwitch geo={g} />}
       <svg className="tube-goo" {...box}>
         <defs>
           <filter id={`goo-bar-${uid}`} filterUnits="userSpaceOnUse" x={-40} y={-40} width={W + 80} height={190} colorInterpolationFilters="sRGB">
