@@ -119,3 +119,22 @@ paced over 1 s, from home: one guest `api_search` (1 result) for real paths, not
 | Full file, 1 byte, `Referer` = production (goes through the storage redirect) | **pass**: 206 `bytes 0-0/2169941`, Inkbunny's `max-age` kept |
 | Hotlink (`Referer` elsewhere) | **pass**: 403 |
 | Old `POST /api/search.php`, `POST /web/login` | **pass**: 404 both |
+
+## S1 Guest — manual checks (2026-11-30, c439637)
+
+**Against the mock:** every guest screen, at 375×812 and 1280, through `e2e/ib-shots.spec.ts` (32 screens per
+size; the browser pane can't install Playwright's route mocks, so the mock run is the shot spec). Reviewed in
+four UX and design rounds (REVIEWS "S1 UX and design round 1"–"round 4").
+
+**Against the real site as a guest**, in the browser pane on `pnpm dev` (localhost:3630, the app's `/ib`
+routes, pictures through the deployed Worker). Gently: four page loads, a few seconds apart.
+
+| Check | Size | Result |
+|---|---|---|
+| Cold `/ib-artist/inkbunny` with Inkbunny off | 375 | pass: avatar, "4 submissions", Gallery · Scraps · Favorites, chips, cards with pictures, footnote "Inkbunny · 5y · #id", heart count |
+| Cold `/ib-post/<id>` with Inkbunny off | 375 | pass: picture, title first in the info panel, BBCode description, "Show Inkbunny in the app" switch row |
+| The switch turns Inkbunny on; Search › Inkbunny | 375 | pass: the site switch appears, "Inkbunny matches keywords loosely", Popular this week with real posts and pictures |
+| The same post page | 1280 | pass: two columns (picture left, title and description right), sidebar, no switch row once on |
+
+Noted, by design: `/search?site=ib` with no `text` opens the saved site (ENGINEERING §5: `site=ib` means
+Inkbunny's results only with text).
