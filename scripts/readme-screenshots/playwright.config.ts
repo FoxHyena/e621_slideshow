@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
  * e621 from e2e/mock.ts, with generated placeholder art instead of real posts.
  * Run: pnpm screenshots
  */
-const PORT = 3621;
+const PORT = Number(process.env.E6_PORT ?? 3621);
 
 export default defineConfig({
   testDir: ".",
@@ -24,5 +24,8 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 120_000,
+    // The Inkbunny shots run against e2e/ib-mock.ts: a fake picture Worker, and the app's /ib routes off,
+    // so a call a mock misses answers "off" instead of reaching Inkbunny. A reused server keeps its own env.
+    env: { NEXT_PUBLIC_IB_WORKER: "https://ib-worker.test", IB_OFF: "1" },
   },
 });

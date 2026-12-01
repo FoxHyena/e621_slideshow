@@ -38,9 +38,11 @@ import type { Route } from "@/nav/routes";
 import { toast } from "@/shell/toast";
 import { named } from "@/shell/toastLook";
 import { onFeedTag } from "./actions";
+import { useIbSeedsWait } from "./ibSeedsWait";
 import { FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, useFeed, useShownFeed } from "./feedParts";
 import { ErrorPanel, quietEmpty, StateBlock } from "@/components/State";
 import { exceptPinned, MIN_SUPPORT, pickedFor, type Implied } from "@/lib/recommend/weights";
+import { e6Id, e6Number } from "@/lib/ib/ids";
 
 /** How long a saved ranking is shown again instead of ranking afresh (UX §3). */
 export const RANKED_TTL = 30 * 60_000;
@@ -158,7 +160,9 @@ export function ForYouScreen() {
 
   const signedIn = !!session.creds && !!session.user && !session.link;
   const name = signedIn ? session.user!.name : null;
-  const ready = session.ready && r.loaded && r.name === name;
+  // Inkbunny on and signed in: the favorites it matched on e621 join the profile before the first ranking (S3b)
+  const ibWait = useIbSeedsWait();
+  const ready = session.ready && r.loaded && r.name === name && !ibWait;
 
   const weights = useMemo(() => weightsOf(r), [r.profile, r.cache, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
   // the tags For You picked each post for (DESIGN.md "Tag", a marked tag): one array per post while the weights hold
@@ -234,6 +238,7 @@ export function ForYouScreen() {
           r.overrides.noArtists ? new Set(r.overrides.pinned) : null,
           qw,
           exceptPinned(impliedOf(r), r.overrides.pinned),
+          r.profile?.ib?.map(e6Id),
         );
         holder.q = q;
         return q;
@@ -272,7 +277,7 @@ export function ForYouScreen() {
     if (!done || !choice || !name || !getSession().store.get().remember) return;
     const at = rankedAtOf(q);
     if (at === null) return;
-    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids: q.posts.slice(0, RANKED_MAX).map((p) => p.id), at, qw: q.weight });
+    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids: q.posts.slice(0, RANKED_MAX).map((p) => e6Number(p.id)), at, qw: q.weight });
   }, [done, q, choice, name, qw]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a

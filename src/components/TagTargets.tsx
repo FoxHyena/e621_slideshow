@@ -3,7 +3,7 @@
 /** The targets over a held tag: their own chunk, loaded when a tag is first held (and at idle). */
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Ban, Pin, Search, UserRound } from "lucide-react";
-import type { TagCategoryName } from "@/lib/e621/types";
+import type { Post, TagCategoryName } from "@/lib/e621/types";
 import { GAP_PX, TARGET_H, type TagAction, type TagHold } from "./TagActions";
 
 const LABEL: Record<TagAction, string> = { open: "Open", search: "Search", pin: "Pin", blacklist: "Blacklist" };
@@ -19,7 +19,7 @@ export default function TagActionsOverlay({
   targets,
 }: {
   hold: TagHold;
-  onAction: (tag: string, action: TagAction) => void;
+  onAction: (tag: string, action: TagAction, category?: TagCategoryName, id?: Post["id"]) => void;
   targets: (category: TagCategoryName) => TagAction[];
 }) {
   const { held } = hold;
@@ -49,7 +49,7 @@ export default function TagActionsOverlay({
   const above = held.top - GAP_PX - TARGET_H >= GAP_PX;
   const pick = (a: TagAction) => {
     hold.close();
-    onAction(held.tag, a);
+    onAction(held.tag, a, held.category, held.id);
   };
 
   return (

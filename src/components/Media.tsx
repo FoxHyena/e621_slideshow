@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { mediaKind, type Post } from "@/lib/e621/types";
 import { displayUrl } from "@/lib/slideshow/media";
 import type { PlaybackSettings } from "@/lib/settings";
+import { pictureLoaded } from "@/state/ibFlags";
 
 const FIT_CLASS: Record<PlaybackSettings["fit"], string> = {
   contain: "h-full w-full object-contain",
@@ -53,7 +54,7 @@ export function Media({ post, playback, onReady, onError, still, className, fade
   if (kind === "video" && !still) {
     return (
       <video
-        key={post.id}
+        key={String(post.id)}
         src={displayUrl(post, playback.quality) ?? undefined}
         poster={post.files.sample.jpg ?? undefined}
         className={cls}
@@ -68,10 +69,14 @@ export function Media({ post, playback, onReady, onError, still, className, fade
         // waiting for decoded frames would stall the show on a slow buffer.
         onLoadedMetadata={(e) => {
           setLoaded(true);
+          pictureLoaded(post.id, true);
           const d = e.currentTarget.duration;
           onReady?.(Number.isFinite(d) ? d : (post.files.meta.duration ?? undefined));
         }}
-        onError={onError}
+        onError={() => {
+          pictureLoaded(post.id, false);
+          onError?.();
+        }}
       />
     );
   }
@@ -92,9 +97,13 @@ export function Media({ post, playback, onReady, onError, still, className, fade
       data-post-id={testId || !still ? post.id : undefined}
       onLoad={() => {
         setLoaded(true);
+        pictureLoaded(post.id, true);
         onReady?.();
       }}
-      onError={onError}
+      onError={() => {
+        pictureLoaded(post.id, false);
+        onError?.();
+      }}
     />
   );
 }

@@ -9,6 +9,7 @@
  */
 import { loadGoo, saveGoo } from "@/lib/storage";
 import { createStore, type Store } from "./store";
+import type { PostId } from "@/lib/ib/ids";
 
 /** Past this the bar looks the same; the number keeps counting for the label. */
 export const GOO_MAX = 100_000;
@@ -23,13 +24,13 @@ export interface GooApi {
   add(k?: number): void;
   /** One favourite of post `id`: counts once per page session, so un-favouriting and
    * favouriting again doesn't add twice. True if it counted. */
-  addFav(id: number): boolean;
+  addFav(id: PostId): boolean;
   wipe(): void;
 }
 
 export function createGoo(load: () => number = () => 0, save: (n: number) => void = () => {}): GooApi {
   const store = createStore<GooState>({ count: Math.min(GOO_MAX, load()), wipes: 0 });
-  const faved = new Set<number>();
+  const faved = new Set<PostId>();
   const api: GooApi = {
     store,
     add(k = 1) {

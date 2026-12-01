@@ -4,6 +4,7 @@ import { affinity, groupByArtist, pageOf, rankCandidates, rankWithRecency, RECEN
 import { artistRecall } from "../recommend/artistBacktest";
 import type { Profile } from "../recommend/profile";
 import { makePost } from "./fixtures";
+import { e6Id } from "@/lib/ib/ids";
 
 /** Artist suggestions (ENGINEERING.md §6): ordering, smoothing, exclusions, the batched lookup. */
 
@@ -115,11 +116,11 @@ describe("artist suggestions", () => {
 
   it("groups a page by artist: newest post time from every post, tiles only from kept ones", () => {
     const posts = [
-      makePost({ id: 5, created_at: "2026-11-20T00:00:00Z", tags: { artist: ["a"], general: ["gore"] } }),
-      makePost({ id: 4, created_at: "2026-11-10T00:00:00Z", tags: { artist: ["a", "b"] } }),
-      makePost({ id: 3, created_at: "2026-11-01T00:00:00Z", tags: { artist: ["a"] } }),
-      makePost({ id: 2, created_at: "2026-10-01T00:00:00Z", tags: { artist: ["a"] } }),
-      makePost({ id: 1, created_at: "2026-09-01T00:00:00Z", tags: { artist: ["a"] } }),
+      makePost({ id: e6Id(5), created_at: "2026-11-20T00:00:00Z", tags: { artist: ["a"], general: ["gore"] } }),
+      makePost({ id: e6Id(4), created_at: "2026-11-10T00:00:00Z", tags: { artist: ["a", "b"] } }),
+      makePost({ id: e6Id(3), created_at: "2026-11-01T00:00:00Z", tags: { artist: ["a"] } }),
+      makePost({ id: e6Id(2), created_at: "2026-10-01T00:00:00Z", tags: { artist: ["a"] } }),
+      makePost({ id: e6Id(1), created_at: "2026-09-01T00:00:00Z", tags: { artist: ["a"] } }),
     ];
     const keep = (p: (typeof posts)[number]) => !(p.tags.general ?? []).includes("gore");
     const { lastPostAt, tiles } = groupByArtist(posts, ["a", "b", "c"], keep);
@@ -140,7 +141,7 @@ describe("artist suggestions", () => {
       const posts = i < 8 ? 120 : i < 16 ? 3000 : 60;
       counts[name] = posts;
       const n = i < 8 ? 40 - i * 2 : i < 16 ? 30 : 3 + (i % 4);
-      for (let k = 0; k < n; k++) favs.push(makePost({ id: id++, tags: { artist: [name] } }));
+      for (let k = 0; k < n; k++) favs.push(makePost({ id: e6Id(id++), tags: { artist: [name] } }));
     }
     const a = artistRecall(favs, counts, { now: 0 });
     const b = artistRecall(favs, counts, { now: 0 });

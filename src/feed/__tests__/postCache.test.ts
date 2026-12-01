@@ -4,6 +4,7 @@ import type { Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { createStore } from "@/state/store";
 import { askPost, hasKnownPost, onAccountLeft, rememberPosts, watchAccounts } from "../postCache";
+import { e6Id } from "@/lib/ib/ids";
 
 const creds = (username: string): Credentials => ({ username, apiKey: "k" });
 /** A stand-in for the session's store: only who is signed in matters here. */
@@ -26,9 +27,9 @@ describe("postCache: an account's sign-in ending", () => {
     undo.push(watchAccounts(s));
     const left: string[] = [];
     undo.push(onAccountLeft((n) => left.push(n)));
-    rememberPosts("fox", [7], new Map([[7, makePost({ id: 7 })]]));
-    rememberPosts("wolf", [7], new Map([[7, makePost({ id: 7 })]]));
-    rememberPosts(undefined, [7], new Map([[7, makePost({ id: 7 })]]));
+    rememberPosts("fox", [7], new Map([[7, makePost({ id: e6Id(7) })]]));
+    rememberPosts("wolf", [7], new Map([[7, makePost({ id: e6Id(7) })]]));
+    rememberPosts(undefined, [7], new Map([[7, makePost({ id: e6Id(7) })]]));
     // the same name again (a key re-saved) is no leaving
     s.set({ creds: creds("fox") });
     expect(left).toEqual([]);
@@ -46,7 +47,7 @@ describe("postCache: an account's sign-in ending", () => {
     const a = later();
     const p = askPost("fox", 8, a.ask);
     s.set({ creds: null });
-    a.answer([makePost({ id: 8 })]);
+    a.answer([makePost({ id: e6Id(8) })]);
     expect((await p)?.id).toBe(8);
     expect(hasKnownPost("fox", 8)).toBe(false);
   });
@@ -64,7 +65,7 @@ describe("postCache: an account's sign-in ending", () => {
     await new Promise((r) => setTimeout(r, 0));
     // still shared: a second ask while the first is out doesn't go again
     expect(askPost("fox", 9, () => Promise.reject(new Error("asked twice")))).toBe(first);
-    now.answer([makePost({ id: 9 })]);
+    now.answer([makePost({ id: e6Id(9) })]);
     expect((await first)?.id).toBe(9);
     expect(hasKnownPost("fox", 9)).toBe(true);
   });

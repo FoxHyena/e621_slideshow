@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The Inkbunny picture pass-through (docs/inkbunny/PLAN.md §3; /img/ only since S1). Deploying is the
+  // owner's yes, each time.
+  "name": "elicks21-ib",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Cloudflare turns request logs on by default; this Worker keeps none (PLAN §3 "Nothing stored").
+  "observability": { "enabled": false },
+  "vars": {
+    // Exact origins, comma-separated (QUESTIONS Q4).
+    "ALLOWED_ORIGINS": "https://e621.cumdump.dog,http://localhost:3630,http://localhost:3640",
+    // This project's Vercel previews (deploy and branch URLs). Anchored by the Worker.
+    "PREVIEW_ORIGIN_RE": "https://e621slideshow-([a-z0-9]{9}|git-[a-z0-9-]+)-foxhyenas-projects\\.vercel\\.app",
+    // Private IPv4 addresses on 3640: the owner's phone opening the Mac's server.
+    "LAN_ORIGIN_RE": "http://(10(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}|192\\.168(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){2}|172\\.(1[6-9]|2\\d|3[01])(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){2}):3640",
+    // "1" makes every picture answer 503 (the kill switch).
+    "IB_OFF": "0"
+  },
+  "ratelimits": [
+    // Every picture fetch, per client (a grid of thumbnails is a burst).
+    { "name": "ALL_LIMIT", "namespace_id": "62103", "simple": { "limit": 600, "period": 60 } }
+  ]
+}

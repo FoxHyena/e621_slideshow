@@ -6,7 +6,7 @@
  * code through the feed screens) doesn't carry the rest of Search.
  */
 import { ChevronLeft } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import TagInput from "@/components/TagInput";
 import { normTags } from "@/lib/feed/filters";
 import { buildQuery, DEFAULT_TAG_LIMIT } from "@/lib/query/build";
@@ -21,11 +21,14 @@ export function SearchForm({
   initial,
   onSubmit,
   onBack,
+  icon,
 }: {
   initial: string;
   onSubmit: (tags: string) => void;
   /** the Search screen's top row: back, the field, and Search once there's something to search */
   onBack?: () => void;
+  /** what leads the field in place of the magnifier: the site's mark, while Inkbunny is on (S6) */
+  icon?: ReactNode;
 }) {
   const [tags, setTags] = useState(initial);
   const { creds, user } = useStore(getSession().store, (s) => s);
@@ -50,6 +53,7 @@ export function SearchForm({
       onSubmit={submit}
       testId="search-tags"
       autoFocus={!!onBack}
+      icon={icon}
     />
   );
   return (

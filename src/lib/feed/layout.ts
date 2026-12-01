@@ -3,6 +3,7 @@
  * its image loads, so the feed can window cards and keep the reading position exact.
  */
 import type { Post } from "../e621/types";
+import type { PostId } from "@/lib/ib/ids";
 
 /**
  * DESIGN.md v6 post panel: one 8 edge around and between everything. Edge, 36 header, edge, the
@@ -152,7 +153,7 @@ export const ROW = { divider: 120, more: 48, suggest: SUGGEST_ROW } as const;
 export type FeedRow =
   | { kind: "post"; index: number }
   /** a folded run: `count` posts after the shown ones, by `artist`; `run` is the run's first post id */
-  | { kind: "more"; run: number; artist: string; count: number }
+  | { kind: "more"; run: PostId; artist: string; count: number }
   | { kind: "divider" }
   /** Following: "Artists you might like", once, after the divider (or the 10th post) */
   | { kind: "suggest" };

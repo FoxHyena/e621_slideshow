@@ -6,7 +6,7 @@
  * link agree; a filter change replaces this history entry and starts the feed over.
  */
 import { Link2, MoreHorizontal, Search, Star } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   dateLabel,
@@ -35,6 +35,10 @@ import { getFavs } from "@/state/favs";
 import { getFeeds, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
+import { getIbFlags } from "@/state/ibFlags";
+import { useSwitch } from "@/state/site";
+import { feedSite, sourcesMode } from "@/state/sources";
+import { BothFavoritesScreen, IbFavoritesScreen, IbNag } from "@/shell/lazy";
 import { TagText, tagText } from "@/components/TagText";
 import { useStore } from "@/state/store";
 import { blacklistLine, copyText, defaultFilters, onFeedTag, openArtist } from "./actions";
@@ -276,7 +280,30 @@ function ResultsMenu() {
 
 const FAVORITES_CHIPS: ChipId[] = ["media", "sort", "score"];
 
+/**
+ * Favorites (UX §8, §16): the app-wide switch decides the site (Both when both are signed in); the Inkbunny side and Both are
+ * their own screens, in Inkbunny's chunk.
+ */
 export function FavoritesScreen({ params }: { params: string }) {
+  const e6 = useStore(getSession().store, (s) => !!s.creds && !!s.user);
+  const link = useStore(getSession().store, (s) => s.link);
+  const flags = useStore(getIbFlags().store, (f) => f);
+  const choice = useSwitch().choice;
+  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
+  const site = feedSite(mode, choice);
+  // Both with one site signed in shows that site's favorites, with the two-line banner (S5)
+  const oneSide = choice === "both" && site !== "both" && (mode === 3 || (mode === 5 && flags.user === null));
+  const banner = oneSide ? (
+    <Suspense fallback={null}>
+      <IbNag text="" both={site === "ib" ? "ib" : "e6"} />
+    </Suspense>
+  ) : undefined;
+  if (site === "ib" || site === "both")
+    return <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>{site === "both" ? <BothFavoritesScreen /> : <IbFavoritesScreen banner={banner} />}</Suspense>;
+  return <E621Favorites params={params} banner={banner} />;
+}
+
+function E621Favorites({ params, banner }: { params: string; banner?: ReactNode }) {
   const { entry, sheet } = useScreen();
   const filters = useMemo(() => decodeFilters(new URLSearchParams(params)), [params]);
   const spec = useMemo<FeedSpec>(() => ({ kind: "favorites", tags: "", filters }), [filters]);
@@ -314,6 +341,7 @@ export function FavoritesScreen({ params }: { params: string }) {
       ) : (
         <>
           <ChipsRow filters={filters} chips={FAVORITES_CHIPS} onChange={go} />
+          {banner}
           <FeedBody
             feed={feed}
             grid={grid}

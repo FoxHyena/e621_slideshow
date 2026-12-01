@@ -117,6 +117,22 @@ test("Share copies the page's link where there's no share sheet; ⋯ has Copy li
   await shot(page, "artist-page-menu");
 });
 
+test("a name e621 has aliased away (its own tag kept at 0) shows the count of the tag it points to; a plain empty tag still says 0", async ({ page }) => {
+  const mock = await setup(page);
+  // as e621's `cobaltsnow` → `cobalt_snow`: the old tag answers with 0 posts, the alias names the real one
+  mock.tagCounts = { ...mock.tagCounts, foxartist: 0, quiet_fox: 0 };
+  mock.tagCategories = { foxartist: 1, quiet_fox: 1 };
+  mock.tagAliases = { foxartist: "fox_artist" };
+  await page.goto("/artist/foxartist");
+  await expect(stat(page, "posts")).toContainText("1.2K");
+  // the name stays the one asked for: the follow and the links are for it, and e621 resolves the alias
+  await expect(page.getByTestId("artist-handle")).toHaveText("foxartist");
+  expect(mock.aliasAuth).toEqual([false]);
+  await page.goto("/artist/quiet_fox");
+  await expect(stat(page, "posts")).toContainText("0");
+  await expect(page.getByTestId("artist-handle")).toHaveText("quiet_fox");
+});
+
 test("a name e621 doesn't know: the empty state with Search, no hero, no Play", async ({ page }) => {
   const mock = await setup(page);
   mock.missingTags = ["inkwel_fox"];

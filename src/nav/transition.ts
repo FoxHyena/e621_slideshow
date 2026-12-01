@@ -5,7 +5,8 @@
  */
 import { flushSync } from "react-dom";
 
-export type NavDirection = "push" | "back" | "tab" | "none";
+/** `switch` and `roll` are the site switch's (S5): the new colours uncovered by a circle from the switch, or rising from the bar. */
+export type NavDirection = "push" | "back" | "tab" | "switch" | "roll" | "none";
 
 let token = 0;
 
@@ -19,6 +20,9 @@ export function runTransition(dir: NavDirection, commit: () => void): void {
   const root = document.documentElement;
   const mine = ++token;
   root.dataset.nav = dir;
+  // the site before the change: a flip shows the tab bar's new colours at once (globals.css). Two
+  // transitions in one task both read the first's old site; at worst a flip then cross-fades (cosmetic)
+  root.dataset.siteWas = root.dataset.site ?? "e6";
   try {
     const vt = doc.startViewTransition(() => flushSync(commit));
     // A newer transition skips this one: `ready` rejects then too, and is nobody's error.
@@ -27,10 +31,14 @@ export function runTransition(dir: NavDirection, commit: () => void): void {
       .catch(() => {})
       .finally(() => {
         // Only the latest transition clears the flag; an earlier one finishing mustn't cut it short.
-        if (token === mine) delete root.dataset.nav;
+        if (token === mine) {
+          delete root.dataset.nav;
+          delete root.dataset.siteWas;
+        }
       });
   } catch {
     delete root.dataset.nav;
+    delete root.dataset.siteWas;
     commit();
   }
 }

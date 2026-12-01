@@ -6,7 +6,9 @@
  * load doesn't carry them; it is fetched when the page is idle.
  */
 import { RotateCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import type { QueueCause } from "@/lib/slideshow/queue";
+import type { GooMood } from "./Goo";
 import { StateBlock } from "./State";
 
 /** A tonal Try again with its 18 refresh icon. */
@@ -74,13 +76,87 @@ export function SlowDownRow({ waitMs, onNow }: { waitMs: number; onNow: () => vo
   );
 }
 
-/** Whole seconds left of a wait that started when the caller mounted, ticking once a second. */
-function useWait(waitMs: number): number {
-  const [end] = useState(() => Date.now() + waitMs);
+/** Whole seconds left of a wait that started when the caller mounted (or ends at `until`), ticking once a second. */
+function useWait(waitMs: number, until?: number | null): number {
+  const [end] = useState(() => until ?? Date.now() + waitMs);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
   return Math.max(1, Math.ceil((end - now) / 1000));
+}
+
+// ---- Inkbunny (UX §12) --------------------------------------------------------------
+
+interface SiteWords {
+  head: string;
+  /** the sentence; null for busy's, which counts down; empty for none (off says nothing more, UX §12) */
+  text: string | null;
+  mood: GooMood;
+  /** the one button, if any: Try now (busy) or Try again */
+  action: "now" | "again" | null;
+}
+
+/** What an Inkbunny feed says for each cause (UX §12's table; ENGINEERING §7). Pure, so a test reads them. */
+export function ibStateWords(cause: QueueCause): SiteWords {
+  switch (cause) {
+    case "busy":
+      return { head: "Inkbunny asked us to slow down", text: null, mood: "snooze", action: "now" };
+    case "unreachable":
+      return { head: "Couldn't reach Inkbunny", text: "Inkbunny didn't answer.", mood: "oops", action: "again" };
+    case "off":
+      return { head: "Inkbunny isn't available right now", text: "", mood: "snooze", action: null };
+    case "cap":
+      return { head: "You've seen a lot from Inkbunny this visit", text: "More next time.", mood: "look", action: null };
+    case "signed-out":
+    case "bug":
+      return { head: "Something went wrong", text: "Try again in a moment.", mood: "oops", action: "again" };
+  }
+}
+
+/** The busy sentence: counts down to the lane's own end of pause (`until`), else 30 s from mount. The one cause that ticks. */
+function Countdown({ waitMs, until }: { waitMs: number; until?: number | null }) {
+  const left = useWait(waitMs, until);
+  return <span aria-live="off">{`Trying again in ${left} s.`}</span>;
+}
+
+/**
+ * An Inkbunny feed's state: a panel where the first post would be, or (`row`) a line under the posts
+ * shown. e621's panels above are untouched; this one picks words by cause. `extra` is a lesser way out in the panel's own
+ * actions, 4 under the main one (Open on Inkbunny, UX §0.5), or the only one where the cause has none (off).
+ */
+export function SitePanel({ cause, waitMs, until, onNow, onRetry, row, extra }: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode | ((lone: boolean) => ReactNode) }) {
+  const words = ibStateWords(cause);
+  // a function gets whether the panel has no main action, so a lone way out can be tonal (a quiet button never stands alone)
+  const out = typeof extra === "function" ? extra(!words.action) : extra;
+  const text = words.text === null ? <Countdown waitMs={waitMs} until={until} /> : words.text;
+  const label = words.action === "now" ? "Try now" : "Try again";
+  const act = words.action === "now" ? onNow : onRetry;
+  if (row)
+    return (
+      <div className="feed-more-row" role={cause === "cap" ? "status" : "alert"} data-testid={`ib-state-${cause}`}>
+        <span>
+          {words.head}.{text !== "" && <> {text}</>}
+        </span>
+        {words.action && (
+          <button type="button" className="btn-tonal" data-size="compact" onClick={act} data-testid="state-retry">
+            {label}
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <div className="state-panel" role={cause === "cap" ? "status" : "alert"} data-testid={`ib-state-${cause}`}>
+      <StateBlock mood={words.mood} size={96} head={words.head} text={text} actions={
+          (words.action || out) && (
+            <>
+              {words.action && <TryAgain label={label} onClick={act} testId="state-retry" />}
+              {out}
+            </>
+          )
+        }
+      />
+    </div>
+  );
 }

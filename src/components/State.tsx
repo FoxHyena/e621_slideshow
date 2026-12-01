@@ -6,6 +6,7 @@
  * sits in a panel where the first post would be; offline is a sunk banner, not a state.
  */
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
+import type { QueueCause } from "@/lib/slideshow/queue";
 import { createStore, type Store } from "@/state/store";
 import { Goo, type GooMood } from "./Goo";
 
@@ -34,7 +35,7 @@ export function StateBlock({
     <div className="state" data-screen={screen || undefined} data-testid={testId}>
       <Goo mood={mood} size={size} />
       <h2 className="state-head">{head}</h2>
-      <p className="state-text">{text}</p>
+      {text !== "" && <p className="state-text">{text}</p>}
       {(extra || actions) && (
         <div className="state-acts">
           {extra}
@@ -61,10 +62,14 @@ export function QuietButton({ children, onClick, testId }: { children: ReactNode
  */
 const panels = () => import("./StatePanels");
 interface PanelProps {
+  cause?: QueueCause;
+  row?: boolean;
+  until?: number | null;
   error?: string;
   onRetry?: () => void;
   onNow?: () => void;
   waitMs?: number;
+  extra?: ReactNode | ((lone: boolean) => ReactNode);
 }
 type Panel = (p: PanelProps) => ReactNode;
 const plain = (head: string, act: string): { default: Panel } => ({
@@ -80,9 +85,12 @@ const plain = (head: string, act: string): { default: Panel } => ({
     </div>
   ),
 });
-const LazyError = lazy(() => panels().then((m) => ({ default: m.ErrorPanel as Panel }), () => plain("e621 didn't answer", "Try again")));
-const LazySlowPanel = lazy(() => panels().then((m) => ({ default: m.SlowDownPanel as Panel }), () => plain("e621 asked us to slow down", "Try now")));
-const LazySlowRow = lazy(() => panels().then((m) => ({ default: m.SlowDownRow as Panel }), () => plain("e621 asked us to slow down", "Try now")));
+const panel = (name: "ErrorPanel" | "SlowDownPanel" | "SitePanel" | "SlowDownRow", head: string, act: string) =>
+  lazy(() => panels().then((m) => ({ default: m[name] as Panel }), () => plain(head, act)));
+const LazyError = panel("ErrorPanel", "e621 didn't answer", "Try again");
+const LazySlowPanel = panel("SlowDownPanel", "e621 asked us to slow down", "Try now");
+const LazySite = panel("SitePanel", "Couldn't load this", "Try again");
+const LazySlowRow = panel("SlowDownRow", "e621 asked us to slow down", "Try now");
 
 /**
  * A load that failed, in a panel where the first post would be: Goo says oops, what e621 said sits
@@ -101,6 +109,18 @@ export function SlowDownPanel(p: { waitMs: number; onNow: () => void }) {
   return (
     <Suspense fallback={<div className="state-panel" aria-busy />}>
       <LazySlowPanel {...p} />
+    </Suspense>
+  );
+}
+
+/**
+ * An Inkbunny feed's busy, unreachable, off, cap and bug states (UX §12), in their own words by cause: a
+ * panel where the first post would be, or a row at the foot of the posts shown.
+ */
+export function SitePanel(p: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode | ((lone: boolean) => ReactNode) }) {
+  return (
+    <Suspense fallback={<div className="state-panel" aria-busy />}>
+      <LazySite {...p} />
     </Suspense>
   );
 }

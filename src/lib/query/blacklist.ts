@@ -1,5 +1,6 @@
 import { allTags, type Post } from "../e621/types";
 import { inRange, parseRange } from "./range";
+import { e6Number, siteOf } from "@/lib/ib/ids";
 
 /**
  * e621 blacklist semantics (wiki: e621:blacklist):
@@ -99,6 +100,8 @@ function wildcardToRegExp(pattern: string): RegExp {
   return new RegExp(`^${escaped}$`);
 }
 
+const E6_ONLY = new Set(["id", "score", "filesize", "status", "user", "uploader", "username", "userid", "pool"]);
+
 /** Does a single (unprefixed) term match the post? */
 export function termMatches(
   value: string,
@@ -110,6 +113,9 @@ export function termMatches(
   if (colon > 0) {
     const key = value.slice(0, colon);
     const arg = value.slice(colon + 1);
+    // e621's own facts (its ids, score, uploader, pools, status, file size) mean nothing on an
+    // Inkbunny post: they never match it, so they neither hide every one nor spare it (PLAN P6)
+    if (E6_ONLY.has(key) && siteOf(post) === "ib") return false;
     const num = (n: number, parse?: (s: string) => number) => {
       const r = parseRange(arg, parse);
       return r ? inRange(n, r) : false;
@@ -120,7 +126,7 @@ export function termMatches(
       case "type":
         return post.files.meta.ext === arg;
       case "id":
-        return num(post.id);
+        return num(e6Number(post.id)); // P6: e621-only today
       case "score":
         return num(post.stats.score.total);
       case "favcount":
@@ -148,6 +154,10 @@ export function termMatches(
         return (post.pools ?? []).map(String).includes(arg);
       case "fav":
         return arg === "me" || (ctx.username ?? "").toLowerCase() === arg ? post.stats.is_favorited : false;
+      case "ib":
+        // an Inkbunny artist ("Blacklist this artist" on an Inkbunny post, UX §15): never an e621 one
+        // by the Inkbunny artist alone: a post that joined its e621 twin also holds e621's artist tags (S3a)
+        return siteOf(post) === "ib" && (post.uploader_name ? post.uploader_name.toLowerCase() === arg : (post.tags.artist ?? []).some((t) => t.toLowerCase() === arg));
       default:
         // Unknown metatag: treat as a literal tag (e.g. tags containing colons).
         break;

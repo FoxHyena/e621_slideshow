@@ -1,7 +1,7 @@
 import { allTags, type Post } from "../e621/types";
 
 /** A post's features: its tags plus `rating:e|q|s`. */
-export function features(post: Post): string[] {
+export function features(post: Pick<Post, "tags" | "rating">): string[] {
   return [...allTags(post), `rating:${post.rating}`];
 }
 

@@ -3,6 +3,7 @@ import { parseBlacklist } from "../query/blacklist";
 import { ID_BATCH, IdListQueue } from "../recommend/restore";
 import { DEFAULT_SEARCH } from "../settings";
 import { makePost } from "./fixtures";
+import { e6Id } from "@/lib/ib/ids";
 
 const filter = (blacklist = "") => ({ media: DEFAULT_SEARCH.media, rules: parseBlacklist(blacklist), ctx: {} });
 
@@ -13,7 +14,7 @@ describe("IdListQueue", () => {
     const fetch = vi.fn(async (q: string) => {
       const asked = q.replace(/^id:/, "").split(",").map(Number);
       // e621 answers newest first, whatever order the ids were asked in.
-      return asked.filter((id) => !deleted.has(id)).sort((a, b) => b - a).map((id) => makePost({ id }));
+      return asked.filter((id) => !deleted.has(id)).sort((a, b) => b - a).map((id) => makePost({ id: e6Id(id) }));
     });
     const q = new IdListQueue(ids, fetch, filter());
     await q.ensure(0);
@@ -28,7 +29,7 @@ describe("IdListQueue", () => {
   it("keeps going past a batch with nothing showable, and hides newly blacklisted posts", async () => {
     const ids = Array.from({ length: ID_BATCH * 2 }, (_, i) => i + 1);
     const fetch = vi.fn(async (q: string) =>
-      q.replace(/^id:/, "").split(",").map(Number).map((id) => makePost({ id, tags: { general: [id <= ID_BATCH ? "gore" : "solo"] } })),
+      q.replace(/^id:/, "").split(",").map(Number).map((id) => makePost({ id: e6Id(id), tags: { general: [id <= ID_BATCH ? "gore" : "solo"] } })),
     );
     const q = new IdListQueue(ids, fetch, filter("gore"));
     await q.ensure(0);

@@ -7,6 +7,7 @@
 import type { Metadata } from "next";
 import { artists, compact, NOBODY } from "../feed/format";
 import type { Post, Rating } from "./types";
+import { idFrom } from "@/lib/ib/ids";
 
 const E621 = "https://e621.net";
 /** e621 asks scripts to name themselves; no user or account is in it. */
@@ -40,7 +41,7 @@ async function askE621(id: number): Promise<Post | null> {
     const res = await fetch(url, { headers: { "User-Agent": PREVIEW_UA }, signal: AbortSignal.timeout(3000), cache: "no-store" });
     if (!res.ok || !res.headers.get("content-type")?.includes("json")) return null;
     const list: unknown = await res.json();
-    const post = Array.isArray(list) ? (list as Post[]).find((p) => p?.id === id) : undefined;
+    const post = Array.isArray(list) ? (list as Post[]).find((p) => p?.id === idFrom(id)) : undefined;
     return post && !post.flags?.deleted ? post : null;
   } catch {
     return null;

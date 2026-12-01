@@ -61,7 +61,8 @@ export interface Following {
    * posts (then keep the mark on this device, "newer"). `query` is the feed's own search with `id:>N`
    * in its tag box. `force`: Mark all as seen.
    */
-  markSeen(rawMax: number, query: (above: number) => string, force?: boolean): Promise<MarkResult>;
+  /** `quiet`: no toast (Both says one thing for both markers). */
+  markSeen(rawMax: number, query: (above: number) => string, force?: boolean, quiet?: boolean): Promise<MarkResult>;
   /** Read e621's anchor row again (pull to refresh): what you follow may have changed. The threshold stays. */
   reread(): Promise<void>;
   /** The new-posts pill was used, or the feed started over: the next check runs fresh. */
@@ -155,7 +156,7 @@ export function createFollowing(
     storage.saveLocalSeen(user, Math.max(rawMax, storage.loadLocalSeen(user)), remember);
   };
 
-  const markSeen = async (rawMax: number, query: (above: number) => string, force = false): Promise<MarkResult> => {
+  const markSeen = async (rawMax: number, query: (above: number) => string, force = false, quiet = false): Promise<MarkResult> => {
     const s = store.get();
     // once per post: what's marked stays marked; newer posts loaded since can be marked again
     if (!creds || !s.user || !s.anchor || s.marking || (s.seenTo !== null && rawMax <= s.seenTo)) return "skipped";
@@ -174,7 +175,7 @@ export function createFollowing(
         keepHere(user, rawMax);
         done({ marked: "local", seenTo: rawMax, newer: true, failedAt: null });
         // said once a session, or when asked: with busy follows this comes after every pill
-        if (force || s.seenTo === null) notify("Marked as seen on this device. Newer posts are waiting.");
+        if (!quiet && (force || s.seenTo === null)) notify("Marked as seen on this device. Newer posts are waiting.");
         return "newer";
       }
       if (mine !== epoch) return "skipped";
@@ -198,14 +199,15 @@ export function createFollowing(
         const saved = storage.loadMarker(user);
         if (saved) storage.saveMarker(user, { ...saved, marked: true }, remember);
         done({ marked: "e621", seenTo: rawMax, newer: false, failedAt: null });
-        notify("Marked as seen on e621");
+        // quiet: Both says one thing for both markers
+        if (!quiet) notify("Marked as seen on e621");
         return "marked";
       }
       console.warn(`Following: kept the seen marker on this device (${why})`);
       keepHere(user, rawMax);
       done({ marked: "local", seenTo: rawMax, newer: false, failedAt: null });
       // The visit went through but the read-back didn't: e621 most likely took it, we just can't tell.
-      notify(visited && !why.startsWith("e621") ? "Marked as seen. Couldn't confirm it with e621." : "Marked as seen on this device. e621 didn't take it.");
+      if (!quiet) notify(visited && !why.startsWith("e621") ? "Marked as seen. Couldn't confirm it with e621." : "Marked as seen on this device. e621 didn't take it.");
       return "local";
     } catch (e) {
       done({ failedAt: now() });
@@ -241,7 +243,7 @@ export function createFollowing(
 }
 
 /** Following's count of new posts, for the sidebar's badge on a computer. */
-export const newOnFollowing = createStore<{ user: string | null; count: number; more: boolean }>({ user: null, count: 0, more: false });
+export const newOnFollowing = createStore<{ user: string | null; count: number; more: boolean; site?: "ib" }>({ user: null, count: 0, more: false });
 
 let instance: Following | null = null;
 /** The app's one Following marker, following the session's own sign-in (never a borrowed one). */
@@ -258,7 +260,7 @@ export function getFollowing(): Following {
       const mine = !s.link && s.creds && s.user;
       f.setAccount(mine ? s.creds : null, mine ? s.user!.name : null, s.remember);
       // the sidebar's badge forgets the account that left (Following sets it again when it shows)
-      if (!mine && newOnFollowing.get().user !== null) newOnFollowing.set({ user: null, count: 0, more: false });
+      if (!mine && newOnFollowing.get().user !== null && newOnFollowing.get().site !== "ib") newOnFollowing.set({ user: null, count: 0, more: false });
     };
     session.store.subscribe(follow);
     follow();

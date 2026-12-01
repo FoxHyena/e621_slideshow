@@ -12,17 +12,22 @@ import { focusScreen, restoreFocus, trackOpeners } from "@/nav/focus";
 import { baseIndex, getNav, isOverlay, type Entry, type NavState } from "@/nav/history";
 import { lockScroll, restoreOffset, saveOffset, unlockScroll } from "@/nav/scroll";
 import { runTransition, type NavDirection } from "@/nav/transition";
-import { activeTab, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
+import { activeTab, isBothResults, isIbResults, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
+import { THEME_COLOR, themeFor } from "@/nav/theme";
+import { ibLinkOut } from "@/nav/postLinks";
+import { IB_WORKER } from "@/lib/ib/worker";
+import { useSwitch } from "@/state/site";
+import { e6ParamsOfBoth } from "@/lib/query/mixed";
 import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
 import { BackToTop } from "./BackToTop";
-import { ArtistScreen, ArtistsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
-import { SIGN_IN_SHEET } from "@/nav/routes";
+import { ArtistScreen, ArtistsScreen, BothResultsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
 import { SITE_NAME } from "@/lib/site";
 
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
@@ -187,6 +192,8 @@ export default function Shell() {
   const overlay = isOverlay(top) ? top : null;
   const curRoot = rootOf(cur);
   const lit = curRoot ?? activeTab(cur.route.screen, cur.from);
+  const sw = useSwitch();
+  const site = useSite(overlay ?? cur, sw);
 
   // Tab roots mount on first visit and then stay (adjusting state while rendering). Not for the
   // pre-boot `/`: a share link moves on to its Results, and Following would fetch for nothing.
@@ -254,6 +261,8 @@ export default function Shell() {
   }, [held]);
 
   const rail = useRail();
+  // the second tab is Popular on stInkBunny (S5), For You on eLicks21 and Both
+  const stInkBunny = sw.choice === "ib";
   const barHidden = overlay?.route.play != null || !!overlay?.route.view || !!overlay?.route.read;
   const ctx = (e: Entry, visible: boolean) => ({
     entry: e,
@@ -263,7 +272,7 @@ export default function Shell() {
   });
 
   return (
-    <div className="shell" data-immersive={barHidden || undefined}>
+    <div className="shell" data-site={site} data-immersive={barHidden || undefined}>
       {!barHidden && <div className="bottom-scrim" aria-hidden />}
       <TabBar
         current={lit}
@@ -284,7 +293,7 @@ export default function Shell() {
           <section ref={ref} data-id={t} className="screen" data-screen={t}>
             {(t === "for-you" || t === "following" || t === "artists") && roots[t] ? (
               <ScreenContext value={ctx(curRoot === t ? cur : roots[t]!, curRoot === t)}>
-                <Suspense fallback={null}>{t === "following" ? <FollowingScreen /> : t === "artists" ? <ArtistsScreen /> : <ForYouScreen />}</Suspense>
+                <Suspense fallback={null}>{t === "following" ? <FollowingScreen /> : t === "artists" ? <ArtistsScreen /> : stInkBunny ? <IbPopularScreen /> : <ForYouScreen />}</Suspense>
               </ScreenContext>
             ) : rail && roots[t] ? (
               // on a computer Settings is one page, its sheets (keyboard shortcuts, choices) over it
@@ -317,6 +326,11 @@ export default function Shell() {
           <SignInSheet />
         </Suspense>
       )}
+      {overlay?.sheet === IB_SIGN_IN_SHEET && IB_WORKER !== null && (
+        <Suspense fallback={null}>
+          <IbSignInSheet />
+        </Suspense>
+      )}
       {overlay?.route.play != null && (
         <Suspense fallback={null}>
           <Player key={cur.key} base={cur} top={overlay} />
@@ -334,15 +348,46 @@ export default function Shell() {
   );
 }
 
+/**
+ * Which site's colours the screen wears (docs/inkbunny/UX.md §14): the top entry's address, the switch
+ * and who is signed in, decided in the render that swaps the screen, so the colours change with
+ * the content and a reload shows the same ones.
+ */
+function useSite(top: Entry, { saved, mode }: ReturnType<typeof useSwitch>): "e6" | "ib" {
+  const site = themeFor(top.route, { site: saved, mode });
+  useLayoutEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[site]);
+    // on <html> too, for Inkbunny only: the window behind the sidebar is Ground on a computer, and html
+    // sits outside .shell. e621's html stays as it always was (the attribute there changed the fixed
+    // player's width by the scrollbar gutter in Chrome, S1d e2e); :root's tokens are e621's anyway.
+    if (site === "ib") document.documentElement.dataset.site = "ib";
+    else delete document.documentElement.dataset.site;
+  }, [site]);
+  useLayoutEffect(() => () => void delete document.documentElement.dataset.site, []);
+  return site;
+}
+
 function PushedScreen({ e }: { e: Entry }) {
   const nav = getNav();
+  const { shown: ibOn } = useSwitch();
   const screen = e.route.screen;
+  // a build without Inkbunny: its three links say so, with the way out to Inkbunny itself (UX §13)
+  const out = IB_WORKER ? undefined : ibLinkOut(screen);
+  if (out !== undefined) return <IbUnavailableScreen href={out} onBack={() => void nav.back()} />;
   switch (screen.kind) {
     case "notFound":
       return <NotFoundScreen path={screen.path} onHome={() => void nav.goTab("following")} />;
     case "search":
       return <SearchScreen />;
     case "results":
+      if (isIbResults(screen.params)) return <IbResultsScreen params={screen.params} />;
+      // Search on Both (S6); with Inkbunny turned off a link to it opens e621's half
+      if (isBothResults(screen.params)) {
+        if (ibOn) return <BothResultsScreen params={screen.params} />;
+        const e6 = e6ParamsOfBoth(screen.params);
+        // no e621 word at all: Search, not e621's whole feed
+        return new URLSearchParams(e6).get("tags") ? <ResultsScreen params={e6} /> : <SearchScreen />;
+      }
       return <ResultsScreen params={screen.params} />;
     case "favorites":
       return <FavoritesScreen params={screen.params} />;
@@ -356,6 +401,13 @@ function PushedScreen({ e }: { e: Entry }) {
       return <TuneScreen />;
     case "features":
       return <FeaturesScreen />;
+    case "ibArtist":
+      return <IbArtistScreen name={screen.name} params={screen.params ?? ""} />;
+    case "ibComic":
+      return <IbComicScreen sub={screen.sub} />;
+    case "ibPost":
+      // S1h: the post page, in the post page's own lazy slot
+      return <PostScreen ib={{ sub: screen.sub, page: screen.page }} />;
     case "settings":
       // (the Settings root is a tab)
       if (screen.section) return <SettingsPage section={screen.section} />;

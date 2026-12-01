@@ -465,7 +465,7 @@ test("Tune: How For You picks draws the way from favorites to feed, follows Tast
   await expect(tags.first().locator(".tg-bar .v")).toHaveText(["100%", "0.4%"]);
   await expect(tags.first().locator(".tg-tag-x")).toHaveText("230× e621");
   // e621's bar is as long as its share is of yours, never under 8
-  const siteBar = await tags.first().locator(".tg-bar[data-site] i").evaluate((e) => e.getBoundingClientRect().width);
+  const siteBar = await tags.first().locator(".tg-bar[data-site-bar] i").evaluate((e) => e.getBoundingClientRect().width);
   expect(siteBar).toBe(8);
   await expect(card.getByTestId("tg-search-text")).toHaveText("It looks through the last 7 days for your top 15 tags, and adds the week's most popular.");
   // the order bar: Taste 1 part, Popular the slider's number; at 0 all Taste and "Popular" dims

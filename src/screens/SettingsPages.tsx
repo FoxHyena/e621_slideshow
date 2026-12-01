@@ -25,12 +25,15 @@ import { underRow } from "@/shell/rowMenu";
 import { Sheet } from "@/shell/Sheet";
 import { getArtists } from "@/state/artists";
 import { getFollows } from "@/state/follows";
+import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { promptInstall, pwa, reloadToUpdate, type InstallWay } from "@/shell/pwa";
 import { shallow, useStore } from "@/state/store";
 import { copyText, openArtist, openSignIn } from "./actions";
 import { GooRow } from "./GooRow";
+import { Sources } from "./Sources";
+import { IB_WORKER } from "@/lib/ib/worker";
 
 export { FeaturesScreen } from "./Features";
 
@@ -50,12 +53,12 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
       <h1 tabIndex={-1} className="screen-title">
         {SECTION_LABEL[section]}
       </h1>
-      {section === "account" ? <Account /> : section === "content" ? <Content /> : section === "slideshow" ? <Slideshow /> : section === "for-you" ? <ForYouPage /> : <AppPage />}
+      {section === "account" ? <Account /> : section === "content" ? <Content /> : section === "sources" ? <Sources /> : section === "slideshow" ? <Slideshow /> : section === "for-you" ? <ForYouPage /> : <AppPage />}
     </div>
   );
 }
 
-const ONE_PAGE: SettingsSection[] = ["account", "content", "slideshow", "for-you", "app"];
+const ONE_PAGE: SettingsSection[] = ["account", "content", ...(IB_WORKER !== null ? (["sources"] as const) : []), "slideshow", "for-you", "app"];
 
 /** Settings on a computer (DESIGN.md "On a computer", proposed): every sub-page's groups on one page. */
 export function SettingsAll() {
@@ -67,7 +70,7 @@ export function SettingsAll() {
           <h2 id={`settings-h-${s}`} className="settings-section-title">
             {SECTION_LABEL[s]}
           </h2>
-          {s === "account" ? <Account onePage /> : s === "content" ? <Content /> : s === "slideshow" ? <Slideshow /> : s === "for-you" ? <ForYouPage /> : <AppPage />}
+          {s === "account" ? <Account onePage /> : s === "content" ? <Content /> : s === "sources" ? <Sources /> : s === "slideshow" ? <Slideshow /> : s === "for-you" ? <ForYouPage /> : <AppPage />}
         </section>
       ))}
       {/* the last group, under App, with no heading (owner: "Approve"); a plain row: the sidebar's pool is the jar */}
@@ -571,6 +574,9 @@ const KEYS: [string[], string][] = [
   [["Esc"], "Back"],
 ];
 
+/** The site switch's, while Inkbunny is on (a computer's sidebar; DESIGN.md "One switch for both sites"). */
+const SWITCH_KEYS: [string[], string] = [["S", "Shift S"], "Next side, the side before"];
+
 /** Install the app (DESIGN.md "Install, update and the app icon"): what this browser can do, or nothing. */
 function InstallRow({ way }: { way: InstallWay }) {
   if (!way) return null;
@@ -709,6 +715,8 @@ function safariApp(way: InstallWay): boolean {
 }
 
 function AppPage() {
+  // the site switch has its key (S) only while Inkbunny is on
+  const ibOn = useStore(getIbFlags().store, (f) => f.on);
   const { sheet } = useScreen();
   const { install, updateReady } = useStore(pwa, (s) => s, shallow);
   return (
@@ -805,7 +813,7 @@ function AppPage() {
       {sheet === "keys" && (
         <Sheet title="Keyboard shortcuts" testId="sheet-keys">
           <dl className="keys">
-            {KEYS.map(([keys, what]) => (
+            {(ibOn ? [...KEYS.slice(0, 5), SWITCH_KEYS, ...KEYS.slice(5)] : KEYS).map(([keys, what]) => (
               <div key={what} className="keys-row">
                 <dt>{what}</dt>
                 <dd>

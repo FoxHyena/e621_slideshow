@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 import type { NextConfig } from "next";
+import { workerOrigin } from "./src/lib/ib/worker";
 
 const isDev = process.env.NODE_ENV === "development";
 // this project's own git only: a copy of the source with no .git inside another repo doesn't take that repo's date
@@ -53,17 +54,24 @@ function buildId(): string {
 }
 
 /**
- * The CSP (ENGINEERING.md §9): the page may talk to itself and e621 and nothing else, so an injected
- * script can't send the API key anywhere but e621. Scripts keep 'unsafe-inline' for Next's inline
+ * The CSP (ENGINEERING.md §9): the page may talk to itself, e621 and (when set) the Inkbunny picture
+ * Worker and nothing else, so an injected script can't send the API key anywhere but e621 (the Worker
+ * only passes `/img/<file path>` on to Inkbunny's file host, which an <img> could reach anyway). Scripts keep 'unsafe-inline' for Next's inline
  * bootstrap and the link-fragment script (nonces would make every page dynamic; DECISIONS slice 8).
  */
+/** The Inkbunny picture Worker (docs/inkbunny/PLAN.md §3): its origin for pictures only, and only when set. */
+const ibWorker = workerOrigin(process.env.NEXT_PUBLIC_IB_WORKER);
+const ib = ibWorker ? ` ${ibWorker}` : "";
+
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `connect-src 'self' https://e621.net${isDev ? " ws: wss:" : ""}`,
-  "img-src 'self' data: blob: https://static1.e621.net",
-  "media-src 'self' blob: https://static1.e621.net",
+  // the Worker serves pictures only, but Save and the picture probe fetch() them (ENGINEERING §8);
+  // the API and website calls are same-origin (/ib)
+  `connect-src 'self' https://e621.net${ib}${isDev ? " ws: wss:" : ""}`,
+  `img-src 'self' data: blob: https://static1.e621.net${ib}`,
+  `media-src 'self' blob: https://static1.e621.net${ib}`,
   "font-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",
@@ -113,6 +121,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: [{ key: "Content-Security-Policy", value: csp }] },
+      {
+        // The Inkbunny pass-through's replies (PLAN §3b) are never a page: sandboxed, nothing loads.
+        // Later rules win, so this replaces the page CSP above for /ib.
+        source: "/ib/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "sandbox; default-src 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
       {
         // Always asked fresh, so a deploy reaches installed apps on their next check.
         source: "/sw.js",

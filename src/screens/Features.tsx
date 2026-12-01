@@ -6,6 +6,7 @@
  * built, and nothing else: a feature gets its row when it ships and loses it when it goes. It rides
  * in Settings' chunk (a chunk of its own costs the first load its name).
  */
+import { postParam } from "@/nav/routes";
 import { Ban, ChevronLeft, ChevronRight, Download, ExternalLink, Maximize, Play, Rss, Search, ShieldCheck, Sparkle, Users, type LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { toast } from "@/shell/toast";
@@ -13,6 +14,7 @@ import { getNav } from "@/nav/history";
 import type { Route } from "@/nav/routes";
 import { openPaused } from "@/player/intent";
 import { getFeeds } from "@/state/feeds";
+import type { PostId } from "@/lib/ib/ids";
 import { FEATURE_GROUPS, type Go } from "./featuresData";
 
 /** The comic glyph (the mock's "frames", as on a card's comic well): a page with one behind it. */
@@ -44,7 +46,7 @@ const FOLLOWING: Route = { screen: { kind: "tab", tab: "following" }, play: null
 const WAIT_MS = 5000;
 
 /** The first post of the feed a screen shows, once it has bound and loaded (null if none comes). */
-async function firstPostOn(key: string): Promise<number | null> {
+async function firstPostOn(key: string): Promise<PostId | null> {
   const reg = getFeeds();
   for (const end = Date.now() + WAIT_MS; Date.now() < end; ) {
     const post = reg.bound(key)?.queue.posts[0];
@@ -68,7 +70,7 @@ async function open(go: Go) {
   if (nav.current().key !== key) return;
   if (first === null) return void toast("Nothing to play yet");
   openPaused(false);
-  nav.push({ ...FOLLOWING, play: String(first) });
+  nav.push({ ...FOLLOWING, play: postParam(first) });
 }
 
 export function FeaturesScreen() {

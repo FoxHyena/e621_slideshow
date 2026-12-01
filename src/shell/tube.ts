@@ -17,6 +17,16 @@ export const BEND = 10;
 const PAD = 5;
 /** Four tabs, plus the secret fifth one past the end. */
 export const TAB_COUNT = 4;
+/** The site switch's width at the bar's right end (S5, DESIGN.md "One switch for both sites"): the four tabs share what is left. */
+export const CAP = 66;
+/** On a phone narrower than 360 (a bar under 328) the switch is its mark alone, this wide (DESIGN.md, owner "A. Mark only"). */
+export const CAP_MARK = 46;
+/** The bar on a 360 wide phone: narrower than this, the switch drops its name. */
+export const NARROW_BAR = 328;
+/** The switch's width on a bar W wide. */
+export const capWidth = (W: number): number => (W < NARROW_BAR ? CAP_MARK : CAP);
+/** The divider's gap: between the last tab and the divider. */
+export const CAP_GAP = 6;
 
 export interface TubeGeo {
   W: number;
@@ -28,6 +38,10 @@ export interface TubeGeo {
   H: number;
   /** each tab's length along the centre line */
   tw: number;
+  /** the room the switch takes at the right end (0 with no switch): the tabs sit that much left of centre, half of it */
+  cap: number;
+  /** the switch's own width (`cap` less the divider's gap; 0 with no switch) */
+  sw: number;
   /** the outline */
   d: string;
   /** the track the capsule fills, PAD inside */
@@ -38,13 +52,9 @@ export interface TubeGeo {
 
 const f = (n: number) => +n.toFixed(2);
 
-export function tubeGeo(W: number, s = BEND): TubeGeo {
+export function tubeGeo(W: number, s = BEND, cap = 0): TubeGeo {
   const T = TUBE;
   const h = T / 2;
-  if (!s) {
-    const d = `M${h} 0H${W - h}A${h} ${h} 0 0 1 ${W - h} ${T}H${h}A${h} ${h} 0 0 1 ${h} 0Z`;
-    return { W, R: 0, th: 0, H: T, tw: (W - 2 * PAD) / TAB_COUNT, d, di: d, hi: `M${h} 0H${W - h}` };
-  }
   const c = W - T;
   const R = (c * c) / 4 / (2 * s) + s / 2;
   const th = Math.asin(c / 2 / R);
@@ -53,18 +63,42 @@ export function tubeGeo(W: number, s = BEND): TubeGeo {
   const D = (k: number) =>
     `M${P(-th, R + k)}A${f(R + k)} ${f(R + k)} 0 0 1 ${P(th, R + k)}A${k} ${k} 0 0 1 ${P(th, R - k)}A${f(R - k)} ${f(R - k)} 0 0 0 ${P(-th, R - k)}A${k} ${k} 0 0 1 ${P(-th, R + k)}Z`;
   const o = f(R + h);
-  return { W, R, th, H: T + s, tw: (2 * R * th + T - 2 * PAD) / TAB_COUNT, d: D(h), di: D(h - PAD), hi: `M${P(-th, R + h)}A${o} ${o} 0 0 1 ${P(th, R + h)}` };
+  return { W, R, th, H: T + s, tw: (2 * R * th + T - 2 * PAD - cap) / TAB_COUNT, cap, sw: cap ? cap - CAP_GAP : 0, d: D(h), di: D(h - PAD), hi: `M${P(-th, R + h)}A${o} ${o} 0 0 1 ${P(th, R + h)}` };
 }
 
-/** Where tab k sits: its angle about the bend's centre (radians), or its sideways shift. */
+/** Where tab k sits: its angle about the bend's centre (radians). */
 export function tabAngle(g: TubeGeo, k: number): number {
-  const a = (k - (TAB_COUNT - 1) / 2) * g.tw;
-  return g.R ? a / g.R : a;
+  // the secret tab stands one tab past Settings, behind the divider (the track is cut short of it, `trackPath`); one tab's drag
+  // takes Following out at the left and brings Goo into Settings' place, the switch not moving
+  return ((k - (TAB_COUNT - 1) / 2) * g.tw - g.cap / 2) / g.R;
+}
+
+/** Where the switch sits (its centre) and the divider before it: along the bar, as `tabAngle` is, from the middle. */
+export function capAngle(g: TubeGeo, part: "cap" | "divider"): number {
+  // g.cap is the switch's width (66, or 46 mark alone) and the 6 between the last tab and the divider; the switch is at the far end of that
+  return (2 * g.tw + (g.cap - g.sw) / 2 - (part === "divider" ? g.sw / 2 : 0)) / g.R;
+}
+
+/**
+ * The track the tabs ride (`di`), for a bar that carries the switch: it ends 3 before the divider, cut straight along the bend's
+ * radius, so the secret tab comes out from behind the divider. Without the switch it is `di`, with its round end.
+ */
+export function trackPath(g: TubeGeo): string {
+  if (!g.cap) return g.di;
+  const k = TUBE / 2 - PAD;
+  const cy = g.R + TUBE / 2;
+  const P = (phi: number, r: number) => `${f(g.W / 2 + r * Math.sin(phi))} ${f(cy - r * Math.cos(phi))}`;
+  // the divider's left edge is 0.75 from its middle, then the 3
+  const end = capAngle(g, "divider") - 3.75 / g.R;
+  return `M${P(-g.th, g.R + k)}A${f(g.R + k)} ${f(g.R + k)} 0 0 1 ${P(end, g.R + k)}L${P(end, g.R - k)}A${f(g.R - k)} ${f(g.R - k)} 0 0 0 ${P(-g.th, g.R - k)}A${k} ${k} 0 0 1 ${P(-g.th, g.R + k)}Z`;
+}
+
+export function capTransform(g: TubeGeo, part: "cap" | "divider"): string {
+  return `rotate(${capAngle(g, part).toFixed(5)}rad)`;
 }
 
 export function tabTransform(g: TubeGeo, k: number): string {
-  const a = tabAngle(g, k);
-  return g.R ? `rotate(${a.toFixed(5)}rad)` : `translateX(${a.toFixed(2)}px)`;
+  return `rotate(${tabAngle(g, k).toFixed(5)}rad)`;
 }
 
 // ---- goo -----------------------------------------------------------------------------------

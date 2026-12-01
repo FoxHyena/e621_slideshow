@@ -7,7 +7,7 @@
  * name and a Follow pill. A name e621 doesn't know is an empty state; a tag that isn't an artist
  * keeps the hero with a tag in the mark's place and "Follow tag". Its own chunk.
  */
-import { PostScreen } from "./PostPage";
+import { IbPostScreen, PostScreen } from "./PostPage";
 import { ComicScreen } from "./ComicPage";
 import { ChevronLeft, Clock, Heart, Image as ImageIcon, Link2, MoreHorizontal, Search, Share, Tag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +17,7 @@ import { noMatchSentence, StateBlock } from "@/components/State";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { FollowButton, FollowPill } from "@/feed/FollowPill";
 import { turnMark } from "@/feed/motion";
-import { artistPageUrl, getTags, searchPosts, type Credentials } from "@/lib/e621/client";
+import { artistPageUrl, getAlias, getTags, searchPosts, type Credentials } from "@/lib/e621/client";
 import { TAG_CATEGORIES, type TagInfo } from "@/lib/e621/types";
 import { decodeFilters, encodeFilters, filtersOn, isDefaultFilters, type Filters } from "@/lib/feed/filters";
 import { ago, compact } from "@/lib/feed/format";
@@ -39,9 +39,13 @@ export { ComicWell } from "@/feed/comics";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useFeed } from "./feedParts";
 
 
-/** `/post/<number>` or `/comic/<number>`: one lazy slot in the shell for the two (src/shell/lazy.ts). */
-export function PostOrComic({ id, comic }: { id: number; comic: boolean }) {
-  return comic ? <ComicScreen id={id} /> : <PostScreen id={id} />;
+/**
+ * `/post/<number>` or `/comic/<number>`: one lazy slot in the shell for the two (src/shell/lazy.ts), and
+ * `/ib-post/<submission>[/<page>]` through the same slot (`ib`), since each lazy slot costs the first load its name.
+ */
+export function PostOrComic({ id, comic, ib }: { id?: number; comic?: boolean; ib?: { sub: number; page: number } }) {
+  if (ib) return <IbPostScreen sub={ib.sub} page={ib.page} />;
+  return comic ? <ComicScreen id={id!} /> : <PostScreen id={id!} />;
 }
 
 const CHIPS: ChipId[] = ["media", "hideFaved", "sort", "date", "score"];
@@ -63,8 +67,21 @@ const known = new Map<string, TagInfo | null>();
 function lookUp(key: string, creds: Credentials | null): Promise<TagInfo | null> {
   let p = asked.get(key);
   if (!p) {
-    p = getTags([key], creds, "page", true).then((r) => {
-      const tag = r.find((t) => t.name === key) ?? null;
+    p = getTags([key], creds, "page", true).then(async (r) => {
+      let tag = r.find((t) => t.name === key) ?? null;
+      // an aliased-away name keeps its tag at 0 posts (`cobaltsnow` → `cobalt_snow`): the count and kind are
+      // the tag it points to; the name stays the one typed (e621's search and follows resolve the alias)
+      if (tag && tag.post_count === 0) {
+        try {
+          const to = await getAlias(key, creds, "page");
+          const real = to ? (await getTags([to], creds, "page", true)).find((t) => t.name === to) : undefined;
+          if (real) tag = { ...real, name: key };
+        } catch {
+          // not sure it isn't an alias: show the 0 this once, ask again next time
+          asked.delete(key);
+          return tag;
+        }
+      }
       known.set(key, tag);
       return tag;
     });

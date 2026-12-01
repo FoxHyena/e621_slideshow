@@ -1,8 +1,10 @@
 import type { Post } from "../e621/types";
 import { features, learnWeightsAsync } from "./learn";
 import type { Profile } from "./profile";
+import { seedKey } from "./seeds";
 import type { Progress } from "./sync";
 import { notTaste, type Overrides } from "./weights";
+import { e6Number } from "@/lib/ib/ids";
 
 /**
  * The learned ranking's inputs and output, kept in IndexedDB next to the
@@ -54,7 +56,7 @@ export const NEG_TTL_MS = 30 * 24 * 3600_000;
 
 /** Identifies a profile's favorites: count and newest. */
 export function favKey(profile: Profile): string {
-  return `${profile.username}:${profile.favIds.length}:${profile.favIds[0] ?? ""}`;
+  return `${profile.username}:${profile.favIds.length}:${profile.favIds[0] ?? ""}${profile.ib ? `:${seedKey(profile.ib)}` : ""}`;
 }
 
 /** Whether `stored` has features for every favorite in `profile`. */
@@ -63,10 +65,10 @@ export function covers(stored: FavFeatures | undefined, profile: Profile): boole
 }
 
 /** Stored features plus freshly read favorites, trimmed to the profile's favorites. */
-export function mergeFeatures(stored: FavFeatures | undefined, profile: Profile, posts: Post[]): FavFeatures {
+export function mergeFeatures(stored: FavFeatures | undefined, profile: Profile, posts: readonly Pick<Post, "id" | "tags" | "rating">[]): FavFeatures {
   const known = stored?.username === profile.username ? stored.feats : {};
   const fresh: Record<string, string[]> = {};
-  for (const p of posts) fresh[p.id] = features(p);
+  for (const p of posts) fresh[e6Number(p.id)] = features(p);
   const feats: Record<string, string[]> = {};
   for (const id of profile.favIds) {
     const f = fresh[id] ?? known[id];
@@ -95,9 +97,9 @@ export async function refreshNegatives(
       const batch = await search(query, page, NEG_PAGE_SIZE);
       done++;
       for (const p of batch) {
-        if (seen.has(p.id)) continue;
-        seen.add(p.id);
-        ids.push(p.id);
+        if (seen.has(e6Number(p.id))) continue;
+        seen.add(e6Number(p.id));
+        ids.push(e6Number(p.id));
         feats.push(features(p));
       }
       if (batch.length < NEG_PAGE_SIZE) {

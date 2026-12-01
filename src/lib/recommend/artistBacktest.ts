@@ -7,6 +7,7 @@
 import type { Post } from "../e621/types";
 import { MIN_FAVS, rankCandidates } from "./artists";
 import { addFavorites, emptyProfile } from "./profile";
+import { e6Number } from "@/lib/ib/ids";
 
 export interface ArtistRecall {
   /** hidden favorites that have an artist tag */
@@ -32,8 +33,8 @@ export function artistRecall(
   counts: Record<string, number>,
   { hide = 20, k = 10, seed = 1, now = Date.now() }: { hide?: number; k?: number; seed?: number; now?: number } = {},
 ): ArtistRecall {
-  const hidden = favs.filter((p) => bucket(p.id, seed) < hide);
-  const kept = favs.filter((p) => bucket(p.id, seed) >= hide);
+  const hidden = favs.filter((p) => bucket(e6Number(p.id), seed) < hide); // P6: e621-only today
+  const kept = favs.filter((p) => bucket(e6Number(p.id), seed) >= hide); // P6: e621-only today
   const profile = addFavorites(emptyProfile("backtest"), kept, now);
   const ranked = rankCandidates(profile, counts, null, new Set());
   const top = new Set(ranked.slice(0, k).map((c) => c.name));

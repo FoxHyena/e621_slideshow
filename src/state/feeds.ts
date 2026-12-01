@@ -91,6 +91,11 @@ export interface Registry {
    * Done here, not by the screen, since a hidden screen's effects don't run.
    */
   dropKept(): void;
+  /**
+   * Stop and drop every feed whose key starts so (Inkbunny's `ib:` feeds when the Inkbunny account
+   * changes: what one account saw is not served to the next). Screens ask again.
+   */
+  dropWhere(prefix: string): void;
   peek(key: string): Feed | undefined;
   size(): number;
   /** Apply a new blacklist to every live feed. */
@@ -122,6 +127,17 @@ export function createRegistry(
     if (feeds.get(f.key) !== f) return;
     feeds.delete(f.key);
     f.queue.cancel?.();
+  };
+  /** Stop and drop the feeds that match (the account changed: what one account saw is not served to the next). Screens ask again. */
+  const dropMatching = (test: (f: Feed) => boolean) => {
+    let any = false;
+    for (const f of [...feeds.values()]) {
+      if (!test(f)) continue;
+      f.queue.dispose?.();
+      drop(f);
+      any = true;
+    }
+    if (any) generation.set((g) => g + 1);
   };
   const add = (key: string, spec: FeedSpec | null, make: (onChange: () => void) => SlideQueue, keep = false): Feed => {
     let f = feeds.get(key);
@@ -175,16 +191,8 @@ export function createRegistry(
       if (f) drop(f);
       generation.set((g) => g + 1);
     },
-    dropKept() {
-      let any = false;
-      for (const f of [...feeds.values()]) {
-        if (!f.keep) continue;
-        f.queue.dispose?.();
-        drop(f);
-        any = true;
-      }
-      if (any) generation.set((g) => g + 1);
-    },
+    dropKept: () => dropMatching((f) => f.keep),
+    dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix)),
     peek: (key) => feeds.get(key),
     size: () => feeds.size,
     setBlacklist(text) {
@@ -241,6 +249,8 @@ export function getFeeds(): Registry {
       const had = account;
       account = next;
       if (had !== null) reg.dropKept();
+      // Both holds this account too (its e621 child was made with the old key)
+      reg.dropWhere("both:");
     });
     instance = reg;
   }

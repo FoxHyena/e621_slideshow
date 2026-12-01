@@ -4,6 +4,7 @@ import { buildQuery } from "../query/build";
 import { DEFAULT_SEARCH, type SearchSettings } from "../settings";
 import { PAGE_SIZE, PostQueue, type PageFetcher } from "../slideshow/queue";
 import { makePost } from "./fixtures";
+import { e6Id, e6Number } from "@/lib/ib/ids";
 
 const search = (over: Partial<SearchSettings> = {}): SearchSettings => ({
   ...DEFAULT_SEARCH,
@@ -13,13 +14,13 @@ const search = (over: Partial<SearchSettings> = {}): SearchSettings => ({
 
 /** Fake e621: `total` posts with descending ids, honoring b<id> cursors and page numbers. */
 function fakeApi(total: number, decorate: (id: number) => Parameters<typeof makePost>[0] = () => ({})) {
-  const all = Array.from({ length: total }, (_, i) => makePost({ id: total - i, ...decorate(total - i) }));
+  const all = Array.from({ length: total }, (_, i) => makePost({ id: e6Id(total - i), ...decorate(total - i) }));
   const calls: (string | number)[] = [];
   const fetcher: PageFetcher = async (_tags, page, limit) => {
     calls.push(page);
     if (typeof page === "string" && page.startsWith("b")) {
       const before = Number(page.slice(1));
-      return all.filter((p) => p.id < before).slice(0, limit);
+      return all.filter((p) => e6Number(p.id) < before).slice(0, limit);
     }
     const n = typeof page === "number" ? page : 1;
     return all.slice((n - 1) * limit, n * limit);
@@ -32,7 +33,7 @@ describe("PostQueue", () => {
     const api = fakeApi(250);
     const s = search();
     const q = new PostQueue(buildQuery(s), s.media, api.fetcher);
-    const head = Array.from({ length: 24 }, (_, i) => makePost({ id: 250 - i }));
+    const head = Array.from({ length: 24 }, (_, i) => makePost({ id: e6Id(250 - i) }));
     expect(q.seed(head)).toBe(true);
     expect(q.seeded).toBe(true);
     expect(q.posts.map((p) => p.id).slice(0, 2)).toEqual([250, 249]);
@@ -49,8 +50,8 @@ describe("PostQueue", () => {
   });
 
   it("counts the posts it would show above the newest loaded", async () => {
-    const all = Array.from({ length: 5 }, (_, i) => makePost({ id: 105 - i, tagList: i === 0 ? ["hidden_tag"] : [] }));
-    const fetcher = vi.fn<PageFetcher>(async (tags) => (tags.includes("id:>100") ? all : [makePost({ id: 100 })]));
+    const all = Array.from({ length: 5 }, (_, i) => makePost({ id: e6Id(105 - i), tagList: i === 0 ? ["hidden_tag"] : [] }));
+    const fetcher = vi.fn<PageFetcher>(async (tags) => (tags.includes("id:>100") ? all : [makePost({ id: e6Id(100) })]));
     const s = search();
     const q = new PostQueue({ ...buildQuery(s), rules: parseBlacklist("hidden_tag") }, s.media, fetcher);
     await q.ensure(0);
@@ -67,7 +68,7 @@ describe("PostQueue", () => {
       if (calls === 1) {
         await new Promise((_, reject) => opts?.signal?.addEventListener("abort", () => reject(new DOMException("x", "AbortError"))));
       }
-      return [makePost({ id: 1 })];
+      return [makePost({ id: e6Id(1) })];
     };
     const s = search();
     const q = new PostQueue(buildQuery(s), s.media, fetcher);
@@ -90,7 +91,7 @@ describe("PostQueue", () => {
     expect(q.posts).toHaveLength(PAGE_SIZE / 2);
     expect(q.stats.blacklisted).toBe(PAGE_SIZE / 2);
     await q.ensure(q.posts.length - 1);
-    expect(q.posts.every((p) => p.id % 2 === 0)).toBe(true);
+    expect(q.posts.every((p) => e6Number(p.id) % 2 === 0)).toBe(true);
     expect(q.posts.length).toBeGreaterThan(PAGE_SIZE / 2);
   });
 

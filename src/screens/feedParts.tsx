@@ -6,12 +6,12 @@
  * apart from Results, Favorites and the artist page (FeedScreens.tsx), so those stay out of the first
  * load while Following, which uses these, is in it.
  */
+import { postParam } from "@/nav/routes";
 import { ChevronLeft, LayoutGrid, Play, Rows3 } from "lucide-react";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Post } from "@/lib/e621/types";
 import { OfflineBanner, QuietButton, StateBlock } from "@/components/State";
 import { type SearchSettings } from "@/lib/settings";
-import type { TagAction } from "@/components/TagActions";
 import { FeedView, type FeedViewProps } from "@/feed/FeedView";
 import { getNav } from "@/nav/history";
 import type { Route } from "@/nav/routes";
@@ -24,6 +24,7 @@ import { openSignIn } from "./actions";
 import { openPaused } from "@/player/intent";
 import { scrollY } from "@/nav/scroll";
 import { PostMenuSheet } from "@/shell/lazy";
+import { idFrom, type PostId } from "@/lib/ib/ids";
 
 export const ALL_RATINGS = { s: true, q: true, e: true };
 
@@ -176,7 +177,7 @@ export function PlayFab({ feed, route, count = 0, gate }: { feed: Feed | null; r
       aria-label={count > 0 ? `Play ${count} new posts` : "Play from here"}
       onClick={() => {
         openPaused(false);
-        getNav().push({ screen: route.screen, play: String(first.id) });
+        getNav().push({ screen: route.screen, play: postParam(first.id) });
       }}
       data-testid="play-fab"
     >
@@ -191,7 +192,7 @@ export function PlayFab({ feed, route, count = 0, gate }: { feed: Feed | null; r
 }
 
 /** A post's ⋯ sheet; its code loads with the filter sheets' chunk, after the first load (src/feed/PostMenu.tsx). */
-export function PostMenu(props: { feed: Feed | null; id: number; post?: Post; page?: boolean }) {
+export function PostMenu(props: { feed: Feed | null; id: PostId; post?: Post; page?: boolean }) {
   return (
     <Suspense fallback={null}>
       <PostMenuSheet {...props} />
@@ -213,11 +214,11 @@ export function FeedBody({
   grid: boolean;
   route: Route;
   empty: FeedViewProps["empty"];
-  onTag: (tag: string, action: TagAction) => void;
+  onTag: FeedViewProps["onTag"];
   /** where the reading place is kept; tab roots name the tab, since their entry changes per visit */
   anchorKey?: string;
   recommended?: boolean;
-} & Pick<FeedViewProps, "rowsFor" | "suggest" | "fresh" | "caughtNote" | "onExpand" | "onView" | "follow" | "marks">) {
+} & Pick<FeedViewProps, "rowsFor" | "siteOut" | "suggest" | "fresh" | "caughtNote" | "onExpand" | "onView" | "follow" | "marks">) {
   const { entry } = useScreen();
   const setGrid = useContext(GridSet);
   if (!feed) return <div className="feed-list" data-testid="feed-waiting" />;
@@ -235,7 +236,7 @@ export function FeedBody({
       empty={empty}
       onOpen={(p: Post) => {
         // A picture opens on its own (DESIGN.md "A post on its own"); the viewer hands a video tile to the player.
-        getNav().push({ screen: route.screen, play: null, view: String(p.id) });
+        getNav().push({ screen: route.screen, play: null, view: postParam(p.id) });
       }}
       onMenu={(p: Post, tile?: boolean) => getNav().openSheet(`${tile ? "tile" : "post"}:${p.id}`)}
       onList={setGrid ? () => setGrid(false) : undefined}
@@ -245,9 +246,9 @@ export function FeedBody({
   );
 }
 
-/** The post a ⋯ sheet is for: a card's (`post:<id>`) or a grid tile's (`tile:<id>`). */
-export function postSheet(sheet: string | null): number | null {
-  const m = sheet?.match(/^(?:post|tile):(\d+)$/);
-  return m ? Number(m[1]) : null;
+/** The post a ⋯ sheet is for: a card's (`post:<id>`) or a grid tile's (`tile:<id>`); an Inkbunny id is negative. */
+export function postSheet(sheet: string | null): PostId | null {
+  const m = sheet?.match(/^(?:post|tile):(-?\d+)$/);
+  return m ? idFrom(Number(m[1])) : null;
 }
 

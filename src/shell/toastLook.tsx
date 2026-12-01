@@ -5,7 +5,7 @@
  * button (since 2026-11-30: Undo, Reload, Open), its word kept as its label, with a ring that empties
  * over the toast's 6 s.
  */
-import { CircleAlert, Check, ExternalLink, Info, RotateCw, TriangleAlert, Undo2 } from "lucide-react";
+import { CircleAlert, Check, ExternalLink, Info, RotateCw, TriangleAlert, Undo2, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 export const TOAST_ICONS = {
@@ -35,9 +35,10 @@ export const actionLook = () => ({ duration: ACTION_MS, classNames: { actionButt
 /** DESIGN.md "Toast": the action's glyph; the word stays its name for a screen reader and on hover. */
 const GLYPHS = { Undo: Undo2, Reload: RotateCw, Open: ExternalLink } as const;
 
-/** A toast's action: its glyph in the round button, `word` as its label. */
-export function act(word: keyof typeof GLYPHS, onClick: () => void) {
-  const Glyph = GLYPHS[word];
+/** A toast's action: its glyph in the round button, `word` as its label. Another word brings its own glyph (the Inkbunny chunk's "Sign in again"). */
+export function act(word: keyof typeof GLYPHS, onClick: () => void): ActionOf;
+export function act(word: string, onClick: () => void, glyph: LucideIcon): ActionOf;
+export function act(word: string, onClick: () => void, Glyph: LucideIcon = GLYPHS[word as keyof typeof GLYPHS]) {
   return {
     label: (
       <span className="toast6-act" title={word}>
@@ -48,6 +49,7 @@ export function act(word: keyof typeof GLYPHS, onClick: () => void) {
     onClick,
   };
 }
+type ActionOf = { label: ReactNode; onClick: () => void };
 
 /** A message with a name (an artist, a tag) that never breaks across lines: one too long for a line ends in "…". */
 export function named(message: string, name: string): ReactNode {

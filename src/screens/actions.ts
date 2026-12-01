@@ -7,7 +7,8 @@ import type { Post } from "@/lib/e621/types";
 import { encodeResults, normTags, type Filters } from "@/lib/feed/filters";
 import type { SearchSettings } from "@/lib/settings";
 import { getNav } from "@/nav/history";
-import { SIGN_IN_SHEET, type Route } from "@/nav/routes";
+import { IB_SIGN_IN_SHEET, SIGN_IN_SHEET, type Route } from "@/nav/routes";
+import { postShareUrl } from "@/nav/postLinks";
 import { getPrefs } from "@/state/prefs";
 import { Ban } from "lucide-react";
 import { createElement } from "react";
@@ -28,6 +29,11 @@ export function resultsRoute(tags: string, filters: Filters = defaultFilters()):
 /** Sign in, over whatever asked; what asked carries on once you are in. */
 export function openSignIn(): void {
   getNav().openSheet(SIGN_IN_SHEET);
+}
+
+/** Inkbunny's sign-in sheet (UX §2), over whatever asked. It loads Inkbunny's code with it; nothing here does. */
+export function openIbSignIn(): void {
+  getNav().openSheet(IB_SIGN_IN_SHEET);
 }
 
 /** Open Results for a search, and remember it as a recent search. */
@@ -97,9 +103,9 @@ export async function copyText(text: string, done: string): Promise<void> {
   }
 }
 
-/** Share a post's page in this app (DESIGN.md: `/post/<number>`, from every feed). */
+/** Share a post's page in this app (DESIGN.md: `/post/<number>`; an Inkbunny post's `/ib-post/<sub>`). */
 export async function sharePost(post: Post): Promise<void> {
-  const url = `${location.origin}/post/${post.id}`;
+  const url = postShareUrl(location.origin, post.id);
   if (navigator.share) {
     try {
       await navigator.share({ url });

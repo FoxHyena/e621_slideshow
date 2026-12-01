@@ -21,6 +21,7 @@ import {
   stackLayout,
 } from "../slideshow/layout";
 import { makePost } from "./fixtures";
+import { e6Id } from "@/lib/ib/ids";
 
 const ids = Array.from({ length: 500 }, (_, i) => i * 7919 + 1);
 
@@ -168,7 +169,7 @@ describe("collageLayout", () => {
 
 describe("placeInSlots", () => {
   it("fills empty slots first, then replaces the oldest", () => {
-    const [a, b, c, d, e] = [1, 2, 3, 4, 5].map((id) => makePost({ id }));
+    const [a, b, c, d, e] = [1, 2, 3, 4, 5].map((id) => makePost({ id: e6Id(id) }));
     let s = emptySlots();
     for (const p of [a, b, c]) s = placeInSlots(s, p);
     expect(s.posts.map((p) => p?.id)).toEqual([1, 2, 3]);
@@ -179,7 +180,7 @@ describe("placeInSlots", () => {
   });
 
   it("is a no-op for a post already showing", () => {
-    const s = placeInSlots(emptySlots(), makePost({ id: 9 }));
-    expect(placeInSlots(s, makePost({ id: 9 }))).toBe(s);
+    const s = placeInSlots(emptySlots(), makePost({ id: e6Id(9) }));
+    expect(placeInSlots(s, makePost({ id: e6Id(9) }))).toBe(s);
   });
 });

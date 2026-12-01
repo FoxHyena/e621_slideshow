@@ -1,5 +1,6 @@
 import type { AutocompleteTag, CurrentUser, Pool, Post, SavedSearchRow, SubscribeResult, TagImplication, TagInfo, TagSubscription, UserProfile } from "./types";
 import { IMPLICATIONS_PAGE } from "./types";
+import { e6Number } from "@/lib/ib/ids";
 
 export const E621_BASE = "https://e621.net";
 
@@ -179,7 +180,7 @@ interface RequestOpts {
   lane?: Lane;
 }
 
-async function request<T>(path: string, opts: RequestOpts): Promise<T> {
+export async function request<T>(path: string, opts: RequestOpts): Promise<T> {
   const url = new URL(path, E621_BASE);
   for (const [k, v] of Object.entries(opts.params ?? {})) {
     if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
@@ -303,6 +304,22 @@ export async function getTags(names: string[], creds: Credentials | null, lane: 
 }
 
 /**
+ * The tag e621 has aliased this name to, or null. e621 keeps an aliased-away tag with a count of 0
+ * (`cobaltsnow` → `cobalt_snow`), so a page that shows a name's count asks this when it reads 0.
+ */
+export async function getAlias(name: string, creds: Credentials | null, lane: Lane = "user"): Promise<string | null> {
+  const res = await request<{ antecedent_name: string; consequent_name: string; status: string }[] | Record<string, unknown>>("/tag_aliases.json", {
+    params: { "search[antecedent_name]": name, "search[status]": "active", limit: 1 },
+    creds,
+    // public, and no Authorization header means no CORS preflight (as autocomplete and pools)
+    anonymous: true,
+    lane,
+  });
+  const row = Array.isArray(res) ? res.find((r) => r.antecedent_name === name && r.status === "active") : undefined;
+  return row?.consequent_name && row.consequent_name !== name ? row.consequent_name : null;
+}
+
+/**
  * One page (320 rows) of e621's active implications from these tags, one row per direct implication.
  * `descendant_names` is every tag the antecedent brings along through that one, its consequent included
  * (husky → nordic_sled_dog → spitz → … → mammal). Throws on a reply that isn't a list, so a refusal
@@ -332,7 +349,7 @@ export async function popularArtists(limit: number, creds: Credentials | null, l
 /** Id of the newest post, a close stand-in for the site's total post count. */
 export async function newestPostId(creds: Credentials | null, lane: Lane = "user"): Promise<number> {
   const [post] = await searchPosts("", 1, 1, creds, undefined, lane);
-  return post?.id ?? 0;
+  return post ? e6Number(post.id) : 0;
 }
 
 export async function addFavorite(postId: number, creds: Credentials): Promise<void> {

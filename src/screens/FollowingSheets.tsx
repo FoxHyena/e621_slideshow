@@ -12,6 +12,7 @@ export default function FollowingSheets({
   canMark,
   onRefresh,
   onMark,
+  where = "on e621",
 }: {
   sheet: string;
   /** the new count, as the line under the title says it ("12" or "12+") */
@@ -19,6 +20,8 @@ export default function FollowingSheets({
   canMark: boolean;
   onRefresh: () => void;
   onMark: () => void;
+  /** where the mark lands: e621's own marker, or (Inkbunny) this device's */
+  where?: string;
 }) {
   if (sheet === "menu")
     return (
@@ -71,7 +74,7 @@ export default function FollowingSheets({
       }
     >
       <p className="sheet-note">
-        Mark {more ? `${n}+` : n} new {n === 1 && !more ? "post" : "posts"} as seen on e621? This can&rsquo;t be undone.
+        Mark {more ? `${n}+` : n} new {n === 1 && !more ? "post" : "posts"} as seen {where}? {where.includes("this device") ? "Inkbunny\u2019s own inbox isn\u2019t changed." : "This can\u2019t be undone."}
       </p>
     </Sheet>
   );

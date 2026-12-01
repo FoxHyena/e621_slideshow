@@ -1,13 +1,15 @@
 "use client";
 
-import { Droplets, Rss, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
+import { Droplets, Flame, Rss, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Tab } from "@/nav/routes";
 import { calm } from "@/feed/motion";
 import { getGoo } from "@/state/goo";
+import { useSwitch } from "@/state/site";
 import { liveGoo, type GooBar } from "./gooLive";
+import { LazyCapInk, LazySiteSwitch } from "./LazySiteSwitch";
 import { useRail } from "./rail";
-import { TAB_COUNT, tabAngle, tabTransform, tubeGeo, type TubeGeo } from "./tube";
+import { CAP_GAP, CAP_MARK, TAB_COUNT, capWidth, capAngle, tabAngle, tabTransform, trackPath, tubeGeo, type TubeGeo } from "./tube";
 
 const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "following", label: "Following", Icon: Rss },
@@ -15,6 +17,7 @@ const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "artists", label: "Artists", Icon: Users },
   { tab: "settings", label: "Settings", Icon: Settings },
 ];
+
 
 /** On a computer: the sidebar, its own chunk (a phone never loads it). */
 const Sidebar = lazy(() => import("./Sidebar"));
@@ -91,7 +94,10 @@ interface Scroll {
 
 function Tube({ current, onTab, hidden }: Props) {
   const W = tubeWidth(useViewportWidth());
-  const g = useMemo<TubeGeo>(() => tubeGeo(W), [W]);
+  // the switch stands at the right end while Inkbunny is on (S5); the four tabs share what is left
+  const { shown: sw, choice } = useSwitch();
+  const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? { tab: t.tab, label: "Popular", Icon: Flame } : t)) : TABS;
+  const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? capWidth(W) + CAP_GAP : 0), [W, sw]);
   const uid = useId().replace(/:/g, "");
   const nav = useRef<HTMLElement>(null);
   const gg = useRef<SVGGElement>(null);
@@ -99,7 +105,7 @@ function Tube({ current, onTab, hidden }: Props) {
   const gleam = useRef<HTMLSpanElement>(null);
   const secret = useRef<HTMLButtonElement>(null);
   const sc = useRef<Scroll>({ s: 0, v: 0, to: 0, raf: 0, last: 0, raw: 0, wheel: 0 });
-  const idx = Math.max(0, TABS.findIndex((t) => t.tab === current));
+  const idx = Math.max(0, tabs.findIndex((t) => t.tab === current));
   // The new tab's icon hops; the first paint doesn't.
   const [hop, setHop] = useState({ tab: current, n: 0 });
   if (hop.tab !== current) setHop({ tab: current, n: hop.n + 1 });
@@ -150,7 +156,11 @@ function Tube({ current, onTab, hidden }: Props) {
     const el = nav.current;
     if (!el) return;
     const o = sc.current;
+    // one tab: Following out at the left, Goo into Settings' place (the switch does not move)
     const max = g.tw;
+    // the switch arrived or went while the bar was open: keep it open to the new end
+    o.s = o.to = o.to ? max : 0;
+    o.v = 0;
     const put = () => el.style.setProperty("--sc", `${(g.R ? -o.s / g.R : 0).toFixed(5)}rad`);
     const band = (s: number) => {
       const b = (x: number) => x / (1 + x / 46);
@@ -234,6 +244,8 @@ function Tube({ current, onTab, hidden }: Props) {
     const wheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
+      // a scroll that starts on the switch does nothing to the tabs (and is not the browser's back swipe either)
+      if ((e.target as Element).closest?.(".tube-cap")) return;
       if (!o.wheel) {
         hold();
         o.raw = o.s;
@@ -276,11 +288,13 @@ function Tube({ current, onTab, hidden }: Props) {
     };
   }, [g]);
 
+  const track = trackPath(g);
+  const capRot = `rotate(${((capAngle(g, "cap") * 180) / Math.PI).toFixed(3)} ${W / 2} ${(32 + g.R).toFixed(2)})`;
   const clip = (d: string) => ({ clipPath: `path('${d}')`, WebkitClipPath: `path('${d}')` });
   const box = { width: W, height: g.H, viewBox: `0 0 ${W} ${g.H}`, "aria-hidden": true } as const;
   const cy = 32 + g.R;
   const rot = (k: number) => `rotate(${((tabAngle(g, k) * 180) / Math.PI).toFixed(3)} ${W / 2} ${cy.toFixed(2)})`;
-  const copies = [...TABS.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), { key: "goo", label: "Goo", Icon: Droplets }];
+  const copies = [...tabs.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), { key: "goo", label: "Goo", Icon: Droplets }];
 
   return (
     <nav
@@ -289,13 +303,22 @@ function Tube({ current, onTab, hidden }: Props) {
       aria-label="Tabs"
       data-hidden={hidden || undefined}
       inert={hidden}
-      style={{ width: W, height: g.H, marginLeft: -W / 2, ["--R" as string]: `${g.R.toFixed(2)}px`, ["--tw" as string]: `${g.tw.toFixed(2)}px` }}
+      style={{
+        width: W,
+        height: g.H,
+        marginLeft: -W / 2,
+        ["--R" as string]: `${g.R.toFixed(2)}px`,
+        ["--tw" as string]: `${g.tw.toFixed(2)}px`,
+        // the tabs' track: cut short of the divider with the switch, round-ended without (the arrival keeps the round one for a moment: globals.css)
+        ["--clip-track" as string]: `path('${track}')`,
+        ["--clip-di" as string]: `path('${g.di}')`,
+      }}
     >
       <svg className="tube-shadow" {...box}>
         <path d={g.d} />
       </svg>
       <span className="tube-bg" style={clip(g.d)}>
-        <span className="tube-clip" style={clip(g.di)}>
+        <span className="tube-clip">
           <span className="tube-rail">
             <span className="tube-ind" style={{ transform: tabTransform(g, idx) }} />
           </span>
@@ -306,9 +329,9 @@ function Tube({ current, onTab, hidden }: Props) {
         <path className="ring" d={g.d} />
         <path d={g.hi} transform="translate(0 .5)" />
       </svg>
-      <span className="tube-clip" style={clip(g.di)}>
+      <span className="tube-clip">
         <span className="tube-rail">
-          {TABS.map(({ tab, label, Icon }, k) => {
+          {tabs.map(({ tab, label, Icon }, k) => {
             const on = tab === current;
             return (
               <a
@@ -350,6 +373,7 @@ function Tube({ current, onTab, hidden }: Props) {
           </button>
         </span>
       </span>
+      {sw && <LazySiteSwitch geo={g} />}
       <svg className="tube-goo" {...box}>
         <defs>
           <filter id={`goo-bar-${uid}`} filterUnits="userSpaceOnUse" x={-40} y={-40} width={W + 80} height={190} colorInterpolationFilters="sRGB">
@@ -359,20 +383,27 @@ function Tube({ current, onTab, hidden }: Props) {
           <mask id={`goo-mask-${uid}`} style={{ maskType: "alpha" }} maskUnits="userSpaceOnUse" x={-40} y={-40} width={W + 80} height={190}>
             <use href={`#goo-body-${uid}`} />
           </mask>
+          <clipPath id={`goo-track-${uid}`}>
+            <path d={track} />
+          </clipPath>
         </defs>
         <g ref={gg} id={`goo-body-${uid}`} className="goo-body" filter={`url(#goo-bar-${uid})`} fill="#fff" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" />
         {/* where goo covers a tab, an ink copy of its icon and label shows through */}
         <g mask={`url(#goo-mask-${uid})`}>
-          <g className="goo-ink" style={{ transformOrigin: `${W / 2}px ${cy.toFixed(2)}px` }}>
-            {copies.map(({ key, label, Icon }, k) => (
-              <g key={key} className="goo-ink-tab" data-on={key === current || undefined} transform={rot(k)}>
-                <Icon x={W / 2 - 12 + (INK_NUDGE[key]?.[0] ?? 0)} y={12.5 + (INK_NUDGE[key]?.[1] ?? 0)} width={24} height={24} strokeWidth={key === current ? 2.4 : 2} />
-                <text x={W / 2} y={49} textAnchor="middle">
-                  {label}
-                </text>
-              </g>
-            ))}
+          <g clipPath={`url(#goo-track-${uid})`}>
+            <g className="goo-ink" style={{ transformOrigin: `${W / 2}px ${cy.toFixed(2)}px` }}>
+              {copies.map(({ key, label, Icon }, k) => (
+                <g key={key} className="goo-ink-tab" data-on={key === current || undefined} transform={rot(k)}>
+                  <Icon x={W / 2 - 12 + (INK_NUDGE[key]?.[0] ?? 0)} y={12.5 + (INK_NUDGE[key]?.[1] ?? 0)} width={24} height={24} strokeWidth={key === current ? 2.4 : 2} />
+                  <text x={W / 2} y={49} textAnchor="middle">
+                    {label}
+                  </text>
+                </g>
+              ))}
+            </g>
           </g>
+          {/* the switch shows through where goo covers it, as a tab does: it never scrolls with the tabs */}
+          {sw && <LazyCapInk uid={uid} x={W / 2} transform={capRot} site={choice} mark={g.sw === CAP_MARK} />}
         </g>
       </svg>
       <span ref={blade} className="tube-blade" />

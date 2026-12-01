@@ -30,9 +30,12 @@ import { getArtists } from "@/state/artists";
 import { FOLLOW_LIMIT, getFollows } from "@/state/follows";
 import { getFollowing } from "@/state/following";
 import { getRec } from "@/state/rec";
+import { useSwitch } from "@/state/site";
+import { getIbFlags } from "@/state/ibFlags";
+import { IbNag, IbWatchRows } from "@/shell/lazy";
 import { getSession } from "@/state/session";
 import { createStore, shallow, useStore } from "@/state/store";
-import { openArtist, shareArtist } from "./actions";
+import { openArtist, openIbSignIn, shareArtist } from "./actions";
 import { NeedsSignIn } from "./feedParts";
 import { Pick, Reading } from "./FirstRun";
 
@@ -52,6 +55,10 @@ const search = () => getNav().push({ screen: { kind: "search" }, play: null }, {
 export function ArtistsScreen() {
   const { sheet } = useScreen();
   const session = useStore(getSession().store, (s) => ({ ready: s.ready, signedIn: !!s.creds && !!s.user && !s.link }), shallow);
+  // the switch (S5): eLicks21 lists who you follow on e621, stInkBunny who you watch on Inkbunny, Both the two lists (UX §16)
+  const choice = useSwitch().choice;
+  const ibSignedIn = useStore(getIbFlags().store, (f) => f.on && f.user !== null);
+  const ib = choice !== "e6" && ibSignedIn;
   const follows = useStore(getFollows().store, (s) => ({ user: s.user, status: s.status, n: s.followed.size }), shallow);
   const ask = useStore(suggestAsk, (n) => n);
   const [tab, setTab] = useState<Tab>(() => (ask > suggestSeen ? "suggested" : "following"));
@@ -82,10 +89,36 @@ export function ArtistsScreen() {
       </TitleRow>
       {!session.ready ? (
         <div className="feed-list" data-testid="feed-waiting" />
-      ) : !session.signedIn ? (
+      ) : choice === "ib" ? (
+        // stInkBunny: the artists you watch, with no Suggested (Inkbunny has no recommendations to show; UX §18)
+        ibSignedIn ? (
+          <Suspense fallback={null}>
+            <IbWatchRows only />
+          </Suspense>
+        ) : (
+          <StateBlock
+            mood="wave"
+            screen
+            head="Your artists live on Inkbunny"
+            text="Sign in to Inkbunny to see who you watch."
+            testId="needs-sign-in"
+            actions={
+              <button type="button" className="btn-gold" onClick={openIbSignIn} data-testid="ib-artists-sign-in">
+                Sign in
+              </button>
+            }
+          />
+        )
+      ) : !session.signedIn && !ib ? (
         <NeedsSignIn head="Your artists live here" text="Sign in to follow artists and see who posted." />
       ) : (
         <>
+          {/* Both with one site signed in: that site's artists, with the two-line banner (S5) */}
+          {choice === "both" && (session.signedIn !== ibSignedIn) && (
+            <Suspense fallback={null}>
+              <IbNag text="" both={session.signedIn ? "e6" : "ib"} />
+            </Suspense>
+          )}
           <Seg
             big
             label="Which artists"
@@ -105,7 +138,20 @@ export function ArtistsScreen() {
             ]}
             testId="artists-seg"
           />
-          {tab === "following" ? <FollowingList sort={sort} /> : <Suggested />}
+          {tab === "following" ? (
+            <>
+              {session.signedIn && <FollowingList sort={sort} />}
+              {ib && (
+                <Suspense fallback={null}>
+                  <IbWatchRows only={!session.signedIn} />
+                </Suspense>
+              )}
+            </>
+          ) : session.signedIn ? (
+            <Suggested />
+          ) : (
+            <NeedsSignIn head="Suggestions come from e621" text="Sign in to e621 to see artists you favorite a lot." />
+          )}
         </>
       )}
       {sheet === "artist-sort" && <SortSheet sort={sort} setSort={setSort} />}

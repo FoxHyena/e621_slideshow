@@ -8,13 +8,13 @@
  */
 import { ArrowUp, ChevronDown, Heart, Play } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { mediaKind, type Post } from "@/lib/e621/types";
+import { mediaKind, type Post, type TagCategoryName } from "@/lib/e621/types";
 import { GRID, gridRange, indexAt, layoutGrid, layoutRows, mediaHeight, plainRows, tallCap, tileAt, visibleRange, type FeedRow } from "@/lib/feed/layout";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import { tagTargetsChunk } from "@/shell/lazy";
 import type { Feed } from "@/state/feeds";
 import type { QueueStats } from "@/lib/slideshow/queue";
-import { ErrorPanel, SlowDownPanel, SlowDownRow } from "@/components/State";
+import { ErrorPanel, SitePanel, SlowDownPanel, SlowDownRow } from "@/components/State";
 import { skipBackOff } from "@/lib/e621/client";
 import { useStore } from "@/state/store";
 import { favCountOf, favedOf, getFavs } from "@/state/favs";
@@ -29,6 +29,11 @@ import { ANCHOR_PREFIX } from "@/lib/storage";
 /** The targets over a held tag come with the first hold (and at idle, src/shell/lazy.ts). */
 const TagActionsOverlay = lazy(tagTargetsChunk);
 import { getSession } from "@/state/session";
+import { siteOf, type PostId } from "@/lib/ib/ids";
+import { IB_BACKOFF_MS } from "@/lib/ib/worker";
+import { nearestOlder } from "@/lib/feed/order";
+import { postRef } from "@/nav/postLinks";
+import { pictureLoaded } from "@/state/ibFlags";
 
 /** Start the next page this far before the end (UX §5). */
 const PREFETCH_PX = 1500;
@@ -46,7 +51,7 @@ const ANCHOR_SEARCH_MAX = 600;
 const ANCHOR_SAVE_MS = 250;
 
 interface Anchor {
-  id: number;
+  id: PostId;
   off: number;
   at: number;
 }
@@ -113,6 +118,8 @@ export interface FeedViewProps {
   empty: ReactNode | ((stats: QueueStats) => ReactNode);
   /** For You: holding a tag offers Pin in place of Search */
   recommended?: boolean;
+  /** an Inkbunny feed's way out to its page on Inkbunny, in the busy, off and unreachable panels' own actions (UX §0.5) */
+  siteOut?: ReactNode | ((lone: boolean) => ReactNode);
   /** cards offer Follow for artists you don't follow (For You, Results, Favorites) */
   follow?: boolean;
   /** For You: the tags it picked each post for, marked and first in the card's tag row (same array per post, for memo) */
@@ -127,7 +134,7 @@ export interface FeedViewProps {
   /** Following: the line under "You're caught up" */
   caughtNote?: string;
   /** Following: a folded run's "+N more" was tapped (`run` is its first post's id) */
-  onExpand?: (run: number) => void;
+  onExpand?: (run: PostId) => void;
   /** Following: what a "suggest" row shows ("Artists you might like") */
   suggest?: ReactNode;
   /** Following: where the view is, and the divider's top (list coordinates), as the page scrolls */
@@ -138,7 +145,7 @@ export interface FeedViewProps {
   onList?: () => void;
   /** a card's ⋯, or a held or right-clicked tile (`tile`) */
   onMenu: (post: Post, tile?: boolean) => void;
-  onTag: (tag: string, action: TagAction) => void;
+  onTag: (tag: string, action: TagAction, category?: TagCategoryName, id?: Post["id"]) => void;
 }
 
 export function FeedView({
@@ -152,6 +159,7 @@ export function FeedView({
   onMenu,
   onTag,
   recommended = false,
+  siteOut,
   follow = false,
   marks,
   rowsFor,
@@ -263,22 +271,27 @@ export function FeedView({
     if (posts.length === 0 || view.top + view.height > total - PREFETCH_PX) void q.ensure(posts.length - 1);
   }, [q, posts.length, view, total, q.error, q.exhausted]);
 
-  // e621 asked us to slow down: try again in a moment.
-  const limited = q.error !== null && /rate limited/i.test(q.error);
+  // a site asked us to slow down: try again in a moment (Inkbunny's by its own cause and 30 s, UX §12)
+  const ib = q.site === "ib";
+  const limited = q.error !== null && (ib ? q.cause === "busy" : /rate limited/i.test(q.error));
+  const waitMs = ib ? IB_BACKOFF_MS : RETRY_MS;
   const retry = useCallback(() => {
     q.retry();
     void q.ensure(q.posts.length - 1);
   }, [q]);
   /** a tap: Try now really is now, past the lane's back-off */
   const retryNow = useCallback(() => {
-    skipBackOff();
+    if (q.retryNow) q.retryNow();
+    else skipBackOff();
     retry();
-  }, [retry]);
+  }, [q, retry]);
+  // Inkbunny counts to the lane's own end of pause, else the same 30 s
+  const resumeAt = ib ? (q.resumeAt ?? null) : null;
   useEffect(() => {
     if (!limited) return;
-    const t = setTimeout(retry, RETRY_MS);
+    const t = setTimeout(retry, resumeAt ? Math.max(0, resumeAt - Date.now()) : waitMs);
     return () => clearTimeout(t);
-  }, [limited, retry]);
+  }, [limited, retry, waitMs, resumeAt]);
 
   // After a reload: the saved place, until we've gone back to it (or given up).
   const [saved] = useState(() => readAnchor(anchorKey));
@@ -329,7 +342,7 @@ export function FeedView({
 
   // Posts hidden above the view (a new blacklist line) or a new width move the cards: keep the first
   // card in view where it was, so what's under your finger stays put (UX §5 "hides in place").
-  const keep = useRef<{ id: number; top: number } | null>(null);
+  const keep = useRef<{ id: PostId; top: number } | null>(null);
   useLayoutEffect(() => {
     const k = keep.current;
     if (k && !grid && !isLocked()) {
@@ -344,11 +357,11 @@ export function FeedView({
   // shorter than the feed), so the post you were looking at stays in view. The feed turning into the
   // grid centres that post's tile; the grid turning back opens the feed at the middle tile's post, as
   // a tap on it would. At the top of the list nothing moves.
-  const revealing = useRef<{ id: number; unfolded: boolean } | null>(null);
+  const revealing = useRef<{ id: PostId; unfolded: boolean } | null>(null);
   /** the post in the middle of the view, from the last render that was in the mode it showed */
-  const looking = useRef<number | null>(null);
+  const looking = useRef<PostId | null>(null);
   const wasGrid = useRef(grid);
-  const gridding = useRef<number | null>(null);
+  const gridding = useRef<PostId | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- every render: it reads this render's layout, like the effects below
   useLayoutEffect(() => {
     const switched = wasGrid.current !== grid;
@@ -428,9 +441,8 @@ export function FeedView({
         const g = geometry.current;
         if (!el || g.posts.length === 0) return null;
         let i = g.posts.findIndex((p) => p.id === id);
-        // Gone (blacklisted, say): the nearest older post, which only means something newest-first.
-        const newestFirst = g.posts.every((p, k) => k === 0 || p.id < g.posts[k - 1].id);
-        if (i < 0 && newestFirst) i = g.posts.findIndex((p) => p.id < id);
+        // Gone (blacklisted, say): the nearest older post, which only means something newest-first
+        if (i < 0) i = nearestOlder(g.posts, id);
         if (i < 0) return null;
         const docTop = el.getBoundingClientRect().top + scrollY();
         const r = g.layout.rowOf[i];
@@ -465,7 +477,8 @@ export function FeedView({
   }, [view, dividerTop, total]);
 
   const stats = q.stats;
-  const hidden = stats.blacklisted + stats.hidden;
+  // an Inkbunny feed also counts what your ratings leave out (UX §12 words in hiddenNote)
+  const hidden = stats.blacklisted + stats.hidden + (ib ? (stats.rated ?? 0) : 0);
   const firstLoad = posts.length === 0 && !q.error && !q.exhausted;
   // Loading more in the grid: one row of skeleton tiles after the last real row (in the list, so it
   // lines up with the tiles), not the spinner.
@@ -486,7 +499,7 @@ export function FeedView({
               const i = start + k;
               return (
                 <Tile
-                  key={p.id}
+                  key={String(p.id)}
                   post={p}
                   fresh={fresh?.(p) ?? false}
                   style={tileAt(tiles, i)}
@@ -506,7 +519,7 @@ export function FeedView({
                 return (
                   <div key="divider" className="feed-slot feed-caught" style={at} data-testid="caught-up">
                     {/* a seed that draws in gold and pale blue, the caught-up colours of the approved mock */}
-                    <AppMark className="feed-caught-mark" popInView={entryKey} />
+                    <AppMark className="feed-caught-mark" popInView={entryKey} themed />
                     <b>You&rsquo;re caught up</b>
                     {caughtNote && <small data-testid="caught-note">{caughtNote}</small>}
                   </div>
@@ -530,7 +543,7 @@ export function FeedView({
                 );
               const p = posts[r.index];
               return (
-                <div key={p.id} className="feed-slot" style={at} {...tuck}>
+                <div key={String(p.id)} className="feed-slot" style={at} {...tuck}>
                   <PostCard
                     post={p}
                     index={r.index}
@@ -550,14 +563,17 @@ export function FeedView({
             })}
       </div>
       <div className="feed-foot" data-testid="feed-state">
-        {q.error && posts.length === 0 ? (
+        {ib && q.cause && (q.error || (q.exhausted && q.cause === "cap")) ? (
+          // Inkbunny's words, by cause (UX §12); the cap's, too, ends a feed that still shows posts
+          <SitePanel cause={q.cause} waitMs={waitMs} until={resumeAt} onNow={retryNow} onRetry={retryNow} row={posts.length > 0} extra={siteOut} />
+        ) : q.error && posts.length === 0 ? (
           limited ? (
-            <SlowDownPanel waitMs={RETRY_MS} onNow={retryNow} />
+            <SlowDownPanel waitMs={waitMs} onNow={retryNow} />
           ) : (
             <ErrorPanel error={q.error} onRetry={retryNow} testId="feed-error" />
           )
         ) : limited ? (
-          <SlowDownRow waitMs={RETRY_MS} onNow={retryNow} />
+          <SlowDownRow waitMs={waitMs} onNow={retryNow} />
         ) : q.error ? (
           <div className="feed-more-row" role="alert" data-testid="feed-more-failed">
             <span>Couldn&rsquo;t load more posts</span>
@@ -571,14 +587,14 @@ export function FeedView({
           ) : (
             <div className="feed-empty">
               {empty}
-              {hidden > 0 && <p className="feed-note">{hiddenNote(stats)}</p>}
+              {hidden > 0 && <p className="feed-note">{hiddenNote(stats, ib)}</p>}
             </div>
           )
         ) : q.exhausted ? (
           <div className="feed-caught feed-end-moment" data-testid="feed-end">
-            <AppMark className="feed-caught-mark" />
+            <AppMark className="feed-caught-mark" themed />
             <b>That&rsquo;s everything</b>
-            {hidden > 0 && <small>{hiddenNote(stats)}</small>}
+            {hidden > 0 && <small>{hiddenNote(stats, ib)}</small>}
           </div>
         ) : q.loading && posts.length > 0 && !grid ? (
           <span className="feed-spinner" role="status" aria-label="Loading more" />
@@ -593,10 +609,11 @@ export function FeedView({
   );
 }
 
-function hiddenNote(s: { blacklisted: number; hidden: number }): string {
+function hiddenNote(s: { blacklisted: number; hidden: number; rated?: number }, ib = false): string {
   const parts: string[] = [];
+  if (ib && s.rated) parts.push(`${s.rated} left out by your ratings`);
   if (s.blacklisted) parts.push(`${s.blacklisted} hidden by your blacklist`);
-  if (s.hidden) parts.push(`${s.hidden} ${s.hidden === 1 ? "post needs" : "posts need"} you signed in`);
+  if (s.hidden) parts.push(`${s.hidden} ${s.hidden === 1 ? "post needs" : "posts need"} you signed in${ib ? " to Inkbunny" : ""}`);
   return parts.join(" · ");
 }
 
@@ -664,6 +681,8 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
   const faved = useStore(favs.store, (s) => favedOf(s, post));
   const count = useStore(favs.store, (s) => favCountOf(s, post));
   const score = post.stats.score.total;
+  // Inkbunny has no score (UX §15)
+  const ib = siteOf(post.id) === "ib";
   // Holding a tile (400 ms) or right-clicking it opens its menu (DESIGN.md "Holding a grid tile"; on a
   // computer, right-click or the menu key). Nothing shows on the tile under the pointer.
   const held = useRef<{ t: ReturnType<typeof setTimeout>; x: number; y: number; done: boolean } | null>(null);
@@ -722,14 +741,14 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
         cancel();
         onMenu();
       }}
-      aria-label={`Post ${post.id}${fresh ? ", new" : ""}, score ${score}, ${count} ${count === 1 ? "favorite" : "favorites"}${faved ? ", favorited" : ""}`}
+      aria-label={`Post ${postRef(post)}${fresh ? ", new" : ""}${ib ? "" : `, score ${score}`}, ${count} ${count === 1 ? "favorite" : "favorites"}${faved ? ", favorited" : ""}`}
       data-testid="grid-tile"
       data-post-id={post.id}
       data-new={fresh || undefined}
     >
       <span className="tile-art" style={{ height: (style.width as number) || undefined }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
-        {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />}
+        {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => pictureLoaded(post.id, true)} onError={() => pictureLoaded(post.id, false)} />}
         {mediaKind(post) === "video" && (
           <span className="tile-video" aria-hidden>
             <Play />
@@ -737,10 +756,12 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
         )}
       </span>
       <span className="tile-nums" aria-hidden>
-        <span className="tile-up">
-          <ArrowUp />
-          {compact(score)}
-        </span>
+        {!ib && (
+          <span className="tile-up">
+            <ArrowUp />
+            {compact(score)}
+          </span>
+        )}
         <span className="tile-favs" data-on={faved || undefined}>
           <Heart />
           {compact(count)}

@@ -21,5 +21,9 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 120_000,
+    // The Inkbunny side runs against e2e mocks: a fake Worker origin, and the app's /ib routes off, so
+    // a call a mock misses answers "off" instead of reaching Inkbunny (docs/inkbunny/ENGINEERING.md §9).
+    // A reused server keeps its own env: e2e/ib-theme.spec.ts checks the origin first.
+    env: { NEXT_PUBLIC_IB_WORKER: "https://ib-worker.test", IB_OFF: "1" },
   },
 });

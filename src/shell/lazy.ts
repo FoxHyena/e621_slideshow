@@ -5,7 +5,8 @@
  * /following stays inside the JS budget (ENGINEERING.md §5). They're fetched when the browser is
  * idle after boot, so a tap rarely waits.
  */
-import { lazy } from "react";
+import { lazy, type ComponentType } from "react";
+import { getIbFlags } from "@/state/ibFlags";
 
 const feedScreens = () => import("@/screens/FeedScreens");
 const searchScreen = () => import("@/screens/SearchScreen");
@@ -26,6 +27,59 @@ export const motionFx = () => import("@/feed/motionFx");
 const statePanels = () => import("@/components/StatePanels");
 /** Not found, and the section labels. */
 const shellScreens = () => import("@/shell/screens");
+/**
+ * The Inkbunny core (docs/inkbunny/ENGINEERING.md §3): the one door to `src/lib/ib`. Fetched only when
+ * Inkbunny is on or something Inkbunny is opened, never for everyone else (OR.1).
+ */
+export const ibCore = () => import("@/lib/ib");
+
+/**
+ * Following's inbox and the small pieces that show with it come in a chunk of their own (`@/lib/ib/inbox`), so a cold load of a
+ * signed-in Inkbunny user needn't carry the artist, search, comic and sign-in screens; the idle prefetch brings the core after.
+ */
+const ibInbox = () => import("@/lib/ib/inbox");
+
+type IbCore = typeof import("@/lib/ib");
+type IbInbox = typeof import("@/lib/ib/inbox");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any props: each screen keeps its own
+type ScreensOf<M> = { [K in keyof M]: M[K] extends ComponentType<any> ? K : never }[keyof M];
+/** One of the core's screens, lazily (the same few bytes for each, not a copy of the call per screen). */
+const ibPart = <K extends ScreensOf<IbCore>>(name: K) => lazy(() => ibCore().then((m) => ({ default: m[name] as IbCore[K] })));
+/** One of the inbox chunk's. */
+const ibInboxPart = <K extends ScreensOf<IbInbox>>(name: K) => lazy(() => ibInbox().then((m) => ({ default: m[name] as IbInbox[K] })));
+
+/** The Inkbunny screens ride in the core's chunk (src/screens/ib, re-exported by `@/lib/ib`). */
+export const IbArtistScreen = ibPart("IbArtistScreen");
+/** Following's Inkbunny inbox (S2b, UX §7). */
+export const IbFollowingScreen = ibInboxPart("IbFollowingScreen");
+/** The artists you watch on Inkbunny, in Artists › Following (S2c, UX §7). */
+export const IbWatchRows = ibPart("IbWatchRows");
+/** Favorites on Inkbunny's chip (S2c, UX §8). */
+export const IbFavoritesScreen = ibPart("IbFavoritesScreen");
+/** Favorites on Both's chip (S4a, UX §8, §10). */
+export const BothFavoritesScreen = ibPart("BothFavoritesScreen");
+/** Following on Both's chip (S4b, UX §7, §10). */
+export const BothFollowingScreen = ibPart("BothFollowingScreen");
+/** Following's "Sign in to Inkbunny" rows (UX §16): small, and only while Inkbunny is on. */
+export const IbNag = ibInboxPart("IbNag");
+export const SignInE621Row = ibInboxPart("SignInE621Row");
+/** A heart pill's Reading only form: a link out to the post on Inkbunny (UX §9). */
+export const IbOpenPill = ibInboxPart("IbOpenPill");
+/** An Inkbunny artist's own avatar over the Bends mark (UX §0.3). */
+export const IbPhotoMark = ibInboxPart("IbPhotoMark");
+/** stInkBunny's second tab, in place of For You (S5, UX §18). */
+export const IbPopularScreen = ibPart("IbPopularScreen");
+export const IbResultsScreen = ibPart("IbResultsScreen");
+/** Search on Both: its results, and the field (S6, UX §5, §18). */
+export const BothResultsScreen = ibPart("BothResultsScreen");
+export const BothSearchForm = ibPart("BothSearchForm");
+export const IbSearchPane = ibPart("IbSearchPane");
+/** An Inkbunny artist's e621 side: "Also on e621 as x", or the question (S3a). */
+export const IbArtistBridge = ibPart("IbArtistBridge");
+/** A multi-page submission as a comic (S1g). */
+export const IbComicScreen = ibPart("IbComicScreen");
+/** Inkbunny's sign-in sheet (S2a, UX §2). */
+export const IbSignInSheet = ibPart("IbSignInSheet");
 
 export const ResultsScreen = lazy(() => feedScreens().then((m) => ({ default: m.ResultsScreen })));
 export const FavoritesScreen = lazy(() => feedScreens().then((m) => ({ default: m.FavoritesScreen })));
@@ -46,6 +100,7 @@ export const SettingsAll = lazy(() => settingsPages().then((m) => ({ default: m.
 export const SignInSheet = lazy(() => signIn().then((m) => ({ default: m.SignInSheet })));
 export const SettingsHome = lazy(() => settingsHome().then((m) => ({ default: m.SettingsHome })));
 export const NotFoundScreen = lazy(() => shellScreens().then((m) => ({ default: m.NotFoundScreen })));
+export const IbUnavailableScreen = lazy(() => shellScreens().then((m) => ({ default: m.IbUnavailableScreen })));
 export const Player = lazy(() => player().then((m) => ({ default: m.Player })));
 /** A post's ⋯ sheet rides in the filter sheets' chunk (src/feed/PostMenu.tsx). */
 export const PostMenuSheet = lazy(() => filterSheets().then((m) => ({ default: m.PostMenu })));
@@ -57,7 +112,8 @@ export const Viewer = lazy(() => player().then((m) => ({ default: m.Viewer })));
 /** Fetch every screen's code once the page is idle. */
 export function prefetchScreens(): () => void {
   const go = () => {
-    for (const load of [feedScreens, searchScreen, forYou, tune, player, settingsHome, artists, artistPage, settingsPages, signIn, filterSheets, tagTargetsChunk, motionFx, statePanels, shellScreens]) void load().catch(() => {});
+    const ib = getIbFlags().store.get().on ? [ibCore] : [];
+    for (const load of [feedScreens, searchScreen, forYou, tune, player, settingsHome, artists, artistPage, settingsPages, signIn, filterSheets, tagTargetsChunk, motionFx, statePanels, shellScreens, ...ib]) void load().catch(() => {});
   };
   if (typeof requestIdleCallback === "function") {
     const id = requestIdleCallback(go, { timeout: 3000 });

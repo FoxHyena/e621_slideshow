@@ -14,18 +14,19 @@ import {
 } from "../recommend/model";
 import { addFavorites, emptyProfile } from "../recommend/profile";
 import { makePost } from "./fixtures";
+import { e6Id, e6Number } from "@/lib/ib/ids";
 
 const NOW = 1_700_000_000_000;
 const profileOf = (posts: ReturnType<typeof makePost>[]) => addFavorites(emptyProfile("pup"), posts, NOW);
 
 describe("favorite features", () => {
-  const a = makePost({ id: 1, tagList: ["a"] });
-  const b = makePost({ id: 2, tagList: ["b"], rating: "e" });
+  const a = makePost({ id: e6Id(1), tagList: ["a"] });
+  const b = makePost({ id: e6Id(2), tagList: ["b"], rating: "e" });
 
   it("merges new favorites with stored ones and drops unfavorited posts", () => {
     const stored = mergeFeatures(undefined, profileOf([a, b]), [a, b]);
     expect(stored.feats).toEqual({ 1: ["a", "rating:s"], 2: ["b", "rating:e"] });
-    const c = makePost({ id: 3, tagList: ["c"] });
+    const c = makePost({ id: e6Id(3), tagList: ["c"] });
     const now = profileOf([c, a]); // 2 was unfavorited
     const merged = mergeFeatures(stored, now, [c]);
     expect(Object.keys(merged.feats).sort()).toEqual(["1", "3"]);
@@ -47,7 +48,7 @@ describe("refreshNegatives", () => {
     const search = async (query: string, page: number) => {
       calls.push(`${query.split(" ").at(-1)} ${page}`);
       const base = (query === "order:random" ? 1 : 2) * 100_000 + page * 1000;
-      const posts = Array.from({ length: NEG_PAGE_SIZE }, (_, i) => makePost({ id: base + i }));
+      const posts = Array.from({ length: NEG_PAGE_SIZE }, (_, i) => makePost({ id: e6Id(base + i) }));
       return query === "order:random" && page === 2 ? [posts[0], ...posts.slice(0, 10)] : posts;
     };
     return { calls, search };
@@ -80,7 +81,7 @@ describe("refreshNegatives", () => {
 });
 
 describe("fitLearned", () => {
-  const favs = Array.from({ length: 10 }, (_, i) => makePost({ id: i + 1, tagList: ["kink", "wolf"] }));
+  const favs = Array.from({ length: 10 }, (_, i) => makePost({ id: e6Id(i + 1), tagList: ["kink", "wolf"] }));
   const profile = profileOf(favs);
   const feats = mergeFeatures(undefined, profile, favs);
   const neg: Negatives = {
@@ -99,7 +100,7 @@ describe("fitLearned", () => {
 
   it("leaves the user's own favorites out of the sample", async () => {
     // Every sampled post is a favorite: nothing left to compare against, so no weights.
-    const own: Negatives = { at: NOW, ids: favs.map((p) => p.id), feats: Object.values(feats.feats) };
+    const own: Negatives = { at: NOW, ids: favs.map((p) => e6Number(p.id)), feats: Object.values(feats.feats) };
     expect((await fitLearned(undefined, profile, feats, own))!.weights).toEqual([]);
   });
 

@@ -8,13 +8,14 @@
  * zoomed picture, and a drag down on an unzoomed one closes. On a computer the wheel zooms and Post
  * info stands beside the picture.
  */
+import { paramId, postParam } from "@/nav/routes";
 import { ChevronLeft, ChevronRight, CircleAlert, Download, EyeOff, Heart, Info, Maximize, Minimize, Pause, Play, RefreshCw, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
 import { turnMark } from "@/feed/motion";
 import { postPageUrl, searchPosts } from "@/lib/e621/client";
 import { mediaKind, type Post } from "@/lib/e621/types";
-import { ago, artists, compact } from "@/lib/feed/format";
+import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import { displayUrl } from "@/lib/slideshow/media";
 import { blacklistedBy, parseBlacklist } from "@/lib/query/blacklist";
 import { revealed } from "@/feed/revealed";
@@ -24,7 +25,8 @@ import Avatar from "@/components/Avatar";
 import { ImageIcon, Loader } from "@/components/Loader";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf } from "@/state/favs";
+import { getFavs, favedOf, heartLands, heartOf, heartPops, opensInstead } from "@/state/favs";
+import { heartLabelCount } from "./heartLabel";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getSession } from "@/state/session";
@@ -32,13 +34,18 @@ import { useStore } from "@/state/store";
 import { sharePost } from "@/screens/actions";
 import { dropVideoHand, videoHanded } from "./intent";
 import { SEEK_STEP_SEC, VideoBar, seekBy } from "./VideoBar";
-import { savePost } from "./save";
+import { fullUrl, savePost } from "./save";
 import { act, actionLook } from "@/shell/toastLook";
 import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } from "./sheets";
 import { TimeLeft } from "./timeLeft";
-import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/feed/comics";
+import { ComicBar, PagesSheet, setPlace, useComic, useIbSubmission, usePages, usePool } from "@/feed/comics";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
+import { e6Number, ibPageUrl, idFrom, idNumber, siteOf, submissionOf } from "@/lib/ib/ids";
+import { IbAskFailed, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
+import { cardId, pageInFeed, pageOfOwner } from "@/lib/slideshow/pages";
+import { artistScreen, postScreen, siteName } from "@/nav/postLinks";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
 
 /** The disc's flash after a double tap, a click or Space: in 100 ms, held 300, out 300. */
 const FLASH_MS = 700;
@@ -74,20 +81,29 @@ const FIT: View = { s: 1, x: 0, y: 0 };
 const VIDEO_WAIT_MS = 400;
 
 /** The post: from the screen's feed when it is there, else asked of e621 (a reload, a link). */
-function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean } {
+function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; ibAsk: { sub: number; error: IbAskError; auto: boolean; retry: () => void; retryNow: () => void } | null } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   const feed = reg.bound(base.key);
   useStore(feed?.version ?? reg.generation, (v) => v);
-  const inFeed = feed?.queue.posts.find((p) => String(p.id) === id) ?? null;
+  const viewedId = paramId(id);
+  // an Inkbunny page past the first isn't a feed post: it is looked for in its submission's pages
+  const inFeed = pageInFeed(feed?.queue.posts ?? [], viewedId);
   const creds = useStore(getSession().store, (s) => s.creds);
   const user = creds?.username;
   // the post's page already asked for it (src/feed/postCache.ts): no second ask, no loader
   const cached = hasKnownPost(user, id) ? { id, post: knownPost(user, id) ?? null } : null;
   const [fetched, setFetched] = useState<{ id: string; post: Post | null } | null>(null);
   const got = cached ?? (fetched?.id === id ? fetched : null);
+  // an Inkbunny post isn't e621's to look up (its own lookup comes with its chunk, S1c)
+  const onE621 = viewedId !== null && siteOf(viewedId) === "e6";
+  // one on no feed on screen (a link, a reload) is asked of Inkbunny by its submission (its own door)
+  const isIb = viewedId !== null && siteOf(viewedId) === "ib";
+  // with the description (Post info shows it), as the post page asks: one call between them
+  const ibSub = useIbSubmission(isIb && !inFeed ? submissionOf(viewedId) : null, { describe: true });
+  const ibPost = isIb && ibSub.post ? pageOfOwner(ibSub.post, viewedId) : ibSub.post;
   useEffect(() => {
-    if (inFeed || got) return;
+    if (inFeed || got || !onE621) return;
     let live = true;
     askPost(user, id, () => searchPosts(`id:${id}`, 1, 1, creds))
       .then((p) => live && setFetched({ id, post: p }))
@@ -95,9 +111,13 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
     return () => {
       live = false;
     };
-  }, [id, inFeed, got, creds, user]);
-  const post = inFeed ?? got?.post ?? null;
-  return { post, missing: !inFeed && got !== null && got.post === null };
+  }, [id, inFeed, got, creds, user, onE621]);
+  const post = inFeed ?? got?.post ?? ibPost ?? null;
+  // a failed ask (a 502, a slow-down) is not a missing post: it has its words and a retry (UX §12)
+  const failed = isIb && !inFeed && ibSub.error !== null;
+  const missing = !inFeed && !failed && (isIb ? ibPost === null : got !== null ? got.post === null : !onE621);
+  const ibAsk = failed && viewedId !== null ? { sub: submissionOf(viewedId), error: ibSub.error!, auto: ibSub.auto, retry: ibSub.retry, retryNow: ibSub.retryNow } : null;
+  return { post, missing, ibAsk };
 }
 
 /** The viewer, or the comic reader when the route names one (it shares the viewer's place in the shell). */
@@ -159,9 +179,10 @@ function Reader({ base, top }: { base: Entry; top: Entry }) {
 
 function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; turned: boolean; reading?: Reading }) {
   const nav = getNav();
-  const id = reading ? String(top.route.read!.page) : (top.route.view ?? "");
+  const readId = reading ? idFrom(top.route.read!.page) : null;
+  const id = reading ? (readId !== null ? postParam(readId) : String(top.route.read!.page)) : (top.route.view ?? "");
   const sheet = top.sheet;
-  const { post, missing } = useViewedPost(base, id);
+  const { post, missing, ibAsk } = useViewedPost(base, id);
   const [now] = useState(() => Date.now());
   const [controls, setControlsState] = useState(chromeShown);
   const setControls = (f: (c: boolean) => boolean) =>
@@ -180,7 +201,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const comic = useComic(post, reading?.pool ?? null);
   // where you stopped in this comic: the last page open here or in the viewer
   useEffect(() => {
-    if (comic && post) setPlace(comic.pool.id, post.id);
+    if (comic && post) setPlace(comic.pool.id, idNumber(post.id));
   }, [comic?.pool.id, post?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // a reader link to a post the comic doesn't list (edited, or the pool changed since): its first page
   const named = usePool(reading?.pool ?? null);
@@ -190,7 +211,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   }, [stray]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = usePages(comic);
   const ids = comic?.pool.post_ids;
-  const at = ids && post ? ids.indexOf(post.id) : -1;
+  const at = ids && post ? ids.findIndex((n) => idFrom(n) === post.id) : -1;
   const blacklist = useStore(getPrefs().store, blacklistOf);
   const username = useStore(getSession().store, (s) => s.user?.name);
   const rules = parseBlacklist(blacklist);
@@ -224,8 +245,10 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** Go to a page in this viewer's place (Back still closes the viewer). */
   const goTo = (pid: number, from = 0) => {
+    const to = idFrom(pid);
+    if (to === null) return;
     enterFrom = from;
-    nav.replace(reading ? { ...top.route, read: { pool: reading.pool, page: pid } } : { ...top.route, view: String(pid) });
+    nav.replace(reading ? { ...top.route, read: { pool: reading.pool, page: pid } } : { ...top.route, view: postParam(to) });
   };
   const turning = useRef(false);
   const turnTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -268,7 +291,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const away = !reading && post !== null && hidden;
   useEffect(() => {
     if (!away || !post) return;
-    nav.replace({ screen: { kind: "post", id: post.id }, play: null });
+    nav.replace({ screen: postScreen(post.id), play: null });
   }, [away]); // eslint-disable-line react-hooks/exhaustive-deps
   /** a video in the viewer (not the reader): the disc and the bar */
   const vid = video && !reading && !hidden;
@@ -278,7 +301,9 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     () => () => {
       const now = getNav().current().route;
       if (now.view || now.play || now.read) return;
-      const y = revealY(base.key, Number(id));
+      const pid = paramId(id);
+      // an Inkbunny page lands on its submission's card
+      const y = pid === null ? null : revealY(base.key, cardId(pid));
       if (y !== null) setLockedY(y);
     },
     [base.key, id],
@@ -409,8 +434,14 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   // ---- a video in the viewer (DESIGN.md "A video: the viewer, the bar, the slideshow") -------------
   // It carries on from the moment its card had reached, with sound as the card's mute says (a link or
   // a reload: as Settings' "Mute videos" says).
-  const [handed] = useState(() => videoHanded(Number(id)));
-  useEffect(() => dropVideoHand(Number(id)), []); // eslint-disable-line react-hooks/exhaustive-deps -- this page's post
+  const [handed] = useState(() => {
+    const pid = paramId(id);
+    return pid === null ? null : videoHanded(pid);
+  });
+  useEffect(() => {
+    const pid = paramId(id);
+    if (pid !== null) dropVideoHand(pid);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- this page's post
   const [muted, setMuted] = useState(() => handed?.muted ?? getPrefs().store.get().playback.videoMuted);
   const [playing, setPlaying] = useState(false);
   /** no data for 400 ms: the disc holds the spinner */
@@ -495,13 +526,13 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     // (its <video> goes, with no pause event)
     setPlaying(false);
     if (!post) return;
-    const pid = post.id;
+    const url = siteOf(post.id) === "ib" ? ibPageUrl(submissionOf(post.id)) : postPageUrl(e6Number(post.id));
     // the failed Save's toast, with other words (straight from the tap on Open, so no browser blocks the tab)
     toast("Couldn't play this video", {
-      description: "Open it on e621 instead",
+      description: `Open it on ${siteName(siteOf(post.id))} instead`,
       icon: <CircleAlert data-tone="danger" />,
       ...actionLook(),
-      action: act("Open", () => void window.open(postPageUrl(pid), "_blank", "noopener")),
+      action: act("Open", () => void window.open(url, "_blank", "noopener")),
     });
   };
   const onScrub = (on: boolean) => {
@@ -523,6 +554,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     clearTimeout(hideTimer.current);
     if (playing)
       hideTimer.current = setTimeout(() => {
+        // `hovering` can outlive the pointer (a leave missed while the bar re-rendered under it): ask the page, and forget a stale one
+        if (hovering.current && !box.current?.querySelector(".player-bottom:hover")) hovering.current = false;
         if (!hovering.current && !scrubbing.current && !focusInside()) setControls(() => false);
       }, HIDE_CONTROLS_MS);
   };
@@ -552,7 +585,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     reading.setEnded(false);
     restart();
     const i = ids.findIndex((_, k) => turnable(k));
-    if (i >= 0 && ids[i] !== post?.id) goTo(ids[i]);
+    if (i >= 0 && (!post || idFrom(ids[i]) !== post.id)) goTo(ids[i]);
   };
   const shareIt = () => post && void sharePost(post);
   // full screen, as the player has it (on a computer: its button, and F)
@@ -666,10 +699,11 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       clearTimeout(tapTimer.current);
       lastTap.current = 0;
       if (reading) {
-        // as in the player: a double tap favorites (never un-favorites)
-        setBurst((b) => b + 1);
+        // as in the player: a double tap favorites (never un-favorites), and opens nothing in Reading only
+        if (post && opensInstead(post)) return;
+        if (post && heartPops(post)) setBurst((b) => b + 1);
         if (post && !favedOf(getFavs().store.get(), post)) {
-          if (getSession().store.get().creds) getGoo().addFav(post.id);
+          if (heartLands(post)) getGoo().addFav(heartOf(post).id);
           getFavs().toggle(post);
         }
         return;
@@ -716,10 +750,11 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   // ---- buttons ------------------------------------------------------------------
   const favs = getFavs();
   const faved = useStore(favs.store, (s) => (post ? favedOf(s, post) : false));
+  const favLabel = useStore(favs.store, (s) => (post ? heartLabelCount(s, post) : 0));
   const toggleFav = () => {
     if (!post) return;
-    if (!favedOf(favs.store.get(), post) && getSession().store.get().creds) {
-      getGoo().addFav(post.id);
+    if (!favedOf(favs.store.get(), post) && heartLands(post)) {
+      getGoo().addFav(heartOf(post).id);
       turnMark(document.querySelector(".viewer .player-who .mark"));
     }
     favs.toggle(post);
@@ -734,7 +769,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     // DESIGN.md, the viewer's Save: two-line toasts; the failed one offers "Open" (6 s, with the ring)
     if (r === "again") toast(video ? "The video is ready" : "The picture is ready", { description: "Tap Save again", icon: <Download /> });
     else if (r === "failed") {
-      const url = post.files.original.url;
+      const url = fullUrl(post);
       toast("Couldn't save it here", {
         description: video ? "Open the full video instead" : "Open the full picture instead",
         icon: <CircleAlert data-tone="danger" />,
@@ -819,7 +854,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   }, []);
 
   const src = post ? displayUrl(post, "sample") : null;
-  const full = post?.files.original.url ?? null;
+  // the full file (an Inkbunny post's `ib.full`, not its screen file): only a zoomed picture loads it
+  const full = post ? fullUrl(post) : null;
   // paused, the reader keeps its buttons, as the player does; so does a paused video, and one being dragged
   const showControls = (controls || !!reading?.paused || (vid && scrub)) && !zoomed;
   const poster = post?.files.sample.jpg ?? post?.files.preview.jpg ?? undefined;
@@ -950,13 +986,25 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         <div className="player-center">
           <p className="player-note" data-testid="reader-hidden">
             <EyeOff aria-hidden />
-            {displayUrl(post, "sample") === null ? "e621 doesn't show this page here" : "This page is on your blacklist"}
+            {displayUrl(post, "sample") !== null
+              ? "This page is on your blacklist"
+              : siteOf(post.id) === "ib"
+                ? ibBlockedWords(post.ib?.blocked, "page")
+                : `${siteName(siteOf(post.id))} doesn't show this page here`}
           </p>
         </div>
       )}
       {!post && (
         <div className="player-center">
-          {missing ? <p className="player-note">No post #{id} on e621</p> : <Loader step={null} label="Finding the post" detail={`#${id}`} />}
+          {ibAsk ? (
+            <IbAskFailed sub={ibAsk.sub} error={ibAsk.error} auto={ibAsk.auto} onRetry={ibAsk.retry} onNow={ibAsk.retryNow} />
+          ) : missing && paramId(id) !== null && siteOf(paramId(id)!) === "ib" ? (
+            <IbMissing sub={submissionOf(paramId(id)!)} />
+          ) : missing ? (
+            <p className="player-note">No post #{id} on e621</p>
+          ) : (
+            <Loader step={null} label="Finding the post" detail={`#${id}`} />
+          )}
         </div>
       )}
       {burst > 0 && <Heart key={burst} className="heart-burst player-burst" aria-hidden />}
@@ -1019,21 +1067,23 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
             <div className="player-lead">
               {comic && <ComicBar comic={comic} up />}
               <div className="player-who">
-                <Avatar seed={by ?? `post:${post.id}`} className="post-avatar" />
+                <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
                 <span className="player-idn">
-                  <span className="post-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
+                  <span className="post-name">{by && post ? artistLabel(post, by) : "unknown artist"}</span>
                   <span className="post-time">
-                    {ago(post.created_at, now)} · #{post.id}
+                    <SiteWord post={post} />
+                    {ago(post.created_at, now)} · <PostIdWords post={post} pageWords={false} />
                   </span>
                 </span>
-                {by && <FollowPill key={by} name={by} art />}
+                {/* no Follow pill on an Inkbunny post (UX §15) */}
+                {by && siteOf(post.id) === "e6" && <FollowPill key={by} name={by} art />}
               </div>
             </div>
             <div className="player-rail">
               <button
                 type="button"
                 className="art-circle"
-                aria-label={`Favorite, ${compact(post.stats.fav_count)}`}
+                aria-label={`Favorite, ${compact(favLabel)}`}
                 aria-pressed={faved}
                 data-on={faved || undefined}
                 onClick={toggleFav}
@@ -1091,18 +1141,19 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
             <button
               type="button"
               className="player-who viewer-who"
-              onClick={() => by && nav.push({ screen: { kind: "artist", name: by }, play: null })}
+              onClick={() => by && nav.push({ screen: artistScreen(siteOf(post.id), by), play: null })}
               disabled={!by}
               data-testid="viewer-artist"
             >
-              <Avatar seed={by ?? `post:${post.id}`} className="post-avatar" />
+              <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
               <span className="player-idn">
                 <span className="post-name">
-                  <span className="viewer-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
+                  <span className="viewer-name">{by && post ? artistLabel(post, by) : "unknown artist"}</span>
                   {by && <ChevronRight aria-hidden className="viewer-chev" />}
                 </span>
                 <span className="post-time">
-                  {ago(post.created_at, now)} · #{post.id}
+                  <SiteWord post={post} />
+                  {ago(post.created_at, now)} · <PostIdWords post={post} pageWords={false} />
                 </span>
               </span>
             </button>
@@ -1110,7 +1161,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
               <button
                 type="button"
                 className="art-circle"
-                aria-label={`Favorite, ${compact(post.stats.fav_count)}`}
+                aria-label={`Favorite, ${compact(favLabel)}`}
                 aria-pressed={faved}
                 data-on={faved || undefined}
                 onClick={toggleFav}
@@ -1170,7 +1221,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           onPage={(pid) =>
             void nav.back().then(() => {
               reading?.setEnded(false);
-              if (pid !== post.id) goTo(pid);
+              if (idFrom(pid) !== post.id) goTo(pid);
             })
           }
         />

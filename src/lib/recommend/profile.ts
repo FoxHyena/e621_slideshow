@@ -1,4 +1,5 @@
 import type { Post, TagCategoryName } from "../e621/types";
+import { e6Number } from "@/lib/ib/ids";
 
 export interface TagStat {
   /** number of favorites carrying this tag */
@@ -21,6 +22,18 @@ export interface Profile {
   reported: number;
   /** ms epoch of the last sync */
   syncedAt: number;
+  /**
+   * Only on a profile that `withSeeds` made: the e621 ids of the Inkbunny favorites it added (at the end of
+   * `favIds`). Never stored: the stored profile is e621's alone.
+   */
+  ib?: number[];
+}
+
+/** An e621 post that an Inkbunny favorite matched (S3b): what such a favorite adds to the profile. Plain JSON. */
+export interface Seed {
+  id: number;
+  rating: Post["rating"];
+  tags: Post["tags"];
 }
 
 export function emptyProfile(username: string): Profile {
@@ -36,15 +49,19 @@ export function addFavorites(profile: Profile, posts: Post[], now: number): Prof
   const tags = { ...profile.tags };
   const fresh: number[] = [];
   for (const post of posts) {
-    if (known.has(post.id)) continue;
-    known.add(post.id);
-    fresh.push(post.id);
-    for (const [cat, names] of Object.entries(post.tags) as [TagCategoryName, string[] | undefined][]) {
-      for (const name of names ?? []) {
-        const prev = tags[name];
-        tags[name] = { n: (prev?.n ?? 0) + 1, cat };
-      }
-    }
+    if (known.has(e6Number(post.id))) continue;
+    known.add(e6Number(post.id));
+    fresh.push(e6Number(post.id));
+    countTags(tags, post.tags);
   }
   return { ...profile, tags, favIds: [...fresh, ...profile.favIds], syncedAt: now };
+}
+
+export function countTags(counts: Record<string, TagStat>, postTags: Post["tags"]) {
+  for (const [cat, names] of Object.entries(postTags) as [TagCategoryName, string[] | undefined][]) {
+    for (const name of names ?? []) {
+      const prev = counts[name];
+      counts[name] = { n: (prev?.n ?? 0) + 1, cat };
+    }
+  }
 }

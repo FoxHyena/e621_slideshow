@@ -3,6 +3,7 @@ import { mediaKind, type Post } from "../e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "../query/blacklist";
 import { MAX_PAGE, type BuiltQuery } from "../query/build";
 import type { SearchSettings } from "../settings";
+import { e6Number, siteOf, type PostId, type Site } from "@/lib/ib/ids";
 
 export type PageFetcher = (tags: string, page: string | number, limit: number, opts?: { signal?: AbortSignal; lane?: Lane }) => Promise<Post[]>;
 
@@ -18,6 +19,8 @@ export interface QueueStats {
   /** posts with no file URL (anonymous users can't see some posts) */
   hidden: number;
   blacklisted: number;
+  /** Inkbunny: posts the ratings in Settings leave out */
+  rated?: number;
 }
 
 export interface SearchProgress {
@@ -41,13 +44,15 @@ export interface SlideQueue {
   readonly stats: QueueStats;
   readonly query: string;
   ensure(index: number): Promise<void>;
-  remove(id: number): void;
-  patch(id: number, patch: Partial<Post>): void;
+  remove(id: PostId): void;
+  patch(id: PostId, patch: Partial<Post>): void;
   retry(): void;
+  /** "Try now": lift the site's own back-off, then retry (a site with one; e621's is lifted by its lane) */
+  retryNow?(): void;
   /** Swap the blacklist mid-show: drops loaded posts it now hides and filters later pages. */
   setRules(rules: BlacklistRule[]): void;
   /** ranked sources: how well a post matched the profile, and the tags that drove it */
-  matchFor?(id: number): { score: number; reasons: string[] } | undefined;
+  matchFor?(id: PostId): { score: number; reasons: string[] } | undefined;
   /** stop any background fetching */
   dispose?(): void;
   /** drop the requests waiting for this queue (it was evicted); a later `ensure` fetches again */
@@ -60,10 +65,20 @@ export interface SlideQueue {
   countNewer?(limit?: number): Promise<{ count: number; more: boolean }>;
   /** background search progress, for sources that fetch ahead on their own */
   readonly progress?: SearchProgress;
+  /** which site the posts come from: unset is e621 */
+  readonly site?: "e6" | "ib";
+  /** why `error` is set, or why it ended (`cap`), so the screen picks its words by site (ENGINEERING §7) */
+  readonly cause?: QueueCause | null;
+  /** busy: when the site's back-off ends (ms since the epoch), so the screen counts to it */
+  readonly resumeAt?: number | null;
 }
 
+export type QueueCause = "busy" | "off" | "unreachable" | "signed-out" | "cap" | "bug";
+
 export interface PostFilter {
-  seen: Set<number>;
+  /** only this site's posts pass: For You is e621-only, so a post of another site never reaches it (O6.9) */
+  only?: Site;
+  seen: Set<PostId>;
   media: SearchSettings["media"];
   rules: BlacklistRule[];
   ctx: MatchContext;
@@ -72,6 +87,7 @@ export interface PostFilter {
 
 /** Whether a fetched post can be shown; counts hidden and blacklisted posts in `f.stats`. */
 export function acceptPost(post: Post, f: PostFilter): boolean {
+  if (f.only && siteOf(post.id) !== f.only) return false;
   if (f.seen.has(post.id)) return false;
   f.seen.add(post.id);
   if (!post.files.original.url) {
@@ -107,7 +123,7 @@ export class PostQueue implements SlideQueue {
   rawMin = 0;
   seeded = false;
 
-  private seen = new Set<number>();
+  private seen = new Set<PostId>();
   private nextPage: string | number;
   private inflight: Promise<void> | null = null;
   private rules: BlacklistRule[];
@@ -142,7 +158,7 @@ export class PostQueue implements SlideQueue {
   }
 
   /** Drop a post (e.g. its media failed to load) without affecting paging. */
-  remove(id: number) {
+  remove(id: PostId) {
     const i = this.posts.findIndex((p) => p.id === id);
     if (i >= 0) {
       this.posts.splice(i, 1);
@@ -151,7 +167,7 @@ export class PostQueue implements SlideQueue {
   }
 
   /** Update a post in place (e.g. favorite toggled). */
-  patch(id: number, patch: Partial<Post>) {
+  patch(id: PostId, patch: Partial<Post>) {
     const i = this.posts.findIndex((p) => p.id === id);
     if (i >= 0) {
       this.posts[i] = { ...this.posts[i], ...patch };
@@ -181,7 +197,7 @@ export class PostQueue implements SlideQueue {
    */
   seed(raw: Post[], rawMax = 0): boolean {
     if (this.built.paging !== "cursor" || this.posts.length > 0 || this.inflight || raw.length === 0) return false;
-    const ids = raw.map((p) => p.id);
+    const ids = raw.map((p) => e6Number(p.id)); // P6: e621-only today
     // What e621 sent may top what was kept (a blacklisted newest post): "newer" starts above it.
     this.rawMax = Math.max(rawMax, ...ids);
     this.rawMin = Math.min(...ids);
@@ -236,7 +252,7 @@ export class PostQueue implements SlideQueue {
           this.exhausted = true;
           break;
         }
-        const ids = raw.map((p) => p.id);
+        const ids = raw.map((p) => e6Number(p.id)); // P6: e621-only today
         this.rawMax = Math.max(this.rawMax, ...ids);
         this.rawMin = Math.min(this.rawMin || Infinity, ...ids);
         if (this.built.paging === "cursor") {

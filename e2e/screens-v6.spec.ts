@@ -30,9 +30,10 @@ test("Settings: rows in groups, icon wells, row ends 16 in from the panel's edge
   await expect(page.getByTestId("settings-account")).toContainText("tester");
   const group = page.getByRole("list", { name: "Settings" });
   const rows = group.locator(".list-row");
-  await expect(rows).toHaveCount(4);
+  // Content, Sources (a build with Inkbunny, which e2e is), Slideshow, For You, App
+  await expect(rows).toHaveCount(5);
   const g = await box(group);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const r = await box(rows.nth(i));
     expect(r.height).toBeGreaterThanOrEqual(56);
     // the well's left edge is 16 in; the chevron's ink ends 16 from the right edge (its box 5 past)
@@ -42,7 +43,8 @@ test("Settings: rows in groups, icon wells, row ends 16 in from the panel's edge
     const chev = await box(rows.nth(i).locator(".row-chev"));
     expect(Math.round(g.x + g.width - (chev.x + chev.width))).toBe(11);
   }
-  await expect(rows.nth(1)).toContainText("6 s");
+  await expect(rows.nth(1)).toContainText("e621");
+  await expect(rows.nth(2)).toContainText("6 s");
   // 8 between the title row and the account group (mock)
   const title = await box(page.locator(".title-row"));
   const account = await box(page.getByRole("list", { name: "Account" }));
@@ -298,6 +300,9 @@ test("Player: count at the right edge, a 62 Play, time left; ⓘ has stats, tags
   await page.getByTestId("tag-action-search").click();
   await expect(page).toHaveURL(/\/search\?tags=solo/);
   await expect(page.getByTestId("player")).toHaveCount(0);
+  // and, as on a feed, Recent searches remember it
+  await page.goto("/search");
+  await expect(page.getByTestId("recent-search").filter({ hasText: /^solo$/ })).toBeVisible();
 });
 
 test("Quick settings: stepper, fit for Classic only, mute, and Quality as a menu over it", async ({ page }) => {
@@ -453,7 +458,14 @@ test("Review fixes: Post info counts real artists, and signed-out For You offers
 
 test("Review fixes: if the filter menus can't load, the sheet closes and says so", async ({ page }) => {
   await mockE621(page);
-  await page.route(/FilterSheets/, (r) => r.abort());
+  // the chunk that defines the filter sheets, whatever the dev bundler names it (it can share a chunk with
+  // other lazily loaded modules, so a name match isn't enough)
+  const defines = /"\[project\]\/src\/feed\/FilterSheets\.tsx \[app-client\] \(ecmascript\)",\s*\(\(/;
+  await page.route(/\/_next\/static\/chunks\/.+\.js/, async (r) => {
+    const res = await r.fetch();
+    const body = await res.text();
+    return defines.test(body) ? r.abort() : r.fulfill({ response: res, body });
+  });
   await page.goto("/search?tags=wolf");
   await page.getByTestId("chip-sort").click();
   await expect(page.getByText("Couldn't load the filters")).toBeVisible();

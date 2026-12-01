@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ibSignedIn, mockInkbunny } from "./ib-mock";
 import { defaultSpecs, mockE621 } from "./mock";
 
 /**
@@ -38,7 +39,32 @@ test("JS transferred on a cold load of /following", async ({ page }) => {
   await page2.goto("/following", { waitUntil: "networkidle" });
   const all = await page2.evaluate(scripts);
   console.log(`  plus idle prefetch of every screen: ${all.reduce((n, s) => n + s.kb, 0).toFixed(1)} KB in all`);
-  expect(kb).toBeLessThanOrEqual(200);
+  // 210, not 200: the owner raised the e621-only first load by 10 KB (2026-12-01, S5 arrival follow-up; QUESTIONS Q10) for the
+  // switch's room, the Popular label and the arrival's state helpers; the Inkbunny-on ceiling below is separate
+  expect(kb).toBeLessThanOrEqual(210);
+});
+
+/**
+ * The Inkbunny-on case (ENGINEERING §3, S2b): Inkbunny on and a kept sign-in, so a cold /following loads the
+ * Inkbunny core and its inbox screen. Build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test` set, or the
+ * Inkbunny side is absent and this measures nothing.
+ */
+test("JS transferred on a cold load of /following with Inkbunny on and a kept sign-in", async ({ page }) => {
+  await mockE621(page);
+  const mock = await mockInkbunny(page, [{ id: 9100, artist: "Fox_Painter", unread: 0.1 }, { id: 9101, artist: "Fox_Painter", unread: 2 }]);
+  await ibSignedIn(page, mock);
+  await page.addInitScript(() => {
+    window.requestIdleCallback = () => 0;
+  });
+  await page.goto("/following", { waitUntil: "networkidle" });
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  const load = await page.evaluate(scripts);
+  const kb = load.reduce((n, s) => n + s.kb, 0);
+  console.log(`JS transferred, cold load of /following, Inkbunny on and signed in: ${kb.toFixed(1)} KB (encoded, ${load.length} files)`);
+  if (process.env.E6_BUDGET_FILES) for (const s of [...load].sort((a, b) => b.kb - a.kb)) console.log(`  ${s.kb.toFixed(1).padStart(6)} KB  ${s.name}`);
+  // QUESTIONS Q10: whether 200 covers an Inkbunny-on user is the owner's to say; until then, a ceiling just above what
+  // S5 + S6 + goo beside the switch measured (228.0 KB; the Phase 6 trim was 226.7), so it can't grow unnoticed
+  expect(kb).toBeLessThanOrEqual(232);
 });
 
 test("first feed content, card count, layout shift and long tasks while scrolling", async ({ page }) => {

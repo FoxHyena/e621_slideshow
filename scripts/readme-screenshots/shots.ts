@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import { IB_WORKER, ibOn, ibSignedIn, mockInkbunny, type IbMockSub } from "../../e2e/ib-mock";
 import { mockE621, mockPost, type E621Mock } from "../../e2e/mock";
 
 const OUT = path.join(__dirname, "../../docs/screenshots");
@@ -68,8 +69,8 @@ ${blush}${whiskers}`;
 }
 
 /** Sky gradient, sun or moon, rolling hills, and a character in front, all blurred. */
-function art(id: number): string {
-  const [w, h] = SIZES[id % SIZES.length];
+function art(id: number, size?: [number, number]): string {
+  const [w, h] = size ?? SIZES[id % SIZES.length];
   const hue = Math.floor(hash(id) * 360);
   const night = id % 6 === 1;
   const sky1 = night ? `hsl(${hue},45%,12%)` : `hsl(${hue},65%,66%)`;
@@ -237,3 +238,90 @@ for (const style of ["prints", "kenburns", "collage", "reflections"] as const) {
     await shot(page, `style-${style}`);
   });
 }
+
+// ---- Inkbunny -------------------------------------------------------------------
+// The same generated art behind the e2e Inkbunny mock: its pictures come from a fake Worker origin, answered
+// here with placeholder SVGs. Nothing reaches inkbunny.net or *.metapix.net (the guard below fails the shot).
+
+const H = (n: number) => n.toString(16).padStart(32, "0");
+const IB_ARTISTS = ["Pawprint_Studio", "Tailwag_Art", "Fluffbutt_Doodles"];
+
+/** Answer the fake Worker's pictures with placeholder art, and refuse any real Inkbunny host. */
+async function ibArt(page: Page) {
+  await page.route(`${IB_WORKER}/img/**`, (route) => {
+    const url = route.request().url();
+    const id = Number(url.match(/\/(\d+)_\d+\.\w+$/)?.[1] ?? 1);
+    const pageNo = Number(url.match(/_(\d+)\.\w+$/)?.[1] ?? 0);
+    const body = art(id + pageNo, url.includes("/usericons/") ? [600, 600] : [1200, 900]);
+    return route.fulfill({ body, contentType: "image/svg+xml", headers: { "access-control-allow-origin": "*" } });
+  });
+  await page.route((u) => /(^|\.)(inkbunny\.net|metapix\.net)$/.test(u.hostname), (route) => {
+    throw new Error(`a real Inkbunny request: ${route.request().url()}`);
+  });
+}
+
+test("Following on Both on a phone", async ({ page }) => {
+  await phone(page);
+  const e6 = await signedIn(page);
+  // one cross-post: e621's 5062 is Inkbunny's 9102 (the same file), so Both shows it once, "Also on Inkbunny"
+  e6.posts.find((p) => p.id === 5062)!.files.meta.md5 = H(9102);
+  const ib = await mockInkbunny(page, [
+    { id: 9100, artist: IB_ARTISTS[0], unread: 0.1, favs: 48, title: "Morning light" },
+    { id: 9101, artist: IB_ARTISTS[1], unread: 0.3, favs: 21, title: "Quiet lake", updated: true },
+    { id: 9102, artist: IB_ARTISTS[2], unread: 0.5, favs: 87, title: "Snow day", md5: [H(9102)] },
+    { id: 9103, artist: IB_ARTISTS[0], unread: 1.2, favs: 33, title: "Desert walk", pages: 4, comic: true },
+    ...Array.from({ length: 12 }, (_, i): IbMockSub => ({ id: 9090 - i, artist: IB_ARTISTS[i % 3], unread: 3 + i, favs: 10 + i })),
+  ]);
+  await ibSignedIn(page, ib);
+  await ibArt(page);
+  await page.goto("/following");
+  await expect(page.getByTestId("following-site").getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  // Inkbunny's posts can land after Both's first paint: they wait behind the pill, never into the list you're reading
+  const pill = page.getByTestId("new-posts-pill");
+  await pill.waitFor({ timeout: 8000 }).catch(() => {});
+  if (await pill.isVisible()) await pill.click();
+  await settle(page, 2500);
+  await expect(page.locator('[data-testid=post-card][data-post-id^="-"]').first()).toBeVisible();
+  await shot(page, "phone-ib-following");
+});
+
+test("an Inkbunny artist on a computer", async ({ page }) => {
+  await setup(page);
+  const ib = await mockInkbunny(
+    page,
+    Array.from({ length: 24 }, (_, i): IbMockSub => ({ id: 8800 - i, artist: IB_ARTISTS[0], favs: 12 + ((i * 37) % 140), ageDays: i * 2 })),
+  );
+  ib.users = [{ id: "77", value: IB_ARTISTS[0] }];
+  await ibOn(page);
+  await ibArt(page);
+  await page.goto("/ib-artist/" + IB_ARTISTS[0]);
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  await page.getByTestId("grid-toggle").click();
+  await expect(page.getByTestId("grid-tile").first()).toBeVisible();
+  await settle(page, 2500);
+  await shot(page, "desktop-ib-artist");
+});
+
+test("an Inkbunny comic on a phone", async ({ page }) => {
+  await phone(page);
+  await setup(page);
+  await mockInkbunny(page, [
+    {
+      id: 9000,
+      artist: IB_ARTISTS[1],
+      pages: 6,
+      comic: true,
+      favs: 64,
+      title: "A walk by the lake",
+      description: "A short made-up story in six pages.",
+      keywords: ["fox", "lake", "comic"],
+    },
+  ]);
+  await ibOn(page);
+  await ibArt(page);
+  await page.goto("/ib-comic/9000");
+  await expect(page.getByTestId("comic-name")).toBeVisible();
+  await settle(page, 2500);
+  await shot(page, "phone-ib-comic");
+});

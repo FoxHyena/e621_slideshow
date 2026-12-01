@@ -25,7 +25,7 @@ export default function ReflectionsStage(props: StageProps) {
         />
       )}
       <Plate
-        key={post.id}
+        key={String(post.id)}
         post={post}
         offset={currentReady ? 0 : side}
         playback={playback}

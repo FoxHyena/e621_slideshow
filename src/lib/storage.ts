@@ -13,6 +13,7 @@ import {
   qualityWeightOf,
   type SearchSettings,
 } from "./settings";
+import { idFrom, siteOf } from "@/lib/ib/ids";
 
 const PREFIX = "e6ss:v1:";
 
@@ -51,6 +52,27 @@ export interface SavedSearch {
   date: DateFilter;
   order: SearchSettings["order"];
 }
+
+/** What an Inkbunny sign-in leaves (docs/inkbunny/ENGINEERING.md §2, §6): never the password. */
+export interface IbCreds {
+  username: string;
+  /** the API session id */
+  sid: string;
+  /** the website session as the server sealed it; null: none (Reading only), so hearts open Inkbunny */
+  session: string | null;
+  /** Inkbunny's number for the account, when its sign-in said it */
+  userId: string | null;
+}
+/** An Inkbunny account name: word characters and dashes. */
+export const IB_NAME = /^[\w-]{1,64}$/;
+/**
+ * An Inkbunny session id. Inkbunny documents no format; its own example is 86 letters and digits, and a member's
+ * real sid is longer than a guest's, so 64 was too few (the owner's first live sign-in, 2026-11-30). It is a PHP
+ * session id, whose 6-bit alphabet is letters, digits, `-` and `,`: most sids have a comma (the second try).
+ */
+export const IB_SID = /^[\w,-]{1,256}$/;
+/** A sealed website session: base64url, no longer than the server takes back (src/server/ib/seal.ts `SEAL_MAX`). */
+export const IB_BLOB = /^[\w-]{1,4096}$/;
 
 export interface HistoryEntry {
   tags: string;
@@ -129,6 +151,15 @@ function writeAccount(key: string, value: unknown, remember: boolean): void {
   });
 }
 
+/** A saved list of recent text searches (Inkbunny's, Both's): entries that are not text, or too long, or undated are dropped; capped like e621's. */
+function readSearchHistory(key: string): HistoryEntry[] {
+  const v = read<unknown>(key, []);
+  if (!Array.isArray(v)) return [];
+  const ok = (e: unknown): e is HistoryEntry =>
+    !!e && typeof e === "object" && typeof (e as HistoryEntry).tags === "string" && (e as HistoryEntry).tags.trim() !== "" && (e as HistoryEntry).tags.length <= 256 && Number.isFinite((e as HistoryEntry).at);
+  return v.filter(ok).slice(0, HISTORY_MAX);
+}
+
 export const storage = {
   loadSearch: (): SearchSettings => {
     const s = read("search", DEFAULT_SEARCH);
@@ -170,6 +201,12 @@ export const storage = {
   saveSaved: (s: SavedSearch[]) => write("saved", s),
   loadHistory: (): HistoryEntry[] => read<HistoryEntry[]>("history", []),
   saveHistory: (h: HistoryEntry[]) => write("history", h),
+  /** Recent searches on Inkbunny (UX §5: per site, so e621's list never holds a keyword); validated, capped like e621's. */
+  loadIbHistory: (): HistoryEntry[] => readSearchHistory("ib-history"),
+  saveIbHistory: (h: HistoryEntry[]) => write("ib-history", h.length ? h : null),
+  /** Recent searches on Both (S6): their own list, validated like Inkbunny's. */
+  loadBothHistory: (): HistoryEntry[] => readSearchHistory("both-history"),
+  saveBothHistory: (h: HistoryEntry[]) => write("both-history", h.length ? h : null),
   /** The account blacklist as of the last sync, so the next sync can tell its lines from local ones. */
   loadAccountBlacklist: (): string => read("accountBlacklist", ""),
   saveAccountBlacklist: (t: string) => write("accountBlacklist", t),
@@ -190,6 +227,40 @@ export const storage = {
   /** For You's filters (media, ranking window, min score): kept across visits. Validated by the caller. */
   loadForYou: (): unknown => read<unknown>("forYou", null),
   saveForYou: (f: unknown) => write("forYou", f),
+  /** Inkbunny's Sources switch (docs/inkbunny/ENGINEERING.md §6); off unless turned on. */
+  loadIbOn: (): boolean => {
+    const s = read<unknown>("sources", null);
+    return !!s && typeof s === "object" && (s as { ib?: unknown }).ib === true;
+  },
+  /** Off removes the key; the chips and Search's site stay (ENGINEERING §6: "always") and fall back while it's off. */
+  saveIbOn: (on: boolean) => write("sources", on ? { e6: true, ib: true } : null),
+  /**
+   * The app-wide site switch (S5, docs/inkbunny/UX.md §13): eLicks21, stInkBunny or Both, or null while none was picked.
+   * Migration: an older build never wrote `site`; until the first pick the choice is read from what its per-screen chips
+   * saved (Following's first, then Favorites'). The first pick writes `site`, after which the old keys are ignored.
+   */
+  loadSite: (): "e6" | "ib" | "both" | null =>
+    (["site", "feed-chip:following", "feed-chip:favorites"].map((k) => read<unknown>(k, null)).find((v) => v === "e6" || v === "ib" || v === "both") as "e6" | "ib" | "both" | undefined) ?? null,
+  saveSite: (v: "e6" | "ib" | "both") => write("site", v),
+  /**
+   * The Inkbunny sign-in kept on this device (`ib-creds`, only with Remember: docs/inkbunny/ENGINEERING.md
+   * §6), or null: the first paint knows "signed in" from it (§2 `ibFlags`). It holds the API sid and the
+   * website session the server sealed; the password never is kept. A value of another shape reads as none.
+   */
+  loadIbCreds: (): IbCreds | null => {
+    const c = read<Record<string, unknown> | null>("ib-creds", null);
+    if (!c || typeof c !== "object") return null;
+    const { username, sid, session, userId } = c;
+    if (typeof username !== "string" || !IB_NAME.test(username) || typeof sid !== "string" || !IB_SID.test(sid)) return null;
+    return {
+      username,
+      sid,
+      session: typeof session === "string" && IB_BLOB.test(session) ? session : null,
+      userId: typeof userId === "string" && /^\d{1,12}$/.test(userId) ? userId : null,
+    };
+  },
+  /** With Remember the sign-in is written to this device; null removes it (without Remember it lives in memory only). */
+  saveIbCreds: (c: IbCreds | null) => write("ib-creds", c),
   /** Following's chips (media, hide favorited). Validated by the caller. */
   loadFollowing: (): unknown => read<unknown>("following", null),
   saveFollowing: (f: unknown) => write("following", f),
@@ -220,7 +291,8 @@ export const storage = {
   loadFeedHead: (username: string, key: string, now: number): FeedHead | null => {
     const h = readAccount<FeedHead>(`feedHead:${username}`);
     if (!h || h.key !== key || typeof h.at !== "number" || now - h.at > FEED_HEAD_TTL || !Array.isArray(h.posts)) return null;
-    const posts = h.posts.filter((p) => p && Number.isInteger(p.id) && p.id > 0 && p.files?.original);
+    // P6: e621-only today
+    const posts = h.posts.filter((p) => p && Number.isSafeInteger(p.id) && idFrom(Number(p.id)) !== null && siteOf(p) === "e6" && p.files?.original);
     return posts.length ? { ...h, posts } : null;
   },
   /** Kept only with Remember on: a this-tab sign-in keeps nothing about its feed on disk. */

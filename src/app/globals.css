@@ -8,10 +8,13 @@
      (lit top, dark bottom), sunk (wells). No hairline outlines on panels. */
   --color-ground: #020f23;
   --color-well: #0a1d3b;
+  /* a well pressed or held (a tag's :active, a held tag) */
+  --color-well-down: #071631;
   --color-panel: #152f56;
   --color-bar: #1a3660;
   --color-raised: #1f3c67;
   --color-raised-hi: #2b4d80;
+  --color-blade: #e9f2fa;
   --color-outline: rgba(180, 199, 217, 0.22);
   /* The quiet outline, kept under its old name for the screens still on token swaps. */
   --color-fg: #ffffff;
@@ -251,7 +254,7 @@ html {
   transition: stroke-dashoffset 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .orb-arc-glow {
-  filter: drop-shadow(0 0 4px rgb(232 196 70 / 0.5));
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--color-gold) 50%, transparent));
 }
 
 /* Each new phase lands with a pop of the ring. */
@@ -303,10 +306,10 @@ html {
 @keyframes step-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(232 196 70 / 0.5);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-gold) 50%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 4px rgb(232 196 70 / 0);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-gold) 0%, transparent);
   }
 }
 .step-pulse {
@@ -569,6 +572,72 @@ html {
 @theme inline {
   --shadow-lip: 0 var(--lip, 3px) 0 var(--lip-c, var(--color-lip-navy));
   --shadow-lip-s: 0 2px 0 var(--lip-c, var(--color-lip-navy));
+}
+
+/* ---- the site themes (docs/inkbunny/UX.md §14, ENGINEERING §8b) ------------------------------- */
+/* The Shell sets data-site on .shell (src/nav/theme.ts). These blocks are unlayered, so they beat
+   @theme's `@layer theme :root` and everything under .shell re-themes with no component change. Both
+   name the same tokens (src/lib/__tests__/ib-theme-css.test.ts): the e621 one lets an e621 sheet keep
+   its colours inside an Inkbunny screen. Colours only; sizes, lips and motion stay. */
+[data-site="e6"] {
+  --color-ground: #020f23;
+  --color-well: #0a1d3b;
+  --color-well-down: #071631;
+  --color-panel-2: #16243a;
+  --color-panel: #152f56;
+  --color-bar: #1a3660;
+  --color-raised: #1f3c67;
+  --color-raised-hi: #2b4d80;
+  --color-blade: #e9f2fa;
+  --color-outline: rgba(180, 199, 217, 0.22);
+  --color-link: #b4c7d9;
+  --color-muted: #a0adc1;
+  --color-gold: #e8c446;
+  --color-on-gold: #020f23;
+  --color-lip-gold: #a8871f;
+  --color-lip-navy: #0a1b38;
+  --color-score: #5ec06a;
+  --color-fav-on: #553659;
+  --color-lip-fav: #291a35;
+  --color-danger: #ed9393;
+  --color-glass-art: rgba(2, 15, 35, 0.55);
+  --color-glass-art-disc: rgba(2, 15, 35, 0.5);
+  --color-tag-general: #b4c7d9;
+  --color-tag-artist: #f2ac08;
+}
+/* Inkbunny's own palette (Tango, from its stylesheet): green is the one accent, the meanings that
+   were green move to a sky blue. */
+[data-site="ib"] {
+  --color-ground: #1b1f20;
+  --color-well: #232829;
+  --color-well-down: #1d2122;
+  --color-panel-2: #262c2d;
+  --color-panel: #2e3436;
+  --color-bar: #353c3e;
+  --color-raised: #3b4245;
+  --color-raised-hi: #464b4c;
+  --color-blade: #eeeeec;
+  --color-outline: rgba(211, 215, 207, 0.22);
+  --color-link: #d3d7cf;
+  --color-muted: #babdb6;
+  --color-gold: #73d216;
+  --color-on-gold: #1b1f20;
+  --color-lip-gold: #4e9a06;
+  --color-lip-navy: #161a1b;
+  --color-score: #8fb4e0;
+  --color-fav-on: #432049;
+  --color-lip-fav: #26112b;
+  --color-danger: #f3a5a5;
+  --color-glass-art: rgba(27, 31, 32, 0.55);
+  --color-glass-art-disc: rgba(27, 31, 32, 0.5);
+  --color-tag-general: #d3d7cf;
+  /* UX §14: the artist's name is fg, never a second accent */
+  --color-tag-artist: #ffffff;
+}
+/* Tokens made from other tokens resolve where they're declared, so they're declared again here,
+   against the site's own colours (on :root they'd keep e621's). */
+[data-site] {
+  --shadow-sunk-art: 0 0 0 1px color-mix(in srgb, var(--color-ground) 60%, transparent), 0 1.5px 0 rgba(255, 255, 255, 0.06);
 }
 
 /* ---- shell (src/shell) ------------------------------------------------- */
@@ -850,6 +919,12 @@ html {
   line-height: var(--text-headline--line-height);
   font-weight: 600;
 }
+.side-who b[data-wrap] {
+  /* the fixed words "e621: Not signed in" are wider than the slot: wrap, never cut */
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.2;
+}
 .side-who small {
   color: var(--color-muted);
   font-size: var(--text-footnote);
@@ -1026,6 +1101,14 @@ html {
   position: absolute;
   inset: 0;
 }
+.tube-clip {
+  clip-path: var(--clip-track);
+  -webkit-clip-path: var(--clip-track);
+}
+/* the secret tab takes no touch while the bar is shut (a sliver of it lies inside the cut) */
+.tube:not([data-open]) .tube-secret {
+  pointer-events: none;
+}
 .tube-rail {
   transform-origin: 50% calc(32px + var(--R));
   transform: rotate(var(--sc, 0rad));
@@ -1070,9 +1153,22 @@ html {
   border-radius: 999px;
 }
 .tube-ind {
+  transition: transform 500ms var(--ease-slide);
+}
+/* the lit pill is the indicator's one child-less drawing, so its width can change (the switch arriving or going: the tabs go 84 to
+   65.5 and back on a 375 phone; under 360 the switch is 46 and they get a little more) without any layout beyond itself: it is centred on the indicator, which turns about the bend as ever */
+.tube-ind::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: var(--tw);
+  margin-left: calc(var(--tw) / -2);
+  border-radius: 999px;
   background: var(--color-raised-hi);
   box-shadow: var(--inset-shadow-lit);
-  transition: transform 500ms var(--ease-slide);
+  contain: layout style paint;
 }
 .tube-tab {
   display: flex;
@@ -1112,6 +1208,427 @@ html {
   outline: 2px solid var(--color-gold);
   outline-offset: -2px;
 }
+/* The site switch (S5, DESIGN.md "One switch for both sites", src/shell/SiteSwitch.tsx): the tab bar's right end, after a
+   divider; the four tabs are what is left of the bar. Sizes and times are the designer's. */
+.tube-div {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  width: 1.5px;
+  height: 26px;
+  margin-left: -0.75px;
+  border-radius: 2px;
+  background: var(--color-outline);
+  transform-origin: 50% calc(13px + var(--R));
+  pointer-events: none;
+}
+.tube-cap {
+  justify-content: flex-end;
+  padding: 0 0 7px;
+  border: 0;
+  background: none;
+  touch-action: none;
+  cursor: pointer;
+}
+/* a phone narrower than 360: the switch is its mark alone, 46 wide, the mark in the middle (owner "A. Mark only") */
+.tube-cap[data-mark-only] {
+  justify-content: center;
+  padding-bottom: 0;
+}
+.sitemark {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.sitemark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sitemark-ear {
+  transform-origin: 0 0;
+}
+.sitemark[data-live] .sitemark-ear {
+  animation: sw-ear 550ms cubic-bezier(0.3, 1.6, 0.5, 1) 160ms both;
+}
+@keyframes sw-ear {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* the face: the mark, and the name under it (the tab bar's) or beside it (the sidebar's) */
+.sw-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+}
+/* a side's name wears the wordmark's two tones wherever the switch says it (DESIGN.md "In the switch a side's name wears the wordmark's two
+   tones at every size", owner "A. Brighter name"): the main part in the text colour, the soft part ("e", "21", "st") in Link at full
+   strength, never dimmed; a lit bubble's name is one colour with its soft part at 85% */
+.sw-face .wm,
+.sw-bub .wm,
+.sw-opt .wm {
+  font-weight: 500;
+  color: var(--color-fg);
+  letter-spacing: normal;
+}
+.sw-face .wm {
+  font-size: var(--text-tab);
+  line-height: var(--text-tab--line-height);
+}
+.sw-face .wm i,
+.sw-bub .wm i,
+.sw-opt .wm i {
+  opacity: 1;
+  color: var(--color-link);
+}
+.sw-face[data-roll="1"] {
+  animation: sw-in 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.sw-face[data-roll="-1"] {
+  animation: sw-in-down 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes sw-in {
+  from {
+    translate: 0 24px;
+    scale: 1 0.35;
+    opacity: 0;
+  }
+}
+@keyframes sw-in-down {
+  from {
+    translate: 0 -24px;
+    scale: 1 0.35;
+    opacity: 0;
+  }
+}
+.tube-cap:active .sitemark,
+.side-switch:active .sitemark {
+  transform: scale(0.9);
+}
+.sitemark {
+  transition: transform 200ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+/* the bubbles: three discs in a column, the name in a pill beside each; the art behind is shaded */
+.sw-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: radial-gradient(115% 100% at 100% 100%, rgba(0, 0, 0, 0.6), transparent 72%);
+  animation: sw-dim 200ms ease-out both;
+}
+.sw-scrim[data-variant="side"] {
+  background: radial-gradient(115% 100% at 0 0, rgba(0, 0, 0, 0.6), transparent 72%);
+}
+@keyframes sw-dim {
+  from {
+    opacity: 0;
+  }
+}
+.sw-bubbles {
+  position: fixed;
+  z-index: 59;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+.sw-bubbles[data-variant="side"] {
+  align-items: flex-start;
+}
+.sw-bub {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  animation: sw-rise 420ms cubic-bezier(0.3, 1.45, 0.5, 1) both;
+  animation-delay: calc(var(--n) * 45ms);
+}
+.sw-bubbles[data-variant="side"] .sw-bub {
+  flex-direction: row;
+}
+.sw-bub > i {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--color-bar);
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+  transition: transform 160ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.sw-bub > i .sitemark {
+  width: 28px;
+  height: 28px;
+}
+.sw-bub > b {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--color-bar);
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 6px 18px rgba(0, 0, 0, 0.4);
+  font-family: var(--font-rounded);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 32px;
+  white-space: nowrap;
+}
+.sw-bub[aria-checked="true"] > i {
+  box-shadow:
+    var(--inset-shadow-lit),
+    inset 0 0 0 2px var(--color-gold),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.sw-bub[aria-checked="true"] .wm {
+  color: var(--color-gold);
+}
+.sw-bub[aria-checked="true"] .wm i {
+  color: inherit;
+  opacity: 0.85;
+}
+.sw-bub:active > i {
+  transform: scale(0.94);
+}
+.sw-bub[data-hot] > i {
+  transform: scale(1.14);
+}
+.sw-bub:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+@keyframes sw-rise {
+  from {
+    transform: translateY(calc(var(--d) * 60px + 40px)) scale(0.3);
+    opacity: 0;
+  }
+}
+/* on a computer the sidebar's first row IS the switch (DESIGN.md "On a computer the switch is the top of the sidebar, and it opens the
+   Menu"): the side's mark where the app's stood, its name in the wordmark's type, a chevron 8 from the row's end; the row wash
+   (5% white) 4 past the row each side on hover and while open */
+.side-switch {
+  position: relative;
+  flex: none;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--color-fg);
+  font-family: var(--font-rounded);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.side-switch::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+  border-radius: 16px;
+  background: color-mix(in srgb, white 5%, transparent);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.side-switch:hover::before,
+.side-switch[aria-expanded="true"]::before {
+  opacity: 1;
+}
+.side-switch .sw-face {
+  flex-direction: row;
+  gap: 12px;
+  position: relative;
+}
+.side-switch .side-mark {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+.side-switch .sw-face .wm {
+  font-size: var(--text-section);
+  line-height: var(--text-section--line-height);
+  font-weight: 500;
+}
+.sw-chev {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  color: var(--color-muted);
+}
+.side-switch:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+  border-radius: 16px;
+}
+/* a row of the Menu: the mark at 24, the name 10 after it */
+.sw-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+}
+.sw-opt .wm {
+  font-weight: 600;
+}
+@media (max-width: 1099px) {
+  .side-switch {
+    width: 36px;
+    padding: 0;
+  }
+  .side-switch::before {
+    inset: -8px;
+  }
+  .side-switch .sw-face .wm,
+  .side-switch .sw-chev {
+    display: none;
+  }
+}
+/* The first arrival (turning Inkbunny on, from anywhere; ibTurnOn.ts sets data-sw-arrive for a moment): the tabs and the lit pill
+   move to their narrower places and the pill's width follows (420 ms; the tabs' own width is invisible, they are only their icon
+   and label), the switch grows in at the bar's end, the divider fades in. Turning it off: the switch and divider fade out first
+   (data-sw-leave, 160 ms), then the tabs move back the same way. No tour, no dimming. */
+:root[data-sw-arrive] .tube :is(.tube-ind, .tube-tab) {
+  transition: transform 420ms cubic-bezier(0.3, 1.3, 0.5, 1), translate 420ms cubic-bezier(0.3, 1.3, 0.5, 1), color 200ms ease-out;
+}
+:root[data-sw-arrive] .tube .tube-ind::before {
+  transition: width 420ms cubic-bezier(0.3, 1.3, 0.5, 1), margin-left 420ms cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+/* the track's cut short of the divider comes in after the tabs have moved (450 ms), so nothing is cut off at the first frame */
+:root[data-sw-arrive] .tube .tube-clip {
+  animation: sw-clip 450ms step-end;
+}
+@keyframes sw-clip {
+  from {
+    clip-path: var(--clip-di);
+    -webkit-clip-path: var(--clip-di);
+  }
+}
+:root[data-sw-arrive] .tube .goo-ink-cap {
+  animation: sw-fade 300ms ease-out 200ms both;
+}
+:root[data-sw-arrive] .tube .sw-face {
+  animation: sw-grow 500ms cubic-bezier(0.3, 1.5, 0.5, 1) 140ms both;
+}
+:root[data-sw-arrive] :is(.tube .tube-div, .side-switch .sw-chev) {
+  animation: sw-fade 300ms ease-out 200ms both;
+}
+@keyframes sw-grow {
+  from {
+    scale: 0;
+    opacity: 0;
+  }
+}
+@keyframes sw-fade {
+  from {
+    opacity: 0;
+  }
+}
+:root[data-sw-leave] .side-switch {
+  pointer-events: none;
+}
+:root[data-sw-leave] :is(.tube .tube-div, .tube .tube-cap, .tube .goo-ink-cap, .side-switch .sw-chev) {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-sw-arrive] :is(.tube .tube-ind, .tube .tube-tab, .tube .sw-face, .tube .tube-div, .tube .tube-clip, .tube .goo-ink-cap, .side-switch .sw-chev),
+  :root[data-sw-arrive] .tube .tube-ind::before,
+  :root[data-sw-leave] :is(.tube .tube-div, .tube .tube-cap, .side-switch .sw-chev) {
+    animation: none;
+    transition: none;
+  }
+}
+/* the new colours are uncovered, never faded (DESIGN.md "One switch"): a circle from the switch after a pick, a rise from the
+   bar after a flick. The tab bar's own colours change at once under it. */
+:root[data-nav="switch"]::view-transition-old(root),
+:root[data-nav="roll"]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-nav="switch"]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: sw-circle 560ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+:root[data-nav="roll"]::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: sw-bar 640ms cubic-bezier(0.4, 0.1, 0.3, 1) both;
+}
+:root[data-nav="switch"]::view-transition-group(root),
+:root[data-nav="roll"]::view-transition-group(root) {
+  animation-duration: 640ms;
+}
+:root[data-nav="switch"]::view-transition-old(tabbar),
+:root[data-nav="roll"]::view-transition-old(tabbar) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-nav="switch"]::view-transition-new(tabbar),
+:root[data-nav="roll"]::view-transition-new(tabbar) {
+  animation: none;
+}
+:root[data-nav="switch"][data-sw-from="side"]::view-transition-new(root) {
+  animation-duration: 720ms;
+}
+:root[data-nav="roll"][data-sw-from="side"]::view-transition-new(root) {
+  animation: sw-side 720ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+:root[data-sw-from="side"]::view-transition-group(root) {
+  animation-duration: 720ms;
+}
+@keyframes sw-side {
+  0% {
+    clip-path: ellipse(0px 150% at 0% 50%);
+  }
+  100% {
+    clip-path: ellipse(250vw 150% at 0% 50%);
+  }
+}
+@keyframes sw-circle {
+  from {
+    clip-path: circle(0px at var(--sw-x) var(--sw-y));
+  }
+  to {
+    clip-path: circle(var(--sw-r) at var(--sw-x) var(--sw-y));
+  }
+}
+@keyframes sw-bar {
+  0% {
+    clip-path: ellipse(150% 0px at 50% 100%);
+  }
+  14% {
+    clip-path: ellipse(150% 122px at 50% 100%);
+  }
+  100% {
+    clip-path: ellipse(150% 1150px at 50% 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-bub,
+  .sw-scrim,
+  .sw-face,
+  .sitemark-ear,
+  .sitemark {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 /* The goo: white shapes under the bar's blur-and-threshold filter, so the bead, necks and drips
    read as one liquid (src/shell/gooBar.ts). It runs over the tabs; an ink copy of each icon and
    label, masked to the goo, shows through wherever it covers one. */
@@ -1121,6 +1638,15 @@ html {
   top: 0;
   overflow: visible;
   pointer-events: none;
+}
+/* what shows through goo: Goo Ink navy (the lit tab's copy is the well's); on stInkBunny's grey bar dark grey, #555753 and #2E3436 for the lit
+   tab (owner-picked "Grey", design `3dc3bd7`). The goo itself is the same on every side. */
+.tube-goo {
+  --color-goo-ink-on: var(--color-well);
+}
+[data-site="ib"] .tube-goo {
+  --color-goo-ink: #555753;
+  --color-goo-ink-on: #2e3436;
 }
 .goo-ink {
   transform: rotate(var(--sc, 0rad));
@@ -1137,11 +1663,23 @@ html {
   --ls-footnote: normal;
   letter-spacing: normal;
 }
+.goo-ink-cap path,
+.goo-ink-cap rect {
+  fill: var(--color-goo-ink);
+}
+.goo-ink-cap text {
+  fill: var(--color-goo-ink);
+  font-family: var(--font-rounded);
+  font-size: var(--text-tab);
+  font-weight: 500;
+  --ls-footnote: normal;
+  letter-spacing: normal;
+}
 .goo-ink-tab[data-on] svg {
-  color: #0a1d3b;
+  color: var(--color-goo-ink-on);
 }
 .goo-ink-tab[data-on] text {
-  fill: #0a1d3b;
+  fill: var(--color-goo-ink-on);
 }
 .tube-blade {
   position: absolute;
@@ -1151,9 +1689,9 @@ html {
   height: 74px;
   margin-left: -4px;
   border-radius: 999px;
-  background: #e9f2fa;
+  background: var(--color-blade);
   box-shadow:
-    0 0 0 1.5px rgba(2, 15, 35, 0.3),
+    0 0 0 1.5px color-mix(in srgb, var(--color-ground) 30%, transparent),
     0 2px 6px rgba(0, 0, 0, 0.35);
   transform-origin: 50% calc(37px + var(--R));
   pointer-events: none;
@@ -1199,7 +1737,7 @@ html {
   bottom: 0;
   height: 150px;
   pointer-events: none;
-  background: linear-gradient(transparent, rgba(2, 15, 35, 0.86) 62%, var(--color-ground));
+  background: linear-gradient(transparent, color-mix(in srgb, var(--color-ground) 86%, transparent) 62%, var(--color-ground));
 }
 @media (prefers-reduced-motion: reduce) {
   .tube,
@@ -1439,6 +1977,17 @@ html {
 :root[data-nav="tab"]::view-transition-old(root) {
   animation: nav-fade-out 120ms ease-out both;
 }
+/* <html> carries data-site="ib" only; no attribute is e621. A site flip (UX §14: colours never animate) shows the tab bar's new colours at once rather than
+   cross-fading the two bars; its position still animates (the group is untouched). */
+:root[data-site-was="e6"][data-site="ib"]::view-transition-old(tabbar),
+:root[data-site-was="ib"]:not([data-site="ib"])::view-transition-old(tabbar) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-site-was="e6"][data-site="ib"]::view-transition-new(tabbar),
+:root[data-site-was="ib"]:not([data-site="ib"])::view-transition-new(tabbar) {
+  animation: none;
+}
 
 /* ---- feeds (src/feed, src/screens) -------------------------------------- */
 
@@ -1471,8 +2020,32 @@ html {
   height: 100%;
   border-radius: 999px;
   background: var(--color-raised);
-  box-shadow: var(--inset-shadow-lit), 0 0 0 1px rgba(2, 15, 35, 0.35);
+  box-shadow: var(--inset-shadow-lit), 0 0 0 1px color-mix(in srgb, var(--color-ground) 35%, transparent);
   transition: transform 600ms var(--ease-spring);
+}
+/* An Inkbunny artist's own avatar in the mark's place (docs/inkbunny/UX.md §0.3), on the same disc and ring. */
+.mark-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--color-raised);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ground) 35%, transparent);
+}
+/*
+ * An Inkbunny artist with no avatar wears a Bends mark in the screen's accent and link colours (UX §14), not
+ * e621's palette: on an Inkbunny screen every artist's mark is Inkbunny's (Both, with e621 artists on it, is
+ * e621-themed). CSS beats the svg's own stroke and fill attributes.
+ */
+[data-site="ib"] .mark:not(.mark-app, .mark-photo) svg path:nth-of-type(1) {
+  stroke: var(--color-gold);
+}
+[data-site="ib"] .mark:not(.mark-app, .mark-photo) svg path:nth-of-type(2) {
+  stroke: var(--color-link);
+}
+[data-site="ib"] .mark:not(.mark-app, .mark-photo) svg circle {
+  fill: var(--color-gold);
 }
 /* The app mark is the hexagon itself: no disc, no ring (and no lip or shadow: it isn't a button). */
 .mark-app svg {
@@ -1603,6 +2176,24 @@ html {
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--ls-footnote);
 }
+/* a footnote that names its site: the lead ("New · e621 · 2h ·") ends in the ellipsis, the number stays whole (a 320 phone) */
+.post-when:has(.post-site) {
+  display: flex;
+}
+.post-when:has(.post-site) > .post-when-lead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.post-when:has(.post-site) > .post-id,
+.post-when:has(.post-site) > .post-when-page {
+  flex: none;
+}
+/* the page words in a footnote ("· page 2 of 3"); not `.post-page`, the post page's own root */
+.post-when-page {
+  white-space: pre;
+}
 .post-new {
   color: var(--color-gold);
   font-family: var(--font-rounded);
@@ -1610,6 +2201,15 @@ html {
   word-spacing: 0.08em;
   --ls-footnote: normal;
   letter-spacing: normal;
+}
+/* which site, quietly (UX §0.3): bold in the footnote's own face and colour */
+.nowrap {
+  white-space: nowrap;
+}
+.post-site {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  word-spacing: normal;
 }
 .post-id {
   font-family: var(--font-mono);
@@ -1858,18 +2458,18 @@ html {
   inset: -8px 0;
 }
 .post-tag:active {
-  background: #071631;
+  background: var(--color-well-down);
 }
 /* Held: the well darkens and takes the quiet outline while its targets are up. */
 .post-tag[data-picked] {
-  background: #071631;
+  background: var(--color-well-down);
   box-shadow:
     var(--shadow-sunk),
-    inset 0 0 0 1.5px rgba(180, 199, 217, 0.32);
+    inset 0 0 0 1.5px color-mix(in srgb, var(--color-link) 32%, transparent);
 }
 .post-tag-more {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(180, 199, 217, 0.18);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-link) 18%, transparent);
   color: var(--color-muted);
   font-family: var(--font-rounded);
   word-spacing: 0.08em;
@@ -2014,6 +2614,34 @@ html {
   background: var(--color-fav-on);
 }
 .fav-pill[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+/* The outlined Inkbunny pill (UX §9): Reading only's "Open on Inkbunny ↗" link, which keeps the count and a
+   filled glyph when already favorited. */
+.fav-pill.fav-pill-out {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--color-outline);
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* the count and the words are two things: a middot between them */
+.fav-pill.fav-pill-out > span:first-of-type::after {
+  content: " ·";
+  color: var(--color-muted);
+}
+/* at phone width "Open ↗" (the aria-label has it all), so the link, "3 pages" and this pill fit one row */
+@media (max-width: 480px) {
+  .fav-pill.fav-pill-out .fav-open-on {
+    display: none;
+  }
+}
+.fav-pill.fav-pill-out:active {
+  transform: none;
+}
+.fav-pill.fav-pill-out[data-faved] {
+  background: transparent;
+}
+.fav-pill.fav-pill-out[data-faved] svg {
   fill: currentColor;
 }
 .fav-pop {
@@ -2242,7 +2870,7 @@ html {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgba(180, 199, 217, 0.1) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-link) 10%, transparent) 50%, transparent 70%);
   transform: translateX(-100%);
   animation: sk-band 1.4s ease-in-out infinite;
 }
@@ -2691,7 +3319,7 @@ html {
 .sheet-dim {
   position: absolute;
   inset: 0;
-  background: rgba(2, 15, 35, 0.6);
+  background: color-mix(in srgb, var(--color-ground) 60%, transparent);
   animation: fade-in 200ms ease-out;
 }
 .sheet {
@@ -2817,7 +3445,7 @@ html {
   top: 0;
   right: 0;
   left: var(--div);
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 .list-row:disabled {
   opacity: 0.45;
@@ -2844,6 +3472,16 @@ html {
   line-height: 16px;
   word-spacing: normal;
   letter-spacing: normal;
+}
+/* an Inkbunny post's line: footnote text, only its number mono (DESIGN "The Two Voices Rule") */
+.sheet-ctx .row-text > small[data-plain] {
+  font-family: var(--font-sans);
+  font-size: var(--text-footnote);
+}
+/* the site word beside an e621 number: the number's 12 */
+.sheet-ctx .row-text > small:not([data-plain]) .post-site,
+.info-who .row-text > small:not([data-site]) .post-site {
+  font-size: 12px;
 }
 .well-group {
   border-radius: var(--radius-art);
@@ -2899,7 +3537,7 @@ html {
   /* to the row's side padding, 14 before the well's edge (designer, 2026-11-27) */
   right: 14px;
   left: 48px;
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 .well-row:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -2930,7 +3568,7 @@ html {
   background: var(--color-raised-hi);
   box-shadow:
     var(--inset-shadow-lit),
-    0 1px 0 rgba(2, 15, 35, 0.5);
+    0 1px 0 color-mix(in srgb, var(--color-ground) 50%, transparent);
   transform: translateY(var(--y, 0px));
   transition: transform 360ms cubic-bezier(0.3, 1.35, 0.5, 1);
 }
@@ -3014,7 +3652,7 @@ html {
   top: 4px;
   right: 16px;
   left: 16px;
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 /* What Custom… opens, under the track. */
 .menu-custom {
@@ -3234,6 +3872,10 @@ html {
     max-height: none;
     animation: drop-in 150ms ease-out;
   }
+  /* Inkbunny's rows say "inkbunny.net" beside the label: 320, so "Open on Inkbunny" keeps one line */
+  .sheet-layer[data-pop]:has([data-site-link="ib"]) .sheet {
+    width: 320px;
+  }
   .sheet-layer[data-pop] .sheet-x {
     display: none;
   }
@@ -3280,6 +3922,10 @@ html {
     opacity: 0;
     transform: translateY(12px);
   }
+}
+/* The player's centre lets touches through to the stage; an Inkbunny ask's panel (Try again, Open on Inkbunny) takes its own */
+.ib-ask-hit {
+  pointer-events: auto;
 }
 .player-center {
   position: absolute;
@@ -4298,7 +4944,7 @@ html {
   border-radius: 999px;
   background: currentColor;
 }
-.tg-bar[data-site] i {
+.tg-bar[data-site-bar] i {
   color: var(--color-muted);
   opacity: 0.55;
 }
@@ -4368,7 +5014,7 @@ html {
   height: 12px;
   border-radius: 999px;
   background: var(--color-gold);
-  box-shadow: 0 0 0 2px rgba(2, 15, 35, 0.6);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-ground) 60%, transparent);
 }
 /* Caught up (DESIGN.md): the 56 app mark between two 2 px rules that fade toward the edges. */
 .feed-caught {
@@ -4381,8 +5027,8 @@ html {
   overflow: hidden;
   text-align: center;
   background:
-    linear-gradient(90deg, transparent, rgba(180, 199, 217, 0.22)) 0 35px / calc(50% - 44px) 2px no-repeat,
-    linear-gradient(270deg, transparent, rgba(180, 199, 217, 0.22)) 100% 35px / calc(50% - 44px) 2px no-repeat;
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-link) 22%, transparent)) 0 35px / calc(50% - 44px) 2px no-repeat,
+    linear-gradient(270deg, transparent, color-mix(in srgb, var(--color-link) 22%, transparent)) 100% 35px / calc(50% - 44px) 2px no-repeat;
 }
 .feed-caught-mark {
   width: var(--spacing-avatar-l);
@@ -4472,7 +5118,7 @@ html {
   border-radius: 999px;
   background: var(--color-gold);
   color: var(--color-on-gold);
-  box-shadow: 0 6px 16px rgba(2, 15, 35, 0.5);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-ground) 50%, transparent);
   opacity: 0;
   transform: translate(-50%, -48px);
   transition:
@@ -4553,6 +5199,9 @@ html {
   --ls-footnote: normal;
   letter-spacing: normal;
 }
+[data-testid="ib-popular"] > .list-label {
+  padding-left: 0;
+}
 .list-label > button,
 .list-label > span:last-child:not(:first-child) {
   position: relative;
@@ -4608,7 +5257,7 @@ html {
   /* it stops where the row's content stops: no divider touches a panel's edge (designer, 2026-11-27) */
   right: 16px;
   left: var(--div);
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 .list-row:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -4914,7 +5563,7 @@ button.field6:focus-visible {
   top: 0;
   left: 16px;
   right: 16px;
-  border-top: 1px solid rgba(180, 199, 217, 0.1);
+  border-top: 1px solid color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 /* the row under the pointer or the arrow keys: the Inset wash, 4 inside, the panel's 24 less 4 */
 .suggest > li::after {
@@ -5022,7 +5671,7 @@ button.field6:focus-visible {
   background: var(--color-raised-hi);
   box-shadow:
     var(--inset-shadow-lit),
-    0 1px 0 rgba(2, 15, 35, 0.5);
+    0 1px 0 color-mix(in srgb, var(--color-ground) 50%, transparent);
   transform: translateX(calc(var(--i) * 100%));
   transition: transform 360ms var(--ease-slide);
 }
@@ -5080,7 +5729,7 @@ button.field6:focus-visible {
   background: var(--color-link);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 2px 0 rgba(2, 15, 35, 0.4);
+    0 2px 0 color-mix(in srgb, var(--color-ground) 40%, transparent);
   transition:
     transform 300ms var(--ease-slide),
     background-color 200ms ease-out;
@@ -5180,8 +5829,8 @@ button.field6:focus-visible {
   border-radius: 999px;
   background: #fff;
   box-shadow:
-    inset 0 -2px 0 rgba(2, 15, 35, 0.12),
-    0 3px 0 rgba(2, 15, 35, 0.55);
+    inset 0 -2px 0 color-mix(in srgb, var(--color-ground) 12%, transparent),
+    0 3px 0 color-mix(in srgb, var(--color-ground) 55%, transparent);
 }
 .slider::-moz-range-track {
   --fill: calc(14px + (100% - 28px) * var(--p));
@@ -5195,7 +5844,7 @@ button.field6:focus-visible {
   border: 0;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 3px 0 rgba(2, 15, 35, 0.55);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--color-ground) 55%, transparent);
 }
 .slider:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -5584,6 +6233,15 @@ button.field6:focus-visible {
   word-spacing: normal;
   letter-spacing: normal;
 }
+/* an Inkbunny post's line: footnote text, with only the number in mono (DESIGN.md "The Two Voices Rule") */
+.info-who .row-text > small[data-site="ib"] {
+  font-family: var(--font-sans);
+  font-size: var(--text-footnote);
+}
+.info-who .row-text > small .post-site {
+  font-family: var(--font-sans);
+  font-size: var(--text-footnote);
+}
 .info-who:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
@@ -5688,6 +6346,16 @@ button.field6:focus-visible {
 }
 .info-tags .post-tag::before {
   inset: -6px 0;
+}
+/* A long tag or keyword (Inkbunny's can be a sentence, or one unbroken word) wraps inside its chip instead of running off the page. */
+.info-tags .post-tag {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--spacing-control-well);
+  padding-block: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 .info-foot {
   display: flex;
@@ -5855,6 +6523,8 @@ button.field6:focus-visible {
   margin-bottom: 12px;
 }
 .state-head {
+  /* a name the user typed, or Inkbunny sent, may be one long word */
+  overflow-wrap: anywhere;
   font-family: var(--font-rounded);
   font-size: var(--text-headline);
   line-height: var(--text-headline--line-height);
@@ -5920,6 +6590,13 @@ button.field6:focus-visible {
   word-spacing: 0.08em;
   --ls-footnote: normal;
   letter-spacing: normal;
+}
+/* as a link (Open on Inkbunny): the button's centred inline layout, its 18 icon beside the words */
+a.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .btn-quiet:active {
   background: rgba(255, 255, 255, 0.04);
@@ -6027,6 +6704,39 @@ button.field6:focus-visible {
 }
 .feed-more-row .btn-tonal {
   flex: none;
+}
+/* S4 round 2: a twin's "Also on …" is the point of its footnote, so the number gives way before it does (a New card on a phone) */
+.post-when[data-also]:has(.post-site) > .post-when-lead {
+  flex: none;
+  overflow: visible;
+}
+.post-when[data-also]:has(.post-site) > .post-id {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* on a phone there is no room for both: the number goes (it is in the card's ⋯ sheet), never a "#" stub */
+@media (max-width: 480px) {
+  .post-when[data-also]:has(.post-site) > .post-id,
+  .post-when[data-also] .post-when-sep {
+    display: none;
+  }
+}
+/* Both when one site can't give posts (src/screens/ib/BothRow.tsx, UX §10): one row above the other site's posts */
+.feed-more-row.both-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin: 4px 0 8px;
+  /* on the chips' and cards' own edge (the feed already has its gutter; S4 round 1) */
+  padding-inline: 0;
+}
+.both-row > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 /* The end of a feed: the caught-up moment with other words. */
 .feed-caught.feed-end-moment {
@@ -6282,7 +6992,7 @@ li[data-state="done"] .first-step-n svg,
   height: 164px;
   overflow: hidden;
   border-radius: 16px;
-  box-shadow: 0 0 0 1px rgba(2, 15, 35, 0.6);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ground) 60%, transparent);
 }
 .sugg-tile {
   min-height: 0;
@@ -6599,8 +7309,8 @@ li[data-state="done"] .first-step-n svg,
   /* Ground behind the clock, 80% 13 down the capsule, clear 25 under it */
   background: linear-gradient(
     var(--color-ground) max(0px, calc(env(safe-area-inset-top) - 7px)),
-    rgb(2 15 35 / 0.8) calc(env(safe-area-inset-top) + 17px),
-    rgb(2 15 35 / 0) calc(env(safe-area-inset-top) + 81px)
+    color-mix(in srgb, var(--color-ground) 80%, transparent) calc(env(safe-area-inset-top) + 17px),
+    color-mix(in srgb, var(--color-ground) 0%, transparent) calc(env(safe-area-inset-top) + 81px)
   );
   pointer-events: none;
 }
@@ -6735,7 +7445,7 @@ li[data-state="done"] .first-step-n svg,
     left: var(--spacing-rail);
     height: calc(env(safe-area-inset-top) + 84px);
     padding: calc(env(safe-area-inset-top) + 8px) 0 0;
-    background: linear-gradient(rgb(2 15 35 / 0.86), rgb(2 15 35 / 0));
+    background: linear-gradient(color-mix(in srgb, var(--color-ground) 86%, transparent), color-mix(in srgb, var(--color-ground) 0%, transparent));
   }
   .topbar[data-at] .topcap,
   .compact-bar .topcap {
@@ -6817,7 +7527,7 @@ li[data-state="done"] .first-step-n svg,
   flex: none;
   height: 1px;
   margin-inline: 4px;
-  background: rgba(180, 199, 217, 0.1);
+  background: color-mix(in srgb, var(--color-link) 10%, transparent);
 }
 .drop .link-lede,
 .drop .link-note {
@@ -6929,6 +7639,15 @@ li[data-state="done"] .first-step-n svg,
 .signin-key.field6 {
   padding-right: 4px;
 }
+.signin-paste {
+  position: relative;
+}
+/* the 44 touch area of a 32 button, inside the 44 field */
+.signin-paste::before {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
 .signin-paste.btn-tonal {
   flex: none;
   height: 32px;
@@ -6947,6 +7666,11 @@ li[data-state="done"] .first-step-n svg,
 }
 .signin-hint {
   color: var(--color-muted);
+}
+/* the slow hint under Sign in, not under a field: on the button's edge, centred */
+.signin-go + .signin-hint {
+  margin: 8px 0 0;
+  text-align: center;
 }
 .signin-note {
   display: flex;
@@ -6995,6 +7719,24 @@ li[data-state="done"] .first-step-n svg,
 .post-page-main .post {
   margin-bottom: 16px;
 }
+/* the switch row's line may take two lines on a phone rather than end in an ellipsis */
+.post-links.ib-show .row-text small {
+  white-space: normal;
+}
+/* An Inkbunny post opened cold with Inkbunny off: on a phone the "Show Inkbunny" row comes straight under the picture, before the tags */
+.post-page-cols:has([data-testid="ib-show-row"]) {
+  display: flex;
+  flex-direction: column;
+}
+.post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side {
+  display: contents;
+}
+.post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side > * {
+  order: 2;
+}
+.post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side > [data-testid="ib-show-row"] {
+  order: 1;
+}
 .post-page-wait {
   display: grid;
   place-items: center;
@@ -7032,9 +7774,14 @@ li[data-state="done"] .first-step-n svg,
   word-spacing: 0.08em;
   --ls-footnote: normal;
   letter-spacing: normal;
+  text-wrap: balance;
+}
+.post-gate[data-site="ib"] small {
+  max-width: 36ch;
 }
 .post-gate small {
   max-width: 26ch;
+  text-wrap: balance;
   font-size: var(--text-footnote);
   line-height: var(--text-footnote--line-height);
   color: var(--color-muted);
@@ -7055,6 +7802,22 @@ li[data-state="done"] .first-step-n svg,
 .post-info-panel > :first-child,
 .post-info-panel > .info-kind:first-child .info-label {
   margin-top: 0;
+}
+/* an Inkbunny post's title: the panel's first line */
+.post-title {
+  margin: 0 0 12px;
+  font-family: var(--font-rounded);
+  font-size: var(--text-headline);
+  line-height: var(--text-headline--line-height);
+  font-weight: 600;
+  word-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* An Inkbunny description: plain text, its own line breaks kept (UX §6). */
+.post-desc-plain {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .post-desc {
   margin: 0;
@@ -7220,11 +7983,24 @@ li[data-state="done"] .first-step-n svg,
   .screen-frame.post-page {
     max-width: calc(600px + 24px + 344px + 2 * var(--spacing-inset));
   }
-  .post-page-cols {
+  .post-page-cols,
+  .post-page-cols:has([data-testid="ib-show-row"]) {
     display: grid;
     grid-template-columns: 600px 344px;
     column-gap: 24px;
     align-items: start;
+  }
+  .post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side {
+    display: block;
+  }
+  .post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side > * {
+    order: 0;
+  }
+  /* an Inkbunny ask's failure or missing state stands in the main column, as the artist feed's panel does, not across both */
+  .post-page > .ib-ask,
+  .post-page > .ib-ask-hit,
+  .comic-page > .comic-state {
+    max-width: 600px;
   }
 }
 
@@ -7563,6 +8339,12 @@ li[data-state="done"] .first-step-n svg,
   font-weight: 600;
   word-spacing: 0.08em;
 }
+/* a toast that says a sentence, not a name (Inkbunny's Reading only causes, UX §2): it wraps */
+.toast6-long .toast6-title {
+  white-space: normal;
+  text-overflow: clip;
+  font-weight: 500;
+}
 .toast6-sub {
   font-size: var(--text-footnote);
   line-height: var(--text-footnote--line-height);
@@ -7675,6 +8457,17 @@ li[data-state="done"] .first-step-n svg,
 .list-row[data-account] .btn-tonal {
   margin-left: auto;
   flex: none;
+}
+/* The sign-out question: the words keep the row, the two buttons wrap under them (at 375 they squeezed it to "Sig…") */
+.list-row[data-account][data-asking] {
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.list-row[data-account][data-asking] .row-text {
+  flex: 1 1 180px;
+}
+.list-row[data-account][data-asking] .btn-tonal + .btn-tonal {
+  margin-left: 0;
 }
 
 /* Holding a grid tile: the picture sinks to 96% before its menu rises */
@@ -7806,7 +8599,7 @@ li[data-state="done"] .first-step-n svg,
     color: var(--color-fg);
   }
   .post-tag-more:hover {
-    box-shadow: inset 0 0 0 1.5px rgba(180, 199, 217, 0.32);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-link) 32%, transparent);
     color: var(--color-link);
   }
   button.field6:hover {
@@ -8036,6 +8829,20 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   color: rgba(255, 255, 255, 0.74);
   font-variant-numeric: tabular-nums;
 }
+/* An Inkbunny comic's capsule: the title has the room, the hint gives way first (it ends in an ellipsis before the title does) */
+.viewer-comic[data-site="ib"] b {
+  flex: 0 0 auto;
+  /* what's left of the capsule after its icon, chevron and gaps: a long title ends in an ellipsis, a short one never does */
+  max-width: calc(100% - 18px - 16px - 3 * 10px);
+}
+.viewer-comic[data-site="ib"] small {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .viewer-comic > .viewer-comic-chev {
   width: 16px;
   height: 16px;
@@ -8081,6 +8888,11 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
     grid-area: comic;
     justify-self: center;
     width: 280px;
+  }
+  /* an Inkbunny comic's capsule sizes to its title and hint, up to 320 */
+  .player-lead .viewer-comic[data-site="ib"] {
+    width: auto;
+    max-width: 320px;
   }
 }
 @media (min-width: 1180px) {
@@ -8198,6 +9010,11 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
     height: 28px;
     margin-top: 0;
   }
+  /* an Inkbunny comic: the artist's card starts level with the first row of pages, under the "Pages" label (36: its 28 and 8);
+     a locked comic's state block starts the column, so the card starts level with it */
+  .comic-page[data-site="ib"]:not([data-locked]) .comic-side {
+    margin-top: 36px;
+  }
 }
 .comic-tile {
   display: flex;
@@ -8261,6 +9078,10 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 }
 .comic-links {
   margin-bottom: 0;
+}
+/* a locked comic says why where its pages would start: a state block with room above and below */
+.comic-main > .post-gate {
+  margin: 0 0 24px;
 }
 /* the reader's end: on Player Black, Goo waving, "The end", and two glass buttons */
 .comic-end {
@@ -8384,6 +9205,178 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 }
 .pages-foot .link-row {
   margin-left: auto;
+}
+
+/* Inkbunny's guest screens (docs/inkbunny/UX.md §3, §5): its artist's own 72 avatar, the muted count line,
+   the segments, and Search's footnote and site switch. Colours come from the tokens, so the site theme applies. */
+.artist-hero .hero-mark-72 {
+  width: 72px;
+  height: 72px;
+}
+.hero-handle.ib-hero-line {
+  margin-top: 2px;
+  font-family: inherit;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  letter-spacing: var(--ls-footnote);
+  color: var(--color-muted);
+}
+.ib-segs {
+  margin-top: 16px;
+}
+/* A quiet pill under the name where e621's Follow pill sits: it opens the artist on Inkbunny (UX §3) */
+.follow-pill.ib-watch {
+  margin-top: 10px;
+  padding: 0 14px;
+  text-decoration: none;
+}
+/* Inkbunny's suggestions span the whole row, back button to Search, so names have room (e621's list stays under its field); the footnote steps aside while they are open */
+.search-form[data-ib] .head-row {
+  position: relative;
+}
+.search-form[data-ib] .field6 {
+  position: static;
+}
+.search-form[data-ib]:has(.suggest) + .ib-note {
+  visibility: hidden;
+}
+.ib-note {
+  margin: 8px 0 12px;
+  padding: 0 16px;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  letter-spacing: var(--ls-footnote);
+  color: var(--color-muted);
+}
+/* The rows around Inkbunny's Following (UX §16): "Sign in to Inkbunny…" with Not now, and "Sign in with e621…" */
+.ib-nag {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin: 8px 0 12px;
+  padding: 0 16px;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  letter-spacing: var(--ls-footnote);
+  color: var(--color-muted);
+}
+.ib-nag span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ib-nag button {
+  min-height: 44px;
+  padding: 0 4px;
+  font-weight: 600;
+  color: var(--color-link);
+}
+.ib-nag button.ib-nag-go {
+  color: var(--color-gold);
+}
+.suggest-heart {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-heart);
+}
+
+/* An Inkbunny artist's e621 side (src/screens/ib/ArtistBridge.tsx, UX §17): a row under the name; the question carries its answers beside it */
+.ib-bridge {
+  margin: 12px 16px 0;
+}
+.post-page-side .ib-bridge {
+  margin: 0 0 16px;
+}
+.ib-bridge-ask {
+  flex-wrap: wrap;
+}
+.ib-bridge-ask .row-text {
+  flex: 1 1 12rem;
+}
+.ib-bridge-ask .row-text :is(b, small) {
+  white-space: normal;
+}
+.ib-bridge-btns {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* S2 UX and design round 1 */
+/* A compact button is 36 tall: its hit area reaches 44 (as .follow-pill's does). */
+.btn-tonal[data-size="compact"],
+.btn-gold[data-size="compact"] {
+  position: relative;
+}
+.btn-tonal[data-size="compact"]::before,
+.btn-gold[data-size="compact"]::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+/* The sign-in sheet is a Panel: a disabled Sign in in Panel colour vanished, so it takes the Well. */
+.signin-go:disabled {
+  background: var(--color-well);
+}
+/* Inkbunny's switches are its green (the score colour is its blue there). */
+[data-site="ib"] .switch:checked {
+  background: var(--color-gold);
+}
+/* The rows around Following and Search sit on the title's own edge, and their words give way before the buttons do. */
+.ib-nag,
+.ib-note {
+  padding-inline: 0;
+}
+.ib-nag span {
+  flex: 1 1 0;
+  text-wrap: pretty;
+}
+/* Search with Inkbunny on (S6, DESIGN.md "Search follows the switch"): the side's mark stands where the field's magnifier was */
+.field6 > .field-mark {
+  width: 20px;
+  height: 20px;
+}
+/* a word both sites have is one row with both counts: "e621 182k  Inkbunny 9.4k" (the counts in the link colour) */
+.suggest-counts {
+  display: inline-flex;
+  flex: none;
+  gap: 12px;
+  white-space: nowrap;
+}
+.suggest-counts b {
+  margin-left:  0;
+  font-weight: inherit;
+  color: var(--color-link);
+}
+/* the line under the chips that names the words only e621 understands: the info mark, then the words */
+.ib-note-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ib-note-info > svg {
+  color: var(--color-score);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+/* the setup step is a link: Inkbunny sheet underlines it (it read as a second heading) */
+[data-site="ib"] .signin-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* S4 UX and design round 3: a fixed order ("Newest uploads") is a status, not a button: no capsule, muted, no press */
+.chip[aria-disabled="true"] {
+  background: none;
+  box-shadow: none;
+  color: var(--color-muted);
+  padding-inline: 4px;
+  pointer-events: none;
 }
 
 /* ---- the pages' plain HTML (src/app/page.tsx, src/app/features/page.tsx) --------------------- */

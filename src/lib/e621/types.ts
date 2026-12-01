@@ -1,3 +1,5 @@
+import type { E6Id, PostId } from "@/lib/ib/ids";
+
 export type Rating = "s" | "q" | "e";
 
 /** A rendition's image URLs. Both are null when e621 hides the post from this viewer. */
@@ -50,7 +52,7 @@ export type TagCategoryName =
 
 /** A post as `/posts.json` and `/favorites.json` return it with `mode=extended`; only the fields we read. */
 export interface Post {
-  id: number;
+  id: PostId;
   created_at: string;
   files: PostFiles;
   stats: PostStats;
@@ -64,6 +66,55 @@ export interface Post {
   /** DText */
   description?: string;
   flags?: { deleted?: boolean; pending?: boolean; flagged?: boolean };
+  /** an Inkbunny post's own fields (src/lib/ib/adapt.ts, PLAN P5); e621 posts have none */
+  ib?: IbPostExtra;
+  /**
+   * A post in a Both feed that is on both sites: the other site's post, so one heart favorites both (S4b, owner 2026-11-30).
+   * Set only by the merged feed; `id` is the other site's id, `faved`/`favs` its state there.
+   */
+  both?: { id: PostId; faved: boolean; favs: number };
+}
+
+/** What an Inkbunny post carries beyond the e621 shape (PLAN P5, ENGINEERING §5). */
+export interface IbPostExtra {
+  sub: number;
+  /** 0-based page of the submission */
+  page: number;
+  pageCount: number;
+  title: string;
+  /** the full file, read only by zoom and Save (P12); `files.original` is the screen file */
+  full: { width: number; height: number; url: string | null };
+  /** Inkbunny's own time strings, microseconds kept (P7) */
+  created: string;
+  updated: string | null;
+  /** the artist's avatar through the Worker */
+  icon: string | null;
+  /** why there's no picture: for guests only (signing in would show it), friends only, or hidden */
+  blocked?: "guest" | "friends" | "hidden";
+  /** BBCode, shown as plain text (never Inkbunny's parsed HTML) */
+  description?: string;
+  /** this page's file hashes (lowercase hex), for the e621 lookup and twin check (PLAN P9, P10); absent when Inkbunny sent none */
+  md5?: IbHashes;
+  /** the e621 post this page's file matched, once bridged (PLAN P10, S3): kept for S4's mixed feed, whose heart favorites both sites */
+  e6Id?: E6Id;
+  /** what e621 says of that post, so the heart (which does e621 on a bridged post) shows its state and count (S3a) */
+  e6Stats?: { faved: boolean; favs: number; /** the e621 account that read `faved` (its username, or null signed out) */ reader?: string | null };
+  /** the time the submission entered the signed-in inbox (`unread_datetime`, microseconds, UTC): what Following's New is measured by (PLAN P7) */
+  inbox?: string;
+  /** an inbox post whose file changed after it was posted: New again, labelled "Updated" (UX §7) */
+  again?: boolean;
+  /** Inkbunny types the submission as a Comic (`type_name`): its card's well says "Comic · 12 pages" */
+  comic?: boolean;
+  /** every page, the first post of a submission only (page 0 included, without its own `pages`) */
+  pages?: Post[];
+}
+
+/** The four hashes Inkbunny keeps per file. Only the ones it sent are present. */
+export interface IbHashes {
+  full?: string;
+  initial?: string;
+  large?: string;
+  small?: string;
 }
 
 /** An e621 pool: a "series" is a comic, its pages in `post_ids` order (DESIGN.md "A comic"). */
@@ -146,7 +197,7 @@ export const TAG_CATEGORY_COLORS: Record<TagCategoryName, string> = {
   lore: "#5fdb5f",
 };
 
-export function allTags(post: Post): string[] {
+export function allTags(post: Pick<Post, "tags">): string[] {
   return Object.values(post.tags).flatMap((t) => t ?? []);
 }
 

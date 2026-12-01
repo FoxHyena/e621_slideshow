@@ -7,6 +7,7 @@
 import { searchPosts, type Credentials } from "@/lib/e621/client";
 import { getSession } from "./session";
 import { createStore, type Store } from "./store";
+import { e6Number } from "@/lib/ib/ids";
 
 export const LIST_TTL = 10 * 60_000;
 export const LIST_PAGE = 320;
@@ -69,7 +70,7 @@ function create(now: () => number = Date.now): ArtistListApi {
             const at = Date.parse(p.created_at);
             for (const name of p.tags.artist ?? []) {
               const had = newest.get(name);
-              if (!had || p.id > had.id) newest.set(name, { at: Number.isNaN(at) ? 0 : at, id: p.id });
+              if (!had || e6Number(p.id) > had.id) newest.set(name, { at: Number.isNaN(at) ? 0 : at, id: e6Number(p.id) }); // P6: e621-only today
             }
           }
           patch({ status: "ready", newest, readAt: now(), error: null });

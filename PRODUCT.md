@@ -65,7 +65,7 @@ Success: Following is the first thing the owner opens each day, and catching up 
 1. The art is the star; the interface stays out of its way.
 2. Never lose the user's place, and never move content they're reading.
 3. Honest about e621: rate limits, hidden posts and irreversible actions are stated plainly.
-4. The user's credentials and data stay in their browser.
+4. The user's credentials and data stay in their browser. The one exception: an Inkbunny sign-in passes through this app's own server on its way to Inkbunny, and is never kept there.
 5. Old links keep working.
 
 ## Accessibility & Inclusion

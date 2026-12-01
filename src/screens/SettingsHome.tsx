@@ -4,17 +4,19 @@
  * Settings' home (DESIGN.md "Settings"): the account, the groups, the goo row and the app foot. Its
  * own chunk, loaded when the tab opens or the page is idle, so it stays out of the first load.
  */
-import { ChevronRight, LogIn, Play, Shield, Smartphone, Sparkles, type LucideIcon } from "lucide-react";
+import { ChevronRight, Layers, LogIn, Play, Shield, Smartphone, Sparkles, type LucideIcon } from "lucide-react";
 import { useRef } from "react";
 import Avatar, { AppMark } from "@/components/Avatar";
 import { Wordmark } from "@/components/Wordmark";
 import { popMark } from "@/feed/motion";
 import { SETTINGS_SECTIONS, type SettingsSection } from "@/nav/routes";
+import { IB_WORKER } from "@/lib/ib/worker";
 import { SECTION_LABEL } from "@/shell/screens";
 import { TitleRow } from "@/shell/TitleRow";
 import { getFollows } from "@/state/follows";
 import { openSignIn } from "./actions";
 import { GooRow } from "./GooRow";
+import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
@@ -22,6 +24,7 @@ import { useStore } from "@/state/store";
 /** What each Settings group holds, in a muted line under its name (DESIGN.md "Settings"). */
 const SECTION_ROW: Record<Exclude<SettingsSection, "account">, { icon: LucideIcon; line: string }> = {
   content: { icon: Shield, line: "Ratings and blacklist" },
+  sources: { icon: Layers, line: "Inkbunny and its sign-in" },
   slideshow: { icon: Play, line: "Style, timing and videos" },
   "for-you": { icon: Sparkles, line: "What For You searches" },
   app: { icon: Smartphone, line: "Install, data and about" },
@@ -84,6 +87,7 @@ function AppFoot() {
 
 export function SettingsHome({ onSection }: { onSection: (s: SettingsSection) => void }) {
   const seconds = useStore(getPrefs().store, (p) => p.playback.intervalSec);
+  const ibOn = useStore(getIbFlags().store, (f) => f.on);
   const go = (s: SettingsSection) => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -94,7 +98,7 @@ export function SettingsHome({ onSection }: { onSection: (s: SettingsSection) =>
       <TitleRow title="Settings" />
       <AccountRow open={go("account")} />
       <ul className="list-group" aria-label="Settings">
-        {SETTINGS_SECTIONS.filter((s) => s !== "account").map((s) => {
+        {SETTINGS_SECTIONS.filter((s) => s !== "account" && (s !== "sources" || IB_WORKER !== null)).map((s) => {
           const { icon: Icon, line } = SECTION_ROW[s as Exclude<SettingsSection, "account">];
           return (
             <li key={s}>
@@ -107,6 +111,7 @@ export function SettingsHome({ onSection }: { onSection: (s: SettingsSection) =>
                   <small>{line}</small>
                 </span>
                 {s === "slideshow" && <span className="row-value">{seconds} s</span>}
+                {s === "sources" && <span className="row-value">{ibOn ? "e621, Inkbunny" : "e621"}</span>}
                 <ChevronRight aria-hidden className="row-chev" />
               </a>
             </li>

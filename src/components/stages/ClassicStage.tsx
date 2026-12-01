@@ -29,7 +29,7 @@ export default function ClassicStage(props: StageProps) {
       )}
       <div className={layer}>
         <Media
-          key={post.id}
+          key={String(post.id)}
           post={post}
           playback={playback}
           onReady={(d) => onReady(post.id, d)}

@@ -13,14 +13,18 @@ import { Menu, MenuRow } from "@/components/Menu";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import TagActionsOverlay from "@/components/TagTargets";
 import { Seg, Stepper, SwitchRow } from "@/components/v6";
-import { postPageUrl } from "@/lib/e621/client";
 import { DText } from "@/lib/e621/dtext";
 import { TAG_CATEGORY_COLORS, type Post, type Rating, type TagCategoryName } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";
-import { ago, artists, compact } from "@/lib/feed/format";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
+import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import type { PlaybackSettings } from "@/lib/settings";
 import { getNav, type Entry } from "@/nav/history";
-import { blacklistLine, openArtist, openResults } from "@/screens/actions";
+import { blacklistLine, openResults } from "@/screens/actions";
+import { ensureInkbunnyOn } from "@/screens/ibTurnOn";
+import { plainDescription } from "@/nav/description";
+import { artistScreen, postRef, postScreen, siteName } from "@/nav/postLinks";
+import { resultsScreen, sitePostUrl } from "@/nav/siteLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
@@ -31,6 +35,7 @@ import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { StyleRow } from "./styles";
 import { setVisitPlayback, visitTarget, type VisitTarget } from "./visit";
+import { idFrom, siteOf } from "@/lib/ib/ids";
 
 const FITS: { value: PlaybackSettings["fit"]; label: string }[] = [
   { value: "contain", label: "Fit" },
@@ -234,34 +239,76 @@ function useWhy(post: Post, forYou: boolean): string[] {
 
 export const fileSize = (bytes: number) => (bytes >= 1 << 20 ? `${(bytes / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
+/**
+ * Post info's line under the name: the site (an Inkbunny post's always, e621's while Inkbunny is on), the number and when. An
+ * e621 post's is mono throughout, as it was; an Inkbunny post's is plain footnote text with only its number in mono
+ * (DESIGN.md "The Two Voices Rule").
+ */
+function InfoLine({ post, now }: { post: Post; now: number }) {
+  const ib = siteOf(post.id) === "ib";
+  return (
+    <small data-site={ib ? "ib" : undefined} data-testid="info-line">
+      <SiteWord post={post} />
+      {/* an Inkbunny post's in the footnote's order, site · when · number (UX §0.3); e621's as it was */}
+      {ib ? (
+        <>
+          {ago(post.created_at, now)} · <PostIdWords post={post} mono />
+        </>
+      ) : (
+        <>
+          <PostIdWords post={post} mono={false} /> · {ago(post.created_at, now)}
+        </>
+      )}
+    </small>
+  );
+}
+
 /** Who, three stats, why For You picked it, every tag by kind, and the file. Tap a tag for its targets. */
 export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const screen = base.route.screen;
   // For You's ranked feed (signed in with your own account); signed out it shows Popular, no profile
   const signedIn = useStore(getSession().store, (s) => !!s.creds && !!s.user && !s.link);
-  const forYou = signedIn && screen.kind === "tab" && screen.tab === "for-you";
+  const forYou = siteOf(post.id) === "e6" && signedIn && screen.kind === "tab" && screen.tab === "for-you";
   const by = artists(post)[0];
-  const name = by?.replaceAll("_", " ");
+  const name = by ? artistLabel(post, by) : undefined;
+  const site = siteOf(post.id);
   const why = useWhy(post, forYou);
   const act = async (tag: string, action: TagAction) => {
-    if (action === "blacklist") return blacklistLine(tag);
+    if (action === "blacklist") {
+      // an Inkbunny artist's line is `ib:<name>`, as the ⋯ menu's (UX §15; S1e round 3, #6)
+      if (site === "ib" && artists(post).includes(tag)) return blacklistLine(`ib:${tag}`, `${artistLabel(post, tag)} (Inkbunny)`);
+      return blacklistLine(tag);
+    }
     if (action === "pin") {
       if (getRec().store.get().overrides.pinned.includes(tag)) return void toast(named(`${tag.replaceAll("_", " ")} is already pinned`, tag.replaceAll("_", " ")));
       getRec().togglePin(tag);
       return void toast(named(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`, tag.replaceAll("_", " ")));
     }
+    // an Inkbunny feed opened with Inkbunny off turns it on first, with its toast (UX §13); if it can't, nothing more happens
+    if (site === "ib" && !(await ensureInkbunnyOn())) return;
     // Close the sheet and the player, then go.
     await getNav().back();
     await getNav().back();
-    if (action === "open") openArtist(tag);
-    else openResults(tag);
+    // on the post's own site: an Inkbunny keyword searches Inkbunny (UX §5), its artist is Inkbunny's
+    if (action === "open") getNav().push({ screen: artistScreen(site, tag), play: null });
+    // e621's search keeps its Recent searches entry and the saved search defaults, as on a feed
+    else if (site === "e6") openResults(tag);
+    else {
+      const text = tag.replaceAll("_", " ");
+      // as the Inkbunny search screens do (openIbResults): the keyword goes into Recent searches
+      getPrefs().addIbHistory(text);
+      getNav().push({ screen: resultsScreen(site, text), play: null });
+    }
   };
   const hold = useTagHold((t, a) => void act(t, a));
   /** "post #123" in the description: close the sheet and the player or viewer, then its page */
-  const openPost = async (id: number) => {
+  const openPost = async (n: number) => {
+    // "post #0" in a description is no post: the sheet and the player stay
+    const id = idFrom(n);
+    if (!id || siteOf(id) !== "e6") return;
     await getNav().back();
     await getNav().back();
-    getNav().push({ screen: { kind: "post", id }, play: null });
+    getNav().push({ screen: postScreen(id), play: null });
   };
   const credited = artists(post);
   const multi = credited.length > 1;
@@ -269,32 +316,28 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const f = post.files;
   return (
     <Sheet
-      title={`Post ${post.id}${name ? ` by ${name}` : ""}`}
+      title={`Post ${postRef(post)}${name ? ` by ${name}` : ""}`}
       testId="sheet-info"
       side
       head={
         <div className="sheet-head info-head">
           {by ? (
             <button type="button" className="info-who" onClick={() => void act(by, "open")} data-testid="info-artist">
-              <Avatar seed={by} className="post-avatar" />
+              <Avatar seed={by} photo={post.ib?.icon} className="post-avatar" />
               <span className="row-text">
                 <b>
                   {name}
                   <ChevronRight aria-hidden />
                 </b>
-                <small>
-                  #{post.id} · {ago(post.created_at, now)}
-                </small>
+                <InfoLine post={post} now={now} />
               </span>
             </button>
           ) : (
             <span className="info-who">
-              <Avatar seed={`post:${post.id}`} className="post-avatar" />
+              <Avatar seed={`post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
               <span className="row-text">
                 <b>unknown artist</b>
-                <small>
-                  #{post.id} · {ago(post.created_at, now)}
-                </small>
+                <InfoLine post={post} now={now} />
               </span>
             </span>
           )}
@@ -303,13 +346,16 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       }
     >
       <div className="stat-wells">
-        <div className="stat-well">
-          <b>
-            <ArrowUp aria-hidden className="stat-up" />
-            {compact(post.stats.score.total)}
-          </b>
-          <small>score</small>
-        </div>
+        {/* Inkbunny has no score (UX §15) */}
+        {site === "e6" && (
+          <div className="stat-well">
+            <b>
+              <ArrowUp aria-hidden className="stat-up" />
+              {compact(post.stats.score.total)}
+            </b>
+            <small>score</small>
+          </div>
+        )}
         <div className="stat-well">
           <b>
             <Heart aria-hidden className="stat-heart" />
@@ -342,12 +388,21 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       {post.description?.trim() && (
         <section className="info-kind" aria-label="Description">
           <h3 className="info-label">Description</h3>
-          <InfoDesc key={post.id} text={post.description} onPost={(id) => void openPost(id)} />
+          <InfoDesc key={String(post.id)} text={post.description} onPost={(id) => void openPost(id)} />
         </section>
       )}
-      {KINDS.map(([c, label]) => {
+      {/* an Inkbunny description is BBCode: shown as plain text, no links rendered from it (UX §6) */}
+      {plainDescription(post.ib?.description) && (
+        <section className="info-kind" aria-label="Description">
+          <h3 className="info-label">Description</h3>
+          <InfoDesc key={String(post.id)} text={plainDescription(post.ib?.description)} plain />
+        </section>
+      )}
+      {KINDS.map(([c, kind]) => {
         const tags = c === "artist" ? (multi ? credited : []) : (post.tags[c] ?? []);
         if (!tags.length) return null;
+        // Inkbunny has no tag categories: its keywords are one group, named as the post page names it
+        const label = site === "ib" && c === "general" ? "Keywords" : kind;
         return (
           <section key={c} className="info-kind" aria-label={label}>
             <h3 className="info-label">
@@ -378,10 +433,13 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       })}
       <div className="info-foot">
         <small>
-          {f.original.width} × {f.original.height} · {f.meta.ext.toUpperCase()} · {fileSize(f.meta.size)}
+          {/* an Inkbunny post's file is the full one, as on its page (`files.original` is the screen file) */}
+          {post.ib ? post.ib.full.width : f.original.width} × {post.ib ? post.ib.full.height : f.original.height} · {f.meta.ext.toUpperCase()}
+          {/* Inkbunny sends no file size */}
+          {site === "e6" && ` · ${fileSize(f.meta.size)}`}
         </small>
-        <a className="link-row" href={postPageUrl(post.id)} target="_blank" rel="noopener">
-          Open on e621 <ExternalLink aria-hidden />
+        <a className="link-row" href={sitePostUrl(post.id)} target="_blank" rel="noopener">
+          Open on {siteName(site)} <ExternalLink aria-hidden />
         </a>
       </div>
       <TagActionsOverlay hold={hold} onAction={(t, a) => void act(t, a)} targets={tagTargets(forYou, true)} />
@@ -393,7 +451,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
  * Post info's description (DESIGN.md "Post info"): at most 4 lines, ending in an ellipsis, so a long
  * one can't push the tags off the sheet; "Show all" opens the rest in place and goes away.
  */
-export function InfoDesc({ text, onPost, testId = "info-desc" }: { text: string; onPost: (id: number) => void; testId?: string }) {
+export function InfoDesc({ text, onPost, testId = "info-desc", plain = false }: { text: string; onPost?: (id: number) => void; testId?: string; plain?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
@@ -420,7 +478,7 @@ export function InfoDesc({ text, onPost, testId = "info-desc" }: { text: string;
           if (!open && e.target.getBoundingClientRect().bottom > e.currentTarget.getBoundingClientRect().bottom + 1) setOpen(true);
         }}
       >
-        <DText text={text} onPost={onPost} />
+        {plain || !onPost ? <p className="post-desc-plain">{text}</p> : <DText text={text} onPost={onPost} />}
       </div>
       {cut && !open && (
         <button type="button" className="info-more" onClick={() => setOpen(true)} data-testid={`${testId}-more`}>

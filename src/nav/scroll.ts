@@ -1,3 +1,5 @@
+import type { PostId } from "@/lib/ib/ids";
+
 /**
  * Scroll offsets per history entry, and the scroll lock for the player and sheets
  * (ENGINEERING.md §1). Slice 1 keeps offsets in memory; post-anchored restore with a
@@ -57,9 +59,9 @@ export function setLockedY(y: number): void {
 }
 
 /** Where a screen's list would put a post in the middle of the view, by history entry. */
-const revealers = new Map<string, (postId: number) => number | null>();
+const revealers = new Map<string, (postId: PostId) => number | null>();
 
-export function registerRevealer(key: string, fn: (postId: number) => number | null): () => void {
+export function registerRevealer(key: string, fn: (postId: PostId) => number | null): () => void {
   revealers.set(key, fn);
   return () => {
     if (revealers.get(key) === fn) revealers.delete(key);
@@ -67,6 +69,6 @@ export function registerRevealer(key: string, fn: (postId: number) => number | n
 }
 
 /** The scroll offset that centres `postId` on the screen of entry `key`, if it's in its list. */
-export function revealY(key: string, postId: number): number | null {
+export function revealY(key: string, postId: PostId): number | null {
   return revealers.get(key)?.(postId) ?? null;
 }

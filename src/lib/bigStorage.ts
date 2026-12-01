@@ -48,6 +48,14 @@ export const bigStorage = {
       return undefined;
     }
   },
+  /** Like `get`, but tells "nothing stored" (`ok: true`, value undefined) from "couldn't read" (`ok: false`). */
+  async getChecked<T>(key: string): Promise<{ ok: true; value: T | undefined } | { ok: false }> {
+    try {
+      return { ok: true, value: await run<T | undefined>("readonly", (s) => s.get(key)) };
+    } catch {
+      return { ok: false };
+    }
+  },
   async del(key: string): Promise<void> {
     try {
       await run("readwrite", (s) => s.delete(key));

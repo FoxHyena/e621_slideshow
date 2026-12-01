@@ -12,21 +12,25 @@ import { toast } from "@/shell/toast";
 import { memo, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import type { Post } from "@/lib/e621/types";
 import { mediaKind, TAG_CATEGORY_COLORS } from "@/lib/e621/types";
-import { ago, artists, cardTags, compact } from "@/lib/feed/format";
+import { ago, artistLabel, artists, cardTags, compact } from "@/lib/feed/format";
 import { getNav } from "@/nav/history";
 import { CARD_CHROME } from "@/lib/feed/layout";
 import { displayUrl } from "@/lib/slideshow/media";
-import { favCountOf, favedOf, getFavs } from "@/state/favs";
+import { favCountOf, favedOf, getFavs, heartOf, heartPops, opensInstead } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getSession } from "@/state/session";
 import { liveGoo, livePool } from "@/shell/gooLive";
 import { useStore } from "@/state/store";
 import Avatar from "@/components/Avatar";
+import { AlsoWords, hasAlso, PostIdWords, SiteWord } from "@/components/PostFoot";
 import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
-import { ComicWell, motionFx } from "@/shell/lazy";
+import { ComicWell, IbOpenPill, motionFx } from "@/shell/lazy";
 import { handVideo } from "@/player/intent";
+import { siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
+import { artistScreen, isPostScreen, postRef, postScreen, postShareUrl } from "@/nav/postLinks";
+import { getIbFlags, pictureLoaded } from "@/state/ibFlags";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 200;
@@ -60,8 +64,9 @@ export interface PostCardProps {
  * the artist's mark spins, and the drop that lets go falls onto the tab bar's goo. Signed out
  * there's no favourite to celebrate (the toggle asks you to sign in).
  */
-function celebrate(id: number, btn: HTMLElement | null, mark: Element | null) {
-  if (!getSession().store.get().creds) return;
+function celebrate(id: PostId, btn: HTMLElement | null, mark: Element | null) {
+  // only where a heart lands: e621's with e621 signed in, Inkbunny's with an Inkbunny sign-in
+  if (siteOf(id) === "ib" ? getIbFlags().store.get().user === null : !getSession().store.get().creds) return;
   void motionFx().then((m) => m.drip(btn));
   turnMark(mark);
   const r = btn?.getBoundingClientRect();
@@ -72,11 +77,23 @@ function celebrate(id: number, btn: HTMLElement | null, mark: Element | null) {
   getGoo().addFav(id);
 }
 
-function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef: RefObject<HTMLButtonElement | null>; onFaved: () => void }) {
+/**
+ * The heart pill: the post's own site's heart, one per post (an Inkbunny post also on e621 included: UX §9).
+ * In Reading only an Inkbunny heart is an outlined link that opens the post on Inkbunny, keeping the count
+ * and a filled glyph if it is already favorited.
+ */
+function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef?: RefObject<HTMLButtonElement | null>; onFaved: () => void }) {
   const favs = getFavs();
   const faved = useStore(favs.store, (s) => favedOf(s, post));
   const count = useStore(favs.store, (s) => favCountOf(s, post));
+  const readingOnly = useStore(getIbFlags().store, (f) => f.user !== null && f.hearts === "open");
   const [pop, setPop] = useState(0);
+  if (readingOnly && siteOf(post.id) === "ib")
+    return (
+      <Suspense fallback={null}>
+        <IbOpenPill sub={submissionOf(post.id)} faved={faved} count={count} />
+      </Suspense>
+    );
   return (
     <button
       ref={btnRef}
@@ -86,7 +103,8 @@ function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef: RefObject<HTML
       aria-label={`Favorite, ${compact(count)}`}
       data-testid="card-fav"
       onClick={() => {
-        if (!faved) {
+        // a heart that can't land (signed out of Inkbunny, or e621): no pop, no celebration
+        if (!faved && heartPops(post)) {
           setPop((p) => p + 1);
           onFaved();
         }
@@ -121,7 +139,9 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
     if (t - lastTap.current < DOUBLE_TAP_MS) {
       clearTimeout(single.current);
       lastTap.current = 0;
-      setBurst((b) => b + 1);
+      // (in Reading only a double tap opens nothing: only the pill and the player's heart do)
+      if (opensInstead(post)) return;
+      if (heartPops(post)) setBurst((b) => b + 1);
       // A double tap favorites; it never un-favorites.
       if (!favedOf(favs.store.get(), post)) {
         onFaved();
@@ -152,7 +172,11 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
           loop
           autoPlay
           preload="metadata"
-          onError={() => setFailed(true)}
+          onLoadedData={() => pictureLoaded(post.id, true)}
+          onError={() => {
+            setFailed(true);
+            pictureLoaded(post.id, false);
+          }}
           data-testid="card-video"
         />
       ) : (
@@ -162,7 +186,11 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
           loading="lazy"
           decoding="async"
           draggable={false}
-          onError={() => setFailed(true)}
+          onLoad={() => pictureLoaded(post.id, true)}
+          onError={() => {
+            setFailed(true);
+            pictureLoaded(post.id, false);
+          }}
           data-testid="card-image"
         />
       )}
@@ -200,18 +228,19 @@ function fadeTags(e: React.UIEvent<HTMLDivElement>) {
   r.style.setProperty("--fr", `${Math.min(28, Math.max(0, rest))}px`);
 }
 
-const openArtistPage = (name: string) => getNav().push({ screen: { kind: "artist", name }, play: null });
+/** The artist's page on the post's own site (an Inkbunny post's artist is never e621's, UX §3). */
+const openArtistPage = (id: PostId, name: string) => getNav().push({ screen: artistScreen(siteOf(id), name), play: null });
 /** The post's own page; nothing on that page itself (its panel is this post). */
-function openPostPage(id: number) {
-  const s = getNav().current().route.screen;
-  if (s.kind === "post" && s.id === id) return;
-  getNav().push({ screen: { kind: "post", id }, play: null });
+function openPostPage(id: PostId) {
+  if (isPostScreen(getNav().current().route.screen, id)) return;
+  getNav().push({ screen: postScreen(id), play: null });
 }
 
 function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh = false, follow = false, tagless, marked, onOpen, onMenu }: PostCardProps) {
   const by = artists(post);
-  const name = by[0]?.replaceAll("_", " ");
+  const name = by[0] ? artistLabel(post, by[0]) : undefined;
   const seed = by[0] ?? `post:${post.id}`;
+  const ib = siteOf(post.id) === "ib";
   const tags = cardTags(post, marked);
   // "+N" opens the rest in the same row (it scrolls sideways), so the card keeps its height
   const [allTags, setAllTags] = useState(false);
@@ -221,14 +250,15 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
   const who = useRef<HTMLDivElement>(null);
   const fav = useRef<HTMLButtonElement>(null);
   const mark = () => who.current?.querySelector(".mark") ?? null;
-  const faved = () => celebrate(post.id, fav.current, mark());
+  // no celebration for a heart that can't land (signed out, or Reading only); the goo counts it under the heart's own id
+  const faved = () => void (heartPops(post) && celebrate(heartOf(post).id, fav.current, mark()));
   return (
     <article
       className="post"
       style={{ height: CARD_CHROME - (tagless ? 36 : 0) + mediaHeight }}
-      aria-label={`${fresh ? "New post" : "Post"} ${post.id}${name ? ` by ${name}` : ""}`}
+      aria-label={`${fresh ? (post.ib?.again ? "Updated post" : "New post") : "Post"} ${postRef(post)}${name ? ` by ${name}` : ""}`}
       data-testid="post-card"
-      data-post-id={post.id}
+      data-post-id={String(post.id)}
       data-index={index}
     >
       <header className="post-head">
@@ -237,14 +267,14 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
               2026-11-27: "Unless we tap artist's name, tapping the post's bar should open the post") */}
           {/* on the post page (the only tagless card) the bar's post part does nothing: no button there */}
           {!tagless && (
-            <button type="button" className="post-by" aria-label={`Open post ${post.id}`} onClick={() => openPostPage(post.id)} data-testid="card-open" />
+            <button type="button" className="post-by" aria-label={`Open post ${postRef(post)}`} onClick={() => openPostPage(post.id)} data-testid="card-open" />
           )}
           {by[0] ? (
-            <button type="button" className="post-artist-mark" tabIndex={-1} aria-hidden onClick={() => openArtistPage(by[0])}>
-              <Avatar seed={seed} fresh={fresh} className="post-avatar" />
+            <button type="button" className="post-artist-mark" tabIndex={-1} aria-hidden onClick={() => openArtistPage(post.id, by[0])}>
+              <Avatar seed={seed} fresh={fresh} photo={post.ib?.icon} className="post-avatar" />
             </button>
           ) : (
-            <Avatar seed={seed} fresh={fresh} className="post-avatar" />
+            <Avatar seed={seed} fresh={fresh} photo={post.ib?.icon} className="post-avatar" />
           )}
           <div className="post-idn">
             {by[0] ? (
@@ -252,7 +282,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
                 type="button"
                 className="post-name post-artist"
                 aria-label={`More from ${name}${by.length > 1 ? ` and ${by.length - 1} more` : ""}`}
-                onClick={() => openArtistPage(by[0])}
+                onClick={() => openArtistPage(post.id, by[0])}
                 data-testid="card-artist"
               >
                 <span>{name}</span>
@@ -263,22 +293,34 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
                 <span>unknown artist</span>
               </span>
             )}
-            <span className="post-when">
-              {fresh && (
-                <b className="post-new" data-testid="card-new">
-                  New
-                </b>
-              )}
-              {fresh && " · "}
-              <time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>
-                {ago(post.created_at, now)}
-              </time>
-              {" · "}
-              <span className="post-id">#{post.id}</span>
+            <span className="post-when" data-also={hasAlso(post) || undefined}>
+              {/* where the site is named, the number stays whole and the lead ends in the ellipsis instead (globals.css) */}
+              <span className="post-when-lead">
+                {fresh && (
+                  <b className="post-new" data-testid="card-new">
+                    {post.ib?.again ? "Updated" : "New"}
+                  </b>
+                )}
+                {fresh && " · "}
+                <SiteWord post={post} />
+                <time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>
+                  {ago(post.created_at, now)}
+                </time>
+                {hasAlso(post) && (
+                  <>
+                    {" · "}
+                    <AlsoWords post={post} />
+                  </>
+                )}
+                {hasAlso(post) ? <span className="post-when-sep">{" · "}</span> : " · "}
+              </span>
+              {/* in a feed the "N pages" pill says the page; the post's own page keeps the words */}
+              <PostIdWords post={post} mono pageWords={!!tagless} also={false} />
             </span>
           </div>
         </div>
-        {follow && by[0] && (
+        {/* no Follow pill on an Inkbunny post: watching is Tier 3 (UX §15) */}
+        {follow && !ib && by[0] && (
           <FollowPill
             key={by[0]}
             name={by[0]}
@@ -304,8 +346,8 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
             data-marked={marked?.includes(t) || undefined}
             aria-label={marked?.includes(t) ? `${t.replaceAll("_", " ")}, For You picked this` : undefined}
             data-picked={hold.held?.tag === t || undefined}
-            onPointerDown={(e) => hold.onPointerDown(e, t, c)}
-            onClick={(e) => hold.onClick(e, t, c)}
+            onPointerDown={(e) => hold.onPointerDown(e, t, c, post.id)}
+            onClick={(e) => hold.onClick(e, t, c, post.id)}
             onContextMenu={(e) => e.preventDefault()}
             aria-haspopup="dialog"
             data-testid="card-tag"
@@ -334,15 +376,18 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
       <footer className="post-foot">
         <CopyLink id={post.id} />
         {/* a comic's page (src/feed/comics.tsx): its well comes in its own time, the card doesn't wait */}
-        {!!post.pools?.length && (
+        {(!!post.pools?.length || (post.ib?.pageCount ?? 1) > 1) && (
           <Suspense>
             <ComicWell post={post} onOpen={() => onOpen(post, index)} />
           </Suspense>
         )}
-        <span className="post-score" aria-label={`Score ${post.stats.score.total}`}>
-          <ArrowUp aria-hidden />
-          {compact(post.stats.score.total)}
-        </span>
+        {/* Inkbunny has no score (UX §15) */}
+        {!ib && (
+          <span className="post-score" aria-label={`Score ${post.stats.score.total}`}>
+            <ArrowUp aria-hidden />
+            {compact(post.stats.score.total)}
+          </span>
+        )}
         <FavPill post={post} btnRef={fav} onFaved={faved} />
       </footer>
     </article>
@@ -351,16 +396,16 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
 
 /**
  * Copy link (DESIGN.md "Post panel", Footer; owner's pick "Tags + Left"): a well at the footer's left
- * end copies the post's link in this app, `/post/<number>`, the link "Share post" shares. The glyph is
+ * end copies the post's link in this app (`/post/<number>`, `/ib-post/<sub>`: `postShareUrl`), the link "Share post" shares. The glyph is
  * a green check for 1.4 s.
  */
-function CopyLink({ id }: { id: number }) {
+function CopyLink({ id }: { id: PostId }) {
   const [done, setDone] = useState(false);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${location.origin}/post/${id}`);
+      await navigator.clipboard.writeText(postShareUrl(location.origin, id));
     } catch {
       toast("Couldn't copy the link", { icon: TOAST_ICONS.error });
       return;

@@ -10,6 +10,7 @@ import { DEFAULT_FILTERS, type Filters } from "@/lib/feed/filters";
 import { syncAccountBlacklist } from "@/lib/query/blacklist";
 import type { PlaybackSettings, SearchSettings } from "@/lib/settings";
 import { pushHistory, storage, type HistoryEntry, type SavedSearch } from "@/lib/storage";
+import type { FeedSite } from "./sources";
 import { createStore, type Store } from "./store";
 
 export interface Prefs {
@@ -23,6 +24,19 @@ export interface Prefs {
   forYou: Filters;
   /** Following's chips: Media and Hide favorited (UX §5) */
   following: Filters;
+  /** Inkbunny (docs/inkbunny/UX.md §1, §16): nothing is written until one of these changes. */
+  ib: IbPrefs;
+}
+
+export interface IbPrefs {
+  /** The Sources switch */
+  on: boolean;
+  /** The app-wide switch's saved pick (S5), or null until one is made; `siteChoice` (src/state/sources.ts) decides what's shown */
+  site: FeedSite | null;
+  /** Recent searches on Inkbunny: keywords, apart from e621's tags (UX §5) */
+  history: HistoryEntry[];
+  /** Recent searches on Both (S6): a Both query means plain words on both sites, so it is its own list, apart from each site's */
+  bothHistory: HistoryEntry[];
 }
 
 export interface PrefsApi {
@@ -38,6 +52,10 @@ export interface PrefsApi {
   setSaved(list: SavedSearch[]): void;
   addHistory(tags: string): void;
   clearHistory(): void;
+  addIbHistory(text: string): void;
+  clearIbHistory(): void;
+  addBothHistory(text: string): void;
+  clearBothHistory(): void;
   /**
    * Replace the previous account lines with the account's current blacklist. A link's sign-in
    * applies it for this visit without saving. Returns the account's rule count.
@@ -47,6 +65,9 @@ export interface PrefsApi {
   endVisit(): void;
   setForYou(f: Filters): void;
   setFollowing(f: Filters): void;
+  setIbOn(on: boolean): void;
+  /** The switch (eLicks21, stInkBunny, Both): one saved choice for the whole app. */
+  setSite(site: FeedSite): void;
 }
 
 /** Saved For You filters over the defaults; anything malformed is the default. */
@@ -89,7 +110,14 @@ export function createPrefs(): PrefsApi {
     visitBlacklist: null,
     forYou: loadForYou(),
     following: loadFollowing(),
+    ib: {
+      on: storage.loadIbOn(),
+      site: storage.loadSite(),
+      history: storage.loadIbHistory(),
+      bothHistory: storage.loadBothHistory(),
+    },
   });
+  const setIb = (edit: (ib: IbPrefs) => IbPrefs) => store.set((p) => ({ ...p, ib: edit(p.ib) }));
   return {
     store,
     setSearch(s) {
@@ -120,6 +148,27 @@ export function createPrefs(): PrefsApi {
       storage.saveHistory([]);
       store.set((p) => ({ ...p, history: [] }));
     },
+    addIbHistory(text) {
+      // 256 is what the Results page and the stored list keep, so an entry never vanishes on reload
+      const h = pushHistory(store.get().ib.history, text.trim().slice(0, 256), Date.now());
+      if (h === store.get().ib.history) return;
+      storage.saveIbHistory(h);
+      setIb((ib) => ({ ...ib, history: h }));
+    },
+    clearIbHistory() {
+      storage.saveIbHistory([]);
+      setIb((ib) => ({ ...ib, history: [] }));
+    },
+    addBothHistory(text) {
+      const h = pushHistory(store.get().ib.bothHistory, text.trim().slice(0, 256), Date.now());
+      if (h === store.get().ib.bothHistory) return;
+      storage.saveBothHistory(h);
+      setIb((ib) => ({ ...ib, bothHistory: h }));
+    },
+    clearBothHistory() {
+      storage.saveBothHistory([]);
+      setIb((ib) => ({ ...ib, bothHistory: [] }));
+    },
     syncAccount(account, visit) {
       const p = store.get();
       const blacklist = syncAccountBlacklist(p.search.blacklist, storage.loadAccountBlacklist(), account);
@@ -140,6 +189,14 @@ export function createPrefs(): PrefsApi {
       const { media, hideFaved } = f;
       storage.saveFollowing({ media, hideFaved });
       store.set((p) => ({ ...p, following: { ...DEFAULT_FILTERS, media, hideFaved } }));
+    },
+    setIbOn(on) {
+      storage.saveIbOn(on);
+      setIb((ib) => ({ ...ib, on }));
+    },
+    setSite(site) {
+      storage.saveSite(site);
+      setIb((ib) => ({ ...ib, site }));
     },
     endVisit() {
       store.set((p) => (p.visitBlacklist === null ? p : { ...p, visitBlacklist: null }));

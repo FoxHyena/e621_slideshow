@@ -220,7 +220,7 @@ export default function TagInput({
                     </span>
                   </span>
                 ) : (
-                  <span className="suggest-tag" style={{ color: TAG_CATEGORY_COLORS[cat] }}>
+                  <span className="suggest-tag" style={{ color: `var(--color-tag-${cat}, ${TAG_CATEGORY_COLORS[cat]})` }}>
                     {tag.antecedent_name && <span className="suggest-was">{tag.antecedent_name.replaceAll("_", " ")} → </span>}
                     {tag.name.replaceAll("_", " ")}
                   </span>

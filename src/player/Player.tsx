@@ -5,14 +5,14 @@
  * queue (the feed registry's, by history entry), so paging here grows the feed too. All five
  * stages, the timer, preloading and stall skip are today's, moved from the legacy App.
  */
+import { paramId, postParam } from "@/nav/routes";
 import { Heart, Info, Maximize, Minimize, Pause, Play, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { turnMark } from "@/feed/motion";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
-import { postPageUrl } from "@/lib/e621/client";
 import { mediaKind, type Post } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";
-import { ago, artists, compact } from "@/lib/feed/format";
+import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import { FollowPill } from "@/feed/FollowPill";
 import { DEFAULT_PLAYBACK, type PlaybackSettings } from "@/lib/settings";
 import { displayUrl, Preloader } from "@/lib/slideshow/media";
@@ -21,7 +21,8 @@ import { ImageIcon, Loader, VideoIcon } from "@/components/Loader";
 import Stage from "@/components/Stage";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf } from "@/state/favs";
+import { getFavs, favedOf, heartLands, heartOf, heartPops, opensInstead } from "@/state/favs";
+import { heartLabelCount } from "./heartLabel";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
@@ -36,6 +37,12 @@ import { ComicBar, useComic } from "@/feed/comics";
 import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
+import { idNumber, siteOf, type PostId } from "@/lib/ib/ids";
+import { capOnce, cardId, moveTarget, ownerIndex, slidesOf } from "@/lib/slideshow/pages";
+import { ibStateWords } from "@/components/StatePanels";
+import { postLabel } from "@/nav/postLinks";
+import { sitePostUrl } from "@/nav/siteLinks";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
 
 export { Viewer } from "./Viewer";
 
@@ -85,9 +92,13 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   useStore(reg.generation, (g) => g);
   useStore(getSession().store, (s) => s.ready);
   const feed = reg.bound(base.key);
-  useStore(feed?.version ?? reg.generation, (v) => v);
+  const version = useStore(feed?.version ?? reg.generation, (v) => v);
   const queue = feed?.queue ?? null;
   const posts = queue?.posts ?? [];
+  // The slides: an Inkbunny submission is its pages, one after another (UX §6); e621's are its posts.
+  // The queue's posts array can grow in place, so the memo goes by its length and the feed's version.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `posts` is read through its length and `version`
+  const slides = useMemo(() => slidesOf(posts), [posts, posts.length, version]);
   const playback = usePlayback(base);
   /** the comic reader, opened from a slide's capsule, stands over the show and holds it */
   const reading = !!top.route.read;
@@ -95,9 +106,16 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const sheet = reading ? null : top.sheet;
 
   const wanted = top.route.play ?? "first";
-  const found = wanted === "first" ? (posts.length ? 0 : -1) : posts.findIndex((p) => String(p.id) === wanted);
+  const wantedId = paramId(wanted);
+  const found = wanted === "first" ? (slides.length ? 0 : -1) : slides.findIndex((p) => p.id === wantedId);
   const index = Math.max(0, found);
-  const current: Post | undefined = found >= 0 ? posts[index] : undefined;
+  const current: Post | undefined = found >= 0 ? slides[index] : undefined;
+  /** where this slide's post sits in the queue (the counter, and what `ensure` takes): the same as `index` for e621 */
+  const postAt = current ? Math.max(0, ownerIndex(posts, current)) : 0;
+  /** the cap ended the show: the slide on screen was the last (UX §12) */
+  const [capped, setCapped] = useState(false);
+  /** set the moment the cap is found, so two moves that meet it together (the timer and a tap) say it once */
+  const cappedNow = useRef(capOnce()).current;
 
   // opened under the reader (a reload of its link): paused, as closing the reader leaves it
   const [paused, setPaused] = useState(() => takePaused() || reading);
@@ -113,22 +131,24 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   }, [nobodyShown]);
   const [trail, setTrail] = useState<Post[]>([]);
   /** the post the last move left, and where it went: the stage fades or slides that one out */
-  const [left, setLeft] = useState<{ post: Post; to: number; back: boolean } | null>(null);
-  const [ready, setReady] = useState<{ id: number; durationSec?: number } | null>(null);
+  const [left, setLeft] = useState<{ post: Post; to: PostId; back: boolean } | null>(null);
+  const [ready, setReady] = useState<{ id: PostId; durationSec?: number } | null>(null);
   const [controls, setControls] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [burst, setBurst] = useState(0);
   const [now] = useState(() => Date.now());
 
   /** Show this post: its id goes in the URL (replacing the entry), so a reload comes back to it. */
-  const show = (i: number) => {
-    const p = posts[i];
+  const show = (i: number, list: Post[] = slides) => {
+    const p = list[i];
     if (!p) return;
+    setCapped(false);
+    cappedNow.reset();
     if (current) setLeft({ post: current, to: p.id, back: i < index });
     if (current && trail[0]?.id === p.id) setTrail(trail.slice(1));
     else if (current) setTrail([current, ...trail.filter((t) => t.id !== current.id)].slice(0, TRAIL_MAX));
     setReady(null);
-    nav.replace({ screen: top.route.screen, play: String(p.id) });
+    nav.replace({ screen: top.route.screen, play: postParam(p.id) });
   };
 
   // `first` (a link) or an id from a reload: settle on a real post id, loading pages to find it.
@@ -138,7 +158,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   useEffect(() => {
     if (!queue || reading) return;
     if (wanted === "first") {
-      if (posts.length) nav.replace({ screen: top.route.screen, play: String(posts[0].id) });
+      if (slides.length) nav.replace({ screen: top.route.screen, play: postParam(slides[0].id) });
       else if (!queue.exhausted && !queue.error) void queue.ensure(0);
       return;
     }
@@ -148,7 +168,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     }
     if (placed.current?.id === wanted) {
       // We were showing it and it's gone: the post that took its place, no searching.
-      if (posts.length) nav.replace({ screen: top.route.screen, play: String(posts[Math.min(placed.current.index, posts.length - 1)].id) });
+      if (slides.length) nav.replace({ screen: top.route.screen, play: postParam(slides[Math.min(placed.current.index, slides.length - 1)].id) });
       else if (!queue.loading && !queue.exhausted && !queue.error) void queue.ensure(0);
       return;
     }
@@ -158,34 +178,57 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       void queue.ensure(posts.length - 1);
       return;
     }
-    if (posts.length) {
+    if (slides.length) {
       toast.error("Couldn't restore your place");
-      nav.replace({ screen: top.route.screen, play: String(posts[0].id) });
+      nav.replace({ screen: top.route.screen, play: postParam(slides[0].id) });
     }
   });
 
-  const next = async () => {
-    if (!queue) return;
-    const target = index + 1;
-    if (target < queue.posts.length) return show(target);
-    await queue.ensure(index);
-    if (target < queue.posts.length) return show(target);
+  /**
+   * Move on: `page` is the next slide (the timer, a swipe, →), `post` the next post's first page (Next,
+   * Shift+→); for e621 they are the same step. At the end the feed is asked for more, then stops at the cap
+   * (UX §12), loops, or says it is the end.
+   */
+  /** Play and Pause; at the cap the show is over and stays paused */
+  const togglePause = () => {
+    if (!capped) setPaused((p) => !p);
+  };
+  const next = async (by: "page" | "post" = "page") => {
+    // the cap has ended the show: Play does not run the end again, nor say it twice
+    if (!queue || capped || cappedNow.seen()) return;
+    const here = moveTarget(slides, index, 1, by);
+    if (here !== null) return show(here);
+    await queue.ensure(postAt);
+    // asked again after the wait: the queue has grown (and, for Inkbunny, grown in pages)
+    const live = slidesOf(queue.posts);
+    const target = moveTarget(live, index, 1, by);
+    if (target !== null) return show(target, live);
     if (queue.exhausted && queue.posts.length > 0) {
-      if (playback.loop) show(0);
+      // The cap (600 submissions a visit, across feeds) ends the show on its own words: the last slide
+      // finished, and no loop (it would only replay what was seen).
+      // TODO(S4): in a Both feed the show plays on with e621's posts (UX §12); until then Inkbunny alone has it.
+      if (queue.cause === "cap") {
+        if (!cappedNow.hit()) return;
+        setPaused(true);
+        setCapped(true);
+        toast(ibStateWords("cap").head);
+      } else if (playback.loop) show(0, live);
       else {
         setPaused(true);
         toast("End of results");
       }
     }
   };
-  const prev = () => {
-    if (index > 0) show(index - 1);
+  /** Back: `page` one slide, `post` this post's first page when further in, else the previous post's. */
+  const prev = (by: "page" | "post" = "page") => {
+    const t = moveTarget(slides, index, -1, by);
+    if (t !== null) show(t);
   };
 
   // Keep the buffer topped up as we move.
   useEffect(() => {
-    if (current) void queue?.ensure(index);
-  }, [queue, index, current]);
+    if (current) void queue?.ensure(postAt);
+  }, [queue, postAt, current]);
 
   // ---- preloading -----------------------------------------------------------
   const [preloader] = useState(() => new Preloader());
@@ -193,7 +236,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (!queue) return;
     const entries: { url: string; video: boolean }[] = [];
     let videos = 0;
-    for (const p of queue.posts.slice(index + 1, index + 1 + playback.preloadCount)) {
+    for (const p of slides.slice(index + 1, index + 1 + playback.preloadCount)) {
       const url = displayUrl(p, playback.quality);
       if (!url) continue;
       if (mediaKind(p) === "video") {
@@ -201,12 +244,12 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         else if (p.files.sample.jpg) entries.push({ url: p.files.sample.jpg, video: false });
       } else entries.push({ url, video: false });
     }
-    for (const p of queue.posts.slice(Math.max(0, index - PREVIOUS_KEPT), index)) {
+    for (const p of slides.slice(Math.max(0, index - PREVIOUS_KEPT), index)) {
       const url = mediaKind(p) === "video" ? p.files.sample.jpg : displayUrl(p, playback.quality);
       if (url) entries.push({ url, video: false });
     }
     preloader.sync(entries);
-  }, [queue, index, posts.length, playback.preloadCount, playback.quality, preloader]);
+  }, [queue, slides, posts.length, index, playback.preloadCount, playback.quality, preloader]);
   useEffect(() => () => preloader.clear(), [preloader]);
 
   // ---- slide timer ----------------------------------------------------------
@@ -220,7 +263,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   }, [current, ready, playback.intervalSec, playback.videoMaxSec]);
 
   // Opening a sheet pauses; closing it resumes.
-  const running = isReady && !paused && sheet === null && !reading;
+  const running = isReady && !paused && sheet === null && !reading && !capped;
   // Paused on a video: its bar, to drag (the timer is stopped while paused, so a scrub never moves the slide's end)
   const scrubbable = paused && !reading && isReady && !!current && mediaKind(current) === "video";
   const { set: setPlayback } = usePlaybackSetter(base);
@@ -241,22 +284,23 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   }, [running, timerKey, durationMs]);
 
   // A post that never loads must not freeze the show.
-  const onStall = useEffectEvent((id: number) => {
-    toast.error(`Post #${id} didn't load, skipped`);
+  const onStall = useEffectEvent((post: Post) => {
+    toast.error(`Post ${postLabel(post)} didn't load, skipped`);
     void next();
   });
   const stallWatch = !!current && !isReady && !paused && sheet === null && !reading;
   useEffect(() => {
     if (!stallWatch || !current) return;
-    const id = current.id;
-    const t = setTimeout(() => onStall(id), STALL_MS);
+    const stalled = current;
+    const t = setTimeout(() => onStall(stalled), STALL_MS);
     return () => clearTimeout(t);
   }, [stallWatch, current?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- closing lands the feed on the last post shown --------------------------
-  const shownId = useRef<number | null>(null);
+  const shownId = useRef<PostId | null>(null);
   useLayoutEffect(() => {
-    shownId.current = current?.id ?? null;
+    // an Inkbunny page lands the feed on its submission's card
+    shownId.current = current ? cardId(current.id) : null;
   });
   useLayoutEffect(
     () => () => {
@@ -288,10 +332,11 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   // ---- favorites ------------------------------------------------------------
   const favs = getFavs();
   const faved = useStore(favs.store, (s) => (current ? favedOf(s, current) : false));
+  const favLabel = useStore(favs.store, (s) => (current ? heartLabelCount(s, current) : 0));
   /** Every favourite adds goo to the tab bar (DESIGN.md "Tab bar goo"); un-favouriting leaves it. */
   const favorite = (p: Post) => {
-    if (!favedOf(favs.store.get(), p) && getSession().store.get().creds) {
-      getGoo().addFav(p.id);
+    if (!favedOf(favs.store.get(), p) && heartLands(p)) {
+      getGoo().addFav(heartOf(p).id);
       // the artist's mark turns, as on a card (DESIGN.md "Player chrome")
       turnMark(document.querySelector(".player-who .mark"));
     }
@@ -320,6 +365,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (e.pointerType === "touch" && swipeable && Math.max(Math.abs(dx), Math.abs(dy)) >= SWIPE_MIN_PX) {
+      // a swipe turns the page (UX §6); Next and Previous skip the post
       if (Math.abs(dx) > 1.5 * Math.abs(dy)) {
         if (dx < 0) void next();
         else prev();
@@ -332,7 +378,10 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (t - lastTap.current < DOUBLE_TAP_MS) {
       clearTimeout(tapTimer.current);
       lastTap.current = 0;
-      setBurst((b) => b + 1);
+      // a heart that opens Inkbunny instead (Reading only) is for the heart button, not a double tap
+      if (current && opensInstead(current)) return;
+      // a heart that can't land (signed out of Inkbunny) gets no burst
+      if (current && heartPops(current)) setBurst((b) => b + 1);
       if (current && !favedOf(favs.store.get(), current)) favorite(current);
       return;
     }
@@ -371,14 +420,15 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       return poke();
     }
     switch (e.key) {
+      // ←/→ turn the page; Shift with either skips the post (UX §6)
       case "ArrowRight":
-        void next();
+        void next(e.shiftKey ? "post" : "page");
         break;
       case "ArrowLeft":
-        prev();
+        prev(e.shiftKey ? "post" : "page");
         break;
       case " ":
-        setPaused((p) => !p);
+        togglePause();
         break;
       case "f":
       case "F":
@@ -398,7 +448,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         break;
       case "o":
       case "O":
-        if (current) window.open(postPageUrl(current.id), "_blank", "noopener");
+        if (current) window.open(sitePostUrl(current.id), "_blank", "noopener");
         break;
       case "g":
       case "G":
@@ -439,9 +489,10 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (!current || !comic) return;
     // the show holds where it is, and stays paused when the reader closes
     setPaused(true);
-    nav.push({ screen: top.route.screen, play: String(current.id), read: { pool: comic.pool.id, page: current.id } });
+    nav.push({ screen: top.route.screen, play: postParam(current.id), read: { pool: comic.pool.id, page: idNumber(current.id) } });
   };
-  const count = `${index + 1} / ${posts.length}${queue && !queue.exhausted ? "+" : ""}`;
+  // posts, not pages: a 40-page submission counts once (the cap counts the same way)
+  const count = `${postAt + 1} / ${posts.length}${queue && !queue.exhausted ? "+" : ""}`;
 
   return (
     <div
@@ -468,7 +519,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
             trail={trail}
             leaving={left?.to === current.id ? left.post : null}
             back={left?.to === current.id && left.back}
-            upcoming={posts.slice(index + 1, index + 1 + UPCOMING_SHOWN)}
+            upcoming={slides.slice(index + 1, index + 1 + UPCOMING_SHOWN)}
             playback={playback}
             currentReady={isReady}
             durationMs={durationMs}
@@ -493,12 +544,20 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       {!current && (
         <div className="player-center">
           {queue?.error ? (
-            <p className="player-note">e621: {queue.error}</p>
+            // an Inkbunny feed's words already name Inkbunny (client.ts MESSAGES)
+            <p className="player-note">{queue.site === "ib" ? queue.error : `e621: ${queue.error}`}</p>
           ) : queue?.exhausted && posts.length === 0 ? (
             <p className="player-note">Nothing to play here.</p>
           ) : (
-            <Loader step={null} label="Searching e621" detail={queue?.query || "all posts"} testId="search-loading" />
+            <Loader step={null} label={`Searching ${queue?.site === "ib" ? "Inkbunny" : "e621"}`} detail={queue?.query || "all posts"} testId="search-loading" />
           )}
+        </div>
+      )}
+      {capped && (
+        <div className="player-center">
+          <p className="player-note" role="status" data-testid="player-cap">
+            {ibStateWords("cap").head}. {ibStateWords("cap").text}
+          </p>
         </div>
       )}
       {burst > 0 && <Heart key={burst} className="heart-burst player-burst" aria-hidden />}
@@ -530,14 +589,16 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
             {current && comic && <ComicBar comic={comic} onRead={read} />}
             {current && (
               <div className="player-who">
-                <Avatar seed={by ?? `post:${current.id}`} className="post-avatar" />
+                <Avatar seed={by ?? `post:${current.id}`} photo={current.ib?.icon} className="post-avatar" />
                 <span className="player-idn">
-                  <span className="post-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
+                  <span className="post-name">{by ? artistLabel(current, by) : "unknown artist"}</span>
                   <span className="post-time">
-                    {ago(current.created_at, now)} · #{current.id}
+                    <SiteWord post={current} />
+                    {ago(current.created_at, now)} · <PostIdWords post={current} pageWords={false} />
                   </span>
                 </span>
-                {by && <FollowPill key={by} name={by} art />}
+                {/* no Follow pill on an Inkbunny post (UX §15) */}
+                {by && siteOf(current.id) === "e6" && <FollowPill key={by} name={by} art />}
               </div>
             )}
           </div>
@@ -545,7 +606,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
             <button
               type="button"
               className="art-circle"
-              aria-label={`Favorite, ${current ? compact(current.stats.fav_count) : 0}`}
+              aria-label={`Favorite, ${compact(favLabel)}`}
               aria-pressed={faved}
               data-on={faved || undefined}
               onClick={toggleFav}
@@ -573,19 +634,19 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
             </button>
           </div>
           <div className="player-transport">
-            <button type="button" className="art-circle" aria-label="Previous" onClick={prev} disabled={index === 0}>
+            <button type="button" className="art-circle" aria-label="Previous" onClick={() => prev("post")} disabled={moveTarget(slides, index, -1, "post") === null}>
               <SkipBack aria-hidden className="solid" />
             </button>
             <button
               type="button"
               className="player-play"
               aria-label={paused ? "Play" : "Pause"}
-              onClick={() => setPaused((p) => !p)}
+              onClick={togglePause}
               data-testid="pause-button"
             >
               {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
             </button>
-            <button type="button" className="art-circle" aria-label="Next" onClick={() => void next()} data-testid="next-button">
+            <button type="button" className="art-circle" aria-label="Next" onClick={() => void next("post")} data-testid="next-button">
               <SkipForward aria-hidden className="solid" />
             </button>
           </div>
@@ -593,7 +654,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
           <div className="player-bar" data-video={scrubbable || undefined}>
             {scrubbable && current && (
               <VideoBar
-                key={current.id}
+                key={String(current.id)}
                 find={slideVideo}
                 muted={playback.videoMuted}
                 onMute={() => setPlayback({ videoMuted: !playback.videoMuted })}

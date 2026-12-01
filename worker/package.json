@@ -1,0 +1,20 @@
+{
+  "name": "elicks21-ib-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Inkbunny pass-through for eLicks21 (docs/inkbunny/PLAN.md §3). Stores nothing, logs nothing.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5",
+    "vitest": "^5.1.2",
+    "wrangler": "4.169.1"
+  },
+  "packageManager": "pnpm@10.22.0"
+}

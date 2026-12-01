@@ -7,6 +7,7 @@
  * three and "+N more". Once you've scrolled a screen past the divider and rested (or played past
  * it), with no filter on and nothing newer on e621, the marker moves (owner Q8), and a toast says so.
  */
+import { paramId } from "@/nav/routes";
 import { ArrowUp, MoreHorizontal, Search } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Wordmark } from "@/components/Wordmark";
@@ -28,9 +29,14 @@ import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
+import { getIbFlags } from "@/state/ibFlags";
+import { useSwitch } from "@/state/site";
+import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
+import { BothFollowingScreen, IbFollowingScreen, IbNag, SignInE621Row } from "@/shell/lazy";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
+import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 
 /** only the signed-in feed pulls to refresh: a signed-out cold load never fetches it */
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
@@ -43,21 +49,24 @@ const POPULAR: FeedSpec = { kind: "search", tags: "order:rank", filters: DEFAULT
 const NO_POSTS: Post[] = [];
 /** Runs opened with "+N more" (by first post id): they stay open for the session, reloads too. */
 const RUNS_KEY = "e6ss:v1:followingRuns";
-const expandedRuns = new Set<number>();
+const expandedRuns = new Set<PostId>();
 let runsRead = false;
-function readRuns(): Set<number> {
+function readRuns(): Set<PostId> {
   if (!runsRead) {
     runsRead = true;
     try {
       const ids = JSON.parse(sessionStorage.getItem(RUNS_KEY) ?? "[]");
-      if (Array.isArray(ids)) for (const id of ids) if (Number.isInteger(id)) expandedRuns.add(id);
+      if (Array.isArray(ids)) for (const id of ids) {
+        const k = idFrom(id);
+        if (k) expandedRuns.add(k);
+      }
     } catch {
       // unreadable: start folded
     }
   }
   return expandedRuns;
 }
-function expandRun(id: number): Set<number> {
+function expandRun(id: PostId): Set<PostId> {
   readRuns().add(id);
   try {
     sessionStorage.setItem(RUNS_KEY, JSON.stringify([...expandedRuns].slice(-200)));
@@ -107,10 +116,15 @@ export function FollowingScreen() {
   // the top bar's gold count: what the feed found new
   const fresh = useStore(newOnFollowing, (n) => n);
   const [grid, setGrid] = useState(false);
+  // Inkbunny's inbox, when Inkbunny is on and signed in and the chip (or the lone sign-in) says so (UX §16)
+  const { mode, site, chip, onBoth } = useFollowingSite(session.creds !== null && !session.link);
+  // e621 signed in, Inkbunny not: the row to sign in (on Both, the banner)
+  const nag = <Nag text="Sign in to Inkbunny to see its new posts" both={onBoth ? "e6" : undefined} />;
 
   useEffect(() => {
-    if (signedIn && fs.user && fs.status === "idle") void following.load();
-  }, [signedIn, fs.user, fs.status, following]);
+    // an Inkbunny screen asks e621 for nothing (the marker is read when e621's own feed shows)
+    if (signedIn && fs.user && fs.status === "idle" && site === "e6") void following.load();
+  }, [signedIn, fs.user, fs.status, following, site]);
 
   const follows = fs.anchor !== null && (fs.anchor.tag_count ?? 1) > 0;
   const feedReady = signedIn && fs.status === "ready" && follows;
@@ -135,7 +149,7 @@ export function FollowingScreen() {
   );
   // the title row, with something else in place of the tools on the first run's pick list
   const head = (right: ReactNode = tools) => (
-    <TitleRow title="Following" count={fresh.user !== null && fresh.user === session.user?.name && fresh.count > 0 ? newCountLabel(fresh.count, fresh.more) : null}>
+    <TitleRow title="Following" count={fresh.user !== null && fresh.user === session.user?.name && fresh.site !== "ib" && fresh.count > 0 ? newCountLabel(fresh.count, fresh.more) : null}>
       {right}
     </TitleRow>
   );
@@ -145,6 +159,19 @@ export function FollowingScreen() {
   const [browsingAs, setBrowsingAs] = useState<string | null>(null);
   const browsing = signedIn && browsingAs !== null && browsingAs === session.user?.name;
   const first = noOne || browsing;
+
+  if (chip === "both")
+    return (
+      <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
+        <BothFollowingScreen />
+      </Suspense>
+    );
+  if (site === "ib")
+    return (
+      <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
+        <IbFollowingScreen below={mode === 3 ? <Suspense fallback={null}><SignInE621Row both={onBoth} /></Suspense> : undefined} />
+      </Suspense>
+    );
 
   return (
     <GridSet value={setGrid}>
@@ -158,15 +185,20 @@ export function FollowingScreen() {
             </>
           }
         >
-          <FirstRun key={session.user?.name} head={head} popular={<Popular grid={grid} />} browsing={(on) => setBrowsingAs(on ? (session.user?.name ?? null) : null)} hasFollows={browsing && !noOne} />
+          <FirstRun
+            key={session.user?.name}
+            // a first run (no follows yet) keeps the "Sign in to Inkbunny" row under the title too (UX §16 row 5)
+            head={mode === 5 ? (right) => <>{head(right)}{nag}</> : head}
+            popular={<Popular grid={grid} />} browsing={(on) => setBrowsingAs(on ? (session.user?.name ?? null) : null)} hasFollows={browsing && !noOne} />
         </Suspense>
       ) : (
         <>
           {head()}
+          {mode === 5 && nag}
           {!session.ready || (signedIn && (fs.status === "idle" || fs.status === "loading")) ? (
             <div className="feed-list" data-testid="feed-waiting" />
           ) : !signedIn ? (
-            <Landing grid={grid} />
+            <Landing grid={grid} nag={mode === 2 ? <Nag text="Or sign in to Inkbunny" /> : undefined} />
           ) : fs.status === "error" ? (
             <ErrorPanel error={fs.error ?? "e621 didn't answer"} onRetry={() => void following.load()} testId="following-error" />
           ) : (
@@ -187,7 +219,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   const feed = useFeed(spec, null);
   useStore(feed?.version ?? getFeeds().generation, (v) => v);
   const threshold = fs.threshold;
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set(readRuns()));
+  const [expanded, setExpanded] = useState<ReadonlySet<PostId>>(() => new Set(readRuns()));
   const route = entry.route;
   const session = useStore(getSession().store, (s) => s);
 
@@ -364,16 +396,19 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   // straight away (a tap below the divider, a link, a reload) isn't playing past anything.
   const playedNew = useRef(false);
   useEffect(() => {
-    const id = Number(play);
+    const pid = paramId(play);
+    // Inkbunny's inbox has its own New (S2): only an e621 post counts here
+    const id = pid !== null && siteOf(pid) === "e6" ? e6Number(pid) : NaN;
     if (!play || !Number.isInteger(id) || seenTo === null) {
       playedNew.current = false;
       return;
     }
     if (id > seenTo) {
+      // P6: e621-only today
       playedNew.current = true;
       return;
     }
-    if (playedNew.current && posts.some((p) => p.id === id)) attempt.current(false);
+    if (playedNew.current && posts.some((p) => p.id === pid)) attempt.current(false);
   }, [play, seenTo, posts]);
 
   const change = (f: Filters) => {
@@ -502,8 +537,27 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   );
 }
 
+/**
+ * Which site Following shows (UX §16): the app-wide switch, as far as sign-in allows. Both is its own screen
+ * (`BothFollowingScreen`, in the Inkbunny chunk); `site` is what the other two screens need.
+ */
+function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; chip: FeedSite; onBoth: boolean } {
+  const flags = useStore(getIbFlags().store, (f) => f);
+  const choice = useSwitch().choice;
+  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
+  const chip = feedSite(mode, choice);
+  return { mode, site: chip === "ib" ? "ib" : "e6", chip, onBoth: choice === "both" };
+}
+
+/** The "Sign in to Inkbunny" row, from the Inkbunny chunk (it is only there while Inkbunny is on). */
+const Nag = (p: { text: string; both?: "e6" | "ib" }) => (
+  <Suspense fallback={null}>
+    <IbNag {...p} />
+  </Suspense>
+);
+
 /** Signed out (or on someone's share link): what Following is, and what's popular meanwhile. */
-function Landing({ grid }: { grid: boolean }) {
+function Landing({ grid, nag }: { grid: boolean; nag?: ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
   return (
     <>
@@ -520,6 +574,8 @@ function Landing({ grid }: { grid: boolean }) {
           See what it does
         </button>
       </div>
+      {/* "Or sign in to Inkbunny" follows e621's own sign-in, under its card (UX §16 row 2; owner, 2026-11-30) */}
+      {nag}
       <Popular grid={grid} gate={card} />
     </>
   );

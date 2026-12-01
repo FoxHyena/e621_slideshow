@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { TagCategoryName } from "@/lib/e621/types";
+import type { Post, TagCategoryName } from "@/lib/e621/types";
 
 /** What a held tag offers (DESIGN.md "Tag targets"): never more than three at once. */
 export type TagAction = "open" | "search" | "pin" | "blacklist";
@@ -20,6 +20,8 @@ export const TARGET_H = 44;
 export interface Held {
   tag: string;
   category: TagCategoryName;
+  /** the post the tag is on, for screens that mix sites */
+  id?: Post["id"];
   /** the tag's box on screen when it was picked up */
   cx: number;
   top: number;
@@ -32,21 +34,21 @@ export interface Held {
 export interface TagHold {
   held: Held | null;
   close: () => void;
-  onPointerDown: (e: React.PointerEvent<HTMLElement>, tag: string, category: TagCategoryName) => void;
-  onClick: (e: React.MouseEvent<HTMLElement>, tag: string, category: TagCategoryName) => void;
+  onPointerDown: (e: React.PointerEvent<HTMLElement>, tag: string, category: TagCategoryName, postId?: Post["id"]) => void;
+  onClick: (e: React.MouseEvent<HTMLElement>, tag: string, category: TagCategoryName, postId?: Post["id"]) => void;
   targets: React.RefObject<Record<TagAction, HTMLElement | null>>;
 }
 
-function anchor(el: HTMLElement, tag: string, category: TagCategoryName, dragging: boolean): Held {
+function anchor(el: HTMLElement, tag: string, category: TagCategoryName, dragging: boolean, postId?: Post["id"]): Held {
   const r = el.getBoundingClientRect();
-  return { tag, category, cx: r.left + r.width / 2, top: r.top, bottom: r.bottom, dragging, hover: null };
+  return { tag, category, id: postId, cx: r.left + r.width / 2, top: r.top, bottom: r.bottom, dragging, hover: null };
 }
 
 /**
  * Hold a tag, then drag it onto one of two targets that pop up over it and let go.
  * Letting go without dragging (or a plain tap) leaves the targets open to tap.
  */
-export function useTagHold(onAction: (tag: string, action: TagAction) => void): TagHold {
+export function useTagHold(onAction: (tag: string, action: TagAction, category?: TagCategoryName, id?: Post["id"]) => void): TagHold {
   const [held, setHeld] = useState<Held | null>(null);
   const targets = useRef<Record<TagAction, HTMLElement | null>>({ open: null, search: null, pin: null, blacklist: null });
   /** a hold just ended: the click the browser sends after it must not reopen the targets */
@@ -67,7 +69,7 @@ export function useTagHold(onAction: (tag: string, action: TagAction) => void): 
     return null;
   };
 
-  const onPointerDown = (e: React.PointerEvent<HTMLElement>, tag: string, category: TagCategoryName) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLElement>, tag: string, category: TagCategoryName, postId?: Post["id"]) => {
     if (e.button !== 0) return;
     stop.current();
     // A hold let go off the tag gets no click, so the flag must not outlive it.
@@ -82,7 +84,7 @@ export function useTagHold(onAction: (tag: string, action: TagAction) => void): 
     const timer = setTimeout(() => {
       armed = true;
       navigator.vibrate?.(12);
-      setHeld(anchor(el, tag, category, true));
+      setHeld(anchor(el, tag, category, true, postId));
     }, HOLD_MS);
 
     const move = (ev: PointerEvent) => {
@@ -103,7 +105,7 @@ export function useTagHold(onAction: (tag: string, action: TagAction) => void): 
       const hit = targetAt(ev.clientX, ev.clientY);
       if (hit) {
         setHeld(null);
-        act.current(tag, hit);
+        act.current(tag, hit, category, postId);
       } else if (!moved) setHeld((h) => h && { ...h, dragging: false, hover: null });
       else setHeld(null);
     };
@@ -131,12 +133,12 @@ export function useTagHold(onAction: (tag: string, action: TagAction) => void): 
     stop.current = done;
   };
 
-  const onClick = (e: React.MouseEvent<HTMLElement>, tag: string, category: TagCategoryName) => {
+  const onClick = (e: React.MouseEvent<HTMLElement>, tag: string, category: TagCategoryName, postId?: Post["id"]) => {
     if (swallowClick.current) {
       swallowClick.current = false;
       return;
     }
-    setHeld(anchor(e.currentTarget, tag, category, false));
+    setHeld(anchor(e.currentTarget, tag, category, false, postId));
   };
 
   return { held, close: () => setHeld(null), onPointerDown, onClick, targets };

@@ -5,24 +5,27 @@
  * e621, Blacklist this artist) or a held grid tile's (Favorite, Open artist, Play from here, Open on
  * e621). Moved out of feedParts.tsx so it loads after the first load, in the filter sheets' chunk.
  */
+import { postParam } from "@/nav/routes";
 import { Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import { OnE621, SheetContext } from "@/components/SheetParts";
-import { postPageUrl } from "@/lib/e621/client";
-import { artists } from "@/lib/feed/format";
+import { artistLabel, artists } from "@/lib/feed/format";
 import { getNav } from "@/nav/history";
 import { openPaused } from "@/player/intent";
-import { blacklistLine, openArtist, sharePost } from "@/screens/actions";
+import { blacklistLine, sharePost } from "@/screens/actions";
+import { artistScreen, postRef, postScreen } from "@/nav/postLinks";
+import { sitePostUrl } from "@/nav/siteLinks";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
-import { favedOf, getFavs } from "@/state/favs";
+import { favedOf, getFavs, heartLands, heartOf } from "@/state/favs";
 import type { Post } from "@/lib/e621/types";
 import type { Feed } from "@/state/feeds";
 import { getGoo } from "@/state/goo";
-import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
+import { siteOf, type PostId } from "@/lib/ib/ids";
 
 /** `page`: the post page's own ⋯ (no Open post, no Play: the page has none), given its `post`. */
-export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; id: number; post?: Post; page?: boolean }) {
+export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; id: PostId; post?: Post; page?: boolean }) {
   const post = given ?? feed?.queue.posts.find((p) => p.id === id);
   const { entry, sheet } = useScreen();
   const faved = useStore(getFavs().store, (s) => (post ? favedOf(s, post) : false));
@@ -31,14 +34,16 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
   const tile = sheet?.startsWith("tile:") ?? false;
   const artist = artists(post)[0];
   const close = () => getNav().back();
-  const name = artist?.replaceAll("_", " ");
+  const name = artist ? artistLabel(post, artist) : undefined;
+  const site = siteOf(post.id);
+  const onSite = <OnE621 href={sitePostUrl(post.id)} close={close} site={site} />;
   return (
     <Sheet
-      title={`Post ${post.id}${name ? ` by ${name}` : ""}`}
+      title={`Post ${postRef(post)}${name ? ` by ${name}` : ""}`}
       testId="sheet-post"
       pop
       head={
-        <SheetContext seed={artist ?? `post:${post.id}`} title={name ?? "unknown artist"} line={`#${post.id}`} />
+        <SheetContext seed={artist ?? `post:${post.id}`} photo={post.ib?.icon} title={name ?? "unknown artist"} line={<><SiteWord post={post} /><PostIdWords post={post} mono={site === "ib"} /></>} plain={site === "ib"} />
       }
     >
       {tile ? (
@@ -50,7 +55,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             data-on={faved || undefined}
             onClick={async () => {
               await close();
-              if (!faved && getSession().store.get().creds) getGoo().addFav(post.id);
+              if (!faved && heartLands(post)) getGoo().addFav(heartOf(post).id);
               getFavs().toggle(post);
             }}
             data-testid="tile-fav"
@@ -64,7 +69,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
               className="well-row"
               onClick={async () => {
                 await close();
-                openArtist(artist);
+                getNav().push({ screen: artistScreen(site, artist), play: null });
               }}
             >
               <User aria-hidden />
@@ -77,13 +82,13 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             onClick={async () => {
               await close();
               openPaused(false);
-              getNav().push({ screen: entry.route.screen, play: String(post.id) });
+              getNav().push({ screen: entry.route.screen, play: postParam(post.id) });
             }}
           >
             <Play aria-hidden />
             <span>Play from here</span>
           </button>
-          <OnE621 href={postPageUrl(post.id)} close={close} />
+          {onSite}
         </div>
       ) : (
       <div className="well-group">
@@ -94,7 +99,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           onClick={async () => {
             await close();
             openPaused(false);
-            getNav().push({ screen: entry.route.screen, play: String(post.id) });
+            getNav().push({ screen: entry.route.screen, play: postParam(post.id) });
           }}
         >
           <Play aria-hidden />
@@ -104,7 +109,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           <Share aria-hidden />
           <span>Share post</span>
         </button>
-        <OnE621 href={postPageUrl(post.id)} close={close} />
+        {onSite}
         {artist && (
           <button
             type="button"
@@ -112,7 +117,9 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             data-danger
             onClick={async () => {
               await close();
-              blacklistLine(artist);
+              // an Inkbunny artist's line can't hide an e621 artist of the same name (UX §15)
+              if (site === "ib") blacklistLine(`ib:${artist}`, `${artist.replaceAll("_", " ")} (Inkbunny)`);
+              else blacklistLine(artist);
             }}
           >
             <UserX aria-hidden />
@@ -133,7 +140,7 @@ function OpenPost({ post, close }: { post: Post; close: () => Promise<unknown> }
       className="well-row"
       onClick={async () => {
         await close();
-        getNav().push({ screen: { kind: "post", id: post.id }, play: null });
+        getNav().push({ screen: postScreen(post.id), play: null });
       }}
       data-testid="open-post"
     >

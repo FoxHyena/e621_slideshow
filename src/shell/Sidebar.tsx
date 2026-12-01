@@ -15,16 +15,19 @@
  * Settings; it throws ten drops into the pool. Not with icons only. Not designed yet, so not here:
  * the wipe's control on a computer.
  */
-import { CircleUser, Droplets, Rss, Search, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
+import { CircleUser, Droplets, Flame, Rss, Search, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Avatar, { AppMark } from "@/components/Avatar";
 import { Pool } from "@/components/Pool";
 import { Wordmark } from "@/components/Wordmark";
+import { LazySiteSwitch } from "./LazySiteSwitch";
 import type { Tab } from "@/nav/routes";
 import { livePool } from "@/shell/gooLive";
 import { getFollows } from "@/state/follows";
 import { newOnFollowing } from "@/state/following";
 import { getGoo } from "@/state/goo";
+import { getIbFlags } from "@/state/ibFlags";
+import { useSwitch } from "@/state/site";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 
@@ -34,6 +37,9 @@ const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "artists", label: "Artists", Icon: Users },
   { tab: "settings", label: "Settings", Icon: Settings },
 ];
+
+/** Popular is the second tab on stInkBunny */
+const POPULAR = { tab: "for-you" as Tab, label: "Popular", Icon: Flame };
 
 const NARROW = "(max-width: 1099px)";
 function useNarrow(): boolean {
@@ -68,9 +74,15 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
   const fresh = useStore(newOnFollowing, (n) => n);
   // a link's borrowed sign-in isn't this browser's account
   const user = useStore(getSession().store, (s) => (s.link ? null : (s.user?.name ?? null)));
+  // Following's count is of one site's feed: Inkbunny's is named for the Inkbunny account (UX §7)
+  const ibUser = useStore(getIbFlags().store, (f) => f.user);
+  // with Inkbunny on, the footer names which account it means (owner, 2026-11-30)
+  const ibOn = useStore(getIbFlags().store, (f) => f.on);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
   const followsUser = useStore(getFollows().store, (f) => f.user);
-  const idx = Math.max(0, TABS.findIndex((t) => t.tab === current));
+  const { shown: sw, choice } = useSwitch();
+  const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? POPULAR : t)) : TABS;
+  const idx = Math.max(0, tabs.findIndex((t) => t.tab === current));
   // the rail scrolled one row past Settings, showing the secret "Goo" row
   const [open, setOpen] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -118,9 +130,16 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
 
   const tip = (label: string) => (narrow ? label : undefined);
   // (signed out, Following has no count of its own; the store may still hold the last account's)
-  const who = user ? name(user) : "Not signed in";
+  const who = user ? name(user) : ibOn ? "e621: Not signed in" : "Not signed in";
   const line = user ? (follows !== null ? `${follows.toLocaleString("en-US")} follow${follows === 1 ? "" : "s"}` : "Signed in") : "Sign in";
-  const badge = user && fresh.user === user && fresh.count > 0 && current !== "following" ? (fresh.count > 99 ? "99+" : `${fresh.count}${fresh.more ? "+" : ""}`) : null;
+  const badge = (fresh.site === "ib" ? ibUser : user) && fresh.user === (fresh.site === "ib" ? ibUser : user) && fresh.count > 0 && current !== "following" ? (fresh.count > 99 ? "99+" : `${fresh.count}${fresh.more ? "+" : ""}`) : null;
+
+  const brand = (
+    <div className="side-brand">
+      <AppMark className="side-mark" />
+      <Wordmark className="side-name" />
+    </div>
+  );
 
   return (
     <nav className="side" aria-label="Tabs" data-hidden={hidden || undefined} inert={hidden} data-testid="sidebar">
@@ -132,17 +151,15 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
             <span className="side-account side-pool-ink">
               <i className="side-avatar pool-ring" />
               <span className="side-who">
-                <b>{who}</b>
+                <b data-wrap={!user && ibOn ? "" : undefined}>{who}</b>
                 <small>{line}</small>
               </span>
             </span>
           }
         />
       )}
-      <div className="side-brand">
-        <AppMark className="side-mark" />
-        <Wordmark className="side-name" />
-      </div>
+      {/* with Inkbunny on, this row IS the switch (it opens the Menu); until its chunk comes, and with Inkbunny off, it is the app's */}
+      {sw ? <LazySiteSwitch fallback={brand} /> : brand}
       <div
         ref={tabsRef}
         className="side-tabs"
@@ -157,7 +174,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
       >
         <div className="side-rail">
           <span className="side-ind" aria-hidden style={{ transform: `translateY(${idx * 48}px)` }} />
-          {TABS.map(({ tab, label, Icon }) => (
+          {tabs.map(({ tab, label, Icon }) => (
             <a
               key={tab}
               href={hrefOf(tab)}
@@ -231,7 +248,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
       >
         {user ? <Avatar seed={user} className="side-avatar" /> : <CircleUser aria-hidden className="side-avatar side-nobody" />}
         <span className="side-who">
-          <b>{who}</b>
+          <b data-wrap={!user && ibOn ? "" : undefined}>{who}</b>
           <small>{line}</small>
         </span>
       </a>

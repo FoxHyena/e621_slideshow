@@ -22,7 +22,8 @@ import { ago, artists, compact } from "@/lib/feed/format";
 import { blacklistedBy, parseBlacklist, type BlacklistRule } from "@/lib/query/blacklist";
 import { displayUrl } from "@/lib/slideshow/media";
 import { getNav } from "@/nav/history";
-import type { Route } from "@/nav/routes";
+import { e6Id } from "@/lib/ib/ids";
+import { postParam, type Route } from "@/nav/routes";
 import { InfoDesc } from "@/player/sheets";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
@@ -232,7 +233,7 @@ export function ComicScreen({ id }: { id: number }) {
                     here={i === placeAt}
                     rules={rules}
                     username={username}
-                    onOpen={() => getNav().push({ screen: entry.route.screen, play: null, view: String(pid) })}
+                    onOpen={() => getNav().push({ screen: entry.route.screen, play: null, view: postParam(e6Id(pid)) })}
                   />
                 ))}
               </div>
