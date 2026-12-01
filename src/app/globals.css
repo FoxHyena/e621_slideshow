@@ -1519,6 +1519,9 @@ html {
     opacity: 0;
   }
 }
+:root[data-sw-leave] .side-switch {
+  pointer-events: none;
+}
 :root[data-sw-leave] :is(.tube .tube-div, .tube .tube-cap, .side-switch .sw-chev) {
   opacity: 0;
   transition: opacity 160ms ease-out;
@@ -1574,7 +1577,7 @@ html {
     clip-path: ellipse(0px 150% at 0% 50%);
   }
   100% {
-    clip-path: ellipse(1500px 150% at 0% 50%);
+    clip-path: ellipse(250vw 150% at 0% 50%);
   }
 }
 @keyframes sw-circle {

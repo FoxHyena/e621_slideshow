@@ -304,7 +304,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
         className={bar ? "tube-tab tube-cap" : "side-brand side-switch"}
         style={style}
         data-menu={bar ? undefined : "site"}
-        aria-haspopup="menu"
+        aria-haspopup={bar ? "menu" : "dialog"}
         aria-expanded={open}
         aria-label={`Showing ${name}. ${bar ? "Choose a side, or flick up or down for the next" : "Choose a side, or press S for the next"}`}
         data-testid="site-switch"
