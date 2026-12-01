@@ -271,5 +271,7 @@ export function tab(t: Tab): Route {
 
 /** A key that names "the same screen" for keeping it mounted (ignores `play`). */
 export function screenKey(s: Screen): string {
+  // Search's Popular span changes in place: the same screen, so a tap doesn't mount it again (a keyboard, a jump to the top)
+  if (s.kind === "search") return "/search";
   return screenPath(s);
 }

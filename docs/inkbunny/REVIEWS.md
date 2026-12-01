@@ -774,3 +774,22 @@ Accepted: with the Web Lock unavailable past 5 s, two tabs can race on the index
 ### `getArtistsByUrl` review (3f3c1ce, 0dae98f)
 
 2 important findings (a blank or all-`*` pattern matched every artist; an `http(s)://` pattern takes e621's directory walk) and 5 nits; fixed in 0dae98f. Follow-up, pre-existing and not done: `request()` in `src/lib/e621/client.ts` throws a raw SyntaxError on a non-JSON 200, such as a Cloudflare page.
+
+## Phase 4, S1f review round 2
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | "hides their work from guests" and the friends-only state showed in Favorites, where the counts are other artists' posts | fixed: `emptyKind` (params.ts) gives those two only for Gallery and Scraps; Favorites gets the counted "N posts need you signed in to Inkbunny". Unit and e2e; mutation (`own = true`) fails both |
+| 2 | a span tap mounted Search again (autofocus, scroll to top) | fixed: `screenKey` ignores Search's params, and the span replace keeps the place (`replaceScreen(…, keepPlace)`). e2e: the same input element before and after, not focused. Not kept: the scroll offset, since the Popular feed itself is replaced and restarts from the top, as an e621 chip change does |
+| 3 | a pick appended after a trailing space or tab | fixed: `lastWord` and `pickKeyword` trim the end and split on whitespace; unit ("red fox ", "red\tfox") and e2e; mutation (no trim) fails both |
+| 4 | `userKnown` said "no" for a short name or no list | fixed: "unsure" for under 3 characters (no call) and for a reply with no results array; "no" only for a present empty array |
+| 5 | the end note and Popular's empty state ignored ratings | fixed: "N left out by your ratings" in the Inkbunny end note; Popular uses `ibNoMatch` when anything is counted |
+| 6 | `StateBlock` always drew its paragraph | fixed: none for empty text; e621's panels render as before (unit) |
+| 7 | `ibNoMatch` comma for two parts | fixed: "a and b"; three or more take the Oxford comma |
+| 8 | blur timer not cleared on focus | fixed |
+| 9 | Favorites of an unconfirmed name said "hasn't favorited anything" | fixed: the empty Favorites feed asks `userKnown` too: "no" is no such artist, "unsure" says "Inkbunny showed no favorites for this name.", only "yes" (or a name seen this visit) says "hasn't favorited anything" |
+| 10 | no negative test of the host-check fixture | fixed: two `test.fail()` tests (a stranger host, e621 on an Inkbunny screen); they pass by failing |
+
+Round 2 results: unit 803 (the parent's S3 tests are in it); `tsc` and `eslint` clean; full e2e 320 passed, 6 skipped, 2 failed:
+`following.spec.ts:283` (known flaky under load) and `:392` (also load; both pass alone). The seven environment-only
+failures passed this run. Budget: first load 195.3 KB (394.4 KB with idle prefetch).

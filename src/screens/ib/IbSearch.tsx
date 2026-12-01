@@ -17,7 +17,7 @@ import { FeedBody, PlayFab, PostMenu, postSheet } from "@/screens/feedParts";
 import { IbChips } from "./IbChips";
 import { IbSearchField } from "./IbSearchField";
 import { openIbArtist, openIbResults, replaceScreen } from "./nav";
-import { DAYS_LABEL, daysOfSpan, POPULAR_HEAD, spanParams, type Media } from "./params";
+import { DAYS_LABEL, daysOfSpan, ibNoMatch, POPULAR_HEAD, spanParams, type Media } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
 
@@ -87,7 +87,7 @@ function Popular() {
   const days = daysOfSpan(screen.kind === "search" ? screen.params : undefined);
   const setDays = (d: number) => {
     const params = spanParams(d);
-    void replaceScreen({ screen: { kind: "search", ...(params ? { params } : {}) }, play: null }, sheet !== null);
+    void replaceScreen({ screen: { kind: "search", ...(params ? { params } : {}) }, play: null }, sheet !== null, true);
   };
   const feed = useIbFeed({ kind: "popular", days }, ALL_MEDIA);
   const reg = getFeeds();
@@ -107,11 +107,11 @@ function Popular() {
         grid={false}
         route={entry.route}
         onTag={onIbTag}
-        empty={() => (
+        empty={(stats) => (
           <StateBlock
             mood="snooze"
             head={`Nothing popular ${days === 1 ? "today" : POPULAR_HEAD[days] ?? "this week"} yet`}
-            text="Popular goes by favorites."
+            text={stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 ? ibNoMatch(0, stats) : "Popular goes by favorites."}
             testId="ib-popular-empty"
             actions={
               more && (

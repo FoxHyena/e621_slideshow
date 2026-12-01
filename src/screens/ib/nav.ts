@@ -9,13 +9,15 @@ import { encodeArtist, type Segment } from "./params";
  * Close the open sheet (if any), then put this screen's new URL in place of the current one: a chip
  * change starts the feed from the top (as e621's Results do, UX §5).
  */
-export async function replaceScreen(route: Route, sheetOpen: boolean) {
+export async function replaceScreen(route: Route, sheetOpen: boolean, keepPlace = false) {
   const nav = getNav();
   if (sheetOpen && openSheetName()) {
-    setLockedY(0);
+    // keeping the place: the page comes back where it was when the menu closes
+    if (!keepPlace) setLockedY(0);
     await nav.back();
   }
   nav.replace(route);
+  if (keepPlace) return;
   if (isLocked()) setLockedY(0);
   else window.scrollTo(0, 0);
 }

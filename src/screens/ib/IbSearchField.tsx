@@ -31,7 +31,16 @@ export function remember(term: string, found: Found) {
 }
 
 /** The word being typed: Inkbunny's autosuggest completes a keyword, not a phrase. */
-export const lastWord = (term: string) => term.slice(term.lastIndexOf(" ") + 1);
+export const lastWord = (term: string) => {
+  const t = term.trimEnd();
+  return t.slice(Math.max(t.lastIndexOf(" "), t.lastIndexOf("\t"), t.lastIndexOf("\n")) + 1);
+};
+
+/** The text with a picked keyword in place of the word being typed (whatever space follows is dropped). */
+export function pickKeyword(value: string, keyword: string): string {
+  const t = value.trimEnd();
+  return `${t.slice(0, t.length - lastWord(t).length)}${keyword}`;
+}
 
 /** The rows for what came back: keywords, then artists, then "Favorites of" the first artist. */
 export function suggestionRows(found: Pick<Found, "keywords" | "artists">): Row[] {
@@ -111,7 +120,7 @@ export function IbSearchField({
     setOpen(false);
     if (row.kind === "keyword") {
       // the picked keyword takes the place of the word being typed
-      const text = `${value.slice(0, value.length - lastWord(value).length)}${row.keyword.keyword}`;
+      const text = pickKeyword(value, row.keyword.keyword);
       onChange(text);
       onSubmit(text);
     } else onArtist(row.artist.name, row.kind === "favs");
@@ -177,6 +186,7 @@ export function IbSearchField({
           setOpen(true);
         }}
         onClick={() => setOpen(true)}
+        onFocus={() => clearTimeout(blur.current)}
         onBlur={() => {
           clearTimeout(blur.current);
           blur.current = setTimeout(() => setOpen(false), 150);

@@ -126,7 +126,12 @@ describe("is there such an artist? (S1f round 1)", () => {
     expect(yes).toHaveBeenCalledTimes(1);
     expect(await userKnown("nobody_x", reply() as never)).toBe("no");
     expect(await userKnown("some_longer", reply("Some_Longer_Name") as never)).toBe("unsure");
-    expect(await userKnown("odd", vi.fn(async () => ({})) as never)).toBe("no");
+    // no list at all is not "nothing starts with it"; neither is a name too short for the lookup
+    expect(await userKnown("odd", vi.fn(async () => ({})) as never)).toBe("unsure");
+    expect(await userKnown("odd2", vi.fn(async () => ({ results: "x" })) as never)).toBe("unsure");
+    const never = vi.fn(async () => ({ results: [] }));
+    expect(await userKnown("ab", never as never)).toBe("unsure");
+    expect(never).not.toHaveBeenCalled();
   });
 });
 
@@ -153,7 +158,9 @@ describe("what a feed counts against itself (S1f round 1)", () => {
   });
   it("the words count ratings too, and Inkbunny's own sign-in", () => {
     expect(params.ibNoMatch(0, { blacklisted: 0, hidden: 0, rated: 3 })).toBe("3 posts are left out by your ratings.");
-    expect(params.ibNoMatch(1, { blacklisted: 0, hidden: 2 })).toBe("One filter is on, and 2 posts need you signed in to Inkbunny.");
+    // two parts: "a and b"; three or more: the Oxford comma
+    expect(params.ibNoMatch(1, { blacklisted: 0, hidden: 2 })).toBe("One filter is on and 2 posts need you signed in to Inkbunny.");
+    expect(params.ibNoMatch(2, { blacklisted: 1, hidden: 0, rated: 3 })).toBe("Two filters are on, 3 posts are left out by your ratings, and 1 post is hidden by your blacklist.");
     expect(params.ibNoMatch(0, { blacklisted: 0, hidden: 0 })).toBe("Nothing on Inkbunny matches this search.");
   });
   it("an Inkbunny keyword in Recent is cut to 256 so it is read back", async () => {
@@ -335,7 +342,15 @@ describe("autocomplete goes through the lane (O1.1, O12.1)", () => {
     const f = await import("@/screens/ib/IbSearchField");
     expect(f.lastWord("red fo")).toBe("fo");
     expect(f.lastWord("fox")).toBe("fox");
-    expect(f.lastWord("a b c ")).toBe("");
+    // a trailing space or a tab doesn't make the word empty
+    expect(f.lastWord("red fox ")).toBe("fox");
+    expect(f.lastWord("red\tfox")).toBe("fox");
+    expect(f.lastWord("red fox \t ")).toBe("fox");
+    expect(f.pickKeyword("red fo", "foxy fan")).toBe("red foxy fan");
+    expect(f.pickKeyword("red fo ", "foxy fan")).toBe("red foxy fan");
+    expect(f.pickKeyword("red\tfo", "fox")).toBe("red\tfox");
+    expect(f.pickKeyword("red fox ", "red fox")).toBe("red red fox");
+    expect(f.pickKeyword("fo", "fox")).toBe("fox");
     for (let i = 0; i < f.CACHE_MAX + 20; i++) f.remember(`t${i}`, { term: `t${i}`, keywords: [], artists: [] });
     expect(f.cacheSize()).toBe(f.CACHE_MAX);
   });
@@ -476,5 +491,38 @@ describe("Recent on Inkbunny: its own list (UX §5)", () => {
     expect(JSON.parse(m.get("e6ss:v1:ib-history")!)).toHaveLength(2);
     getPrefs().clearIbHistory();
     expect(m.has("e6ss:v1:ib-history")).toBe(false);
+  });
+});
+
+describe("round 2: the empty states, the notes, the panels", () => {
+  const stats = (o = {}) => ({ blacklisted: 0, hidden: 0, rated: 0, ...o });
+  it("guests and friends-only are about the artist's own work: not in Favorites, where the counts are others' posts", () => {
+    const k = params.emptyKind;
+    expect(k("gallery", stats({ hidden: 2 }), 0, false)).toBe("guests");
+    expect(k("scraps", stats({ hidden: 2 }), 0, false)).toBe("guests");
+    // Favorites: the counted sentence, never "hides their work"
+    expect(k("favs", stats({ hidden: 2 }), 0, false)).toBe("match");
+    expect(params.ibNoMatch(0, stats({ hidden: 2 }))).toBe("2 posts need you signed in to Inkbunny.");
+    expect(k("gallery", stats(), 2, false)).toBe("friends");
+    expect(k("favs", stats(), 2, false)).toBe("quiet");
+    // with something else counted, or a media filter on, it's the counted sentence
+    expect(k("gallery", stats({ hidden: 1, rated: 1 }), 0, false)).toBe("match");
+    expect(k("gallery", stats({ hidden: 1 }), 0, true)).toBe("match");
+    expect(k("gallery", stats(), 0, false)).toBe("quiet");
+  });
+
+  it("Search's span changes in place: the screen's key ignores it", async () => {
+    const { screenKey } = await import("@/nav/routes");
+    expect(screenKey({ kind: "search", params: "span=day" })).toBe(screenKey({ kind: "search" }));
+    expect(screenKey({ kind: "results", params: "tags=a" })).toBe("/search?tags=a");
+  });
+
+  it("an empty text draws no paragraph; e621's panels are unchanged", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { StateBlock } = await import("@/components/State");
+    const html = (text: string) => renderToStaticMarkup(createElement(StateBlock, { mood: "look", head: "H", text }));
+    expect(html("")).not.toContain("state-text");
+    expect(html("Words")).toContain('<p class="state-text">Words</p>');
   });
 });
