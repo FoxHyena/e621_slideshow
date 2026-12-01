@@ -805,3 +805,69 @@ material findings; e621 with Inkbunny off unchanged; safety rules hold. Four nit
 | 2 | Favorites departs from UX §4's "same feed states as §3" without saying so | DECISIONS "S1f review round 3" |
 | 3 | `lastWord` split on three characters, not any whitespace (NBSP, `\r`) | `/\S*$/` after `trimEnd`; unit cases for NBSP and CRLF |
 | 4 | The host check's `test.fail()` tests would pass on a timeout or setup error | `hostProblems()` exported; the fixture and two plain tests call it and assert the named host |
+
+## Phase 4, S1g build log (player and comics)
+
+Built on 1dd9095, branch `s1g-player`. The parent runs the review rounds; none ran here.
+
+- **Tests**: unit 811 (`ib-player.test.ts` adds 11), `tsc` and `eslint` clean; `e2e/ib-player.spec.ts` 18, all passing
+  (the cap test is the real 600, about 20 s of lane time). Full e2e (`E6_PORT=3651`): 328 passed, 6 skipped, 5 failed:
+  `screens-v6.spec.ts:164`, `screens-v6.spec.ts:464`, `viewer.spec.ts:185`, `viewer.spec.ts:212` (the machine-only ones), and
+  `settings.spec.ts:76` (a load flake: the file passes alone, 12 of 12). `comics.spec.ts:143` and `:264` and `desktop.spec.ts:130`
+  passed this time.
+- **Mutation checks** (broken, watched fail, restored): `moveTarget`'s page step made a post step: `ib-player.test.ts` (a page step goes
+  page by page) and two e2e (page by page; the timer) fail. The cap counting pages (`shown += pageCount`): `ib-player.test.ts` (600
+  four-page submissions) fails. The player's cap branch disabled: the cap e2e fails.
+- **Found by the e2e, fixed**: aborting a submission ask on unmount took the shared guest sign-in with it and React's double effect in
+  development then waited forever (DECISIONS S1g); an Inkbunny reader link asked e621 for a pool while its post was still loading
+  (`useComic` now decides by the pool's sign too).
+- **Budget** (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, served on 3652, `e2e/budgets.spec.ts`): first load
+  195.5 KB (S1f 195.1-195.2; +0.3 KB: the `read=ib` parse and `idFromRead` in `routes.ts`, `idNumber`, the card's guard); with idle prefetch
+  398.4 KB (S1f 394.3). The server was stopped after.
+- **Not verified against real Inkbunny** (no real requests): `type_name === "Comic"`.
+
+## Phase 4, S1g review round 1
+
+Two fresh reviewers read ea6e28f; no hard-rule break, no e621 regression.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important**: an account change mid-ask left the comic page and the viewer on their loader for good (the lane's AbortError was dropped) | fixed: `ibSubmission` asks again in the new account (3 times); unit tests `ib-submission.test.ts` (re-ask, give up, own abort); mutation-checked (re-ask removed: 2 tests fail). An e2e needs S2's sign-in |
+| 2 | **important**: the comic page's error state ignored UX §12 | fixed: `IbAskFailed` (`SitePanel` by cause, Try now, Open on Inkbunny always), busy asks again when the wait is up; e2e busy, unreachable, off |
+| 3 | **important**: the viewer/reader cold link treated an error as missing, no words or retry | fixed: error and missing kept apart; error: §12's panel with Try again (re-runs the ask), Open on Inkbunny; missing: §11's words; e2e; mutation-checked (error as missing: the e2e fails) |
+| 4 | **important**: a blocked comic gave no explanation; the tile label said "guests" for friends-only | fixed: `IbBlocked` by `ib.blocked`, tile and reader words by kind (`ibBlockedWords`); e2e guest and friends. The compact Sign in waits for S2 (DECISIONS) |
+| 5 | **important**: O6.10 had no test that could fail; a "Back" claim never pressed Back | fixed: e2e records `/pools.json` over the comic, the reader, the viewer and the Pages sheet and expects none; mutation-checked (the negative-pool guards in `usePool` and `useComic` removed: it fails); the Back claim is dropped; OBLIGATIONS rows say so |
+| 6 | nit: Refresh was a no-op after the first load; an empty description was asked again | fixed: `AskOpts.fresh`; kept as `described: describe` |
+| 7 | nit: `owned` cleared owners for any epoch; stale accounts' posts served | fixed: ignore an older epoch, clear on account change |
+| 8 | nit: the shared ask took the first caller's signal | fixed: the ask is never cancelled, each caller's signal stops its own wait; the lane is the first caller's (documented) |
+| 9 | nit: after the cap, Play re-ran the end and re-toasted; the e2e matched the block; Next jumps to the block | fixed: capped means paused (`togglePause`, `next`, `running`); the e2e counts the real `[data-sonner-toast]` and presses Play and → after; the Next jump noted in DECISIONS; the title says what it tests |
+| 10 | doubt on viewer 185/212 and screens-v6 164/464 | environmental on this machine (same on base 0dae98f) |
+
+Round 1 results: see the commit's report (unit, e2e, budget below).
+
+Round 1 results: unit 816 (`ib-submission.test.ts` adds 5); `tsc` and `eslint` clean; full e2e (`E6_PORT=3651`) 340 passed, 6 skipped,
+0 failed (`ib-player.spec.ts` 25); mutation checks for 1, 3 and 5 caught and restored. Budget (production build, test Worker,
+3652, server stopped): first load 195.5 KB (unchanged); with idle prefetch 403.0 KB.
+
+## Phase 4, S1g review round 2
+
+One reviewer: confirmed round 1's #4-#9, the lane, submission and cap logic, the hard rules.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important**: round 1's `pointer-events: auto` on `.player-center` for a missing post took the whole overlay, e621's note included: swipe-down, tap and double tap no longer reached the stage | fixed: `.player-center` stays none; `.ib-ask-hit` on the Inkbunny panels only; e2e `an e621 link to a post that isn't there keeps the stage under its note`; mutation-checked (the centre made clickable: it fails) |
+| 2 | **important**: the comic page's busy cycle kept a stale "Trying again in 1 s" and a stale countdown on a second busy answer | fixed: the panel is keyed by the answer and counts its own `until`; the retry resets the panel; at most 5 busy answers in a row then Try now (DECISIONS); e2e `busy twice in a row` (fake clock) |
+| 3 | **important**: the viewer and reader cold links had no self re-ask, no `until` | fixed: the timer and the cap live in `IbAskFailed`, both hooks pass `until` and `auto`; e2e `busy on a viewer cold link … loads by itself`; mutation-checked (the timer off: both busy e2e fail) |
+| 4 | nit: two `next()` calls could both toast at the cap | fixed: `cappedNow` ref |
+| 5 | nit: exhausted re-asks threw an AbortError the screens swallow | fixed: `IbError("unreachable")`; the unit test says so |
+| 6 | nit: `IbAskPanel` importing `StatePanels` | confirmed no first-load weight: `ib-chunk.spec.ts` and the budget re-run |
+
+Round 2 results: unit 816; `tsc` and `eslint` clean; full e2e (`E6_PORT=3651`) 342 passed, 6 skipped, 1 failed (`comics.spec.ts:264`, on the machine-only list);
+`ib-chunk.spec.ts` passes; `ib-player.spec.ts` 28. Mutation checks: the centre made clickable (e2e fails), the self re-ask off (both busy e2e fail), both restored.
+Budget (3652, test Worker, server stopped): first load 195.5 KB (unchanged), with idle prefetch 403.6 KB.
+
+## Phase 4, S1g review round 3 (clean)
+
+Nothing important. Four nits, all fixed: the busy-run count is per submission; `askError` stores `until || null`; the viewer's `ibPausedUntil` read can't
+strand the panel; `BUSY_AUTO_MAX`, the retry timer and the cap-once guard are tested (`ib-busy.test.ts`, 4; mutation-checked: the constant and `capOnce` broken
+fail it). Two concurrent `next()` calls in the player itself stay untested (DECISIONS). Unit 820; `tsc` and `eslint` clean; `ib-player.spec.ts` 28 passed.

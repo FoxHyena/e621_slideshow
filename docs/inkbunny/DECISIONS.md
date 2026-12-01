@@ -336,3 +336,101 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **The host check is a function the tests can call** (`hostProblems` in `e2e/ib-mock.ts`); the auto
   fixture asserts it's empty, and two tests prove it names a stranger and e621 on an Inkbunny screen.
   Rejected: `test.fail()`, which a timeout or a setup error would also satisfy.
+
+## 2026-11-30 — S1g: the player and comics
+
+- **Slides are pages; the queue stays one post per submission.** `slidesOf(posts)` (`src/lib/slideshow/pages.ts`) flattens
+  `ib.pages`; it returns the same array when no post has pages, so e621's slides are its posts. The counter ("1 / 120+")
+  and the cap count posts (`ownerIndex`); the label says "page n of m" (`postLabel`). `play=ib<sub>.<page>` finds page 2+
+  in the slides; closing lands the feed on the submission's card (`cardId`).
+- **Two steps.** A *page* step (the slide timer, a swipe, ←/→) goes one slide. A *post* step (the Next button, Shift+→)
+  goes to the next post's first page. **Previous restarts the post you are further into, then goes to the previous post**,
+  so the button is never dead in the middle of a post (UX §6 says only that "next" skips; this is our reading for back).
+  For e621 both steps are one step. `moveTarget` is pure and unit-tested.
+- **The cap ends the show on its own block.** At the end of the last slide, if the queue ended on the cap (`cause: "cap"`),
+  the player pauses, shows "You've seen a lot from Inkbunny this visit. More next time." (the words of `ibStateWords`, a
+  `player-cap` block, no button) and toasts the same head. It does not loop, whatever Loop says: a loop would only replay.
+  `TODO(S4)`: in a Both feed it plays on with e621 posts (UX §12).
+- **A submission is its own comic source (O6.10).** `ibComicOf(owner, page)` builds a `Comic` whose `pool` is synthetic
+  (`id = -submission`, `post_ids` the pages' keys as plain numbers) and whose `posts` are the pages, so the viewer, the
+  reader, the Pages sheet and the comic bar run unchanged and `getPools` is never asked (`useComic`, `usePool` and
+  `usePoolName` skip a negative pool). A negative pool number *is* "Inkbunny".
+- **`Read` keeps its two numbers.** `?read=ib<sub>.<page>` parses (in a build with Inkbunny) to `{ pool: -sub, page: key }`
+  and prints back the same; `idFromRead` is the check. `postParam` is still the one writer of the `ib<sub>.<page>` form.
+- **`pages.ts` also holds "the submissions this visit has seen"** (`setOwner`/`ownerOf`): a page past the first is in no
+  feed, so the viewer and the reader read the rest of a submission from here. `IbQueue.details` hands each submission it
+  fetches to `rememberSubmission` (ib/submission.ts), which also drops the owners when the account changes.
+- **A submission by number is asked of Inkbunny through `ibSubmission`** (ib/submission.ts, one `api_submissions` call,
+  shared in flight, kept for the visit and the account): the comic page asks with `show_description=yes` (feeds don't),
+  the viewer and reader (`useIbSubmission`) for a link to a submission no feed holds. These calls aren't aborted when
+  the screen leaves: an aborted call took the guest sign-in being made with it, and React's double effect in development
+  then waited on a rejected promise for good. Found by the e2e; the lane's `renewGuest` shares one promise with the first
+  caller's signal (S1d) and is left as it is.
+- **`/ib-comic/<sub>` is `IbComicScreen`** (src/screens/ib/IbComic.tsx, in the core's chunk, through `ibCore()`): the e621
+  comic page's layout and classes, the artist row without Follow, the description as plain text (`InfoDesc plain`),
+  pages three to a row (four on a computer, as e621's), Play opening the reader where you stopped (`places` keyed by `-sub`),
+  Open on Inkbunny. A one-page submission replaces itself with `/ib-post/<sub>` (S1h's screen; until it lands that is Not found).
+- **The card's well is `IbWell`**: "Comic · 12 pages ›" when `type_name` is "Comic" (`ib.comic`), else "12 pages ›"; it
+  opens `/ib-comic/<sub>`, not the viewer (the e621 well opens the viewer on its page). **`type_name` is read from
+  Inkbunny's `api_submissions` and is not yet checked against a real reply** (no real requests were allowed): owner check.
+- **The viewer finds an Inkbunny page** through `pageInFeed` (the feed's submission, then its page), else `useIbSubmission`.
+  Its missing-post words follow the site ("Inkbunny has no such post").
+- **The Bends fallback mark of an Inkbunny artist** takes the screen's accent and link colours by CSS
+  (`[data-site="ib"] .mark:not(.mark-app, .mark-photo)`, UX §14): on an Inkbunny screen every artist is Inkbunny's in S1.
+  When Both lands (S4) an e621 artist on an e621-themed screen is unaffected; an e621 artist shown on an Inkbunny screen
+  would need a prop then.
+- **Deferred S1e e2e now written** (e2e/ib-player.spec.ts › themes): the player and viewer keep the feed's theme, an e621
+  feed with Inkbunny on stays e621 (Both isn't built), a sheet over an Inkbunny screen takes Inkbunny's colours, the Bends
+  fallback colours. The e621 sign-in sheet's colours over an Inkbunny screen stay open: nothing on an Inkbunny screen opens it yet.
+- **Not done here**: Zoom and Save through the Worker, the post page, cold `/ib-post` links, the kill switch (S1h).
+
+## 2026-11-30 — S1g review round 1
+
+- **A failed ask has the feed's words, from one place** (`src/components/IbAskPanel.tsx`): `IbAskFailed` is `SitePanel` by cause
+  (off: no button; busy: Snooze, the countdown to the lane's `pausedUntil`, Try now lifting the back-off; unreachable and the
+  rest: Try again) plus Open on Inkbunny, always. `IbMissing` is UX §11's "This post isn't on Inkbunny" with Open on Inkbunny.
+  `ibBlockedWords` is §11's blocked words by `ib.blocked`. The comic page and the viewer/reader cold link both use them, so a
+  502 or a slow-down is never shown as "missing", and a busy comic page asks again by itself when the wait is up.
+- **The compact Sign in of a guest-blocked post waits for S2**: Inkbunny has no sign-in until then. The words and Open on
+  Inkbunny are there; S1f's guest-blocked artist state waits the same way.
+- **An account change mid-ask is asked again** (`ibSubmission`, up to 3 times): the lane drops the call with an AbortError nobody
+  asked for, and a screen waiting on it would sit on its loader. A caller's own `signal` stops only its own wait; the shared ask
+  is never cancelled (so a second caller keeps its answer), and its lane is the first caller's. `fresh` skips what is kept
+  (Refresh, Try again), and a described ask is kept as described even when the description is empty.
+- **Owners follow the account**: `setIbAccount` and `resetIbLane` clear them; a fetch or a feed that finishes in an older epoch
+  is neither kept nor remembered.
+- **At the cap, Next on the last post with pages left goes straight to the block** (the skip leaves the rest of that post's
+  pages): accepted, a skip is a skip. Once capped the show stays paused: Play, Space and a stray timer do nothing, and the toast is
+  said once; Previous or a swipe back leaves the block.
+- **The cap's toast is the skip's, not a timer's**: the e2e reaches it by Next (a timer-driven 600 would take hours of slides);
+  the timer reaches the same `next()`.
+
+## 2026-11-30 — S1g review round 2
+
+- **`.player-center` stays pointer-events none for everyone.** Only an Inkbunny ask's own block (`.ib-ask-hit`: `IbAskFailed`,
+  `IbMissing`) takes touches, so e621's "No post #id on e621" note, and every other centred note, still lets a tap, a double tap
+  and a drag down reach the stage (round 1 had made the whole overlay clickable).
+- **The self re-ask of a busy answer lives in `IbAskFailed`, once, for every screen** (the comic page, the viewer and the reader):
+  one timer per answer, at the lane's `pausedUntil` captured when the error came (`IbAskError.until`), the panel keyed by the
+  answer (`IbAskError.n`) so a second busy answer counts its own 30 s. After **5 busy answers in a row** (`BUSY_AUTO_MAX`) the hooks
+  pass `auto=false`: nothing asks by itself any more and Try now stays (the countdown still shows; it is the lane's wait). A success
+  or another cause resets the run.
+- **A busy cold link in the viewer shows its panel only when the lane lets its own ask out**: the lane pauses every Inkbunny call after
+  "slow down", so a viewer opened over a screen that is already waiting shows "Finding the post" until the wait is up and then loads;
+  over a screen that asks nothing (Following) it shows the panel and counts.
+- **`ibSubmission` is the one fetcher** (kept API, for S1h to unify onto): `ibSubmission(sub, { describe?, fresh?, lane?, signal? })`
+  resolves the first-page post (every page in `ib.pages`) or `null` (Inkbunny has none or won't show it), rejects with the lane's
+  `IbError` (`kind` picks the words) or an AbortError only for the caller's own `signal`. An account change under an ask is asked again
+  up to 3 times, then rejects `IbError("unreachable")`. One shared in-flight ask per submission and `describe`; kept for the visit and
+  the account; `rememberSubmission` lets a feed hand its posts over.
+- **Two moves meeting the cap say it once** (`cappedNow`, a ref set the moment it is found).
+
+## 2026-11-30 — S1g review round 3 nits
+
+- The busy-run count is kept with the submission it counted (`{ sub, n }`), so a hook that stays mounted while the number changes starts at 0.
+  `askError` stores `until: until || null` (a lane that isn't paused says 0: the panel counts its own 30 s, as the timer does). The viewer's
+  `ibPausedUntil()` read has its own `.catch(() => null)`, so a chunk that won't load can't leave the panel on its loader.
+- **Tested**: `BUSY_AUTO_MAX` and the timer (`autoAllowed`, `scheduleBusyRetry`: once at the wait, never with auto off or another cause, stopped by
+  its cleanup, 30 s unknown, 1 s past) and the cap said once (`capOnce`) are pure and in `ib-busy.test.ts`; breaking the constant or `hit()` fails it.
+  **Not tested**: `Player.next()` itself with two calls in one tick (it needs the whole player and a 600-post feed; the one-toast cap e2e covers a
+  single path). The rule lives in `capOnce` and `next()` only calls it.

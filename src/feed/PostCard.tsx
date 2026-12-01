@@ -346,7 +346,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
       <footer className="post-foot">
         <CopyLink id={post.id} />
         {/* a comic's page (src/feed/comics.tsx): its well comes in its own time, the card doesn't wait */}
-        {!!post.pools?.length && (
+        {(!!post.pools?.length || (post.ib?.pageCount ?? 1) > 1) && (
           <Suspense>
             <ComicWell post={post} onOpen={() => onOpen(post, index)} />
           </Suspense>

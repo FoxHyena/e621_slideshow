@@ -50,3 +50,16 @@ Nothing for Phase 3. Production waits on Q9 and the owner's yes. Done: `IB_JAR_K
   that started this run; the analysis branch stays as it was.
 - main moved: #61 took first load from 200.0 to 190.7 KB, so PLAN §6's "199.5, 0.5 KB headroom" is stale
   (see DECISIONS 2026-11-29 budget entry).
+
+## S1g (player and comics), branch s1g-player
+Written: the player and viewer step through every page (`src/lib/slideshow/pages.ts`: slides, page and post steps, the owners a
+visit has seen), the cap counts posts and the player stops on its own cap block (`TODO(S4)` for Both), `/ib-comic/<sub>`
+(`IbComicScreen`, lazy through `ibCore()`), the card's "Comic · 12 pages ›" well, `read=ib<sub>.<page>`, a submission as
+its own comic source (`ibComicOf`), `ibSubmission` (a submission by number, kept for the visit), the Bends fallback mark in
+Inkbunny's colours, and the deferred S1e theme e2e. Tests: `src/lib/__tests__/ib-player.test.ts` (11), `e2e/ib-player.spec.ts` (18);
+page-stepping and the cap were mutation-checked. Not done (S1h): the post page, Zoom/Save, cold `/ib-post`, the kill switch.
+Owner check: Inkbunny's `type_name` is "Comic" for a comic (read from the API docs, not a real reply). Review rounds: the parent runs them.
+
+S1g review round 1 (two reviewers, 5 important, 5 nits): all fixed; the new unit file is `ib-submission.test.ts` (5), e2e `ib-player.spec.ts` now 25. See REVIEWS "S1g review round 1". The compact Sign in on a blocked post waits for S2.
+S1g review round 2 (1 reviewer, 3 important, 3 nits): all fixed; see REVIEWS "S1g review round 2" and DECISIONS. `ibSubmission`'s API is documented in DECISIONS for S1h to unify onto.
+S1g review round 3: clean (4 nits fixed); `ib-busy.test.ts` added. Ready to merge.
