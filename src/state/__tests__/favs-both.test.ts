@@ -129,6 +129,29 @@ describe("a partial success shows as what failed, with the rest kept", () => {
   });
 });
 
+describe("a sign-in offered mid-heart does that site's half again, not a fresh toggle (round 1)", () => {
+  it("signed out of Inkbunny on an Inkbunny post that has e621's twin: e621 goes; the sign-in's retry favorites Inkbunny and leaves e621 favorited", async () => {
+    let retry: (() => void) | null = null;
+    let user: string | null = null;
+    const sent: [number, boolean][] = [];
+    const ib: IbHeartDeps = {
+      state: () => ({ user, hearts: "ok" }),
+      send: async (sub, add) => (sent.push([sub, add]), "ok"),
+      signIn: (_again, r) => void (retry = r),
+      open: () => {},
+    };
+    const e6 = { add: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined) };
+    const f = createFavs(() => KEY, () => {}, e6, ib);
+    f.toggle(ibPost());
+    await vi.waitFor(() => expect(e6.add).toHaveBeenCalled());
+    expect(retry).not.toBeNull();
+    user = "me";
+    retry!();
+    await vi.waitFor(() => expect(sent).toEqual([[3812345, true]]));
+    expect(e6.remove).not.toHaveBeenCalled();
+  });
+});
+
 describe("one-site posts are unchanged", () => {
   it("an Inkbunny post without `both` favorites on Inkbunny only", async () => {
     const { f, sent, e6 } = make();

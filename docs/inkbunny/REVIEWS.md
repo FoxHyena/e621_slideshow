@@ -1357,3 +1357,22 @@ Two fresh reviewers again (the `code-review` skill at `high`; a general agent pr
 | 11 | nit: Following showed the Both chip over e621's feed | fixed by S4b |
 
 Unit 1119 after the S4b work below.
+
+## S4b review round 1 (2026-12-01, f8be160)
+
+Two fresh reviewers (the `code-review` skill at `high`; a general agent proving or breaking the obligations over the whole S4 diff). Budget at f8be160: 199.3 KB e621-only; 262.2 KB Inkbunny on and signed in (ceiling moved 260 to 265, QUESTIONS Q10).
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** (both): Inkbunny the only live child and slower than 1.5 s: the fill gave up, leaving an idle empty feed | fixed: past its patience with nothing else to show, the fill waits for it; test |
+| 2 | **material** (both): Retry after e621's marker failed rebuilt the same failed side forever (thresholds and failure frozen) | fixed: Retry re-reads e621's marker and remounts the feed with fresh thresholds; e2e (marker down, then up, Retry) |
+| 3 | **material** (both): the sign-in retry of a heart did a fresh `toggle`, un-favoriting e621 and never favoriting Inkbunny | fixed: the retry repeats that site's own half (`side(…, want, …)`); test |
+| 4 | **material**: Inkbunny's marker could move for posts never shown (a late child counted as live) | fixed: a late child is not markable; |
+| 5 | **material**: the mark's toast could say "nothing was marked" after one marker moved, twice | fixed: Inkbunny's newer-check runs first, then e621's; one toast; nothing moves if either side has newer posts |
+| 6 | nit: a late child that came in empty offered a pill for nothing | fixed: not listed |
+| 7 | nit: a multi-page post's `both` (e621 matches per page, a heart is per submission) | fixed: only single-page posts carry `both`; test |
+| 8 | nit: patience spent on the first fill iteration only | accepted: only when e621 has no saved head and is slower than 1.5 s itself |
+| 9 | nit: the saved head is read once per mount (TTL not re-checked on a later rebuild) | accepted: a rebuild repaints from a head that was fresh at mount; the pill still counts newer |
+| 10 | nit: a cross-post new on both sites counts twice in the pill; count inflated after switching chips with one side marked; `seenWith` rescans; seeded-head twins | accepted (cosmetic or bounded) |
+
+Unit 1124; e2e ib-both 11/11. Round 2 next.

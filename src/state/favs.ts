@@ -181,7 +181,7 @@ export function createFavs(
         // the other site of a post in Both can't be sent: e621's half still goes, and one line says so (no tab, no sign-in toast mid-heart)
         if (!primary) return onError("Not favorited on Inkbunny: sign in again to favorite there");
         // signed out of Inkbunny: nothing changes, and the toast offers the sign-in (which then does this heart)
-        if (!now.user) return ib.signIn(false, () => favs.toggle(post));
+        if (!now.user) return ib.signIn(false, () => side(target, want, post, true));
         // Reading only: no website session to heart with; Inkbunny's own page does
         return ib.open(submissionOf(id));
       }

@@ -340,4 +340,29 @@ describe("S4b: a slow child on the first paint, a seeded child, a survivor's twi
     await drain(r);
     expect(r.posts[0].both).toEqual({ id: e6Id(88), faved: false, favs: 6 });
   });
+
+  it("round 1: the only live child past its patience is waited for, never left as an idle empty feed", async () => {
+    const i = new Fake([ibAt(9, 9)]);
+    slow(i, 60);
+    const q = withPatience(new Fake([]), i, 10);
+    await q.ensure(0); // a single ask, as the screen makes: it must end with the post in
+    expect(q.posts.map((p) => p.ib?.sub)).toEqual([9]);
+  });
+
+  it("round 1: a late child that came in empty is not offered behind a pill", async () => {
+    const i = new Fake([]);
+    slow(i, 40);
+    const q = withPatience(new Fake([e6At(5, 3)]), i, 5);
+    await drain(q);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(q.late).toEqual([]);
+  });
+
+  it("round 1: a multi-page Inkbunny post carries no other-site heart (a heart is per submission, e621 matches per page)", async () => {
+    const p = ibPost(3, 2);
+    p.ib = { ...p.ib!, created: at(8), e6Id: e6Id(5), e6Stats: { faved: false, favs: 1 } };
+    const q = merged(new Fake([]), new Fake([p]));
+    await drain(q);
+    expect(q.posts[0].both).toBeUndefined();
+  });
 });

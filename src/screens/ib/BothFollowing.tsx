@@ -94,11 +94,17 @@ export function BothFollowingScreen({ siteChip }: { siteChip?: ReactNode }) {
   // e621's marker is a request: 10 s without it and e621 is a failed side (the other's posts still show)
   const [late, setLate] = useState<string | null>(null);
   const waiting = e6 && fs.status !== "ready" && fs.status !== "error";
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!waiting) return;
     const t = setTimeout(() => setLate(fs.user), THRESHOLD_WAIT_MS);
     return () => clearTimeout(t);
-  }, [waiting, fs.user]);
+  }, [waiting, fs.user, tries]);
+  const startRetry = () => {
+    setLate(null);
+    setTries((n) => n + 1);
+    void following.load();
+  };
   const e6Known = fs.status === "ready" || fs.status === "error" || (late !== null && late === fs.user);
   const [grid, setGrid] = useState(false);
   const { sheet } = useScreen();
@@ -111,7 +117,7 @@ export function BothFollowingScreen({ siteChip }: { siteChip?: ReactNode }) {
     <GridSet value={setGrid}>
       <div className="screen-frame" data-grid={grid || undefined}>
         {ibUser && ibOpen && e6Known && session.user ? (
-          <BothFeed key={`${session.user.name}|${ibUser}`} e6User={session.user.name} ibUser={ibUser} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} e6Failed={fs.status === "error" ? (fs.error ?? "e621 didn't answer") : fs.status !== "ready" ? "e621 didn't answer" : null} />
+          <BothFeed key={`${session.user.name}|${ibUser}`} e6User={session.user.name} ibUser={ibUser} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} onStartRetry={startRetry} e6Failed={fs.status === "error" ? (fs.error ?? "e621 didn't answer") : fs.status !== "ready" ? "e621 didn't answer" : null} />
         ) : (
           <>
             {head(null, null)}
@@ -132,6 +138,7 @@ function BothFeed({
   head,
   siteChip,
   e6Failed: e6FailedAtStart,
+  onStartRetry,
 }: {
   e6User: string;
   ibUser: string;
@@ -141,6 +148,8 @@ function BothFeed({
   head: (count: string | null, tools: ReactNode) => ReactNode;
   siteChip?: ReactNode;
   e6Failed: string | null;
+  /** e621's marker never came: Retry reads it again and builds the feed afresh (the thresholds are frozen per feed) */
+  onStartRetry: () => void;
 }) {
   const { entry, visible, play } = useScreen();
   const following = getFollowing();
@@ -178,7 +187,8 @@ function BothFeed({
   const last = posts[posts.length - 1];
   const more = !!q && !q.exhausted && (!last || fresh(last));
   const failures = q?.failures ?? [];
-  const live = (site: "e6" | "ib") => !failures.some((f) => f.site === site);
+  // a failed side can't be marked; neither can one left out of the first paint (its posts were never shown)
+  const live = (site: "e6" | "ib") => !failures.some((f) => f.site === site) && !(q?.late ?? []).some((l) => l.site === site);
   // seen: every side that is giving posts has been marked (a failed side can't be)
   const seen = (!live("e6") || fs.marked !== null || e6T === null) && (!live("ib") || ibs.marked) && (fs.marked !== null || ibs.marked);
   const unseen = seen ? 0 : newCount;
@@ -275,29 +285,27 @@ function BothFeed({
     const env = { ratings: getPrefs().store.get().search.ratings, creds: session.creds, user: session.user };
     const spec: FeedSpec = { kind: "search", tags: "", filters };
     const query = (above: number) => feedQuery({ ...spec, tags: `search:subscriptions id:>${above}` }, env);
-    const markIb = async (): Promise<"marked" | "newer" | "skipped"> => {
-      if (!ibMoves || top === null) return "skipped";
-      const n = await q.child("ib")!.countNewer!();
-      if (n.count > 0) {
-        fol.setNewer(true);
-        return "newer";
-      }
-      fol.mark(top, ibUser);
-      return "marked";
-    };
-    void Promise.all([e6Step === "check" ? following.markSeen(rawMax, query, force, true) : Promise.resolve("skipped" as const), markIb().catch((e: unknown) => e)])
-      .then(([e6r, ibr]) => {
-        const ibErr = ibr instanceof Error ? ibr : null;
-        if (e6r === "failed" || ibErr) {
-          failedAt.current = Date.now();
-          if (ibErr && force) toast.error(`Couldn't mark as seen: ${ibErr.message}`);
-        }
-        if (e6r === "newer" || ibr === "newer") {
+    // Nothing moves unless neither side has newer posts waiting: Inkbunny's check first (ours), then e621's own (inside `markSeen`, which
+    // says "New posts came in" itself under `force`); then both markers, one toast.
+    void (async () => {
+      if (ibMoves) {
+        const n = await q.child("ib")!.countNewer!();
+        if (n.count > 0) {
+          fol.setNewer(true);
           if (force) toast("New posts came in, so nothing was marked. Refresh to see them.");
           return;
         }
-        const where = [e6r === "marked" ? "on e621" : null, e6r === "local" || ibr === "marked" ? "on this device" : null].filter(Boolean);
-        if (where.length > 0) toast(`Marked as seen ${where.join(" and ")}`, { icon: createElement(Eye) });
+      }
+      const e6r = e6Step === "check" ? await following.markSeen(rawMax, query, force, true) : "skipped";
+      if (e6r === "newer") return;
+      if (e6r === "failed") failedAt.current = Date.now();
+      if (ibMoves && top !== null) fol.mark(top, ibUser);
+      const where = [e6r === "marked" ? "on e621" : null, e6r === "local" || ibMoves ? "on this device" : null].filter(Boolean);
+      if (where.length > 0) toast(`Marked as seen ${where.join(" and ")}`, { icon: createElement(Eye) });
+    })()
+      .catch((e: unknown) => {
+        failedAt.current = Date.now();
+        if (force) toast.error(`Couldn't mark as seen: ${e instanceof Error ? e.message : String(e)}`);
       })
       .finally(() => {
         marking.current = false;
@@ -395,7 +403,7 @@ function BothFeed({
       </p>
       {siteChip}
       <ChipsRow filters={filters} chips={[...CHIPS]} onChange={change} />
-      {q && <BothRow failures={failures} retry={() => q.retry()} />}
+      {q && <BothRow failures={failures} retry={() => (e6FailedAtStart ? onStartRetry() : q.retry())} />}
       {lateIb && !lateIb.ready && (
         <div className="feed-more-row both-row" role="status" data-testid="both-loading-ib">
           <span>Loading Inkbunny…</span>

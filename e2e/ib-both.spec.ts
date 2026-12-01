@@ -191,11 +191,18 @@ test("e621 couldn't give its marker: Inkbunny's inbox shows with an e621 row (P8
   hosts.allowE621();
   const { e6 } = await followingSetup(page);
   e6.subscriptions = ["fox_artist"];
-  await page.route("https://e621.net/saved_searches**", (r) => r.fulfill({ status: 500, body: "" }));
-  await page.route("https://e621.net/tag_subscriptions.json**", (r) => r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "{}" }));
+  const down = (r: import("@playwright/test").Route) => r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "{}" });
+  await page.route("https://e621.net/saved_searches**", down);
+  await page.route("https://e621.net/tag_subscriptions.json**", down);
   await page.goto("/following");
   await expect.poll(() => shown(page)).toContain("ib9100");
   await expect(page.getByTestId("both-row-e6")).toContainText("e621 posts are missing");
+  // e621 comes back: Retry reads its marker again and the feed starts afresh with both sides (round 1)
+  await page.unroute("https://e621.net/saved_searches**", down);
+  await page.unroute("https://e621.net/tag_subscriptions.json**", down);
+  await page.getByTestId("both-retry").click();
+  await inkbunnyIn(page);
+  await expect.poll(() => shown(page)).toContain("e2003");
 });
 
 test("one heart favorites both sites on a matched post in Both (owner, 2026-11-30)", async ({ page, hosts }) => {

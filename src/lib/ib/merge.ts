@@ -169,7 +169,10 @@ export class MergedQueue implements SlideQueue {
   /** Children left out for being slow on the first paint; `ready` when theirs came in (the screen offers them behind the pill) */
   get late(): LateSite[] {
     this.note();
-    return this.lanes.filter((l) => l.late && l.dead === null).map((l) => ({ site: l.child.site, ready: l.child.queue.posts.length > 0 || l.child.queue.exhausted }));
+    // a late child that came in empty has nothing to offer: it is not listed (no pill for nothing)
+    return this.lanes
+      .filter((l) => l.late && l.dead === null && !(l.child.queue.exhausted && l.child.queue.posts.length === 0))
+      .map((l) => ({ site: l.child.site, ready: l.child.queue.posts.length > 0 }));
   }
 
   /** the e621 child's highest id before filtering: Following's "everything is loaded" and its mark query (P8) */
@@ -344,7 +347,8 @@ export class MergedQueue implements SlideQueue {
     if (siteOf(post.id) === "ib") {
       const e = post.ib?.e6Id;
       const st = post.ib?.e6Stats;
-      if (!e) return post;
+      // a multi-page submission matches e621 per page, and a heart is per submission: only a single page carries the other site's heart
+      if (!e || post.ib?.pageCount !== 1) return post;
       return { ...post, both: { id: e, faved: !!st && st.faved && st.reader === e621User(), favs: st?.favs ?? 0 } };
     }
     const twin = this.twinOf(post.id as E6Id);
@@ -392,7 +396,10 @@ export class MergedQueue implements SlideQueue {
         await Promise.all(
           need.map(async (l) => {
             try {
-              await within(l.child.queue.ensure(l.child.queue.posts.length), patience ? l.child.firstWaitMs : undefined);
+              const asked = l.child.queue.ensure(l.child.queue.posts.length);
+              await within(asked, patience ? l.child.firstWaitMs : undefined);
+              // patience ran out but nothing else can fill the feed: wait as long as it takes (never an empty, idle feed)
+              if (run === this.run && patience && l.child.firstWaitMs !== undefined && this.head(l) === null && this.live(l) && l.child.queue.error === null && !this.othersCanFill(l)) await asked;
             } catch {
               // a child that throws outside its own error handling is a failed child, not a failed feed
               l.dead ??= { site: l.child.site, cause: "bug", message: "Something went wrong" };
