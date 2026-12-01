@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BEND, capAngle, trackPath, edgeAt, gooColor, gooEdge, gooGeo, gooTarget, tabAngle, TUBE, tubeGeo } from "../tube";
+import { BEND, CAP, CAP_GAP, CAP_MARK, capAngle, capWidth, trackPath, edgeAt, gooColor, gooEdge, gooGeo, gooTarget, tabAngle, TUBE, tubeGeo } from "../tube";
 
 describe("the tab bar tube", () => {
   it("is 343 × 64 on a phone, its middle 10 higher: a bend of radius about 978", () => {
@@ -88,6 +88,20 @@ describe("the switch's room on the bar (S5)", () => {
   it("the switch is 66 and ends at the track's end; the secret tab is one tab past Settings, so one tab's scroll brings it to Settings' place", () => {
     expect(capAngle(g, "cap") * g.R + 33).toBeCloseTo(lc / 2);
     expect(tabAngle(g, 4) * g.R - g.tw).toBeCloseTo(tabAngle(g, 3) * g.R);
+  });
+  it("narrower than a 360 phone (a bar under 328) the switch is its mark alone, 46 wide; the tabs get the 20 back (owner: A. Mark only)", () => {
+    expect([capWidth(280), capWidth(288), capWidth(327)]).toEqual([CAP_MARK, CAP_MARK, CAP_MARK]);
+    expect([capWidth(328), capWidth(343), capWidth(398)]).toEqual([CAP, CAP, CAP]);
+    const n = tubeGeo(288, undefined, CAP_MARK + CAP_GAP);
+    const ln = n.tw * 4 + CAP_MARK + CAP_GAP;
+    // the designer's measure on a 320 phone: each tab 56.8 where it would be 51.8
+    expect(n.tw).toBeCloseTo(56.8, 0);
+    expect(tubeGeo(288, undefined, CAP + CAP_GAP).tw).toBeCloseTo(51.8, 0);
+    expect(n.sw).toBe(CAP_MARK);
+    // the same 6 before the divider, and the switch still ends at the track's end
+    expect(capAngle(n, "divider") * n.R - (tabAngle(n, 3) * n.R + n.tw / 2)).toBeCloseTo(6);
+    expect(capAngle(n, "cap") * n.R + CAP_MARK / 2).toBeCloseTo(ln / 2);
+    expect(capAngle(n, "divider") * n.R + CAP_MARK).toBeCloseTo(ln / 2);
   });
   it("the track ends 3 before the divider, cut along the radius; without the switch it is the round-ended track", () => {
     expect(trackPath(tubeGeo(343))).toBe(tubeGeo(343).di);

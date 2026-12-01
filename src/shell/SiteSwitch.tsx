@@ -26,7 +26,7 @@ import { getPrefs } from "@/state/prefs";
 import { currentSite, useSwitch } from "@/state/site";
 import { SWITCH_SITES, type FeedSite } from "@/state/sources";
 import { Dropdown, type Place as DropPlace } from "./Dropdown";
-import { CAP, capTransform, type TubeGeo } from "./tube";
+import { CAP_MARK, capTransform, type TubeGeo } from "./tube";
 
 /** A press held this long raises the bubbles under the thumb; a flick must be over before it. */
 const HOLD_MS = 200;
@@ -71,7 +71,7 @@ function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }
  * one-colour hexagon (stInkBunny's with its two ears) with the Play cut out, and the name. Drawn in the tab bar's masked goo group, at the switch's place, and never
  * scrolled with the tabs. Here, not in the bar, so the first load does not carry it (the JS budget).
  */
-export function CapInk({ uid, x, transform, site }: { uid: string; x: number; transform: string; site: MarkSite }) {
+export function CapInk({ uid, x, transform, site, mark = false }: { uid: string; x: number; transform: string; site: MarkSite; mark?: boolean }) {
   return (
     <g className="goo-ink-cap" transform={transform}>
       <defs>
@@ -80,7 +80,8 @@ export function CapInk({ uid, x, transform, site }: { uid: string; x: number; tr
           <path d={TRI} transform="translate(.034 0)" fill="#000" />
         </mask>
       </defs>
-      <g transform={`translate(${x} 23) scale(12)`}>
+      {/* mark alone (a phone narrower than 360): the mark in the middle of the tab's 54, as the switch has it */}
+      <g transform={`translate(${x} ${mark ? 32 : 23}) scale(12)`}>
         {/* stInkBunny's two ears, as its mark has them, in the one colour */}
         {site === "ib" &&
           [-1, 1].map((d) => (
@@ -90,9 +91,11 @@ export function CapInk({ uid, x, transform, site }: { uid: string; x: number; tr
           ))}
         <path d={HEX} mask={`url(#goo-play-${uid})`} />
       </g>
-      <text x={x} y={49} textAnchor="middle">
-        {SITE_LABEL[site]}
-      </text>
+      {!mark && (
+        <text x={x} y={49} textAnchor="middle">
+          {SITE_LABEL[site]}
+        </text>
+      )}
     </g>
   );
 }
@@ -100,7 +103,9 @@ export function CapInk({ uid, x, transform, site }: { uid: string; x: number; tr
 /** `geo`: the tab bar's geometry (the bar variant stands at its right end, after a divider); none in the sidebar. */
 export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
   const variant = geo ? "bar" : "side";
-  const style: CSSProperties | undefined = geo ? { transform: capTransform(geo, "cap"), width: CAP, marginLeft: -CAP / 2 } : undefined;
+  const style: CSSProperties | undefined = geo ? { transform: capTransform(geo, "cap"), width: geo.sw, marginLeft: -geo.sw / 2 } : undefined;
+  // on a phone narrower than 360 the switch is its mark alone (DESIGN.md, owner "A. Mark only"): no name, the spoken name as ever
+  const markOnly = geo?.sw === CAP_MARK;
   const site = useSwitch().choice;
   const btn = useRef<HTMLButtonElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
@@ -354,10 +359,11 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
         aria-label={`Showing ${name}. ${bar ? "Choose a side, or flick up or down for the next" : "Choose a side, or press S for the next"}`}
         data-testid="site-switch"
         data-site-is={site}
+        data-mark-only={markOnly || undefined}
       >
         <span className="sw-face" key={site} data-roll={roll || undefined}>
           <SiteMark className={bar ? undefined : "side-mark"} site={site} live={fresh} />
-          <SiteName site={site} />
+          {!markOnly && <SiteName site={site} />}
         </span>
         {!bar && <ChevronsUpDown aria-hidden className="sw-chev" />}
       </button>

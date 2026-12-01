@@ -19,6 +19,14 @@ const PAD = 5;
 export const TAB_COUNT = 4;
 /** The site switch's width at the bar's right end (S5, DESIGN.md "One switch for both sites"): the four tabs share what is left. */
 export const CAP = 66;
+/** On a phone narrower than 360 (a bar under 328) the switch is its mark alone, this wide (DESIGN.md, owner "A. Mark only"). */
+export const CAP_MARK = 46;
+/** The bar on a 360 wide phone: narrower than this, the switch drops its name. */
+export const NARROW_BAR = 328;
+/** The switch's width on a bar W wide. */
+export const capWidth = (W: number): number => (W < NARROW_BAR ? CAP_MARK : CAP);
+/** The divider's gap: between the last tab and the divider. */
+export const CAP_GAP = 6;
 
 export interface TubeGeo {
   W: number;
@@ -32,6 +40,8 @@ export interface TubeGeo {
   tw: number;
   /** the room the switch takes at the right end (0 with no switch): the tabs sit that much left of centre, half of it */
   cap: number;
+  /** the switch's own width (`cap` less the divider's gap; 0 with no switch) */
+  sw: number;
   /** the outline */
   d: string;
   /** the track the capsule fills, PAD inside */
@@ -53,7 +63,7 @@ export function tubeGeo(W: number, s = BEND, cap = 0): TubeGeo {
   const D = (k: number) =>
     `M${P(-th, R + k)}A${f(R + k)} ${f(R + k)} 0 0 1 ${P(th, R + k)}A${k} ${k} 0 0 1 ${P(th, R - k)}A${f(R - k)} ${f(R - k)} 0 0 0 ${P(-th, R - k)}A${k} ${k} 0 0 1 ${P(-th, R + k)}Z`;
   const o = f(R + h);
-  return { W, R, th, H: T + s, tw: (2 * R * th + T - 2 * PAD - cap) / TAB_COUNT, cap, d: D(h), di: D(h - PAD), hi: `M${P(-th, R + h)}A${o} ${o} 0 0 1 ${P(th, R + h)}` };
+  return { W, R, th, H: T + s, tw: (2 * R * th + T - 2 * PAD - cap) / TAB_COUNT, cap, sw: cap ? cap - CAP_GAP : 0, d: D(h), di: D(h - PAD), hi: `M${P(-th, R + h)}A${o} ${o} 0 0 1 ${P(th, R + h)}` };
 }
 
 /** Where tab k sits: its angle about the bend's centre (radians). */
@@ -65,8 +75,8 @@ export function tabAngle(g: TubeGeo, k: number): number {
 
 /** Where the switch sits (its centre) and the divider before it: along the bar, as `tabAngle` is, from the middle. */
 export function capAngle(g: TubeGeo, part: "cap" | "divider"): number {
-  // g.cap is the switch's 66 and the 6 between the last tab and the divider; the switch is at the far end of that
-  return (2 * g.tw + (g.cap - CAP) / 2 - (part === "divider" ? CAP / 2 : 0)) / g.R;
+  // g.cap is the switch's width (66, or 46 mark alone) and the 6 between the last tab and the divider; the switch is at the far end of that
+  return (2 * g.tw + (g.cap - g.sw) / 2 - (part === "divider" ? g.sw / 2 : 0)) / g.R;
 }
 
 /**

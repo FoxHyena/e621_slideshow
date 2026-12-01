@@ -1230,6 +1230,11 @@ html {
   touch-action: none;
   cursor: pointer;
 }
+/* a phone narrower than 360: the switch is its mark alone, 46 wide, the mark in the middle (owner "A. Mark only") */
+.tube-cap[data-mark-only] {
+  justify-content: center;
+  padding-bottom: 0;
+}
 .sitemark {
   display: block;
   flex: none;

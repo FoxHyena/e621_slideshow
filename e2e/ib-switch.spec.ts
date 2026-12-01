@@ -595,6 +595,73 @@ test.describe("on a phone", () => {
   });
 });
 
+test.describe("on a phone narrower than 360 (owner: A. Mark only)", () => {
+  /** The switch's box, the mark's, and the lit tab's name against its own box. */
+  const measure = (page: Page) =>
+    page.evaluate(() => {
+      const cap = document.querySelector<HTMLElement>('[data-testid="site-switch"]')!;
+      const box = (e: Element) => e.getBoundingClientRect();
+      const c = box(cap);
+      const m = box(cap.querySelector(".sitemark")!);
+      const tab = document.querySelector<HTMLElement>('[data-testid="tab-following"]')!;
+      const t = box(tab);
+      const name = box(tab.querySelector("span")!);
+      return { w: cap.offsetWidth, text: cap.innerText.trim(), dx: m.left + m.width / 2 - (c.left + c.width / 2), dy: m.top + m.height / 2 - (c.top + c.height / 2), mark: m.width, tab: tab.offsetWidth, gap: t.right - name.right };
+    });
+
+  for (const width of [320, 359]) {
+    test(`at ${width} wide the switch is its mark alone, 46 wide and centred; it still says its side; the bubbles keep their names; the tabs take the room`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await setup(page);
+      await page.goto("/following");
+      await sw(page).click();
+      await page.getByTestId("site-ib").click();
+      await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
+      await expect(sw(page)).toHaveAttribute("data-mark-only", "true");
+      await expect(sw(page)).toHaveAccessibleName(/^Showing stInkBunny\. Choose a side/);
+      // the rolled-in face settles before it is measured
+      await page.waitForTimeout(500);
+      const m = await measure(page);
+      expect(m.w).toBe(46);
+      expect(m.text).toBe("");
+      expect(m.mark).toBeCloseTo(24, 0);
+      expect(Math.abs(m.dx)).toBeLessThan(1.5);
+      expect(Math.abs(m.dy)).toBeLessThan(1.5);
+      if (width === 320) {
+        // the designer's measure: each tab 56.8 where it would be 51.8, and "Following" clear of its pill's end
+        expect(m.tab).toBeGreaterThanOrEqual(56);
+        expect(m.tab).toBeLessThanOrEqual(58);
+        expect(m.gap).toBeGreaterThan(3.5);
+      }
+      await sw(page).click();
+      await expect(page.getByTestId("site-menu").getByRole("menuitemradio")).toHaveText(["eLicks21", "stInkBunny", "Both"].map((t) => new RegExp(t)));
+    });
+  }
+
+  test("at 360 and wider nothing changes: the mark and the name, 66 wide", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 700 });
+    await setup(page);
+    await page.goto("/following");
+    await expect(sw(page)).toBeVisible();
+    await expect(sw(page)).not.toHaveAttribute("data-mark-only", /.*/);
+    await expect(sw(page)).toContainText("eLicks21");
+    const m = await measure(page);
+    expect(m.w).toBe(66);
+  });
+
+  test("turning the phone (or a window narrowed past 360) changes it at once", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await setup(page);
+    await page.goto("/following");
+    await expect(sw(page)).toContainText("eLicks21");
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect(sw(page)).toHaveAttribute("data-mark-only", "true");
+    await expect(sw(page)).not.toContainText("eLicks21");
+    await page.setViewportSize({ width: 375, height: 700 });
+    await expect(sw(page)).toContainText("eLicks21");
+  });
+});
+
 test.describe("on a computer", () => {
   const menu = (page: Page) => page.getByTestId("site-menu");
 
