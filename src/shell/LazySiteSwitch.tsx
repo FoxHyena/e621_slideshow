@@ -7,11 +7,18 @@ import { lazy, Suspense, type ComponentProps, type ReactNode } from "react";
  * sidebar keep its room from the first paint, so nothing moves when it arrives.
  */
 let chunk: Promise<typeof import("./SiteSwitch")> | undefined;
-const idle = () => (chunk ??= new Promise((go) => (window.requestIdleCallback ? (f: () => void) => window.requestIdleCallback(f, { timeout: 300 }) : setTimeout)(() => go(import("./SiteSwitch")))));
+const idle = () =>
+  (chunk ??= new Promise<typeof import("./SiteSwitch")>((go, no) =>
+    (window.requestIdleCallback ? (f: () => void) => window.requestIdleCallback(f, { timeout: 300 }) : setTimeout)(() => import("./SiteSwitch").then(go, no)),
+  )).catch((e) => {
+    // a failed chunk is tried again by the next mount, not kept
+    chunk = undefined;
+    throw e;
+  });
 const SiteSwitch = lazy(idle);
 
 /** The switch's Goo Ink copy (in the goo's masked group), from the same chunk, at the same idle moment. */
-const CapInk = lazy(() => idle().then((m) => ({ default: m.CapInk })));
+const CapInk = lazy(() => idle().then((m) => ({ default: m.CapInk }), () => ({ default: (() => null) as unknown as typeof import("./SiteSwitch").CapInk })));
 export const LazyCapInk = (p: ComponentProps<typeof CapInk>) => (
   <Suspense fallback={null}>
     <CapInk {...p} />

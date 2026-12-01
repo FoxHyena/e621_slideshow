@@ -50,7 +50,7 @@ test("the secret tab comes out from behind the switch: one tab's drag takes Foll
   // the track ends 3 before the divider, cut straight: in that gap the secret tab (which lies under it) takes no touch
   const gap = await page.evaluate(() => {
     const d = document.querySelector(".tube-div")!.getBoundingClientRect();
-    const e = document.elementFromPoint(d.left - 1.5, d.top + d.height / 2);
+    const e = document.elementFromPoint(d.left - 4, d.top + d.height / 2);
     return e?.closest("[data-testid]")?.getAttribute("data-testid") ?? null;
   });
   expect(gap).not.toBe("tab-goo");

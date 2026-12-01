@@ -243,9 +243,9 @@ function Tube({ current, onTab, hidden }: Props) {
     };
     const wheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      // a scroll that starts on the switch does nothing to the tabs
-      if ((e.target as Element).closest?.(".tube-cap, .tube-div")) return;
       e.preventDefault();
+      // a scroll that starts on the switch does nothing to the tabs (and is not the browser's back swipe either)
+      if ((e.target as Element).closest?.(".tube-cap")) return;
       if (!o.wheel) {
         hold();
         o.raw = o.s;
@@ -303,13 +303,22 @@ function Tube({ current, onTab, hidden }: Props) {
       aria-label="Tabs"
       data-hidden={hidden || undefined}
       inert={hidden}
-      style={{ width: W, height: g.H, marginLeft: -W / 2, ["--R" as string]: `${g.R.toFixed(2)}px`, ["--tw" as string]: `${g.tw.toFixed(2)}px` }}
+      style={{
+        width: W,
+        height: g.H,
+        marginLeft: -W / 2,
+        ["--R" as string]: `${g.R.toFixed(2)}px`,
+        ["--tw" as string]: `${g.tw.toFixed(2)}px`,
+        // the tabs' track: cut short of the divider with the switch, round-ended without (the arrival keeps the round one for a moment: globals.css)
+        ["--clip-track" as string]: `path('${track}')`,
+        ["--clip-di" as string]: `path('${g.di}')`,
+      }}
     >
       <svg className="tube-shadow" {...box}>
         <path d={g.d} />
       </svg>
       <span className="tube-bg" style={clip(g.d)}>
-        <span className="tube-clip" style={clip(track)}>
+        <span className="tube-clip">
           <span className="tube-rail">
             <span className="tube-ind" style={{ transform: tabTransform(g, idx) }} />
           </span>
@@ -320,7 +329,7 @@ function Tube({ current, onTab, hidden }: Props) {
         <path className="ring" d={g.d} />
         <path d={g.hi} transform="translate(0 .5)" />
       </svg>
-      <span className="tube-clip" style={clip(track)}>
+      <span className="tube-clip">
         <span className="tube-rail">
           {tabs.map(({ tab, label, Icon }, k) => {
             const on = tab === current;

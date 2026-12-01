@@ -96,5 +96,12 @@ describe("the switch's room on the bar (S5)", () => {
     // one straight cut (an L) and one round cap, not two
     expect(d.match(/L/g)).toHaveLength(1);
     expect(d.match(/A27 27/g)).toHaveLength(1);
+    // the cut is at the divider's angle less 3.75 px (3 and its half width), about the bend's centre, at every width
+    for (const W of [320, 343, 430]) {
+      const h = tubeGeo(W, undefined, 72);
+      const m = trackPath(h).match(/L([\d.-]+) ([\d.-]+)A/)!;
+      const a = Math.atan2(+m[1] - W / 2, h.R + 32 - +m[2]);
+      expect(a).toBeCloseTo(capAngle(h, "divider") - 3.75 / h.R, 2);
+    }
   });
 });
