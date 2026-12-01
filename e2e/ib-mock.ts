@@ -32,6 +32,13 @@ export interface IbMockSub {
   description?: string;
   /** a title (default `Made-up <id>`) */
   title?: string;
+  /**
+   * In the signed-in inbox (S2b), added `unread` days ago (a fraction is fine), or at exactly this time as
+   * Inkbunny writes it (`2026-11-29 22:51:15.37581+00`, 4 to 6 fraction digits). Without it the submission isn't unread.
+   */
+  unread?: number | string;
+  /** its file changed after it was posted: `last_file_update_datetime` is a day later than `create_datetime` (S2b) */
+  updated?: boolean;
 }
 
 export interface IbMock {
@@ -59,6 +66,8 @@ export interface IbMock {
   live: Set<string>;
   /** milliseconds a login waits before it answers (the sheet's busy state, S2a) */
   loginDelay: number;
+  /** the next searches that carry a `rid` answer error 4 (an expired search) and forget it, this many times (S2b) */
+  expireRids: number;
 }
 
 /** The made-up member the mock signs in, and its made-up password (S2a). Never a real one. */
@@ -67,6 +76,19 @@ export const IB_TEST_PASSWORD = "test-password-not-real";
 
 /** Inkbunny's time format, `ageDays` ago. */
 const when = (ageDays: number) => new Date(Date.now() - ageDays * 86_400_000 - 60_000).toISOString().replace("T", " ").replace("Z", "+00");
+
+/** The inbox time of a mock submission: `unread` as Inkbunny writes it (five fraction digits, a trailing zero dropped by it). */
+const unreadAt = new WeakMap<IbMockSub, string>();
+export const unreadTime = (s: IbMockSub): string => {
+  if (typeof s.unread === "string") return s.unread;
+  // made once, so the same submission has the same time on every call (the next submission added is later)
+  let t = unreadAt.get(s);
+  if (!t) {
+    t = `${new Date(Date.now() - (s.unread ?? 0) * 86_400_000).toISOString().replace("T", " ").replace("Z", "")}17+00`;
+    unreadAt.set(s, t);
+  }
+  return t;
+};
 
 function submission(s: IbMockSub, describe = false, member = false) {
   const files = Array.from({ length: s.pages ?? 1 }, (_, n) => ({
@@ -90,7 +112,7 @@ function submission(s: IbMockSub, describe = false, member = false) {
     type_name: s.comic ? "Comic" : "Picture/Pinup",
     ...(describe && s.description ? { description: s.description } : {}),
     create_datetime: when(s.ageDays ?? 0),
-    last_file_update_datetime: when(s.ageDays ?? 0),
+    last_file_update_datetime: s.updated ? when((s.ageDays ?? 0) - 1) : when(s.ageDays ?? 0),
     rating_id: String(s.rating ?? 0),
     favorite: "f",
     favorites_count: String(s.favs ?? 3),
@@ -120,8 +142,11 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     webCalls: [],
     live: new Set(),
     loginDelay: 0,
+    expireRids: 0,
   };
   let members = 0;
+  /** the searches made with `get_rid=yes`: what each one lists, for the pages asked of it later (S2b) */
+  const rids = new Map<string, IbMockSub[]>();
   const png = readFileSync(join(__dirname, "fixtures/img.png"));
   const webm = readFileSync(join(__dirname, "fixtures/clip.webm"));
   const fields = (r: Request) => Object.fromEntries(new URLSearchParams(r.postData() ?? ""));
@@ -161,21 +186,39 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     if (script === "search") {
       const page = Number(f.page ?? 1);
       let list = subs;
-      if (f.username) list = list.filter((s) => (s.artist ?? "Some_Artist").toLowerCase() === f.username.toLowerCase());
-      if (f.scraps === "only") list = list.filter((s) => s.scraps);
-      else if (f.scraps === "no") list = list.filter((s) => !s.scraps);
-      if (f.favs_user_id) list = (mock.favorites[f.favs_user_id] ?? []).flatMap((id) => list.filter((s) => s.id === id));
-      if (f.dayslimit) list = list.filter((s) => (s.ageDays ?? 0) <= Number(f.dayslimit));
-      if (f.text) list = list.filter((s) => (s.keywords ?? ["red fox"]).some((k) => k.toLowerCase().includes(f.text.toLowerCase())));
-      if (f.orderby === "favs") list = [...list].sort((a, b) => (b.favs ?? 3) - (a.favs ?? 3));
-      const slice = list.slice((page - 1) * 100, page * 100);
+      if (f.rid) {
+        // an expired search (error 4), or one this mock never made, is gone
+        const gone = mock.expireRids > 0 || !rids.has(f.rid);
+        if (mock.expireRids > 0) mock.expireRids--;
+        if (gone) {
+          rids.delete(f.rid);
+          return reply({ error_code: 4, error_message: "Invalid or expired request ID" });
+        }
+        list = rids.get(f.rid)!;
+      } else {
+        if (f.username) list = list.filter((s) => (s.artist ?? "Some_Artist").toLowerCase() === f.username.toLowerCase());
+        if (f.scraps === "only") list = list.filter((s) => s.scraps);
+        else if (f.scraps === "no") list = list.filter((s) => !s.scraps);
+        if (f.favs_user_id) list = (mock.favorites[f.favs_user_id] ?? []).flatMap((id) => list.filter((s) => s.id === id));
+        if (f.dayslimit) list = list.filter((s) => (s.ageDays ?? 0) <= Number(f.dayslimit));
+        if (f.text) list = list.filter((s) => (s.keywords ?? ["red fox"]).some((k) => k.toLowerCase().includes(f.text.toLowerCase())));
+        if (f.orderby === "favs") list = [...list].sort((a, b) => (b.favs ?? 3) - (a.favs ?? 3));
+        // the signed-in inbox (S2b): what the account hasn't read, newest added first; a guest has none
+        if (f.unread_submissions === "yes") {
+          list = f.sid?.startsWith("member-sid-") ? list.filter((s) => s.unread !== undefined).sort((a, b) => (unreadTime(b) < unreadTime(a) ? -1 : 1)) : [];
+        }
+      }
+      const rid = f.get_rid === "yes" ? `rid${rids.size + 1}` : (f.rid ?? null);
+      if (f.get_rid === "yes" && rid) rids.set(rid, list);
+      const per = Number(f.submissions_per_page ?? 100);
+      const slice = list.slice((page - 1) * per, page * per);
       return reply({
         sid: f.sid,
-        rid: "rid1",
+        ...(rid ? { rid } : {}),
         page: String(page),
-        pages_count: String(Math.max(1, Math.ceil(list.length / 100))),
+        pages_count: String(Math.max(1, Math.ceil(list.length / per))),
         results_count_all: String(list.length),
-        submissions: slice.map((s) => ({ submission_id: String(s.id) })),
+        submissions: slice.map((s) => ({ submission_id: String(s.id), ...(s.unread !== undefined ? { unread_datetime: unreadTime(s) } : {}) })),
       });
     }
     if (script === "submissions") {
@@ -212,6 +255,20 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
 /** Turn Inkbunny on for this profile before the app loads (the Sources switch, ENGINEERING §6). */
 export async function ibOn(page: Page) {
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true })));
+}
+
+/**
+ * Start this profile already signed in to Inkbunny as the made-up member (S2b): the kept sign-in (`ib-creds`) and
+ * a sid the mock holds, with Inkbunny on. Once per profile, so a reload keeps whatever the page changed.
+ */
+export async function ibSignedIn(page: Page, mock: IbMock, user = IB_TEST_USER) {
+  mock.live.add("member-sid-1");
+  await ibOn(page);
+  await page.addInitScript((name) => {
+    if (sessionStorage.getItem("ib-seeded")) return;
+    sessionStorage.setItem("ib-seeded", "1");
+    localStorage.setItem("e6ss:v1:ib-creds", JSON.stringify({ username: name, sid: "member-sid-1", session: "sealed-session-1", userId: "4242" }));
+  }, user);
 }
 
 /** Hosts the mocks own: this app, the fake Worker and e621's (e2e/mock.ts). Anything else is a stray request. */
