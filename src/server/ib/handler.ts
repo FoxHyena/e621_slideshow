@@ -237,8 +237,12 @@ export function makeHandler(up: Upstream) {
   return async function handle(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     // Same-origin only: the app's own pages (hygiene, not security; a non-browser client can send any
-    // Origin it likes). No CORS headers at all.
-    const allowed = req.headers.get("Origin") === url.origin;
+    // Origin it likes). No CORS headers at all. The page's own origin is the host it asked for: a server
+    // bound to 0.0.0.0 (`next start -H 0.0.0.0`, the LAN test) sees its request URL as http://0.0.0.0:<port>,
+    // while the browser's Origin names localhost or the LAN address it typed.
+    const origin = req.headers.get("Origin");
+    const host = req.headers.get("Host");
+    const allowed = origin !== null && (origin === url.origin || (host !== null && origin === `${url.protocol}//${host}`));
     const headersFor = (extra: Record<string, string> = {}) =>
       new Headers({ "Cache-Control": "no-store", ...extra });
     const reply = (status: number, extra?: Record<string, string>) =>

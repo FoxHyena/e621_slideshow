@@ -110,6 +110,21 @@ describe("who gets in (same-origin only, PLAN §3b)", () => {
     }
   });
 
+  it("a server bound to 0.0.0.0 lets in the page at the host the browser asked for, and no other", async () => {
+    // `next start -H 0.0.0.0`: the request URL says 0.0.0.0, the Host header and the Origin say what was typed
+    for (const typed of ["localhost:3640", "192.168.1.21:3640"]) {
+      const { handle } = fakeUpstream();
+      const ok = new Request("http://0.0.0.0:3640/ib/api/search.php", { method: "POST", body: "sid=x", headers: { Host: typed, Origin: `http://${typed}`, "Content-Type": "application/x-www-form-urlencoded" } });
+      expect((await handle(ok, env())).status, typed).toBe(200);
+    }
+    for (const [typed, o] of [["localhost:3640", "http://evil.example"], ["localhost:3640", "https://localhost:3640"], ["localhost:3640", "http://localhost:3641"]]) {
+      const { calls, handle } = fakeUpstream();
+      const bad = new Request("http://0.0.0.0:3640/ib/api/search.php", { method: "POST", body: "sid=x", headers: { Host: typed, Origin: o, "Content-Type": "application/x-www-form-urlencoded" } });
+      expect((await handle(bad, env())).status, o).toBe(403);
+      expect(calls).toHaveLength(0);
+    }
+  });
+
   it("needs an Origin on API and website routes (a Referer alone isn't enough)", async () => {
     const { calls, handle } = fakeUpstream();
     for (const p of ["/api/search.php", "/web/login", "/web/fav"]) {
