@@ -326,3 +326,50 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **The artist search is anonymous and in the bg lane**: `getArtistsByUrl` with no key, `lane: "bg"`, so a bridge lookup never queues ahead of what the user is looking at.
 - **The cache index is under a Web Lock, with a fallback in the tab**: two tabs share one index; if the lock can't be had in 5 s the write runs in this tab (accepted: a race can orphan an entry past the 500 cap).
 - **Disk calls have timeouts** (`DISK_WAIT_MS` 2 s): a blocked IndexedDB counts as a miss or a failed write rather than leaving a lookup in flight. `bigStorage.open` itself still has none (STATE follow-up).
+
+## 2026-11-30 — S1g: the player and comics
+
+- **Slides are pages; the queue stays one post per submission.** `slidesOf(posts)` (`src/lib/slideshow/pages.ts`) flattens
+  `ib.pages`; it returns the same array when no post has pages, so e621's slides are its posts. The counter ("1 / 120+")
+  and the cap count posts (`ownerIndex`); the label says "page n of m" (`postLabel`). `play=ib<sub>.<page>` finds page 2+
+  in the slides; closing lands the feed on the submission's card (`cardId`).
+- **Two steps.** A *page* step (the slide timer, a swipe, ←/→) goes one slide. A *post* step (the Next button, Shift+→)
+  goes to the next post's first page. **Previous restarts the post you are further into, then goes to the previous post**,
+  so the button is never dead in the middle of a post (UX §6 says only that "next" skips; this is our reading for back).
+  For e621 both steps are one step. `moveTarget` is pure and unit-tested.
+- **The cap ends the show on its own block.** At the end of the last slide, if the queue ended on the cap (`cause: "cap"`),
+  the player pauses, shows "You've seen a lot from Inkbunny this visit. More next time." (the words of `ibStateWords`, a
+  `player-cap` block, no button) and toasts the same head. It does not loop, whatever Loop says: a loop would only replay.
+  `TODO(S4)`: in a Both feed it plays on with e621 posts (UX §12).
+- **A submission is its own comic source (O6.10).** `ibComicOf(owner, page)` builds a `Comic` whose `pool` is synthetic
+  (`id = -submission`, `post_ids` the pages' keys as plain numbers) and whose `posts` are the pages, so the viewer, the
+  reader, the Pages sheet and the comic bar run unchanged and `getPools` is never asked (`useComic`, `usePool` and
+  `usePoolName` skip a negative pool). A negative pool number *is* "Inkbunny".
+- **`Read` keeps its two numbers.** `?read=ib<sub>.<page>` parses (in a build with Inkbunny) to `{ pool: -sub, page: key }`
+  and prints back the same; `idFromRead` is the check. `postParam` is still the one writer of the `ib<sub>.<page>` form.
+- **`pages.ts` also holds "the submissions this visit has seen"** (`setOwner`/`ownerOf`): a page past the first is in no
+  feed, so the viewer and the reader read the rest of a submission from here. `IbQueue.details` hands each submission it
+  fetches to `rememberSubmission` (ib/submission.ts), which also drops the owners when the account changes.
+- **A submission by number is asked of Inkbunny through `ibSubmission`** (ib/submission.ts, one `api_submissions` call,
+  shared in flight, kept for the visit and the account): the comic page asks with `show_description=yes` (feeds don't),
+  the viewer and reader (`useIbSubmission`) for a link to a submission no feed holds. These calls aren't aborted when
+  the screen leaves: an aborted call took the guest sign-in being made with it, and React's double effect in development
+  then waited on a rejected promise for good. Found by the e2e; the lane's `renewGuest` shares one promise with the first
+  caller's signal (S1d) and is left as it is.
+- **`/ib-comic/<sub>` is `IbComicScreen`** (src/screens/ib/IbComic.tsx, in the core's chunk, through `ibCore()`): the e621
+  comic page's layout and classes, the artist row without Follow, the description as plain text (`InfoDesc plain`),
+  pages three to a row (four on a computer, as e621's), Play opening the reader where you stopped (`places` keyed by `-sub`),
+  Open on Inkbunny. A one-page submission replaces itself with `/ib-post/<sub>` (S1h's screen; until it lands that is Not found).
+- **The card's well is `IbWell`**: "Comic · 12 pages ›" when `type_name` is "Comic" (`ib.comic`), else "12 pages ›"; it
+  opens `/ib-comic/<sub>`, not the viewer (the e621 well opens the viewer on its page). **`type_name` is read from
+  Inkbunny's `api_submissions` and is not yet checked against a real reply** (no real requests were allowed): owner check.
+- **The viewer finds an Inkbunny page** through `pageInFeed` (the feed's submission, then its page), else `useIbSubmission`.
+  Its missing-post words follow the site ("Inkbunny has no such post").
+- **The Bends fallback mark of an Inkbunny artist** takes the screen's accent and link colours by CSS
+  (`[data-site="ib"] .mark:not(.mark-app, .mark-photo)`, UX §14): on an Inkbunny screen every artist is Inkbunny's in S1.
+  When Both lands (S4) an e621 artist on an e621-themed screen is unaffected; an e621 artist shown on an Inkbunny screen
+  would need a prop then.
+- **Deferred S1e e2e now written** (e2e/ib-player.spec.ts › themes): the player and viewer keep the feed's theme, an e621
+  feed with Inkbunny on stays e621 (Both isn't built), a sheet over an Inkbunny screen takes Inkbunny's colours, the Bends
+  fallback colours. The e621 sign-in sheet's colours over an Inkbunny screen stay open: nothing on an Inkbunny screen opens it yet.
+- **Not done here**: Zoom and Save through the Worker, the post page, cold `/ib-post` links, the kill switch (S1h).

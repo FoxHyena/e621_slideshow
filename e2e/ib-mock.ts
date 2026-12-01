@@ -24,6 +24,12 @@ export interface IbMockSub {
   keywords?: string[];
   /** no picture for a guest, or only for friends */
   blocked?: "guest" | "friends";
+  /** Inkbunny types it a Comic (`type_name`) */
+  comic?: boolean;
+  /** shown only when a call asks for descriptions (`show_description=yes`) */
+  description?: string;
+  /** a title (default `Made-up <id>`) */
+  title?: string;
 }
 
 export interface IbMock {
@@ -42,7 +48,7 @@ export interface IbMock {
 /** Inkbunny's time format, `ageDays` ago. */
 const when = (ageDays: number) => new Date(Date.now() - ageDays * 86_400_000 - 60_000).toISOString().replace("T", " ").replace("Z", "+00");
 
-function submission(s: IbMockSub) {
+function submission(s: IbMockSub, describe = false) {
   const files = Array.from({ length: s.pages ?? 1 }, (_, n) => ({
     file_url_screen: `${M}/files/screen/1/${s.id}_${n}.png`,
     file_url_full: `${M}/files/full/1/${s.id}_${n}.png`,
@@ -60,7 +66,9 @@ function submission(s: IbMockSub) {
   return {
     submission_id: String(s.id),
     username: s.artist ?? "Some_Artist",
-    title: `Made-up ${s.id}`,
+    title: s.title ?? `Made-up ${s.id}`,
+    type_name: s.comic ? "Comic" : "Picture/Pinup",
+    ...(describe && s.description ? { description: s.description } : {}),
     create_datetime: when(s.ageDays ?? 0),
     last_file_update_datetime: when(s.ageDays ?? 0),
     rating_id: String(s.rating ?? 0),
@@ -125,7 +133,7 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     }
     if (script === "submissions") {
       const want = new Set((f.submission_ids ?? "").split(","));
-      return reply({ sid: f.sid, submissions: subs.filter((s) => want.has(String(s.id))).map(submission) });
+      return reply({ sid: f.sid, submissions: subs.filter((s) => want.has(String(s.id))).map((s) => submission(s, f.show_description === "yes")) });
     }
     return route.fulfill({ status: 404, body: "" });
   });

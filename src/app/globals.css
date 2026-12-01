@@ -1546,6 +1546,20 @@ html {
   background: var(--color-raised);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ground) 35%, transparent);
 }
+/*
+ * An Inkbunny artist with no avatar wears a Bends mark in the screen's accent and link colours (UX §14), not
+ * e621's palette: on an Inkbunny screen every artist's mark is Inkbunny's (Both, with e621 artists on it, is
+ * e621-themed). CSS beats the svg's own stroke and fill attributes.
+ */
+[data-site="ib"] .mark:not(.mark-app, .mark-photo) svg path:nth-of-type(1) {
+  stroke: var(--color-gold);
+}
+[data-site="ib"] .mark:not(.mark-app, .mark-photo) svg path:nth-of-type(2) {
+  stroke: var(--color-link);
+}
+[data-site="ib"] .mark:not(.mark-app, .mark-photo) svg circle {
+  fill: var(--color-gold);
+}
 /* The app mark is the hexagon itself: no disc, no ring (and no lip or shadow: it isn't a button). */
 .mark-app svg {
   border-radius: 0;

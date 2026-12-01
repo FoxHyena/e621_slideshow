@@ -1,0 +1,92 @@
+/**
+ * Pages of one Inkbunny submission, as the player and the viewer step through them (docs/inkbunny/UX.md §6,
+ * ENGINEERING §5). A feed holds one post per submission (its first page, carrying every page in
+ * `ib.pages`); the player's slides are those pages, one after another. An e621 post is its own only page,
+ * so for e621 every function here gives what it was given. Pure, so a test reads it.
+ */
+import type { Post } from "@/lib/e621/types";
+import { ibKey, pageOf, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
+
+/** The id of the feed's card for a post: an Inkbunny page's submission's first page, else the id itself. */
+export function cardId(id: PostId): PostId {
+  return siteOf(id) === "ib" ? ibKey(submissionOf(id), 0) : id;
+}
+
+/** Whether two posts are pages of one submission, or the same e621 post. */
+export const sameCard = (a: PostId, b: PostId) => cardId(a) === cardId(b);
+
+/**
+ * The feed's posts as slides: each Inkbunny submission as its pages. The same array when no post has
+ * pages (every e621 feed), so e621's slides are its posts.
+ */
+export function slidesOf(posts: Post[]): Post[] {
+  if (!posts.some((p) => p.ib?.pages)) return posts;
+  return posts.flatMap((p) => p.ib?.pages ?? [p]);
+}
+
+// ---- the submissions this visit has seen -------------------------------------------------
+
+/**
+ * Each Inkbunny submission the visit has fetched, by number, as its first page (the post that carries
+ * `ib.pages`): a page past the first isn't in any feed, so the viewer and the reader read the rest of the
+ * submission from here. In memory, the newest kept (a feed of 600 hands over 600).
+ */
+const owners = new Map<number, Post>();
+const OWNERS_MAX = 800;
+
+export function setOwner(post: Post) {
+  const sub = post.ib?.sub;
+  if (!sub) return;
+  owners.delete(sub);
+  owners.set(sub, post);
+  if (owners.size > OWNERS_MAX) owners.delete(owners.keys().next().value!);
+}
+export const ownerOf = (sub: number): Post | undefined => owners.get(sub);
+/** An account change or a new visit: what was seen as one user isn't kept for the next. */
+export const clearOwners = () => owners.clear();
+
+/** The slide for an id: e621's post, or an Inkbunny submission's page, looked for among the feed's posts. */
+export function pageInFeed(posts: Post[], id: PostId | null): Post | null {
+  if (id === null) return null;
+  if (siteOf(id) === "e6") return posts.find((p) => p.id === id) ?? null;
+  const owner = posts.find((p) => siteOf(p.id) === "ib" && submissionOf(p.id) === submissionOf(id));
+  return owner ? pageOfOwner(owner, id) : null;
+}
+
+/** A page of the submission whose first page is `owner`, or null when it has none. */
+export function pageOfOwner(owner: Post, id: PostId): Post | null {
+  const at = pageOf(id);
+  return owner.ib?.pages?.[at] ?? (at === 0 ? owner : null);
+}
+
+/** Where a slide's post sits among the feed's posts (the counter, and what `ensure` takes), or -1. */
+export function ownerIndex(posts: Post[], slide: Post): number {
+  const card = cardId(slide.id);
+  return posts.findIndex((p) => p.id === card);
+}
+
+/**
+ * The slide a move lands on, or null past an end. `page`: one slide on or back (the timer, a swipe, ←/→).
+ * `post`: the skip buttons and Shift+←/→. On, that is the next post's first page. Back, it is this
+ * post's first page when you are further in, else the previous post's first page, so the button never
+ * goes dead in the middle of a post. For e621 both are one step.
+ */
+export function moveTarget(slides: Post[], index: number, d: 1 | -1, by: "page" | "post"): number | null {
+  const here = slides[index];
+  if (!here) return null;
+  const inside = (i: number) => i >= 0 && i < slides.length;
+  if (by === "page") return inside(index + d) ? index + d : null;
+  const card = cardId(here.id);
+  const firstOf = (i: number) => {
+    const c = cardId(slides[i].id);
+    while (i > 0 && cardId(slides[i - 1].id) === c) i--;
+    return i;
+  };
+  if (d === 1) {
+    for (let i = index + 1; i < slides.length; i++) if (cardId(slides[i].id) !== card) return i;
+    return null;
+  }
+  const first = firstOf(index);
+  if (first < index) return first;
+  return first > 0 ? firstOf(first - 1) : null;
+}

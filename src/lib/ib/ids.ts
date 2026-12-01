@@ -63,6 +63,12 @@ export function pageOf(id: PostId): number {
   return -n % PAGES;
 }
 
+/**
+ * The plain number behind an id, for the places that only keep it: a comic's page list and the reader's
+ * `Read` (`idFrom` is the way back). Never sent to a site and never compared with `> 0`: `siteOf` says whose it is.
+ */
+export const idNumber = (id: PostId): number => raw(id);
+
 /** A URL or storage form back into an id: e621's positive numbers, Inkbunny's negative keys. Null otherwise. */
 export function idFrom(n: number): PostId | null {
   if (whole(n, 1)) return n as unknown as E6Id;

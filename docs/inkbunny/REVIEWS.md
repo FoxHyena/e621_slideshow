@@ -774,3 +774,23 @@ Accepted: with the Web Lock unavailable past 5 s, two tabs can race on the index
 ### `getArtistsByUrl` review (3f3c1ce, 0dae98f)
 
 2 important findings (a blank or all-`*` pattern matched every artist; an `http(s)://` pattern takes e621's directory walk) and 5 nits; fixed in 0dae98f. Follow-up, pre-existing and not done: `request()` in `src/lib/e621/client.ts` throws a raw SyntaxError on a non-JSON 200, such as a Cloudflare page.
+
+## Phase 4, S1g build log (player and comics)
+
+Built on 1dd9095, branch `s1g-player`. The parent runs the review rounds; none ran here.
+
+- **Tests**: unit 811 (`ib-player.test.ts` adds 11), `tsc` and `eslint` clean; `e2e/ib-player.spec.ts` 18, all passing
+  (the cap test is the real 600, about 20 s of lane time). Full e2e (`E6_PORT=3651`): 328 passed, 6 skipped, 5 failed:
+  `screens-v6.spec.ts:164`, `screens-v6.spec.ts:464`, `viewer.spec.ts:185`, `viewer.spec.ts:212` (the machine-only ones), and
+  `settings.spec.ts:76` (a load flake: the file passes alone, 12 of 12). `comics.spec.ts:143` and `:264` and `desktop.spec.ts:130`
+  passed this time.
+- **Mutation checks** (broken, watched fail, restored): `moveTarget`'s page step made a post step: `ib-player.test.ts` (a page step goes
+  page by page) and two e2e (page by page; the timer) fail. The cap counting pages (`shown += pageCount`): `ib-player.test.ts` (600
+  four-page submissions) fails. The player's cap branch disabled: the cap e2e fails.
+- **Found by the e2e, fixed**: aborting a submission ask on unmount took the shared guest sign-in with it and React's double effect in
+  development then waited forever (DECISIONS S1g); an Inkbunny reader link asked e621 for a pool while its post was still loading
+  (`useComic` now decides by the pool's sign too).
+- **Budget** (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, served on 3652, `e2e/budgets.spec.ts`): first load
+  195.5 KB (S1f 195.1-195.2; +0.3 KB: the `read=ib` parse and `idFromRead` in `routes.ts`, `idNumber`, the card's guard); with idle prefetch
+  398.4 KB (S1f 394.3). The server was stopped after.
+- **Not verified against real Inkbunny** (no real requests): `type_name === "Comic"`.
