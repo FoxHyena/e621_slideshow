@@ -84,7 +84,7 @@ export function Sources() {
         // (a sign-out from elsewhere, a session that died, ends the question: it is only asked of a sign-in)
         <>
           <div className="list-group" data-flat role="group" aria-label="Inkbunny account">
-            <div className="list-row" data-account="" data-testid="sources-ib-account">
+            <div className="list-row" data-account="" data-asking={asking || undefined} data-testid="sources-ib-account">
               <Avatar seed={user} className="row-mark-l" />
               <span className="row-text">
                 {asking ? (
@@ -124,7 +124,7 @@ export function Sources() {
                   </span>
                   <span className="row-text">
                     <b>Sign in again</b>
-                    <small>Hearts open Inkbunny until you do</small>
+                    <small>Until then, hearts open Inkbunny</small>
                   </span>
                   <ChevronRight aria-hidden className="row-chev" />
                 </button>
@@ -142,7 +142,7 @@ export function Sources() {
               </span>
               <span className="row-text">
                 <b>Sign in to Inkbunny</b>
-                <small>For your inbox, favorites and hearts</small>
+                <small>Inbox, favorites and hearts</small>
               </span>
               <button type="button" className="btn-gold" data-size="compact" onClick={openIbSignIn} data-testid="sources-ib-signin">
                 Sign in

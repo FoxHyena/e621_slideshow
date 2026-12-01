@@ -106,3 +106,12 @@ Unit 984; e2e 446 passed + the 7 environment-only; first load 198.0 KB e621-only
 Inkbunny on and signed in (Q10, waiting on the owner). Open follow-ups: `IbQueue.bridged()`/`adopt()` can miss a
 late twin that lands between the 4 s cap and the page push (push first, then adopt); the first inbox page waits
 up to 4 s on a slow e621.
+
+
+## S2 UX and design round 1 (results)
+
+26 rows in REVIEWS "S2 UX and design round 1" from 29 findings (UX 15, design 14): 12 fixed (wording, wrapping, hit areas, fills, one Search-site bug), 14 declined with reasons; two copy
+questions left for the owner (the "Or" row above e621's landing; the sidebar's "Not signed in" on Inkbunny screens). Results: unit 1012; `tsc` and `eslint` clean; full e2e (3691) 484 passed, 85 skipped, 1 failed
+(`settings.spec.ts:76`, a known flake: passes alone); new `e2e/ib-round-s2-1.spec.ts` (8). Budget (production build with the Worker set, 3692, stopped): first load 198.9 KB e621-only (was 199.1), 254.0 KB Inkbunny on
+and signed in (Q10), 414.5 KB with idle prefetch. Shots: 100 (50 a size) in the session's `shots-s2-r1` and, after the fixes, `shots-s2-r2`; `e2e/ib-shots.spec.ts` now takes the S2 screens too (`-g S2`).
+Open follow-up: the white smear on the tab bar in the heart shots (goo caught mid-flight by `animations: "disabled"`, not reproduced as a DOM leak): look on a device; the three-page card's Reading only pill at 375 has no shot.

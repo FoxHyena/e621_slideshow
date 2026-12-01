@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { StateBlock } from "@/components/State";
 import { getNav } from "@/nav/history";
 import { getIbWatches } from "@/state/ibWatches";
+import { getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
 
 /** Where watching happens: Inkbunny itself (watching from the app is Tier 3). */
@@ -43,7 +44,15 @@ export function EmptyInbox() {
       text={text}
       testId="following-empty"
       actions={
-        <button type="button" className="btn-tonal" onClick={() => getNav().push({ screen: { kind: "search" }, play: null })}>
+        <button
+          type="button"
+          className="btn-tonal"
+          onClick={() => {
+            // the inbox is Inkbunny's: its Search is too, whatever the Search was left on
+            getPrefs().setSearchSite("ib");
+            getNav().push({ screen: { kind: "search" }, play: null });
+          }}
+        >
           Find more artists
         </button>
       }

@@ -764,3 +764,14 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   they are Inkbunny's too. `ib.e6Id` and `ib.e6Stats` stay (tags, "Also on e621", and S4).
 - **S4 (Both): one heart that favorites both sites** on a matched post. Not built; S4's brief carries it.
 
+
+
+## 2026-11-30 - S2 UX and design round 1
+
+- **The Sources sign-out question wraps** (`data-asking` on the account row): the words keep their line, the two buttons go under them. Rejected: a confirm sheet (UX §1 asks it in the row).
+- **Compact buttons all reach 44** with a `::before` hit area, like `.follow-pill`: the 36 look stays (DESIGN "Buttons"), the target is 44.
+- **"Find more artists" on an empty inbox sets Search to Inkbunny**: Search remembers its site (UX §4), and an Inkbunny screen must not open an e621 one by surprise.
+- **Mark all as seen on the inbox** says "Inkbunny's own inbox isn't changed." instead of "This can't be undone." (the marker is this device's); e621's words are as they were.
+- **Declined, with the owner free to decide**: "Or sign in to Inkbunny" above e621's landing (UX §16 words and place; moving or dropping "Or" is a copy choice); the 1280 sidebar footer saying "Not signed in" on Inkbunny screens (e621's account, S1 round 1 D3).
+- **The `.ib-nag` row stays between the title and the count** on e621's Following: the count is the feed's, so a row cannot slot between them without a second slot.
+- **Inkbunny's switches are green** (the score colour is Inkbunny's blue); the sign-in sheet's setup line is underlined.

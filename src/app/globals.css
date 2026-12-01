@@ -7474,6 +7474,17 @@ li[data-state="done"] .first-step-n svg,
   margin-left: auto;
   flex: none;
 }
+/* The sign-out question: the words keep the row, the two buttons wrap under them (at 375 they squeezed it to "Sig…") */
+.list-row[data-account][data-asking] {
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.list-row[data-account][data-asking] .row-text {
+  flex: 1 1 180px;
+}
+.list-row[data-account][data-asking] .btn-tonal + .btn-tonal {
+  margin-left: 0;
+}
 
 /* Holding a grid tile: the picture sinks to 96% before its menu rises */
 .tile-art {
@@ -8315,4 +8326,39 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
+}
+
+/* S2 UX and design round 1 */
+/* A compact button is 36 tall: its hit area reaches 44 (as .follow-pill's does). */
+.btn-tonal[data-size="compact"],
+.btn-gold[data-size="compact"] {
+  position: relative;
+}
+.btn-tonal[data-size="compact"]::before,
+.btn-gold[data-size="compact"]::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+/* The sign-in sheet is a Panel: a disabled Sign in in Panel colour vanished, so it takes the Well. */
+.signin-go:disabled {
+  background: var(--color-well);
+}
+/* Inkbunny's switches are its green (the score colour is its blue there). */
+[data-site="ib"] .switch:checked {
+  background: var(--color-gold);
+}
+/* The rows around Following and Search sit on the title's own edge, and their words give way before the buttons do. */
+.ib-nag,
+.ib-note {
+  padding-inline: 0;
+}
+.ib-nag span {
+  flex: 1 1 0;
+  text-wrap: pretty;
+}
+/* the setup step is a link: Inkbunny sheet underlines it (it read as a second heading) */
+[data-site="ib"] .signin-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

@@ -1212,3 +1212,41 @@ submission; the new tests fail under the old twin swap. Six leftovers, all fixed
 globals.css, types.ts, bridge.ts, queue.ts and submission.ts; a dead `.fav-pill-out[aria-pressed]` selector; a weak
 test in favs-bridged (covered with an e621 session by favs-heart-gates) dropped; DECISIONS' two-pill notes marked
 superseded. Checks: 1012 unit; Inkbunny, viewer and player e2e 196 passed + the 2 environment-only viewer failures.
+
+
+## S2 UX and design round 1
+
+Two fresh reviewers (UX, design) read 100 screenshots at 375 and 1280 (`e2e/ib-shots.spec.ts`, the "S2" tests: Sources, the sign-in sheet and its failures, the inbox, the heart, watched artists,
+Favorites, the blocked wells) against UX.md and DESIGN.md; session folders `shots-s2-r1` (before) and `shots-s2-r2` (after). 29 findings in all (UX 15, design 14); the table groups the ones both made.
+10 important (of 14 important findings counting both reviewers), 16 nits in the table. Numbers are mine; U = the UX reviewer's, D = the design reviewer's.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important** (U1, D1): 375 Sources, the sign-out question squeezed to "Sig..." / "Your ..." by the two buttons beside it | fixed: the row wraps while asking (`data-asking`), the words keep the row and the buttons sit under them; e2e (text not cut, buttons below, inside 375) |
+| 2 | **important** (U2): the empty inbox's "Find more artists" opens Search on whichever site it was last left on | fixed: it sets Search to Inkbunny first (`EmptyInbox`); e2e with Search saved on e621 |
+| 3 | **important** (U3): "Or sign in to Inkbunny" sits above e621's landing card, so "Or" has nothing before it | declined: the words and the place are UX §16 row 2 ("e621's landing, plus a row 'Or sign in to Inkbunny'"); the landing and Popular are one component, a row between them would be a new slot. **For the owner**: drop "Or", or move the row under the landing's card |
+| 4 | **important** (U4): an Inkbunny-only Following says Inkbunny only by colour and card footnotes; "Sign in" in the e621 row does not name e621 | declined: the row's own sentence names e621 ("Sign in with e621 to add e621 posts") and the sheet it opens is e621-titled; the title is "Following" on both sites (UX §7's wireframe) |
+| 5 | **important** (U5): the caught-up footnote is "Older unread posts from Inkbunny are below." until marked, where UX §7 gives "Inkbunny still shows them as unread" | declined: both lines are in the build in the order the user meets them (the older-posts note is the one-time footnote of a first run, replaced by the other as soon as the marker moves); showing both would put two lines in a divider that is one line high |
+| 6 | **important** (D5): the compact Sign in on a guest-blocked well is 36 tall, with no hit area to 44 | fixed: every compact tonal and gold button reaches 44 with a `::before` (as `.follow-pill` does); e2e on the well's Sign in. (Its grey tonal vs the green gold on the guests-hidden panel stays: a post's well is quiet, a panel's action is the main one, DESIGN's rule) |
+| 7 | **important** (D4, U7): 375 Sources "Sign in to Inkbunny" row's line cut mid-word ("For your inbox, favorites an...") | fixed: "Inbox, favorites and hearts"; e2e (not cut) |
+| 8 | **important** (D6): the Sign in to Inkbunny row on e621's Following wraps "Not now" alone onto a second line and starts 16 right of the title | fixed: the words give way (`flex: 1 1 0`), so both buttons stay on one line, and `.ib-nag` / `.ib-note` sit on the title's own edge (padding 0); e2e (one line). The row stays between the title and the count: the count belongs to the feed, a row inside it would be a second slot |
+| 9 | **important** (D3): the "N new posts" pill at scroll top sits over the first post's title when a sheet is open | declined: it is `.top-pill-row`, e621's own sticky row in the flow, the same at scroll top on both sites (inherited, not Inkbunny's) |
+| 10 | **important** (D2): a white smear on the tab bar after a heart tap (375-90..92) | declined for now: not a DOM leak (`.drip` is the pill's, absolutely placed); it is the tab bar's goo caught mid-flight by the shot's `animations: "disabled"`; follow-up for the owner's eye on a real device |
+| 11 | nit (U6): "This can't be undone." on Mark all as seen (the inbox marker is this device's only) | fixed: on the inbox the sheet says "Inkbunny's own inbox isn't changed."; e621's keeps its words; e2e |
+| 12 | nit (U9): Reading only row "Hearts open Inkbunny until you do" has no referent | fixed: "Until then, hearts open Inkbunny" (UX §1 already allowed wording); e2e |
+| 13 | nit (U10, D9): the sign-in sheet's setup line reads as a second heading, not a link | fixed: Inkbunny's sheet underlines it (`[data-site=ib] .signin-link`); e2e |
+| 14 | nit (D7): a disabled Sign in is Panel on a Panel sheet and disappears | fixed: `.signin-go:disabled` takes the Well; e2e (differs from the sheet) |
+| 15 | nit (D8): the Remember switch is blue on Inkbunny's sheet (the score colour is Inkbunny's blue) | fixed: `[data-site=ib] .switch:checked` is the green |
+| 16 | nit (D10): `.ib-nag` / `.ib-note` 16 inside the title's edge | fixed with 8 |
+| 17 | nit (U12): the shot named "watch on Inkbunny" showed a not-found; "Reading only pill" shot showed a feed | fixed in the shot spec (Otter_Inks is a known user; 91/92 settle longer). The pill itself is in 92; the three-page row at 375 remains unshot |
+| 18 | nit (U11): the password empties on a wrong password but not on the other failures | declined: e621's sheet clears it on a wrong password too; it is the one failure where the password is known wrong |
+| 19 | nit (U13): the heart above the refused toast is still filled | declined: that is the other post (the first heart of the shot); the refused one is below the fold |
+| 20 | nit (U8): Sources off-but-signed-in row says "Signed in", not "Signed in as someone" | declined: the name is the row's title, the footnote under it is UX §1's |
+| 21 | nit (U14): the 1280 sidebar footer reads "Not signed in" on Inkbunny screens | declined (S1 round 1 D3): it is the e621 account, and Inkbunny's is in Sources; naming it "e621" is the owner's call. **For the owner** |
+| 22 | nit (U15): no shot of Hide favorited's empty state | declined: the state is the shared "No posts match" panel, tested in ib-heart |
+| 23 | nit (D11): the resting state is a bordered panel and the empty states are bare | declined: DESIGN: an error sits in a panel, an empty state is bare |
+| 24 | nit (D12): long toasts are full width and left-aligned | declined: e621's toast, the same |
+| 25 | nit (D13): the Play FAB covers a toast's left end | declined: e621's, the same |
+| 26 | nit (D14): watched-artist rows have no chevron, only an "Inkbunny" footnote | declined: the footnote is UX §7's mark, and e621's follow rows have none either |
+
+Round 1 results: see STATE.

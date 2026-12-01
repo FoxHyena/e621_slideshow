@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { ibOn, mockInkbunny, test, type IbMock, type IbMockSub } from "./ib-mock";
+import { IB_TEST_PASSWORD, IB_TEST_USER, ibOn, ibSignedIn, mockInkbunny, test, type IbMock, type IbMockSub } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -34,6 +34,7 @@ async function setup(page: Page, on = true, list: IbMockSub[] = subs()): Promise
     { id: "77", value: A },
     { id: "78", value: "Foxglove" },
     { id: "79", value: LONG },
+    { id: "80", value: "Otter_Inks" },
   ];
   mock.favorites = { "77": [7000, 9000, 8970] };
   mock.keywords = [
@@ -43,6 +44,25 @@ async function setup(page: Page, on = true, list: IbMockSub[] = subs()): Promise
   ];
   if (on) await ibOn(page);
   return mock;
+}
+
+/** Three in the last two days (one Updated), then 27 older ones, as e2e/ib-following.spec.ts has it. */
+const inboxSubs = (): IbMockSub[] => [
+  { id: 9100, artist: A, unread: 0.1, favs: 12 },
+  { id: 9101, artist: A, unread: 0.5, updated: true },
+  { id: 9102, artist: "Otter_Inks", unread: 1.5 },
+  ...Array.from({ length: 27 }, (_, i): IbMockSub => ({ id: 9000 - i, artist: "Otter_Inks", unread: 10 + i * 0.1, ageDays: 10 })),
+  { id: 7000, artist: "Stranger" },
+];
+
+/** Scroll until a windowed row is in the DOM. */
+async function reveal(page: Page, testId: string) {
+  const el = page.getByTestId(testId).first();
+  for (let i = 0; i < 40 && (await el.count()) === 0; i++) {
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(50);
+  }
+  await el.scrollIntoViewIfNeeded();
 }
 
 const SIZES = [
@@ -189,6 +209,347 @@ for (const { tag, viewport } of SIZES) {
       await page.getByTestId("ib-artist-missing").getByRole("button", { name: "Search" }).click();
       await page.getByTestId("ib-search-text").waitFor();
       await shot(page, tag, "33-cold-artist-search-turned-on", 600);
+    });
+
+    // ---------------------------------------------------------------------------------------------------
+    // S2: signed in (Sources, the sign-in sheet, the inbox, the heart, watched artists, Favorites).
+    // The made-up member and password come from ib-mock; the sheet is typed with them against the mock only.
+    // ---------------------------------------------------------------------------------------------------
+    const e621In = (page: Page) =>
+      page.addInitScript(() => {
+        if (!sessionStorage.getItem("seeded")) {
+          sessionStorage.setItem("seeded", "1");
+          localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "tester", apiKey: "goodkey" }));
+        }
+      });
+    const none = (page: Page) =>
+      page.route("**/ib/api/search.php", async (route) => {
+        if (!(route.request().postData() ?? "").includes("unread_submissions=yes")) return route.fallback();
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ sid: "x", rid: "rid1", page: "1", pages_count: "1", results_count_all: "0", submissions: [] }) });
+      });
+    const toastUp = (page: Page) => page.locator("[data-sonner-toast]").first().waitFor();
+    const openSheet = async (page: Page) => {
+      await page.getByTestId("sources-ib-signin").click();
+      await page.getByTestId("sheet-ib-sign-in").waitFor();
+      await page.waitForTimeout(500);
+    };
+
+    test("S2 Sources: off, guest", async ({ page }) => {
+      await setup(page, false);
+      await page.goto("/settings/sources");
+      await shot(page, tag, "40-sources-off", 600);
+      await page.getByTestId("sources-ib-switch").check();
+      await page.getByTestId("sources-ib-signin").waitFor();
+      await shot(page, tag, "41-sources-on-signed-out", 600);
+    });
+    test("S2 Sources signed in", async ({ page }) => {
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock);
+      await page.goto("/settings/sources");
+      await page.getByTestId("sources-ib-account").waitFor();
+      await shot(page, tag, "42-sources-signed-in", 600);
+      await page.getByTestId("sources-ib-signout").click();
+      await page.getByTestId("sources-ib-signout-confirm").waitFor();
+      await shot(page, tag, "43-sources-sign-out-ask", 600);
+    });
+    test("S2 Sources Reading only", async ({ page }) => {
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock, IB_TEST_USER, null);
+      await page.goto("/settings/sources");
+      await page.getByTestId("sources-ib-reading").waitFor();
+      await shot(page, tag, "44-sources-reading-only", 600);
+    });
+    test("S2 Sources off but still signed in", async ({ page }) => {
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock);
+      await page.addInitScript(() => localStorage.setItem("e6ss:v1:sources", JSON.stringify({ e6: true, ib: false })));
+      await page.goto("/settings/sources");
+      await shot(page, tag, "45-sources-off-signed-in", 800);
+    });
+
+    test("S2 sign-in sheet: empty, typing, busy and slow", async ({ page }) => {
+      const mock = await setup(page);
+      mock.loginDelay = 7500;
+      await page.goto("/settings/sources");
+      await openSheet(page);
+      await shot(page, tag, "50-signin-empty", 300);
+      await page.getByTestId("ib-sign-in-username").fill(IB_TEST_USER);
+      await page.getByTestId("ib-sign-in-password").fill(IB_TEST_PASSWORD);
+      await shot(page, tag, "51-signin-typed", 300);
+      await page.getByTestId("ib-sign-in-remember").click();
+      await shot(page, tag, "52-signin-remember-toggled", 300);
+      await page.getByTestId("ib-sign-in-submit").click();
+      await shot(page, tag, "53-signin-busy", 300);
+      await page.getByTestId("ib-sign-in-slow").waitFor({ timeout: 8000 });
+      await shot(page, tag, "54-signin-slow", 300);
+    });
+    const failing: [string, boolean, (m: IbMock) => void][] = [
+      ["55-signin-wrong-password", false, () => {}],
+      ["56-signin-busy", true, (m) => (m.override = (s) => (s === "login" ? { status: 429, body: { result: "busy" } } : null))],
+      ["57-signin-unreachable", true, (m) => (m.override = (s) => (s === "login" ? { status: 502, body: { result: "upstream" } } : null))],
+      ["58-signin-error-code", true, (m) => (m.override = (s) => (s === "login" ? { status: 200, body: { error_code: 5, error_message: "x" } } : null))],
+      ["59-signin-off", true, (m) => (m.override = () => ({ status: 503, body: { result: "off" } }))],
+    ];
+    for (const [name, right, arrange] of failing) {
+      test(`S2 sign-in sheet failure ${name}`, async ({ page }) => {
+        const mock = await setup(page);
+        arrange(mock);
+        await page.goto("/settings/sources");
+        await openSheet(page);
+        await page.getByTestId("ib-sign-in-username").fill(IB_TEST_USER);
+        await page.getByTestId("ib-sign-in-password").fill(right ? IB_TEST_PASSWORD : "not-the-password");
+        await page.getByTestId("ib-sign-in-submit").click();
+        await page.getByTestId("ib-sign-in-error").waitFor({ timeout: 25_000 });
+        await shot(page, tag, name, 300);
+      });
+    }
+    test("S2 sign-in: success toast", async ({ page }) => {
+      await setup(page);
+      await page.goto("/settings/sources");
+      await openSheet(page);
+      await page.getByTestId("ib-sign-in-username").fill(IB_TEST_USER);
+      await page.getByTestId("ib-sign-in-password").fill(IB_TEST_PASSWORD);
+      await page.getByTestId("ib-sign-in-submit").click();
+      await toastUp(page);
+      await shot(page, tag, "60-signin-success-toast", 400);
+    });
+    test("S2 sign-in: the Reading only toast", async ({ page }) => {
+      const mock = await setup(page);
+      mock.web = "robot";
+      await page.goto("/settings/sources");
+      await openSheet(page);
+      await page.getByTestId("ib-sign-in-username").fill(IB_TEST_USER);
+      await page.getByTestId("ib-sign-in-password").fill(IB_TEST_PASSWORD);
+      await page.getByTestId("ib-sign-in-submit").click();
+      await toastUp(page);
+      await shot(page, tag, "61-signin-reading-only-toast", 400);
+    });
+    test("S2 Favorites signed out: the needs-sign-in block and the sheet over it", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await setup(page);
+      await page.goto("/favorites");
+      await page.getByTestId("favorites-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await page.getByTestId("needs-sign-in").waitFor();
+      await shot(page, tag, "62-favorites-ib-signed-out", 600);
+      await page.getByTestId("ib-favorites-sign-in").click();
+      await page.getByTestId("sheet-ib-sign-in").waitFor();
+      await shot(page, tag, "63-favorites-sign-in-sheet", 700);
+    });
+
+    test("S2 Following inbox: the list, the divider, marked as seen", async ({ page }) => {
+      const mock = await setup(page, false, inboxSubs());
+      await ibSignedIn(page, mock);
+      await page.goto("/following");
+      await page.getByTestId("following-status").waitFor();
+      await page.getByTestId("post-card").first().waitFor();
+      await shot(page, tag, "70-inbox-top");
+      await page.getByTestId("following-more").click();
+      await shot(page, tag, "71-inbox-menu", 600);
+      await page.keyboard.press("Escape");
+      await reveal(page, "caught-up");
+      await page.evaluate(() => document.querySelector("[data-testid=caught-up]")?.scrollIntoView({ block: "center" }));
+      await shot(page, tag, "72-inbox-divider", 600);
+      await page.evaluate(() => window.scrollBy(0, window.innerHeight + 200));
+      await page.getByText("Marked as seen on this device").waitFor({ timeout: 10_000 });
+      await shot(page, tag, "73-inbox-marked-as-seen-toast", 300);
+    });
+    test("S2 Following inbox: the pill and the Mark all sheet", async ({ page }) => {
+      const subs = inboxSubs();
+      const mock = await setup(page, false, subs);
+      await ibSignedIn(page, mock);
+      await page.goto("/following");
+      await page.getByTestId("following-status").waitFor();
+      subs.unshift({ id: 9300, artist: A, unread: 0 });
+      await reveal(page, "caught-up");
+      await page.evaluate(() => window.scrollBy(0, window.innerHeight + 200));
+      await page.getByTestId("new-posts-pill").waitFor({ timeout: 20_000 });
+      await shot(page, tag, "74-inbox-new-posts-pill", 300);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByTestId("following-more").click();
+      await page.getByTestId("following-mark-all").click();
+      await page.getByTestId("sheet-mark-all").waitFor();
+      await shot(page, tag, "75-inbox-mark-all-sheet", 600);
+    });
+    test("S2 Following: empty inbox", async ({ page }) => {
+      const mock = await setup(page, false, inboxSubs());
+      await ibSignedIn(page, mock);
+      mock.watches = [
+        { id: "11", name: "Otter_Inks" },
+        { id: "12", name: A },
+      ];
+      await none(page);
+      await page.goto("/following");
+      await page.getByTestId("following-empty").waitFor();
+      await shot(page, tag, "76-inbox-empty");
+    });
+    test("S2 Following: you don't watch anyone", async ({ page }) => {
+      const mock = await setup(page, false, inboxSubs());
+      await ibSignedIn(page, mock);
+      mock.watches = [];
+      await none(page);
+      await page.goto("/following");
+      await page.getByTestId("following-empty").waitFor();
+      await shot(page, tag, "77-inbox-watching-no-one");
+    });
+    test("S2 Following: the inbox resting", async ({ page }) => {
+      const mock = await setup(page, false, inboxSubs());
+      await ibSignedIn(page, mock);
+      mock.override = (s) => (s === "search" ? { status: 429, body: undefined } : null);
+      await page.goto("/following");
+      await page.getByText("Inkbunny asked us to slow down").first().waitFor({ timeout: 25_000 });
+      await shot(page, tag, "78-inbox-resting");
+    });
+    test("S2 Following with e621: the chip", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const e6 = await mockE621(page);
+      e6.subscriptions = ["mock_artist"]; e6.lastSeen = 1140;
+      const mock = await mockInkbunny(page, inboxSubs());
+      await ibSignedIn(page, mock);
+      await e621In(page);
+      await page.goto("/following");
+      await page.getByTestId("following-site").waitFor();
+      await page.getByTestId("post-card").first().waitFor();
+      await shot(page, tag, "80-following-chip-e621");
+      await page.getByTestId("following-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await page.getByTestId("following-status").waitFor();
+      await shot(page, tag, "81-following-chip-inkbunny");
+    });
+    test("S2 e621's Following with the Sign in to Inkbunny row", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const e6 = await mockE621(page);
+      e6.subscriptions = ["mock_artist"]; e6.lastSeen = 1140;
+      await mockInkbunny(page, inboxSubs());
+      await ibOn(page);
+      await e621In(page);
+      await page.goto("/following");
+      await page.getByTestId("ib-nag").waitFor();
+      await page.getByTestId("post-card").first().waitFor();
+      await shot(page, tag, "82-following-e621-ib-nag");
+    });
+    test("S2 signed out of both: the landing and the row", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await mockE621(page);
+      await mockInkbunny(page, inboxSubs());
+      await ibOn(page);
+      await page.goto("/following");
+      await page.getByTestId("ib-nag").waitFor();
+      await shot(page, tag, "83-following-signed-out-both-nag");
+    });
+
+    test("S2 the heart: filled, refused and robot toasts", async ({ page }) => {
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock);
+      await page.goto(`/ib-artist/${A}`);
+      const card = (n: number) => page.locator(`[data-testid="post-card"][data-post-id="${-(n * 10_000)}"]`);
+      await card(8999).getByTestId("card-fav").click();
+      await page.waitForTimeout(500);
+      await shot(page, tag, "90-heart-filled");
+      mock.fav = "refused";
+      await card(8998).getByTestId("card-fav").click();
+      await toastUp(page);
+      await shot(page, tag, "91-heart-refused-toast", 1800);
+      mock.fav = "robot";
+      await page.reload();
+      await card(8997).getByTestId("card-fav").click();
+      await toastUp(page);
+      await shot(page, tag, "92-heart-robot-toast", 1800);
+    });
+    test("S2 the heart: Reading only pill", async ({ page }) => {
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock, IB_TEST_USER, null);
+      await page.goto(`/ib-artist/${A}`);
+      await page.getByTestId("post-card").first().waitFor();
+      await shot(page, tag, "93-heart-reading-only-pill");
+    });
+    test("S2 the heart signed out", async ({ page }) => {
+      await setup(page);
+      await page.goto(`/ib-artist/${A}`);
+      await page.getByTestId("post-card").first().waitFor();
+      await page.getByTestId("post-card").first().getByTestId("card-fav").click();
+      await toastUp(page);
+      await shot(page, tag, "94-heart-signed-out-toast", 300);
+    });
+
+    test("S2 Artists › Following and the artist page", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock);
+      mock.watches = [
+        { id: "11", name: "Otter_Inks" },
+        { id: "12", name: A },
+        { id: "13", name: LONG },
+      ];
+      await page.goto("/artists");
+      await page.getByTestId("ib-watch-row").first().waitFor();
+      await shot(page, tag, "100-artists-following-watched");
+      await page.goto(`/ib-artist/${A}`);
+      await page.getByTestId("ib-artist-count").waitFor();
+      await page.waitForTimeout(800);
+      await shot(page, tag, "101-artist-you-watch-them");
+      await page.goto("/ib-artist/Otter_Inks");
+      await page.getByTestId("ib-watch").waitFor({ timeout: 10_000 }).catch(() => {});
+      await shot(page, tag, "102-artist-watch-on-inkbunny");
+    });
+    test("S2 Artists with nobody watched", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock);
+      await page.goto("/artists");
+      await page.getByTestId("ib-watch-none").waitFor();
+      await shot(page, tag, "103-artists-watch-none");
+    });
+
+    test("S2 Favorites: both chips, empty", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const mock = await setup(page, false, inboxSubs());
+      await ibSignedIn(page, mock);
+      await e621In(page);
+      mock.favorites["4242"] = [9100, 9101, 9102];
+      await page.goto("/favorites");
+      await page.getByTestId("favorites-site").waitFor();
+      await shot(page, tag, "110-favorites-e621-chip");
+      await page.getByTestId("favorites-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await page.getByTestId("post-card").first().waitFor();
+      await shot(page, tag, "111-favorites-inkbunny");
+      mock.favorites["4242"] = [];
+      await page.reload();
+      await page.getByTestId("favorites-empty").waitFor();
+      await shot(page, tag, "112-favorites-inkbunny-empty");
+    });
+    test("S2 Hide favorited on the inbox", async ({ page }) => {
+      const mock = await setup(page, false, inboxSubs());
+      await ibSignedIn(page, mock);
+      mock.faved.add(9101);
+      await page.goto("/following");
+      await page.getByTestId("post-card").first().waitFor();
+      await page.getByTestId("chip-hide-faved").click();
+      await page.waitForTimeout(400);
+      await shot(page, tag, "113-inbox-hide-favorited-on");
+    });
+    test("S2 Inkbunny's search: Your Inkbunny favorites", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock);
+      await e621In(page);
+      mock.favorites["4242"] = [9000];
+      await page.goto("/search");
+      await page.getByTestId("search-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await page.getByTestId("ib-open-favorites").waitFor();
+      await shot(page, tag, "120-search-your-favorites");
+    });
+    test("S2 guest-blocked wells: signed out", async ({ page }) => {
+      await setup(page);
+      await page.goto("/ib-post/8000");
+      await page.getByTestId("post-gate").waitFor();
+      await shot(page, tag, "130-gate-signed-out");
+      await page.goto("/ib-artist/Shy_Artist");
+      await shot(page, tag, "131-guests-hidden-signed-out");
+    });
+    test("S2 guest-blocked post as a member", async ({ page }) => {
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock);
+      await page.goto("/ib-post/8000");
+      await shot(page, tag, "132-post-member");
     });
   });
 }

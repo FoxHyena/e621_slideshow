@@ -74,7 +74,7 @@ export default function FollowingSheets({
       }
     >
       <p className="sheet-note">
-        Mark {more ? `${n}+` : n} new {n === 1 && !more ? "post" : "posts"} as seen {where}? This can&rsquo;t be undone.
+        Mark {more ? `${n}+` : n} new {n === 1 && !more ? "post" : "posts"} as seen {where}? {where.includes("this device") ? "Inkbunny\u2019s own inbox isn\u2019t changed." : "This can\u2019t be undone."}
       </p>
     </Sheet>
   );
