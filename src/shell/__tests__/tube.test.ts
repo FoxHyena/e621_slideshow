@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BEND, edgeAt, gooColor, gooEdge, gooGeo, gooTarget, tabAngle, TUBE, tubeGeo } from "../tube";
+import { BEND, capAngle, edgeAt, gooColor, gooEdge, gooGeo, gooTarget, tabAngle, TUBE, tubeGeo } from "../tube";
 
 describe("the tab bar tube", () => {
   it("is 343 × 64 on a phone, its middle 10 higher: a bend of radius about 978", () => {
@@ -73,5 +73,21 @@ describe("the goo on it", () => {
     expect(gooColor(0)).toBe("#ffffff");
     expect(gooColor(1)).toBe("#f3e6a8");
     expect(gooColor(5)).toBe("#f3e6a8");
+  });
+});
+
+describe("the switch's room on the bar (S5)", () => {
+  const g = tubeGeo(343, undefined, 72);
+  const lc = g.tw * 4 + 72;
+  it("tabs are 65.5 wide at 343, touching from the track's start, the last 6 short of the divider", () => {
+    expect(g.tw).toBeCloseTo(65.5, 0);
+    expect(tabAngle(g, 0) * g.R - g.tw / 2).toBeCloseTo(-lc / 2);
+    const lastRight = tabAngle(g, 3) * g.R + g.tw / 2;
+    expect(capAngle(g, "divider") * g.R - lastRight).toBeCloseTo(6);
+  });
+  it("the switch is 66 and ends at the track's end; the secret tab starts there and comes to tab 3's place when scrolled", () => {
+    expect(capAngle(g, "cap") * g.R + 33).toBeCloseTo(lc / 2);
+    expect(tabAngle(g, 4) * g.R - g.tw / 2).toBeCloseTo(lc / 2);
+    expect(tabAngle(g, 4) * g.R - (g.tw + g.cap)).toBeCloseTo(tabAngle(g, 3) * g.R);
   });
 });

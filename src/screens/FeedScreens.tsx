@@ -292,7 +292,7 @@ export function FavoritesScreen({ params }: { params: string }) {
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
   const site = feedSite(mode, choice);
   // Both with one site signed in shows that site's favorites, with the two-line banner (S5)
-  const oneSide = choice === "both" && site !== "both" && (mode === 3 || mode === 5);
+  const oneSide = choice === "both" && site !== "both" && (mode === 3 || (mode === 5 && flags.user === null));
   const banner = oneSide ? (
     <Suspense fallback={null}>
       <IbNag text="" both={site === "ib" ? "ib" : "e6"} />

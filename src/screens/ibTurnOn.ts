@@ -38,7 +38,7 @@ export async function turnInkbunnyOn(
   return "on";
 }
 
-/** Marks <html> for 1.2 s so the bar's arrival animates (globals.css `data-sw-arrive`); not on a cold load. */
+/** Marks <html> for 2 s so the bar's arrival animates (globals.css `data-sw-arrive`); not on a cold load. */
 function arrive() {
   const el = document.documentElement;
   el.dataset.swArrive = "";

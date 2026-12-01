@@ -118,7 +118,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
       } catch {}
     };
     const move = (e: PointerEvent) => {
-      if (h && e.pointerId === h.id && !h.opened && Math.abs(e.clientY - h.y) > FLICK) clearTimeout(h.timer);
+      if (h && e.pointerId === h.id && !h.opened && Math.max(Math.abs(e.clientX - h.x), Math.abs(e.clientY - h.y)) > FLICK) clearTimeout(h.timer);
       if (!h || e.pointerId !== h.id || !(h.opened || h.was)) return;
       setHot(under(e));
     };

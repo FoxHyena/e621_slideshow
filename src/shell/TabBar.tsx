@@ -159,6 +159,7 @@ function Tube({ current, onTab, hidden }: Props) {
     const max = g.tw + g.cap;
     // the switch arrived or went while the bar was open: keep it open to the new end
     o.s = o.to = o.to ? max : 0;
+    o.v = 0;
     const put = () => el.style.setProperty("--sc", `${(g.R ? -o.s / g.R : 0).toFixed(5)}rad`);
     const band = (s: number) => {
       const b = (x: number) => x / (1 + x / 46);

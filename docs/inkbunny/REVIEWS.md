@@ -1653,6 +1653,10 @@ For the owner: the Inkbunny-on ceiling of 263 now sits 37 KB above what is measu
 **UX and design** (on 14 screenshots at 375 and 1280; the build matches the drawing on a phone). Fixed: the computer's bubbles covered the sidebar's tabs (they open to the right of the sidebar now); the cap's divider is the outline colour; the marks have a faint rim so the navy half holds on the navy bar; the Popular Week chip has the accent ring only when it is not Week. Left to the owner (DECISIONS): Search on Both's control and wording, the muted parts of the names, 320 px, Both with one side signed out, the sidebar's switch row look (the designer drew none), "Inkbunny ·" on stInkBunny's cards (kept: existing site rule).
 **Checks**: tsc, eslint clean; unit 1144; full e2e on a dev server (3792): 580 passed, 119 skipped (screenshot specs), 0 failed.
 
+## S5 round 3 (code review, fresh agent): nothing material
+
+Geometry of the bar proved by algebra (tabs 65.5, 6 to the divider, the switch 66 flush with the track's end, the secret tab clipped at rest and at tab 3's place when open; with no switch every formula is the old one), the open-bar reset, and every sign-in mode × switch position. Four lows, fixed: a share-link visitor signed in to Inkbunny saw a false "Only e621 is showing" on Favorites on Both (the banner now needs Inkbunny signed out); a slow sideways press opened the bubbles (any movement past 14 cancels the hold); the reset left a stale spring velocity (`o.v = 0`); stale words in comments and DECISIONS. Added unit tests for the cap geometry. Left: preloading the switch's code from Settings still waits for idle (the grow-in may start a moment late; budget); a flick sets the roll before the transition commits (nit); on a first arrival with a kept Inkbunny sign-in or a migrated chip the app can land on Both or stInkBunny, not eLicks21 (§16's default; for the owner). (Logged above round 2 by an edit slip; it ran after it.)
+
 ## S5 round 2 (code review, fresh agent, after the owner updates: favorites row, Both with one site, first arrival)
 
 No correctness or data bugs; e621-only users unchanged. Findings and outcomes:
