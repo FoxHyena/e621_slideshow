@@ -28,10 +28,12 @@ export const READING_LINE: Record<ReadingOnly, string> = {
 /** The Reading only cause whose line this visit has shown, so a tap shows it once (UX §9). */
 let shown: ReadingOnly | null = null;
 
-function readingToast(cause: ReadingOnly) {
+/** `id`: the toast it replaces (a watch's "Watching …", taken back). */
+export function readingToast(cause: ReadingOnly, id?: string): void {
   shown = cause;
   const look = actionLook();
   toast(READING_LINE[cause], {
+    ...(id ? { id, icon: undefined } : {}),
     ...look,
     classNames: { ...look.classNames, toast: "toast6-long" },
     duration: 9000,

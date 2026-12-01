@@ -9224,6 +9224,19 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 .ib-segs {
   margin-top: 16px;
 }
+/* "Inkbunny suggests" (DESIGN.md "Watch on an Inkbunny artist's page"): 20 under the Watch button (its own 16 and
+   4) and 20 over Gallery (the segments' 16 and 4); the label row runs to the inset's edges */
+.ib-suggests {
+  margin: 4px 0;
+}
+.ib-suggests > .list-label {
+  margin: 0 -16px 8px 0;
+  padding-left: 0;
+}
+/* on stInkBunny the dim behind a sheet is grey (DESIGN.md: the navy dim tinted the grey screen blue) */
+:root[data-site="ib"] .sheet-dim {
+  background: rgba(14, 16, 17, 0.6);
+}
 /* A quiet pill under the name where e621's Follow pill sits: it opens the artist on Inkbunny (UX §3) */
 .follow-pill.ib-watch {
   margin-top: 10px;

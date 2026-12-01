@@ -119,9 +119,13 @@ of the Bends mark, name, a muted line "Inkbunny · 1.2k submissions", then a seg
 Newest / Popular). Play floats as usual.
 
 - ⋯ (top right): "Open on Inkbunny ↗", "Copy link".
-- Signed in and not watching: a quiet pill under the name where e621's Follow pill sits, "Watch on
-  Inkbunny ↗" (opens their Inkbunny page; watching from the app is Tier 3). Signed in and already
-  watched: no pill, and the muted line adds "· You watch them".
+- Signed in with a website session (owner-locked 2026-12-01, DESIGN.md "Watch on an Inkbunny artist's
+  page"): the wide 44 button as e621's Follow, "Watch" / "✓ Watching". A watch shows at once, with the toast
+  "Watching <name>" and Undo; after it, "Inkbunny suggests" opens under the button as artist cards with
+  previews (Hide closes it). Watching asks first ("Unwatch <name>?"). Failures put it back and say why.
+- Signed in for reading only (no website session): a quiet pill under the name where e621's Follow pill
+  sits, "Watch on Inkbunny ↗" (opens their Inkbunny page). Already watched: no pill, and the muted line
+  adds "· You watch them".
 - Avatars: Inkbunny's own; a missing one, or one of an artist the blacklist hides, falls back to the
   Bends mark.
 - From a post's artist name or mark on an Inkbunny post → this page (never the e621 artist page).
@@ -393,7 +397,7 @@ Not used: Inkbunny's orange (`#f57900`, its watch links) and link blue (`#3465a4
 | Part | e621 post | Inkbunny post |
 |---|---|---|
 | Footer counts | ♥ favorites · ▲ score | ♥ favorites only (no score on Inkbunny) |
-| Follow pill | e621 tag subscription | none (watching is Tier 3) |
+| Follow pill | e621 tag subscription | none on cards; Watch only on the artist page (DESIGN.md) |
 | ⋯ menu | Open post · Share · Open on e621 · Play from here · Blacklist this artist | Open post · Share · Open on Inkbunny · Play from here · Blacklist this artist |
 | Rating letter | s / q / e | General → s, Mature → q, Adult → e (PLAN P5); Settings › Content › Ratings applies |
 | Blacklist | e621 tags | the same blacklist, matched against keywords (lower-cased, spaces → `_`) and `ib:<artist name>`; e621-only metatags (`id:`, `score:`…) never match (PLAN P6) |

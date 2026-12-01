@@ -129,3 +129,57 @@ export async function webFav(session: string, submission: number, add: boolean, 
   if (why === "off") return { result: "off" };
   throw why;
 }
+
+export type WebWatchResult = "ok" | "signed-out" | "robot" | "refused" | "changed" | "off";
+/** One of Inkbunny's suggested members, as the server picked them out (QUESTIONS Q11): a name and an icon URL on Inkbunny's picture hosts. */
+export interface WebMember {
+  name: string;
+  icon: string;
+}
+export interface WebWatch {
+  result: WebWatchResult;
+  session?: string;
+  /** after a watch that asked for them: Inkbunny's suggested members (empty: none, or the call failed) */
+  members?: WebMember[];
+}
+const WATCH_RESULTS = new Set<string>(["ok", "signed-out", "robot", "refused", "changed"]);
+const MEMBER = /^[\w-]{1,64}$/;
+/** What the server sent as members, checked again here: a name the app could open, an https icon on `*.ib.metapix.net`. At most 12. */
+export function membersOf(raw: unknown): WebMember[] {
+  if (!Array.isArray(raw)) return [];
+  const out: WebMember[] = [];
+  for (const m of raw as Record<string, unknown>[]) {
+    const name = m?.name;
+    const icon = m?.icon;
+    if (typeof name !== "string" || !MEMBER.test(name) || typeof icon !== "string" || !/^https:\/\/[a-z0-9-]+\.ib\.metapix\.net\/usericons\//.test(icon)) continue;
+    out.push({ name, icon });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+/**
+ * `POST /ib/web/watch`: watch (`add`) or unwatch an Inkbunny member through the website session (owner-locked,
+ * DESIGN.md "Watch on an Inkbunny artist's page"). `suggest` (a watch from the artist page's button): the
+ * reply also carries Inkbunny's suggested members. Rejects like `webFav`.
+ */
+export async function webWatch(session: string, name: string, userId: string, add: boolean, suggest: boolean, signal?: AbortSignal): Promise<WebWatch> {
+  const { status, body } = await postWeb(
+    "watch",
+    { session, name, user_id: userId, mode: add ? "add" : "remove", ...(add && suggest ? { suggest: "yes" } : {}) },
+    signal,
+    FAV_TIMEOUT_MS,
+  );
+  const result = typeof body?.result === "string" ? body.result : null;
+  if (status === 200 && result !== null && WATCH_RESULTS.has(result)) {
+    const next = body?.session;
+    return {
+      result: result as WebWatchResult,
+      ...(typeof next === "string" && IB_BLOB.test(next) ? { session: next } : {}),
+      ...(result === "ok" && add && suggest ? { members: membersOf(body?.members) } : {}),
+    };
+  }
+  const why = refusal(status, body);
+  if (why === "off") return { result: "off" };
+  throw why;
+}
