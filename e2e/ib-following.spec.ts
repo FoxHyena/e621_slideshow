@@ -322,6 +322,46 @@ test("signed in to both: a chip e621 · Inkbunny; Inkbunny's inbox when picked, 
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
 });
 
+test("signing out of Inkbunny leaves the inbox: e621's landing and the row, no inbox calls after (UX §16, ENGINEERING §2)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const { mock } = await inboxOnly(page);
+  await page.goto("/following");
+  await expect(status(page)).toHaveText("3 new since your last visit");
+  await page.goto("/settings/sources");
+  await page.getByTestId("sources-ib-signout").click();
+  await page.getByTestId("sources-ib-signout-confirm").click();
+  const before = searches(mock).length;
+  await page.goto("/following");
+  await expect(page.getByTestId("following-signed-out")).toBeVisible();
+  await expect(page.getByTestId("ib-nag")).toContainText("Or sign in to Inkbunny");
+  expect(searches(mock)).toHaveLength(before);
+  // the marker is the account's own and stays: signing back in doesn't make it a first sign-in
+  expect(await store(page, "ib-threshold:some_one")).not.toBeNull();
+});
+
+test("a session that dies in the inbox: 'Inkbunny signed you out' with the way back in (UX §7, O3.2)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const { mock } = await inboxOnly(page);
+  await page.goto("/following");
+  await expect(status(page)).toHaveText("3 new since your last visit");
+  // Inkbunny ends the session; the next call finds out
+  mock.live.clear();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByTestId("following-more").click();
+  await page.getByTestId("following-refresh").click();
+  await expect(page.getByText("Inkbunny signed you out")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("following-signed-out")).toBeVisible();
+});
+
+test("on a computer, the sidebar's badge counts the inbox's new posts while another tab is open (UX §7)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await inboxOnly(page);
+  await page.goto("/following");
+  await expect(status(page)).toHaveText("3 new since your last visit");
+  await page.getByRole("link", { name: /Settings/ }).first().click();
+  await expect(page.getByTestId("side-badge")).toHaveText("3");
+});
+
 test("an empty inbox says so (UX §7)", async ({ page }) => {
   await inboxOnly(page, [{ id: 7000, artist: "Stranger" }]);
   await page.goto("/following");

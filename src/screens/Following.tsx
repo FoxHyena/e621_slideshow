@@ -9,7 +9,7 @@
  */
 import { paramId } from "@/nav/routes";
 import { ArrowUp, MoreHorizontal, Search } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Wordmark } from "@/components/Wordmark";
 import { DEFAULT_FILTERS, filtersOn, isDefaultFilters, type Filters } from "@/lib/feed/filters";
 import type { Post } from "@/lib/e621/types";
@@ -28,7 +28,6 @@ import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
-import { Seg } from "@/components/v6";
 import { getIbFlags } from "@/state/ibFlags";
 import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
 import { IbFollowingScreen } from "@/shell/lazy";
@@ -497,9 +496,18 @@ const SITES: { value: FeedSite; label: string }[] = [
   { value: "ib", label: "Inkbunny" },
 ];
 function SiteChip({ site }: { site: FeedSite }) {
+  // the segmented control's own markup (components/v6.tsx `Seg`), not its module: v6 would join the first load
+  const pick = (v: FeedSite) => getPrefs().setFeedChip("following", v);
   return (
     <div className="ib-segs ib-site-chip">
-      <Seg<FeedSite> label="Site" testId="following-site" hug={16} value={site} options={SITES} onChange={(v) => getPrefs().setFeedChip("following", v)} />
+      <div className="seg" role="radiogroup" aria-label="Site" data-testid="following-site" style={{ "--i": site === "ib" ? 1 : 0, "--n": SITES.length } as CSSProperties}>
+        <span className="seg-thumb" aria-hidden />
+        {SITES.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={o.value === site} onClick={() => pick(o.value)} data-value={o.value}>
+            {o.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
