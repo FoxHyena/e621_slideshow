@@ -43,6 +43,8 @@ export interface IbQueueOpts {
   bridge?: (posts: Post[], signal: AbortSignal) => Promise<ReadonlyMap<PostId, Post>>;
   /** the signed-in inbox: each post is stamped with its inbox time (`unread_datetime`, from the search page), PLAN P7 */
   inbox?: boolean;
+  /** Hide favorited (S2c): a post the account has favorited on Inkbunny (`favorite`) is passed over, as e621's `-fav:you` does */
+  hideFaved?: boolean;
 }
 
 interface SearchReply {
@@ -176,6 +178,10 @@ export class IbQueue implements SlideQueue {
       // seen, so an expired search passes over it like the rest (S1d round 2, #2)
       this.seen.add(post.id);
       this.stats.rated = (this.stats.rated ?? 0) + 1;
+      return false;
+    }
+    if (this.opts.hideFaved && post.stats.is_favorited) {
+      this.seen.add(post.id);
       return false;
     }
     // friends-only and hidden posts aren't "need you signed in": signing in wouldn't show them

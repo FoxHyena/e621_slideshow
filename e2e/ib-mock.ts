@@ -70,6 +70,14 @@ export interface IbMock {
   loginDelay: number;
   /** the next searches that carry a `rid` answer error 4 (an expired search) and forget it, this many times (S2b) */
   expireRids: number;
+  /** what `/ib/web/fav` answers (S2c): `ok` (and the favorite is made), `rotate` (ok, with a resealed session), a website cause, `busy`, or `off` (503) */
+  fav: "ok" | "rotate" | "friends-only" | "signed-out" | "robot" | "refused" | "changed" | "busy" | "off";
+  /** milliseconds a heart waits before it answers (S2c) */
+  favDelay: number;
+  /** the submissions the member has favorited through `/ib/web/fav` (S2c): `favorite: "t"` on them */
+  faved: Set<number>;
+  /** who the member watches, as `api_watchlist` lists them (S2c) */
+  watches: { id: string; name: string }[];
 }
 
 /** The made-up member the mock signs in, and its made-up password (S2a). Never a real one. */
@@ -92,7 +100,7 @@ export const unreadTime = (s: IbMockSub): string => {
   return t;
 };
 
-function submission(s: IbMockSub, describe = false, member = false) {
+function submission(s: IbMockSub, describe = false, member = false, faved = false) {
   const files = Array.from({ length: s.pages ?? 1 }, (_, n) => ({
     file_url_screen: `${M}/files/screen/1/${s.id}_${n}.png`,
     file_url_full: `${M}/files/full/1/${s.id}_${n}.png`,
@@ -116,7 +124,7 @@ function submission(s: IbMockSub, describe = false, member = false) {
     create_datetime: when(s.ageDays ?? 0),
     last_file_update_datetime: s.updated ? when((s.ageDays ?? 0) - 1) : when(s.ageDays ?? 0),
     rating_id: String(s.rating ?? 0),
-    favorite: "f",
+    favorite: faved ? "t" : "f",
     favorites_count: String(s.favs ?? 3),
     hidden: s.hidden ? "t" : "f",
     friends_only: s.blocked === "friends" ? "t" : "f",
@@ -145,6 +153,10 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     live: new Set(),
     loginDelay: 0,
     expireRids: 0,
+    fav: "ok",
+    favDelay: 0,
+    faved: new Set(),
+    watches: [],
   };
   let members = 0;
   /** the searches made with `get_rid=yes`: what each one lists, for the pages asked of it later (S2b) */
@@ -225,7 +237,10 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     }
     if (script === "submissions") {
       const want = new Set((f.submission_ids ?? "").split(","));
-      return reply({ sid: f.sid, submissions: subs.filter((s) => want.has(String(s.id))).map((s) => submission(s, f.show_description === "yes", !!f.sid?.startsWith("member-sid-"))) });
+      return reply({ sid: f.sid, submissions: subs.filter((s) => want.has(String(s.id))).map((s) => submission(s, f.show_description === "yes", !!f.sid?.startsWith("member-sid-"), !!f.sid?.startsWith("member-sid-") && mock.faved.has(s.id))) });
+    }
+    if (script === "watchlist") {
+      return reply({ sid: f.sid, watches: mock.watches.map((w) => ({ user_id: w.id, username: w.name })) });
     }
     return route.fulfill({ status: 404, body: "" });
   });
@@ -235,6 +250,22 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     const f = fields(route.request());
     mock.webCalls.push({ path, fields: f });
     const reply = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (path === "fav") {
+      if (mock.favDelay) await new Promise((r) => setTimeout(r, mock.favDelay));
+      if (mock.fav === "off") return reply({ result: "off" }, 503);
+      if (mock.fav === "ok" || mock.fav === "rotate") {
+        const id = Number(f.submission_id);
+        if (f.action === "add") {
+          mock.faved.add(id);
+          mock.favorites["4242"] = [id, ...(mock.favorites["4242"] ?? []).filter((x) => x !== id)];
+        } else {
+          mock.faved.delete(id);
+          mock.favorites["4242"] = (mock.favorites["4242"] ?? []).filter((x) => x !== id);
+        }
+        return reply(mock.fav === "rotate" ? { result: "ok", session: "sealed-session-2" } : { result: "ok" });
+      }
+      return reply({ result: mock.fav });
+    }
     if (path !== "login") return reply({ result: "ok" });
     if (mock.loginDelay) await new Promise((r) => setTimeout(r, mock.loginDelay));
     if (!f.password || mock.accounts[f.username] !== f.password) return reply({ result: "refused" });
@@ -267,17 +298,17 @@ export async function ibOn(page: Page) {
  * Start this profile already signed in to Inkbunny as the made-up member (S2b): the kept sign-in (`ib-creds`) and
  * a sid the mock holds, with Inkbunny on. Once per profile, so a reload keeps whatever the page changed.
  */
-export async function ibSignedIn(page: Page, mock: IbMock, user = IB_TEST_USER) {
+export async function ibSignedIn(page: Page, mock: IbMock, user = IB_TEST_USER, session: string | null = "sealed-session-1") {
   mock.live.add(memberSid(1));
   await ibOn(page);
   // runs in the page, so the sid goes in as an argument
   await page.addInitScript(
-    ({ name, sid }) => {
+    ({ name, sid, session }) => {
       if (sessionStorage.getItem("ib-seeded")) return;
       sessionStorage.setItem("ib-seeded", "1");
-      localStorage.setItem("e6ss:v1:ib-creds", JSON.stringify({ username: name, sid, session: "sealed-session-1", userId: "4242" }));
+      localStorage.setItem("e6ss:v1:ib-creds", JSON.stringify({ username: name, sid, session, userId: "4242" }));
     },
-    { name: user, sid: memberSid(1) },
+    { name: user, sid: memberSid(1), session },
   );
 }
 

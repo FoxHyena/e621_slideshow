@@ -30,6 +30,10 @@ interface Flags {
   /** The session store's word: signed in as `user`, or signed out (null). */
   setUser(user: string | null): void;
   setHearts(hearts: IbFlags["hearts"]): void;
+  /** A sign-in finished: the account and whether hearts work, together; then the listeners hear how it ended (S2c). */
+  signedIn(user: string, hearts: IbFlags["hearts"]): void;
+  /** Told after each sign-in how it ended; returns the unsubscribe. */
+  onSignIn(fn: (hearts: IbFlags["hearts"]) => void): () => void;
   /** An Inkbunny picture loaded (true) or failed (false). */
   picture(ok: boolean): void;
   /** Called once per run of PICTURE_TROUBLE failures. Returns the unsubscribe. */
@@ -48,8 +52,17 @@ function createFlags(): Flags {
   });
   let failed = 0;
   const trouble = new Set<() => void>();
+  const signIns = new Set<(hearts: IbFlags["hearts"]) => void>();
   return {
     store,
+    signedIn(user, hearts) {
+      store.set((f) => (f.user === user && f.hearts === hearts ? f : { ...f, user, hearts }));
+      for (const fn of [...signIns]) fn(hearts);
+    },
+    onSignIn(fn) {
+      signIns.add(fn);
+      return () => signIns.delete(fn);
+    },
     setUser(u) {
       if (u !== store.get().user) store.set((f) => ({ ...f, user: u }));
     },

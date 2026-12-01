@@ -9,7 +9,7 @@
  */
 import { paramId } from "@/nav/routes";
 import { ArrowUp, MoreHorizontal, Search } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Wordmark } from "@/components/Wordmark";
 import { DEFAULT_FILTERS, filtersOn, isDefaultFilters, type Filters } from "@/lib/feed/filters";
 import type { Post } from "@/lib/e621/types";
@@ -29,8 +29,9 @@ import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
 import { getIbFlags } from "@/state/ibFlags";
-import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
+import { feedSite, sourcesMode, type SourcesMode } from "@/state/sources";
 import { IbFollowingScreen } from "@/shell/lazy";
+import { SiteChip } from "./SiteChip";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openIbSignIn, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
@@ -488,28 +489,6 @@ function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib" }
   const saved = useStore(getPrefs().store, (p) => p.ib.chips.following);
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
   return { mode, site: feedSite("following", mode, saved) === "ib" ? "ib" : "e6" };
-}
-
-/** e621 · Inkbunny, when both are signed in (UX §16). TODO(S4): Both joins it. */
-const SITES: { value: FeedSite; label: string }[] = [
-  { value: "e6", label: "e621" },
-  { value: "ib", label: "Inkbunny" },
-];
-function SiteChip({ site }: { site: FeedSite }) {
-  // the segmented control's own markup (components/v6.tsx `Seg`), not its module: v6 would join the first load
-  const pick = (v: FeedSite) => getPrefs().setFeedChip("following", v);
-  return (
-    <div className="ib-segs ib-site-chip">
-      <div className="seg" role="radiogroup" aria-label="Site" data-testid="following-site" style={{ "--i": site === "ib" ? 1 : 0, "--n": SITES.length } as CSSProperties}>
-        <span className="seg-thumb" aria-hidden />
-        {SITES.map((o) => (
-          <button key={o.value} type="button" role="radio" aria-checked={o.value === site} onClick={() => pick(o.value)} data-value={o.value}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /** "Not now" on a "Sign in to Inkbunny" row hides it for 30 days (UX §10, §16): `ib-nag-until`, kept on this device. */

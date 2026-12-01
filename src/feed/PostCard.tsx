@@ -16,7 +16,7 @@ import { ago, artistLabel, artists, cardTags, compact } from "@/lib/feed/format"
 import { getNav } from "@/nav/history";
 import { CARD_CHROME } from "@/lib/feed/layout";
 import { displayUrl } from "@/lib/slideshow/media";
-import { favCountOf, favedOf, getFavs, heartOf, heartPops } from "@/state/favs";
+import { favCountOf, favedOf, getFavs, heartOf, heartPops, opensInstead } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getSession } from "@/state/session";
 import { liveGoo, livePool } from "@/shell/gooLive";
@@ -26,10 +26,10 @@ import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
-import { ComicWell, motionFx } from "@/shell/lazy";
-import { siteOf, type PostId } from "@/lib/ib/ids";
+import { ComicWell, ibCore, motionFx } from "@/shell/lazy";
+import { ibPageUrl, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { artistScreen, isPostScreen, postRef, postScreen, postShareUrl } from "@/nav/postLinks";
-import { pictureLoaded } from "@/state/ibFlags";
+import { getIbFlags, pictureLoaded } from "@/state/ibFlags";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 200;
@@ -64,7 +64,8 @@ export interface PostCardProps {
  * there's no favourite to celebrate (the toggle asks you to sign in).
  */
 function celebrate(id: PostId, btn: HTMLElement | null, mark: Element | null) {
-  if (!getSession().store.get().creds) return;
+  // only where a heart lands: e621's with e621 signed in, Inkbunny's with an Inkbunny sign-in
+  if (siteOf(id) === "ib" ? getIbFlags().store.get().user === null : !getSession().store.get().creds) return;
   void motionFx().then((m) => m.drip(btn));
   turnMark(mark);
   const r = btn?.getBoundingClientRect();
@@ -75,30 +76,56 @@ function celebrate(id: PostId, btn: HTMLElement | null, mark: Element | null) {
   getGoo().addFav(id);
 }
 
-function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef: RefObject<HTMLButtonElement | null>; onFaved: () => void }) {
+/**
+ * The heart pill. `own`: a matched post's second pill, the outlined "Inkbunny ♡", which favorites on Inkbunny
+ * while the first is e621's (UX §9). In Reading only an Inkbunny heart is an outlined link that opens the
+ * post on Inkbunny, keeping the count and a filled glyph if it is already favorited.
+ */
+function FavPill({ post, btnRef, onFaved, own = false }: { post: Post; btnRef?: RefObject<HTMLButtonElement | null>; onFaved: () => void; own?: boolean }) {
   const favs = getFavs();
-  const faved = useStore(favs.store, (s) => favedOf(s, post));
-  const count = useStore(favs.store, (s) => favCountOf(s, post));
+  const faved = useStore(favs.store, (s) => favedOf(s, post, own));
+  const count = useStore(favs.store, (s) => favCountOf(s, post, own));
+  const readingOnly = useStore(getIbFlags().store, (f) => f.user !== null && f.hearts === "open");
   const [pop, setPop] = useState(0);
+  const testId = own ? "card-fav-ib" : "card-fav";
+  if (readingOnly && siteOf(heartOf(post, own).id) === "ib")
+    return (
+      <a
+        className="fav-pill fav-pill-out"
+        href={ibPageUrl(submissionOf(post.id))}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-faved={faved || undefined}
+        data-open
+        aria-label={`Open on Inkbunny (opens in a new tab), ${compact(count)} favorites${faved ? ", favorited" : ""}`}
+        data-testid={testId}
+        onClick={() => void ibCore().then((m) => m.readingOnlyTap())}
+      >
+        <Heart aria-hidden />
+        <span>{compact(count)}</span>
+        <span>Open on Inkbunny ↗</span>
+      </a>
+    );
   return (
     <button
       ref={btnRef}
       type="button"
-      className="fav-pill"
+      className={own ? "fav-pill fav-pill-out" : "fav-pill"}
       aria-pressed={faved}
-      aria-label={`Favorite, ${compact(count)}`}
-      data-testid="card-fav"
+      aria-label={own ? `Favorite on Inkbunny, ${compact(count)}` : `Favorite, ${compact(count)}`}
+      data-testid={testId}
       onClick={() => {
-        // an Inkbunny heart can't land yet (UX §9): no pop, no celebration
-        if (!faved && heartPops(post)) {
+        // a heart that can't land (signed out of Inkbunny, or e621): no pop, no celebration
+        if (!faved && heartPops(post, own)) {
           setPop((p) => p + 1);
           onFaved();
         }
-        favs.toggle(post);
+        favs.toggle(post, own);
       }}
     >
+      {own && <span>Inkbunny</span>}
       <Heart key={pop} aria-hidden className={pop ? "fav-pop" : undefined} />
-      <span>{compact(count)}</span>
+      {!own && <span>{compact(count)}</span>}
     </button>
   );
 }
@@ -124,6 +151,8 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
     if (t - lastTap.current < DOUBLE_TAP_MS) {
       clearTimeout(single.current);
       lastTap.current = 0;
+      // (in Reading only a double tap opens nothing: only the pill and the player's heart do)
+      if (opensInstead(post)) return;
       if (heartPops(post)) setBurst((b) => b + 1);
       // A double tap favorites; it never un-favorites.
       if (!favedOf(favs.store.get(), post)) {
@@ -234,6 +263,10 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
   // no celebration for a heart that can't land yet (an Inkbunny post before S2's sign-in)
   // an Inkbunny post celebrates only when its heart lands on its e621 twin, whose id the goo counts under
   const faved = () => void (heartPops(post) && celebrate(heartOf(post).id, fav.current, mark()));
+  // a matched post's second pill (UX §9): Inkbunny's own heart, celebrated on its own account
+  const favIb = useRef<HTMLButtonElement>(null);
+  const favedIb = () => void (heartPops(post, true) && celebrate(heartOf(post, true).id, favIb.current, mark()));
+  const twinned = ib && siteOf(heartOf(post).id) === "e6";
   return (
     <article
       className="post"
@@ -365,6 +398,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
           </span>
         )}
         <FavPill post={post} btnRef={fav} onFaved={faved} />
+        {twinned && <FavPill post={post} btnRef={favIb} onFaved={favedIb} own />}
       </footer>
     </article>
   );

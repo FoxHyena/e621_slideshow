@@ -12,14 +12,14 @@ import { useShownFeed } from "@/screens/feedParts";
  * key that names everything that changes its posts (the spec, your ratings, the media chip, who you read
  * as: the guest, until S2), tied to the screen so the player over it finds it.
  */
-export function useIbFeed(spec: IbFeedSpec | null, media: SearchSettings["media"]): Feed | null {
+export function useIbFeed(spec: IbFeedSpec | null, media: SearchSettings["media"], hideFaved = false): Feed | null {
   const ratings = useStore(getPrefs().store, (p) => p.search.ratings);
   const user = useStore(getIbFlags().store, (f) => f.user);
   const reg = getFeeds();
   const generation = useStore(reg.generation, (g) => g);
-  const key = spec ? ibFeedKey(spec, { ratings, media, user }) : null;
+  const key = spec ? ibFeedKey(spec, { ratings, media, user, hideFaved }) : null;
   const feed = useMemo(
-    () => (spec ? ibFeed(reg, spec, { ratings, media, user }) : null),
+    () => (spec ? ibFeed(reg, spec, { ratings, media, user, hideFaved }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names the spec; `generation` re-asks after the registry dropped feeds
     [reg, key, generation],
   );

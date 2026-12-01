@@ -29,6 +29,8 @@ import { getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
 import { copyText, openIbSignIn } from "@/screens/actions";
 import { getIbFlags } from "@/state/ibFlags";
+import { getIbWatches } from "@/state/ibWatches";
+import { ibArtistUrl } from "@/lib/ib/ids";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { IbArtistBridge } from "./ArtistBridge";
 import { IbChips } from "./IbChips";
@@ -43,6 +45,8 @@ const NAME = /^[\w-]{1,64}$/;
 
 /** What a visit has learned about a name: its spelling and its avatar, from the artist's own posts. */
 const learned = new Map<string, { name: string; icon: string | null }>();
+/** An artist's avatar, if this visit has seen a post of theirs (the watchlist carries none). */
+export const learnedIcon = (name: string): string | null => learned.get(name.toLowerCase())?.icon ?? null;
 
 /**
  * Whether Inkbunny has this user: one lookup per name a visit, only asked when the Gallery came back empty.
@@ -72,6 +76,19 @@ export function userKnown(name: string, call: typeof ibCall = ibCall): Promise<K
   return p;
 }
 
+/** Whether you watch this artist on Inkbunny (S2c, UX §3): null while signed out or the list isn't known; asks for the list once a visit. */
+function useWatching(name: string): boolean | null {
+  const user = useStore(getIbFlags().store, (f) => f.user);
+  const w = getIbWatches();
+  const state = useStore(w.store, (s) => s);
+  useEffect(() => {
+    if (user) void w.ensure();
+  }, [user, w]);
+  if (!user || state.user !== user.toLowerCase() || state.status !== "ready") return null;
+  const n = name.toLowerCase();
+  return state.watches.some((x) => x.name.toLowerCase() === n);
+}
+
 export function IbArtistScreen({ name, params }: { name: string; params: string }) {
   const { entry, sheet } = useScreen();
   const view = useMemo(() => decodeArtist(params), [params]);
@@ -80,6 +97,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   const reg = getFeeds();
   useStore(feed?.version ?? reg.generation, (v) => v);
   const signedOut = useStore(getIbFlags().store, (f) => f.user === null);
+  const watching = useWatching(name);
   const [grid, setGrid] = useState(false);
   const route = entry.route;
   const q = feed?.queue;
@@ -214,8 +232,14 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
             {shown.replaceAll("_", " ")}
           </h1>
           <span className="hero-handle ib-hero-line" data-testid="ib-artist-count">
-            {line ? `Inkbunny · ${line}` : "Inkbunny"}
+            {(line ? `Inkbunny · ${line}` : "Inkbunny") + (watching ? " · You watch them" : "")}
           </span>
+          {/* watching from the app is Tier 3: the pill opens their page on Inkbunny (UX §3) */}
+          {watching === false && ibArtistUrl(name) && (
+            <a className="follow-pill ib-watch" href={ibArtistUrl(name)!} target="_blank" rel="noopener noreferrer" data-testid="ib-watch">
+              Watch on Inkbunny ↗
+            </a>
+          )}
         </div>
         <IbArtistBridge name={name} />
         <div className="ib-segs">

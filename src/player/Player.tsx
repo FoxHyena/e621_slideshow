@@ -21,7 +21,7 @@ import { ImageIcon, Loader, VideoIcon } from "@/components/Loader";
 import Stage from "@/components/Stage";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf, heartLabelCount, heartLands, heartOf, heartPops } from "@/state/favs";
+import { getFavs, favedOf, heartLabelCount, heartLands, heartOf, heartPops, opensInstead } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
@@ -369,7 +369,9 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (t - lastTap.current < DOUBLE_TAP_MS) {
       clearTimeout(tapTimer.current);
       lastTap.current = 0;
-      // an Inkbunny heart can't land yet (UX §9): no burst for it
+      // a heart that opens Inkbunny instead (Reading only) is for the heart button, not a double tap
+      if (current && opensInstead(current)) return;
+      // a heart that can't land (signed out of Inkbunny) gets no burst
       if (current && heartPops(current)) setBurst((b) => b + 1);
       if (current && !favedOf(favs.store.get(), current)) favorite(current);
       return;

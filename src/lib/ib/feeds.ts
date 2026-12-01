@@ -12,7 +12,8 @@ import { IbQueue, type IbCall, type IbSearchFields } from "./queue";
  */
 export type IbFeedSpec =
   | { kind: "artist"; name: string; scraps?: boolean; order?: IbOrder }
-  | { kind: "favs"; name: string }
+  /** someone's favorites by name; `id` is their user id when it is known (your own: no lookup), S2c */
+  | { kind: "favs"; name: string; id?: string }
   | { kind: "popular"; days: number }
   | { kind: "search"; text: string; order?: IbOrder }
   /** the signed-in inbox: the "New Submissions" of the artists you watch, newest added first (S2b, PLAN P7) */
@@ -31,6 +32,8 @@ export interface IbFeedEnv {
   user: string | null;
   /** look each page's posts up on e621 (S3a); on unless a test says otherwise */
   bridge?: boolean;
+  /** Hide favorited (S2c): posts you have favorited on Inkbunny are left out (the account's own `favorite` flag) */
+  hideFaved?: boolean;
 }
 
 const NAME = /^[\w-]{1,64}$/;
@@ -42,7 +45,7 @@ function canon(spec: IbFeedSpec): IbFeedSpec {
       // Inkbunny's names are case-blind: /ib-artist/Fox and /ib-artist/fox are one feed
       return { kind: "artist", name: spec.name.toLowerCase(), ...(spec.scraps ? { scraps: true } : {}), ...(spec.order === "pop" ? { order: "pop" } : {}) };
     case "favs":
-      return { kind: "favs", name: spec.name.toLowerCase() };
+      return { kind: "favs", name: spec.name.toLowerCase(), ...(spec.id && /^[1-9]\d{0,11}$/.test(spec.id) ? { id: spec.id } : {}) };
     case "popular":
       return { kind: "popular", days: dayslimit(spec.days) };
     case "search":
@@ -55,7 +58,7 @@ function canon(spec: IbFeedSpec): IbFeedSpec {
 const dayslimit = (days: number) => (Number.isFinite(days) ? Math.min(Math.max(Math.round(days), 1), 365) : 7);
 
 export function ibFeedKey(spec: IbFeedSpec, env: IbFeedEnv): string {
-  return `ib:${JSON.stringify([canon(spec), env.ratings, env.media, env.user ?? "guest"])}`;
+  return `ib:${JSON.stringify([canon(spec), env.ratings, env.media, env.user ?? "guest", ...(env.hideFaved ? ["hide-faved"] : [])])}`;
 }
 
 /** What the feed's queue reports as its query (and what a screen may print). */
@@ -97,7 +100,7 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
           : null;
       case "favs": {
         if (!NAME.test(spec.name)) return null;
-        const id = await userId(spec.name, call, opts);
+        const id = spec.id && /^[1-9]\d{0,11}$/.test(spec.id) ? spec.id : await userId(spec.name, call, opts);
         // in the order they were favorited (UX §4)
         return id ? { favs_user_id: id, orderby: "fav_datetime" } : null;
       }
@@ -121,6 +124,7 @@ export function ibFeed(registry: Registry, spec: IbFeedSpec, env: IbFeedEnv, cal
       onChange,
       call,
       inbox: spec.kind === "inbox",
+      hideFaved: env.hideFaved,
       bridge: env.bridge === false ? undefined : (posts, signal) => lookupMatches(posts, { signal, lane: "page" }),
     }),
   );

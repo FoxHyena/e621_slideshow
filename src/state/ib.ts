@@ -11,7 +11,8 @@
  * both sessions, each whatever the other says; it can't be left half done by a slow answer.
  */
 import { IbError, ibLogin, ibLogout, onIbSignedOut, setIbAccount } from "@/lib/ib/client";
-import { webLogin, webLogout, type WebLogin } from "@/lib/ib/web";
+import { webLogin, type WebLogin } from "@/lib/ib/web";
+import { webQueue } from "@/lib/ib/webQueue";
 import { getNav } from "@/nav/history";
 import { IB_SIGN_IN_SHEET } from "@/nav/routes";
 import { toast } from "@/shell/toast";
@@ -53,6 +54,12 @@ export interface IbSessionApi {
   signIn(username: string, password: string, remember: boolean): Promise<SignInResult>;
   /** Forget both sessions now, then end them on Inkbunny. Resolves when Inkbunny has answered (or not). */
   signOut(): Promise<void>;
+  /**
+   * The website session is no good (a heart met a robot check, a changed site, or `off`; or it expired,
+   * `null`): the account stays signed in for reading with no website session, so every heart opens Inkbunny
+   * (S2c, UX §9). The dead session is dropped from this device too.
+   */
+  readingOnly(cause: ReadingOnly | null): void;
 }
 
 /** "guest" is no member: the website sign-in refuses it, and the guest has no password. */
@@ -80,6 +87,17 @@ export function createIbSession(): IbSessionApi {
   if (kept) setIbAccount(kept.sid);
   /** bumps when a sign-in is started or the account is left: the one in flight is over */
   let attempts = 0;
+  // hearts and sign-outs on the website go through its own queue; it reads the newest session from here
+  webQueue.use({
+    session: () => store.get().session,
+    rotated: (session) => {
+      const s = store.get();
+      if (!s.sid || !s.session) return;
+      const next = { ...s, session };
+      store.set(next);
+      persist(next, s.sid);
+    },
+  });
 
   const persist = (s: IbSession, leaving: string | null = null) => {
     if (s.remember && s.sid && s.user) storage.saveIbCreds({ username: s.user, sid: s.sid, session: s.session, userId: s.userId });
@@ -92,6 +110,8 @@ export function createIbSession(): IbSessionApi {
   /** Leave the account: the lane, the feeds read as the guest again, nothing is kept. */
   const forget = (endsSignIn = true) => {
     if (endsSignIn) attempts++;
+    // a heart still in flight for this account is void: its reply never puts a session back
+    webQueue.bump();
     const was = store.get();
     store.set(SIGNED_OUT);
     // another tab may have signed in again since: only the sign-in being left is removed from the device
@@ -106,7 +126,7 @@ export function createIbSession(): IbSessionApi {
   /** End sessions on Inkbunny, best effort: the app has forgotten them already. */
   const end = async (sid: string | null, session: string | null) => {
     // together, so a website that never answers can't hold the API sid's logout (the lane and the web calls don't contend)
-    await Promise.allSettled([session ? webLogout(session) : null, sid ? ibLogout(sid) : null]);
+    await Promise.allSettled([session ? webQueue.logout(session) : null, sid ? ibLogout(sid) : null]);
   };
 
   onIbSignedOut((sid) => {
@@ -169,10 +189,10 @@ export function createIbSession(): IbSessionApi {
         remember,
         reading: web.result === "ok" ? null : web.result,
       };
+      webQueue.bump();
       store.set(next);
       persist(next, before.sid);
-      flags.setUser(username);
-      flags.setHearts(next.session ? "ok" : "open");
+      flags.signedIn(username, next.session ? "ok" : "open");
       // feeds and the lane now read as this account; what the guest or the last account saw isn't served on
       setIbAccount(api.sid);
       getFeeds().dropWhere("ib:");
@@ -185,6 +205,17 @@ export function createIbSession(): IbSessionApi {
       if (!sid && !session) return;
       forget();
       await end(sid, session);
+    },
+    readingOnly(cause) {
+      const s = store.get();
+      if (!s.sid || !s.session) return;
+      const next: IbSession = { ...s, session: null, reading: cause };
+      // hearts still queued were for the session that is gone
+      webQueue.bump();
+      store.set(next);
+      persist(next, s.sid);
+      // an expired session (no cause) leaves hearts as they are: the next one asks for the sign-in again (UX §9)
+      if (cause) flags.setHearts("open");
     },
   };
 }

@@ -10,10 +10,11 @@ export { adaptSubmission, ibImage, isoTime, type IbSubmissionRaw } from "./adapt
 export { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, resetIbLane, setIbAccount, skipIbBackOff, type IbErrorKind } from "./client";
 export { ibFeed, ibFeedKey, POPULAR_DAYS, searchFields, type IbFeedEnv, type IbFeedSpec, type IbOrder } from "./feeds";
 export { IB_CAP, IbQueue, resetIbCap } from "./queue";
+export { heartFailure, ibHeart, READING_LINE, readingOnlyTap } from "./heart";
 export { cachedSubmission, ibSubmission, rememberSubmission } from "./submission";
 
 // The guest screens ride in the core's chunk: a chunk of their own would cost the first load its name (S1f).
-export { IbArtistBridge, IbArtistScreen, IbComicScreen, IbFollowingScreen, IbResultsScreen, IbSearchPane, IbSignInSheet } from "@/screens/ib";
+export { IbArtistBridge, IbArtistScreen, IbComicScreen, IbFavoritesScreen, IbFollowingScreen, IbResultsScreen, IbSearchPane, IbSignInSheet, IbWatchRows } from "@/screens/ib";
 export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN } from "./suggest";
 
 // S1h: a held tag on an Inkbunny post's page (the post page asks for its submission through `ibSubmission`, above)

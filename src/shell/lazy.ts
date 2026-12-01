@@ -37,6 +37,10 @@ export const ibCore = () => import("@/lib/ib");
 export const IbArtistScreen = lazy(() => ibCore().then((m) => ({ default: m.IbArtistScreen })));
 /** Following's Inkbunny inbox (S2b, UX §7). */
 export const IbFollowingScreen = lazy(() => ibCore().then((m) => ({ default: m.IbFollowingScreen })));
+/** The artists you watch on Inkbunny, in Artists › Following (S2c, UX §7). */
+export const IbWatchRows = lazy(() => ibCore().then((m) => ({ default: m.IbWatchRows })));
+/** Favorites on Inkbunny's chip (S2c, UX §8). */
+export const IbFavoritesScreen = lazy(() => ibCore().then((m) => ({ default: m.IbFavoritesScreen })));
 export const IbResultsScreen = lazy(() => ibCore().then((m) => ({ default: m.IbResultsScreen })));
 export const IbSearchPane = lazy(() => ibCore().then((m) => ({ default: m.IbSearchPane })));
 /** An Inkbunny artist's e621 side: "Also on e621 as x", or the question (S3a). */

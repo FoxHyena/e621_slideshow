@@ -23,11 +23,11 @@ export type WebLogin =
 
 const CAUSES = new Set(["robot", "refused", "changed"]);
 
-async function postWeb(path: string, fields: Record<string, string>, signal?: AbortSignal): Promise<{ status: number; body: Record<string, unknown> | null }> {
+async function postWeb(path: string, fields: Record<string, string>, signal?: AbortSignal, timeoutMs = WEB_TIMEOUT_MS): Promise<{ status: number; body: Record<string, unknown> | null }> {
   const ac = new AbortController();
   const onAbort = () => ac.abort();
   signal?.addEventListener("abort", onAbort, { once: true });
-  const timer = setTimeout(() => ac.abort(), WEB_TIMEOUT_MS);
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
     const res = await fetch(`${IB_API}/web/${path}`, {
       method: "POST",
@@ -98,4 +98,34 @@ export async function webLogout(session: string, signal?: AbortSignal): Promise<
     // unreachable: the session ends on its own
   }
   return "busy";
+}
+
+/** What the website said to a heart (`/ib/web/fav`), or `off`: this server can't keep a website session (the heart is Reading only). */
+/** A heart waits this long (the server's own limit is longer): hearts go one at a time, so a stalled one holds the rest. */
+export const FAV_TIMEOUT_MS = 30_000;
+
+export type WebFavResult = "ok" | "friends-only" | "signed-out" | "robot" | "refused" | "changed" | "off";
+export interface WebFav {
+  result: WebFavResult;
+  /** the session as the server resealed it, when Inkbunny rotated the cookie: it replaces the one sent */
+  session?: string;
+}
+const FAV_RESULTS = new Set<string>(["ok", "friends-only", "signed-out", "robot", "refused", "changed"]);
+
+/**
+ * `POST /ib/web/fav`: the website's favorite form for a submission (decision 4), with the sealed session
+ * and nothing else of the member's. Resolves with the website's own answer; rejects with an `IbError` for a
+ * busy (`busy`, also `200 {result:"busy"}`) or unreachable Inkbunny, or an app bug, so a heart rolls back.
+ * Not in the API lane (the website's pace is its own: `webQueue`, one heart at a time).
+ */
+export async function webFav(session: string, submission: number, add: boolean, signal?: AbortSignal): Promise<WebFav> {
+  const { status, body } = await postWeb("fav", { session, submission_id: String(submission), action: add ? "add" : "remove" }, signal, FAV_TIMEOUT_MS);
+  const result = typeof body?.result === "string" ? body.result : null;
+  if (status === 200 && result !== null && FAV_RESULTS.has(result)) {
+    const next = body?.session;
+    return { result: result as WebFavResult, ...(typeof next === "string" && IB_BLOB.test(next) ? { session: next } : {}) };
+  }
+  const why = refusal(status, body);
+  if (why === "off") return { result: "off" };
+  throw why;
 }
