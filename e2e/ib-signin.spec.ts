@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, IB_TEST_PASSWORD, IB_TEST_USER, ibOn, mockInkbunny, test, type IbMockSub } from "./ib-mock";
+import { expect, IB_TEST_PASSWORD, IB_TEST_USER, ibOn, mockInkbunny, test, type IbMockSub, memberSid } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -98,7 +98,7 @@ test("signing in: the sheet, both sessions, the one toast, the account row (UX ย
   expect(pw.inBodies().sort()).toEqual(["POST /ib/api/login.php", "POST /ib/web/login"]);
   // Remember is on: the name, sid and sealed session are kept; the password isn't anywhere in storage
   const kept = await page.evaluate((k) => localStorage.getItem(k), KEPT);
-  expect(JSON.parse(kept!)).toEqual({ username: IB_TEST_USER, sid: "member-sid-1", session: "sealed-session-1", userId: "4242" });
+  expect(JSON.parse(kept!)).toEqual({ username: IB_TEST_USER, sid: memberSid(1), session: "sealed-session-1", userId: "4242" });
   const everything = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
   expect(everything).not.toContain(IB_TEST_PASSWORD);
   expect(pw.seen.every((r) => !r.url.includes("password"))).toBe(true);
@@ -174,7 +174,7 @@ test("the website busy after the API said yes: no half sign-in, the API session 
   await fill(page);
   await page.getByTestId("ib-sign-in-submit").click();
   await expect(page.getByTestId("ib-sign-in-error")).toHaveText("Inkbunny asked us to slow down. Try again in a minute.");
-  await expect.poll(() => mock.calls.filter((c) => c.script === "logout").map((c) => c.fields.sid)).toEqual(["member-sid-1"]);
+  await expect.poll(() => mock.calls.filter((c) => c.script === "logout").map((c) => c.fields.sid)).toEqual([memberSid(1)]);
   expect(mock.live.size).toBe(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
 });
@@ -201,7 +201,7 @@ test("the website's refusal: signed in for reading, one toast, and the heart's w
   await expect(page.getByTestId("sources-ib-account")).not.toContainText("Reading only");
   await expect(page.getByTestId("sources-ib-reading")).toHaveCount(0);
   // the sign-in it replaced is ended on Inkbunny
-  await expect.poll(() => mock.calls.filter((c) => c.script === "logout").map((c) => c.fields.sid)).toEqual(["member-sid-1"]);
+  await expect.poll(() => mock.calls.filter((c) => c.script === "logout").map((c) => c.fields.sid)).toEqual([memberSid(1)]);
 });
 
 test("the sheet can't be dismissed while it signs in, and says so when Inkbunny is slow (UX ยง2)", async ({ page }) => {
@@ -236,7 +236,7 @@ test("signing out asks first, forgets at once, and ends both sessions on Inkbunn
   await page.getByTestId("sources-ib-signout-confirm").click();
   await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
   await expect.poll(() => mock.webCalls.filter((c) => c.path === "logout").map((c) => c.fields)).toEqual([{ session: "sealed-session-1" }]);
-  await expect.poll(() => mock.calls.filter((c) => c.script === "logout").map((c) => c.fields)).toEqual([{ sid: "member-sid-1" }]);
+  await expect.poll(() => mock.calls.filter((c) => c.script === "logout").map((c) => c.fields)).toEqual([{ sid: memberSid(1) }]);
   expect(mock.live.size).toBe(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
   // the question is about that sign-in: the next one doesn't open on it

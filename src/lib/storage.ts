@@ -63,8 +63,13 @@ export interface IbCreds {
   /** Inkbunny's number for the account, when its sign-in said it */
   userId: string | null;
 }
-/** An Inkbunny account name or session id: word characters and dashes (the same rule the guest sid is held to). */
+/** An Inkbunny account name: word characters and dashes. */
 export const IB_NAME = /^[\w-]{1,64}$/;
+/**
+ * An Inkbunny session id. Inkbunny documents no format; its own example is 86 letters and digits, and a member's
+ * real sid is longer than a guest's, so 64 was too few (the owner's first live sign-in, 2026-11-30).
+ */
+export const IB_SID = /^[\w-]{1,256}$/;
 /** A sealed website session: base64url, no longer than the server takes back (src/server/ib/seal.ts `SEAL_MAX`). */
 export const IB_BLOB = /^[\w-]{1,4096}$/;
 
@@ -240,7 +245,7 @@ export const storage = {
     const c = read<Record<string, unknown> | null>("ib-creds", null);
     if (!c || typeof c !== "object") return null;
     const { username, sid, session, userId } = c;
-    if (typeof username !== "string" || !IB_NAME.test(username) || typeof sid !== "string" || !IB_NAME.test(sid)) return null;
+    if (typeof username !== "string" || !IB_NAME.test(username) || typeof sid !== "string" || !IB_SID.test(sid)) return null;
     return {
       username,
       sid,

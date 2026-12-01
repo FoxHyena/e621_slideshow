@@ -165,7 +165,7 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
       if (mock.loginDelay) await new Promise((r) => setTimeout(r, mock.loginDelay));
       if (f.username === "guest") return reply({ sid: "guest-sid", user_id: "0" });
       if (!f.password || mock.accounts[f.username] !== f.password) return reply({ error_code: 0, error_message: "Incorrect username or password" });
-      const sid = `member-sid-${++members}`;
+      const sid = memberSid(++members);
       mock.live.add(sid);
       return reply({ sid, user_id: "4242", ratingsmask: "11111" });
     }
@@ -255,6 +255,9 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
 }
 
 /** Turn Inkbunny on for this profile before the app loads (the Sources switch, ENGINEERING §6). */
+/** The mock's nth member sid, as long as Inkbunny's own example (86 letters and digits): longer than a guest's. */
+export const memberSid = (n: number) => `member-sid-${n}-`.padEnd(86, "Q");
+
 export async function ibOn(page: Page) {
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true })));
 }
@@ -264,13 +267,17 @@ export async function ibOn(page: Page) {
  * a sid the mock holds, with Inkbunny on. Once per profile, so a reload keeps whatever the page changed.
  */
 export async function ibSignedIn(page: Page, mock: IbMock, user = IB_TEST_USER) {
-  mock.live.add("member-sid-1");
+  mock.live.add(memberSid(1));
   await ibOn(page);
-  await page.addInitScript((name) => {
-    if (sessionStorage.getItem("ib-seeded")) return;
-    sessionStorage.setItem("ib-seeded", "1");
-    localStorage.setItem("e6ss:v1:ib-creds", JSON.stringify({ username: name, sid: "member-sid-1", session: "sealed-session-1", userId: "4242" }));
-  }, user);
+  // runs in the page, so the sid goes in as an argument
+  await page.addInitScript(
+    ({ name, sid }) => {
+      if (sessionStorage.getItem("ib-seeded")) return;
+      sessionStorage.setItem("ib-seeded", "1");
+      localStorage.setItem("e6ss:v1:ib-creds", JSON.stringify({ username: name, sid, session: "sealed-session-1", userId: "4242" }));
+    },
+    { name: user, sid: memberSid(1) },
+  );
 }
 
 /** Hosts the mocks own: this app, the fake Worker and e621's (e2e/mock.ts). Anything else is a stray request. */

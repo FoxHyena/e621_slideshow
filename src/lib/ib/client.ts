@@ -1,5 +1,6 @@
 import type { QueueCause } from "@/lib/slideshow/queue";
 import { clearOwners } from "@/lib/slideshow/pages";
+import { IB_SID } from "@/lib/storage";
 import { IB_API } from "./api";
 import { IB_BACKOFF_MS } from "./worker";
 
@@ -252,7 +253,7 @@ let guestInMemory: string | null = null;
 function renewGuest(signal?: AbortSignal): Promise<string> {
   renewing ??= (async () => {
     const login = await post("login", { username: "guest", password: "" }, signal);
-    const sid = typeof login.sid === "string" && /^[\w-]{1,64}$/.test(login.sid) ? login.sid : null;
+    const sid = typeof login.sid === "string" && IB_SID.test(login.sid) ? login.sid : null;
     if (!sid || errorCode(login) !== null) throw fail("unreachable", errorCode(login) ?? undefined);
     const fields: Record<string, string> = { sid };
     for (const n of [2, 3, 4, 5]) fields[`tag[${n}]`] = "yes";
@@ -387,7 +388,7 @@ export function ibLogin(username: string, password: string, signal?: AbortSignal
     const r = await post("login", { username, password }, signal);
     const code = errorCode(r);
     if (code === 0) return null;
-    const sid = typeof r.sid === "string" && /^[\w-]{1,64}$/.test(r.sid) ? r.sid : null;
+    const sid = typeof r.sid === "string" && IB_SID.test(r.sid) ? r.sid : null;
     if (code !== null || !sid) throw fail("bug", code ?? undefined);
     const id = typeof r.user_id === "string" || typeof r.user_id === "number" ? String(r.user_id) : "";
     return { sid, userId: /^[1-9]\d{0,11}$/.test(id) ? id : null };
