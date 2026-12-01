@@ -35,7 +35,7 @@ Signed out, **For You** shows what's popular and Search works as usual.
 
 ## Contents
 
-- [Features](#features)
+- [Features](#features) (including [Inkbunny](#inkbunny))
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Share links and launch links](#share-links-and-launch-links)
 - [Userscript](#userscript)
@@ -149,6 +149,73 @@ Every part of this was tested against real favorites first: see
 - **Sign-in links** (off by default) put your key in a share link's `#` fragment so a friend's tab is
   signed in as you for that tab only. Only share those with people you trust with your key.
 
+### Inkbunny
+
+| Following on Both | An artist | A comic |
+|---|---|---|
+| ![Following on Both](docs/screenshots/phone-ib-following.png) | ![Inkbunny artist on a computer](docs/screenshots/desktop-ib-artist.png) | ![A comic](docs/screenshots/phone-ib-comic.png) |
+
+Inkbunny can sit next to e621. It is off until you turn it on, and e621 stays on either way (For You
+needs it). Turn it on in **Settings › Sources**. Where the app was built without the Inkbunny picture
+Worker, that row isn't there.
+
+**Guest or signed in.** Without signing in you can browse as a guest: artist pages, anyone's favorites,
+Search and Popular. Artists can hide their work from guests, and those posts show as "Sign in to
+Inkbunny to see it". Signing in (**Settings › Sources › Sign in**) uses your Inkbunny username and
+password. They go only to Inkbunny, through this app's own server, and are never kept: the app keeps a
+session id and a sealed website session, and **Remember** keeps those on this device. They are never put
+in a URL. Signing out also ends the session on Inkbunny. Turning Inkbunny off doesn't sign you out.
+
+**What each tab does with it**
+
+- **Following**: signed in, it is your Inkbunny "New Submissions" inbox, newest added first. The last
+  7 days count as new; older unread posts sit below the "caught up" divider. **Updated** marks a post
+  whose file changed. Inkbunny has no way to mark its inbox read from outside, so seen posts are marked
+  on this device only and Inkbunny still shows them as unread.
+- **Favorites**: your Inkbunny favorites, newest favorited first.
+- **Artists › Following**: the artists you watch on Inkbunny, with their own avatars.
+- **Artist page** (`/ib-artist/<name>`): avatar, submission count, then **Gallery · Scraps · Favorites**
+  with the usual chips. **Watch on Inkbunny** opens their page there.
+- **Search**: with both sites on, a switch picks **e621 · Inkbunny**. On Inkbunny the field takes
+  keywords (with autocomplete and counts) and artist names. Empty, it shows **Popular** (by favorites;
+  today, week or month). Inkbunny keywords are free text, so they match loosely.
+- **Comics**: a post with several pages shows once, by its first page, with "Comic · 6 pages" (or
+  "6 pages"). It opens a reader, and Play and the viewer step through every page before the next post.
+- **For You** stays e621-only. Your Inkbunny favorites that are also on e621 count as favorites for the
+  ranking (see below), and the posts shown are always e621's.
+
+**The source chip.** Following and Favorites get an **e621 · Inkbunny** chip when it makes sense, with
+**Both** added when you are signed in to both (and chosen by default). Both merges the two feeds by time:
+new posts of both on top, one divider, one mark-all-as-seen for both. A post on both sites shows once,
+as the e621 post. If one site can't answer, the other's posts show with a row saying so (with Retry). On
+Favorites, Both is ordered by upload date, since the sites don't say when you favorited across them.
+
+**The heart.** One heart per post. On an Inkbunny post it favorites on Inkbunny, which makes your
+favorite public there. In Both, one heart favorites on both sites. Inkbunny's favorites carry stars; the
+heart always gives 1. Hearts need the website sign-in. When that is missing or refused (a robot check, say) the
+account shows "Reading only", and the heart becomes **Open on Inkbunny** until you sign in again.
+Some artists only allow friends to favorite.
+
+**Matched posts.** A post that is the same file on both sites (found by its MD5) says **Also on e621** or
+**Also on Inkbunny** in its footnote. An Inkbunny artist who is also an e621 artist links to their e621
+page; a guess by name asks first.
+
+**Ratings and blacklist.** General, Mature and Adult show as s, q and e, and your Content settings
+apply. The blacklist matches Inkbunny keywords and `ib:<artist>`; e621-only metatags such as `score:` never
+match an Inkbunny post.
+
+**Rate limit.** At most 1 request a second to Inkbunny from one tab, queued like e621's. When Inkbunny
+says slow down, the app waits and says so.
+
+**Not there yet**
+- Watching or unwatching an artist from the app (the Watch pill opens Inkbunny; see
+  [`QUESTIONS.md`](docs/inkbunny/QUESTIONS.md)).
+- Marking the inbox read on Inkbunny, stars on favorites, comments, uploading.
+- A link preview for shared Inkbunny posts (they get the app's generic one).
+- On the live site Inkbunny stays off until the owner turns it on (see [How it works](#how-it-works)).
+
+The plan, UX, engineering notes and decisions are in [`docs/inkbunny/`](docs/inkbunny).
+
 ### Install
 
 On a phone, **Settings › App › Install** walks through adding it to the home screen. It works offline
@@ -260,6 +327,28 @@ Bump `@version` whenever you change it, or installed copies won't update. The bu
   run on each post client-side.
 - **Queue** ([`src/lib/slideshow/queue.ts`](src/lib/slideshow/queue.ts)): pages through results with
   e621's cursor paging and preloads the next posts.
+- **Inkbunny** ([`src/lib/ib/`](src/lib/ib), [`src/server/ib/`](src/server/ib), [`worker/`](worker)): it
+  loads as its own lazy chunk, only for people who turned Inkbunny on. Inkbunny has no CORS and ends
+  any session used from a Cloudflare Worker, so there are two small pass-throughs, and neither stores
+  or logs anything:
+  - **The app's own server** (Vercel): `POST /ib/api/<script>.php` for Inkbunny's API and
+    `/ib/web/login|fav|logout` for the website sign-in and the heart. Same-origin, with a script allowlist
+    and rate limits. Your website session is sealed (AES-GCM) under `IB_JAR_KEY` and travels back in
+    the POST body, never a URL or cookie.
+  - **The Cloudflare Worker** in [`worker/`](worker): pictures only. `GET /img/<path>` fetches the file
+    from Inkbunny's file host with the `Referer` it wants, for `<img>`, `<video>`, Save and zoom. No
+    session, password or cookie reaches it.
+- **Deploying Inkbunny**:
+  1. The Worker: `pnpm -C worker install --ignore-workspace`, then `pnpm -C worker run deploy` (needs
+     `wrangler login`). Put the app's origins in `ALLOWED_ORIGINS` in
+     [`worker/wrangler.jsonc`](worker/wrangler.jsonc). `IB_OFF=1` there is a kill switch.
+     `pnpm -C worker test` and `pnpm -C worker typecheck` check it.
+  2. The app, in Vercel's environment: `NEXT_PUBLIC_IB_WORKER` (the Worker's origin; read at build
+     time, and unset means no Inkbunny UI at all), `IB_JAR_KEY` (32 random bytes, base64; without it the
+     heart is "Reading only"), and `IB_ON=1`. In production the routes stay closed until `IB_ON=1`;
+     `IB_OFF=1` closes them anywhere.
+  3. Details and the plan: [`docs/inkbunny/PLAN.md`](docs/inkbunny/PLAN.md) and
+     [`ENGINEERING.md`](docs/inkbunny/ENGINEERING.md).
 - **Recommended** ([`src/lib/recommend/`](src/lib/recommend)):
   - `sync.ts` reads favorites incrementally and looks up each tag's site-wide count.
   - `weights.ts` scores each tag by how much more common it is in your favorites than on e621
@@ -293,10 +382,14 @@ Bump `@version` whenever you change it, or installed copies won't update. The bu
 | `src/state/` | Stores (session, follows, Following, favorites, For You, prefs, goo) |
 | `src/components/` | Shared parts (v6 parts, Goo, states, tag targets) and the classic app (`App.tsx`, `stages/`) |
 | `src/lib/e621/` | API client and response types |
+| `src/lib/ib/`, `src/state/ib*.ts`, `src/screens/ib/` | Inkbunny: client and 1 request a second lane, adapter to posts, feeds, merge for Both, hearts, the matched-post bridge, its screens |
+| `src/server/ib/`, `src/app/ib/` | The app's own Inkbunny routes (API and website sign-in), sealed sessions, rate limits |
+| `worker/` | The Cloudflare Worker that passes Inkbunny's pictures through |
+| `docs/inkbunny/` | Inkbunny's plan, UX, engineering notes, decisions, questions, reviews and testing log |
 | `src/lib/query/`, `src/lib/recommend/`, `src/lib/slideshow/` | Query building, recommendations, queue and layouts |
 | `src/lib/share.ts` | Share-link and launch-link encoding |
 | `docs/path-a/` | The rebuild's goal, UX, design, engineering notes, decisions, reviews and testing log |
-| `e2e/` | Playwright tests against a mocked e621 |
+| `e2e/` | Playwright tests against a mocked e621 and Inkbunny (`ib-mock.ts`) |
 | `scripts/` | Live smoke test, test-video generator, README screenshots, recommendation backtest |
 
 ## Recommendation research
@@ -410,4 +503,5 @@ pnpm screenshots
 
 Runs [`scripts/readme-screenshots/shots.ts`](scripts/readme-screenshots/shots.ts) against the e2e mock
 with generated, blurred SVG characters and writes `docs/screenshots/*.png`. It reuses a dev server on port 3621
-if one is running.
+if one is running; `E6_PORT=3751 pnpm screenshots` picks another port. The Inkbunny shots use the same art behind
+`e2e/ib-mock.ts`: a fake picture Worker, and a failure if anything asks inkbunny.net or `*.metapix.net`.
