@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePost } from "@/lib/__tests__/fixtures";
-import { e6Id, ibKey } from "@/lib/ib/ids";
+import { e6Id, ibKey, submissionOf } from "@/lib/ib/ids";
 
 /** When a heart's celebration plays (S3a): only where the heart lands, which for an Inkbunny post is its e621 twin's, with e621 signed in. */
 const session = vi.hoisted(() => ({ creds: null as { username: string; apiKey: string } | null }));
@@ -19,13 +19,11 @@ beforeEach(() => {
 });
 
 describe("the heart's celebration gates", () => {
-  it("a matched post's heart lands only with e621 signed in; its goo is the e621 post's", () => {
+  it("a matched post's heart is Inkbunny's: e621's sign-in doesn't make it land, and its goo is its submission's", () => {
+    session.creds = { username: "fox", apiKey: "k" };
     expect(heartLands(twin)).toBe(false);
     expect(heartPops(twin)).toBe(false);
-    session.creds = { username: "fox", apiKey: "k" };
-    expect(heartLands(twin)).toBe(true);
-    expect(heartPops(twin)).toBe(true);
-    expect(heartOf(twin).id).toBe(e6Id(4512345));
+    expect(heartOf(twin).id).toBe(ibKey(submissionOf(twin.id), 0));
   });
 
   it("an Inkbunny post with no twin never lands or pops", () => {

@@ -115,44 +115,22 @@ test("a post e621 doesn't hold has no such row, and e621 is not asked for what h
   expect(lookups(e6)).toHaveLength(0);
 });
 
-test("the heart on a matched post favorites the e621 post, with e621's count (O-S3a.4)", async ({ page, hosts }) => {
+test("a matched post's heart is Inkbunny's: its count, and signed out of Inkbunny Inkbunny's sign-in; e621 isn't touched (owner, 2026-11-30)", async ({ page, hosts }) => {
   hosts.allowE621();
+  // signed in to e621 only: the heart still isn't e621's
   const { e6 } = await setup(page, { signedIn: true });
   await page.goto(`/ib-artist/${ARTIST}`);
-  const pill = card(page, 9000).getByTestId("card-fav");
-  await expect(pill).toHaveAccessibleName("Favorite, 12");
+  const c = card(page, 9000);
+  await expect(c.locator(".fav-pill")).toHaveCount(1);
+  const pill = c.getByTestId("card-fav");
+  await expect(pill).not.toHaveAccessibleName("Favorite, 12");
   await pill.click();
-  await expect(pill).toHaveAttribute("aria-pressed", "true");
-  await expect(pill).toHaveAccessibleName("Favorite, 13");
-  await expect.poll(() => e6.favorites).toEqual([{ method: "POST", postId: TWIN }]);
-  // a post with no twin keeps Inkbunny's heart, which needs Inkbunny's sign-in (S2): e621 isn't touched
-  await card(page, 9001).getByTestId("card-fav").click();
   await expect(toast(page)).toContainText("Sign in to Inkbunny to favorite");
-  expect(e6.favorites).toHaveLength(1);
-  // its Sign in opens Inkbunny's sheet (S2a), not e621's (S3a merge review, #2)
+  await expect(pill).toHaveAttribute("aria-pressed", "false");
+  expect(e6.favorites).toEqual([]);
+  // its Sign in opens Inkbunny's sheet, not e621's
   await toast(page).getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByTestId("ib-sign-in-username")).toBeVisible();
-});
-
-test("signed out of e621, the heart on a matched post offers e621's sign-in, which wears e621's colours over the Inkbunny screen (S1 → S3, O-S3a.9)", async ({ page, hosts }) => {
-  hosts.allowE621();
-  const { e6 } = await setup(page);
-  await page.goto(`/ib-artist/${ARTIST}`);
-  const shell = page.locator(".shell");
-  await expect(shell).toHaveAttribute("data-site", "ib");
-  const gold = (sel: string) => page.locator(sel).first().evaluate((n) => getComputedStyle(n).getPropertyValue("--color-gold").trim());
-  expect(await gold(".shell")).toBe("#73d216");
-  await card(page, 9000).getByTestId("card-fav").click();
-  await expect(toast(page)).toContainText("Sign in to e621 to favorite it there");
-  expect(e6.favorites).toEqual([]);
-  await toast(page).getByRole("button", { name: "Sign in" }).click();
-  const sheet = page.getByTestId("sheet-sign-in");
-  await expect(sheet).toBeVisible();
-  // the sheet is e621's: its own colours, and the screen under it is still Inkbunny's
-  await expect(sheet).toHaveAttribute("data-site", "e6");
-  expect(await gold('[data-testid="sheet-sign-in"]')).toBe("#e8c446");
-  expect(await sheet.locator(".sheet").evaluate((n) => getComputedStyle(n).getPropertyValue("--color-ground").trim())).toBe("#020f23");
-  await expect(shell).toHaveAttribute("data-site", "ib");
 });
 
 test("the artist: e621's own link gives 'Also on e621 as x', which opens their e621 page (O11.1, O-S3a.5)", async ({ page, hosts }) => {

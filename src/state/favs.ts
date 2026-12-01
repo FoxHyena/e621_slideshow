@@ -5,8 +5,9 @@
  * whatever the latest intent is, so quick double taps settle on the last one.
  *
  * Two sites (UX §9): an e621 post's heart is e621's; an Inkbunny post's is Inkbunny's (the website's
- * form, in the Inkbunny chunk), keyed by its submission so every page of it lights together; an Inkbunny
- * post with an e621 twin has e621's heart, and a second one for Inkbunny (`own`).
+ * form, in the Inkbunny chunk), keyed by its submission so every page of it lights together. One heart per
+ * post, its own site's, even when the post is also on e621 (owner, 2026-11-30: "in Inkbunny mode it should
+ * be just Inkbunny"; a mixed feed's heart favoriting both is S4's).
  */
 import { addFavorite, E621Error, removeFavorite, type Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
@@ -25,8 +26,7 @@ export interface FavState {
 
 export interface FavsApi {
   store: Store<FavState>;
-  /** `own`: a matched post's Inkbunny heart, not its e621 twin's (UX §9) */
-  toggle(post: Hearted, own?: boolean): void;
+  toggle(post: Hearted): void;
   /** Forget every toggle (of one site, or both): another account (or none) is signed in now. */
   reset(site?: "e6" | "ib"): void;
 }
@@ -40,29 +40,13 @@ type Hearted = Pick<Post, "id" | "stats" | "ib">;
 export type IbHeartOutcome = "ok" | "failed" | "sign-in" | "stale";
 
 /**
- * The post a heart acts on and reads (UX §9): the post itself, or, for an Inkbunny post that has an
- * e621 twin (`ib.e6Id`, found by file hash), the e621 post, with e621's own state and count. The
- * overlay is keyed by that e621 id, so the twin shows as favorited wherever it appears. An Inkbunny
- * post with no twin has Inkbunny's own heart (as does a twin's second pill, `own`): keyed by page 0 of
- * its submission, since favorites are per submission, with the post's own state and count.
+ * The post a heart acts on and reads (UX §9): an e621 post itself; an Inkbunny post's submission, keyed by
+ * its page 0 (favorites are per submission), with the post's own state and count. A post also on e621
+ * (`ib.e6Id`) keeps Inkbunny's heart: its e621 twin's state (`ib.e6Stats`) is kept for S4's mixed feed.
  */
-export function heartOf(post: Hearted, own = false): Pick<Post, "id" | "stats"> {
+export function heartOf(post: Hearted): Pick<Post, "id" | "stats"> {
   if (siteOf(post.id) !== "ib") return post;
-  const e = post.ib?.e6Id;
-  const s = post.ib?.e6Stats;
-  if (own || !e || !s || siteOf(e) !== "e6") return { id: ibKey(submissionOf(post.id), 0), stats: post.stats };
-  // the flag is the account that read it (`reader`): for another account (or none) the post is not theirs to have favorited
-  const mine = (s.reader ?? null) === e621User();
-  return { id: e, stats: { ...post.stats, is_favorited: mine && s.faved, fav_count: s.favs - (!mine && s.faved ? 1 : 0) } };
-}
-
-/** The e621 account signed in now; none where there is no session to read (tests, the server). */
-function e621User(): string | null {
-  try {
-    return getSession().store.get().creds?.username ?? null;
-  } catch {
-    return null;
-  }
+  return { id: ibKey(submissionOf(post.id), 0), stats: post.stats };
 }
 
 /** What the first load knows of the Inkbunny account: signed in, and whether hearts work (Reading only: they open Inkbunny). */
@@ -75,26 +59,26 @@ function ibNow(): { user: string | null; hearts: "ok" | "open" } {
   }
 }
 
-/** The count a heart's label says: e621's, with your toggle, for a post whose heart is its e621 twin's or Inkbunny's own; the post's own otherwise (e621's label has never folded the overlay in). */
+/** The count a heart's label says: Inkbunny's, with your toggle, for an Inkbunny post; the post's own otherwise (e621's label has never folded the overlay in). */
 export const heartLabelCount = (s: FavState, post: Hearted): number => (heartOf(post) === post ? post.stats.fav_count : favCountOf(s, post));
 
-export const favedOf = (s: FavState, post: Hearted, own = false): boolean => {
-  const h = heartOf(post, own);
+export const favedOf = (s: FavState, post: Hearted): boolean => {
+  const h = heartOf(post);
   return s.overlay.get(h.id) ?? h.stats.is_favorited;
 };
 
 /** The count with our own toggle folded in; can't double-count once the site's number includes it. */
-export const favCountOf = (s: FavState, post: Hearted, own = false): number => {
-  const h = heartOf(post, own);
-  return h.stats.fav_count + (Number(favedOf(s, post, own)) - Number(h.stats.is_favorited));
+export const favCountOf = (s: FavState, post: Hearted): number => {
+  const h = heartOf(post);
+  return h.stats.fav_count + (Number(favedOf(s, post)) - Number(h.stats.is_favorited));
 };
 
 /**
  * Reading only (UX §9): this heart is Inkbunny's, the account is signed in, and the website session that
  * would heart is gone, so the heart opens the post on Inkbunny instead. The card's pill is a link then.
  */
-export function opensInstead(post: Hearted, own = false): boolean {
-  if (siteOf(heartOf(post, own).id) !== "ib") return false;
+export function opensInstead(post: Hearted): boolean {
+  if (siteOf(post.id) !== "ib") return false;
   const n = ibNow();
   return n.user !== null && n.hearts === "open";
 }
@@ -113,8 +97,6 @@ export function createFavs(
   creds: () => Credentials | null,
   onError: (message: string) => void,
   api = { add: addFavorite, remove: removeFavorite },
-  /** a bridged Inkbunny post's heart with no e621 sign-in: say so, with the way in (the e621 heart's own words say "favorite") */
-  needE621SignIn: () => void = () => onError("Sign in to favorite"),
   ib: IbHeartDeps = {
     state: ibNow,
     send: (sub, add) => ibCore().then((m) => m.ibHeart(sub, add)),
@@ -185,22 +167,19 @@ export function createFavs(
 
   const favs: FavsApi = {
     store,
-    toggle(post, own = false) {
-      const target = heartOf(post, own);
+    toggle(post) {
+      const target = heartOf(post);
       const id = target.id;
       if (siteOf(id) === "ib") {
         const now = ib.state();
         // signed out of Inkbunny: nothing changes, and the toast offers the sign-in (which then does this heart)
-        if (!now.user) return ib.signIn(false, () => favs.toggle(post, own));
+        if (!now.user) return ib.signIn(false, () => favs.toggle(post));
         // Reading only: no website session to heart with; Inkbunny's own page does
         if (now.hearts === "open") return ib.open(submissionOf(id));
-      } else if (target !== post && !creds()) {
-        // a bridged post's heart is e621's: signed out of e621 it changes nothing and offers e621's sign-in
-        return needE621SignIn();
       }
       if (!server.has(id)) server.set(id, target.stats.is_favorited);
-      setOverlay(id, !favedOf(store.get(), post, own));
-      const next = (chains.get(id) ?? Promise.resolve()).then(() => run(id, () => favs.toggle(post, own)));
+      setOverlay(id, !favedOf(store.get(), post));
+      const next = (chains.get(id) ?? Promise.resolve()).then(() => run(id, () => favs.toggle(post)));
       chains.set(id, next);
       void next.finally(() => {
         if (chains.get(id) === next) chains.delete(id);
@@ -220,19 +199,19 @@ export function createFavs(
 
 /**
  * Whether a heart on this post lands, so its celebration (goo, the mark's turn, the pop) plays: an e621
- * post, or an Inkbunny post's e621 twin, with e621 signed in; an Inkbunny post's own heart, signed in with
- * a website session (not Reading only, where it opens Inkbunny instead).
+ * post with e621 signed in; an Inkbunny post signed in with a website session (not Reading only, where it
+ * opens Inkbunny instead).
  */
-export function heartLands(post: Hearted, own = false): boolean {
-  if (siteOf(heartOf(post, own).id) === "ib") {
+export function heartLands(post: Hearted): boolean {
+  if (siteOf(post.id) === "ib") {
     const n = ibNow();
     return n.user !== null && n.hearts === "ok";
   }
   return !!getSession().store.get().creds;
 }
 
-/** Whether a tap on this post's heart pops it: an e621 post's always (it is undone if the sign-in is missing), a twin's or an Inkbunny post's only when it lands. */
-export const heartPops = (post: Hearted, own = false): boolean => (siteOf(post.id) === "e6" ? true : heartLands(post, own));
+/** Whether a tap on this post's heart pops it: an e621 post's always (it is undone if the sign-in is missing), an Inkbunny post's only when it lands. */
+export const heartPops = (post: Hearted): boolean => (siteOf(post.id) === "e6" ? true : heartLands(post));
 
 /** The pending heart: what a "Sign in" toast was shown for, done once that sign-in gets a website session. It lapses after a minute (a sheet closed without signing in). */
 const PENDING_MS = 60_000;
@@ -260,14 +239,6 @@ export function getFavs(): FavsApi {
       () => session.get().creds,
       (m) => toast.error(m),
       undefined,
-      () =>
-        // e621's own sheet, in e621's colours over an Inkbunny screen (UX §14); both load when asked for: first load stays as it was
-        void import("@/shell/toastLook").then(({ actionLook }) =>
-          toast.error("Sign in to e621 to favorite it there", {
-            ...actionLook(),
-            action: { label: "Sign in", onClick: () => void import("@/screens/actions").then((m) => m.openSignIn()) },
-          }),
-        ),
       {
         state: ibNow,
         send: (sub, add) => ibCore().then((m) => m.ibHeart(sub, add)),

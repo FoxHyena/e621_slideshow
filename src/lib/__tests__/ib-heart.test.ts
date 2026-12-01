@@ -178,7 +178,7 @@ describe("the Inkbunny heart in favs (UX §9)", () => {
     };
     const retried: (() => void)[] = [];
     const e6 = { add: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined) };
-    const f = createFavs(() => (o.creds ? { username: "u", apiKey: "k" } : null), (m) => log.push(`error ${m}`), e6, () => log.push("needs e621"), ib);
+    const f = createFavs(() => (o.creds ? { username: "u", apiKey: "k" } : null), (m) => log.push(`error ${m}`), e6, ib);
     return { f, sent, log, state, e6, retried, setOutcome: (x: IbHeartOutcome) => (outcome = x) };
   };
 
@@ -245,36 +245,21 @@ describe("the Inkbunny heart in favs (UX §9)", () => {
     expect(f.store.get().overlay.size).toBe(0);
   });
 
-  it("a matched post: the heart is e621's; `own` is Inkbunny's, each keyed apart, and e621's needs e621's sign-in", async () => {
+  it("a matched post (also on e621) has Inkbunny's heart only: e621 is never asked (owner, 2026-11-30)", async () => {
     const t = twin();
-    expect(heartOf(t).id).toBe(e6Id(4512345));
-    expect(heartOf(t, true).id).toBe(ibKey(submissionOf(t.id), 0));
-    const { f, sent, e6, log } = make({ creds: true });
-    f.toggle(t, true);
+    expect(heartOf(t).id).toBe(ibKey(submissionOf(t.id), 0));
+    const { f, sent, e6 } = make({ creds: true });
+    f.toggle(t);
     await tick();
     expect(sent).toEqual([[7, true]]);
     expect(e6.add).not.toHaveBeenCalled();
-    expect(favedOf(f.store.get(), t, true)).toBe(true);
-    expect(favedOf(f.store.get(), t)).toBe(false);
-    f.toggle(t);
-    await tick();
-    expect(e6.add).toHaveBeenCalledTimes(1);
     expect(favedOf(f.store.get(), t)).toBe(true);
-    expect(sent).toHaveLength(1);
-    // signed out of e621 the twin's heart says so; Inkbunny's pill is unaffected
-    const o = make({ creds: false });
-    o.f.toggle(t);
-    expect(o.log).toEqual(["needs e621"]);
-    o.f.toggle(t, true);
-    await tick();
-    expect(o.sent).toEqual([[7, true]]);
-    expect(log).toEqual([]);
   });
 
   it("reset('ib') forgets Inkbunny's hearts and drops a reply still in flight; e621's stay; reset() forgets both (OR.2)", async () => {
     const { f, e6 } = make({ creds: true });
     let release: (o: IbHeartOutcome) => void = () => {};
-    const slow = createFavs(() => ({ username: "u", apiKey: "k" }), () => {}, e6, undefined, {
+    const slow = createFavs(() => ({ username: "u", apiKey: "k" }), () => {}, e6, {
       state: () => ({ user: "me", hearts: "ok" }),
       send: () => new Promise((r) => (release = r)),
       signIn: () => {},

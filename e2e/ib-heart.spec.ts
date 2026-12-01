@@ -204,36 +204,30 @@ test("Reading only from the start: a kept sign-in with no website session opens 
   await expect(toasts(page)).toHaveCount(0);
 });
 
-test("a matched post has e621's heart and a second outlined 'Inkbunny' pill, each its own site's (UX §9, OD.5)", async ({ page, hosts }) => {
+test("a matched post has one heart, Inkbunny's: it favorites on Inkbunny only (UX §9; owner, 2026-11-30)", async ({ page, hosts }) => {
   hosts.allowE621();
+  const e6Favs: string[] = [];
+  page.on("request", (r) => void (/\/favorites(\/\d+)?\.json/.test(r.url()) && e6Favs.push(r.url())));
   const mock = await setup(page, { signedIn: true, e621: true });
   await openArtist(page);
   const c = card(page, 9000);
-  await expect(c.getByTestId("card-fav-ib")).toBeVisible();
-  await expect(c.getByTestId("card-fav-ib")).toContainText("Inkbunny");
-  // an unmatched post has one heart
-  await expect(card(page, 9001).getByTestId("card-fav-ib")).toHaveCount(0);
-  await c.getByTestId("card-fav-ib").click();
-  await expect(c.getByTestId("card-fav-ib")).toHaveAttribute("aria-pressed", "true");
-  // e621's heart didn't move
-  await expect(c.getByTestId("card-fav")).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(() => favCalls(mock).length).toBe(1);
-  expect(favCalls(mock)[0].fields.submission_id).toBe("9000");
+  await expect(c.locator(".fav-pill")).toHaveCount(1);
+  await expect(c.getByTestId("card-fav")).not.toHaveAccessibleName("Favorite, 12");
   await c.getByTestId("card-fav").click();
   await expect(c.getByTestId("card-fav")).toHaveAttribute("aria-pressed", "true");
-  expect(favCalls(mock).length).toBe(1);
+  await expect.poll(() => favCalls(mock).length).toBe(1);
+  expect(favCalls(mock)[0].fields.submission_id).toBe("9000");
+  expect(e6Favs).toEqual([]);
 });
 
-test("in Reading only a matched post's Inkbunny pill is the outlined link too, and e621's heart still works (UX §9)", async ({ page, hosts }) => {
+test("in Reading only a matched post's one heart is the outlined Open on Inkbunny link (UX §9)", async ({ page, hosts }) => {
   hosts.allowE621();
   await setup(page, { signedIn: "reading", e621: true });
   await openArtist(page);
   const c = card(page, 9000);
-  await expect(c.getByTestId("card-fav-ib")).toHaveAttribute("data-open", "true");
-  await expect(c.getByTestId("card-fav-ib")).toContainText("Open on Inkbunny");
-  await expect(c.getByTestId("card-fav")).not.toHaveAttribute("data-open");
-  await c.getByTestId("card-fav").click();
-  await expect(c.getByTestId("card-fav")).toHaveAttribute("aria-pressed", "true");
+  await expect(c.locator(".fav-pill")).toHaveCount(1);
+  await expect(c.getByTestId("card-fav")).toHaveAttribute("data-open", "true");
+  await expect(c.getByTestId("card-fav")).toContainText("Open on Inkbunny");
 });
 
 test("Favorites has Inkbunny's chip: your favorites, newest favorited first; empty and signed-out states (UX §8, §16)", async ({ page, hosts }) => {

@@ -77,18 +77,17 @@ function celebrate(id: PostId, btn: HTMLElement | null, mark: Element | null) {
 }
 
 /**
- * The heart pill. `own`: a matched post's second pill, the outlined "Inkbunny ♡", which favorites on Inkbunny
- * while the first is e621's (UX §9). In Reading only an Inkbunny heart is an outlined link that opens the
- * post on Inkbunny, keeping the count and a filled glyph if it is already favorited.
+ * The heart pill: the post's own site's heart, one per post (an Inkbunny post also on e621 included: UX §9).
+ * In Reading only an Inkbunny heart is an outlined link that opens the post on Inkbunny, keeping the count
+ * and a filled glyph if it is already favorited.
  */
-function FavPill({ post, btnRef, onFaved, own = false }: { post: Post; btnRef?: RefObject<HTMLButtonElement | null>; onFaved: () => void; own?: boolean }) {
+function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef?: RefObject<HTMLButtonElement | null>; onFaved: () => void }) {
   const favs = getFavs();
-  const faved = useStore(favs.store, (s) => favedOf(s, post, own));
-  const count = useStore(favs.store, (s) => favCountOf(s, post, own));
+  const faved = useStore(favs.store, (s) => favedOf(s, post));
+  const count = useStore(favs.store, (s) => favCountOf(s, post));
   const readingOnly = useStore(getIbFlags().store, (f) => f.user !== null && f.hearts === "open");
   const [pop, setPop] = useState(0);
-  const testId = own ? "card-fav-ib" : "card-fav";
-  if (readingOnly && siteOf(heartOf(post, own).id) === "ib")
+  if (readingOnly && siteOf(post.id) === "ib")
     return (
       <a
         className="fav-pill fav-pill-out"
@@ -98,7 +97,7 @@ function FavPill({ post, btnRef, onFaved, own = false }: { post: Post; btnRef?: 
         data-faved={faved || undefined}
         data-open
         aria-label={`Open on Inkbunny (opens in a new tab), ${compact(count)} favorites${faved ? ", favorited" : ""}`}
-        data-testid={testId}
+        data-testid="card-fav"
         onClick={() => void ibCore().then((m) => m.readingOnlyTap())}
       >
         <Heart aria-hidden />
@@ -110,22 +109,21 @@ function FavPill({ post, btnRef, onFaved, own = false }: { post: Post; btnRef?: 
     <button
       ref={btnRef}
       type="button"
-      className={own ? "fav-pill fav-pill-out" : "fav-pill"}
+      className="fav-pill"
       aria-pressed={faved}
-      aria-label={own ? `Favorite on Inkbunny, ${compact(count)}` : `Favorite, ${compact(count)}`}
-      data-testid={testId}
+      aria-label={`Favorite, ${compact(count)}`}
+      data-testid="card-fav"
       onClick={() => {
         // a heart that can't land (signed out of Inkbunny, or e621): no pop, no celebration
-        if (!faved && heartPops(post, own)) {
+        if (!faved && heartPops(post)) {
           setPop((p) => p + 1);
           onFaved();
         }
-        favs.toggle(post, own);
+        favs.toggle(post);
       }}
     >
-      {own && <span>Inkbunny</span>}
       <Heart key={pop} aria-hidden className={pop ? "fav-pop" : undefined} />
-      {!own && <span>{compact(count)}</span>}
+      <span>{compact(count)}</span>
     </button>
   );
 }
@@ -260,13 +258,8 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
   const who = useRef<HTMLDivElement>(null);
   const fav = useRef<HTMLButtonElement>(null);
   const mark = () => who.current?.querySelector(".mark") ?? null;
-  // no celebration for a heart that can't land yet (an Inkbunny post before S2's sign-in)
-  // an Inkbunny post celebrates only when its heart lands on its e621 twin, whose id the goo counts under
+  // no celebration for a heart that can't land (signed out, or Reading only); the goo counts it under the heart's own id
   const faved = () => void (heartPops(post) && celebrate(heartOf(post).id, fav.current, mark()));
-  // a matched post's second pill (UX §9): Inkbunny's own heart, celebrated on its own account
-  const favIb = useRef<HTMLButtonElement>(null);
-  const favedIb = () => void (heartPops(post, true) && celebrate(heartOf(post, true).id, favIb.current, mark()));
-  const twinned = ib && siteOf(heartOf(post).id) === "e6";
   return (
     <article
       className="post"
@@ -398,7 +391,6 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
           </span>
         )}
         <FavPill post={post} btnRef={fav} onFaved={faved} />
-        {twinned && <FavPill post={post} btnRef={favIb} onFaved={favedIb} own />}
       </footer>
     </article>
   );
