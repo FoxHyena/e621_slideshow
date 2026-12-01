@@ -345,7 +345,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
     attempt.current = markIfDue;
   });
 
-  // Rule 1, scrolling: a screen past the divider, then at rest for 1.5 s.
+  // Rule 1, scrolling: a screen past the divider, then at rest for 0.5 s.
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onView = useCallback(
     (v: { top: number; height: number; dividerTop: number | null; total: number }) => {
