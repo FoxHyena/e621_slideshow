@@ -222,7 +222,7 @@ export function createFollowing(
 }
 
 /** Following's count of new posts, for the sidebar's badge on a computer. */
-export const newOnFollowing = createStore<{ user: string | null; count: number; more: boolean }>({ user: null, count: 0, more: false });
+export const newOnFollowing = createStore<{ user: string | null; count: number; more: boolean; site?: "ib" }>({ user: null, count: 0, more: false });
 
 let instance: Following | null = null;
 /** The app's one Following marker, following the session's own sign-in (never a borrowed one). */
@@ -239,7 +239,7 @@ export function getFollowing(): Following {
       const mine = !s.link && s.creds && s.user;
       f.setAccount(mine ? s.creds : null, mine ? s.user!.name : null, s.remember);
       // the sidebar's badge forgets the account that left (Following sets it again when it shows)
-      if (!mine && newOnFollowing.get().user !== null) newOnFollowing.set({ user: null, count: 0, more: false });
+      if (!mine && newOnFollowing.get().user !== null && newOnFollowing.get().site !== "ib") newOnFollowing.set({ user: null, count: 0, more: false });
     };
     session.store.subscribe(follow);
     follow();

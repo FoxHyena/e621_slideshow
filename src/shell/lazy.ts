@@ -35,6 +35,8 @@ export const ibCore = () => import("@/lib/ib");
 
 /** The Inkbunny screens ride in the core's chunk (src/screens/ib, re-exported by `@/lib/ib`). */
 export const IbArtistScreen = lazy(() => ibCore().then((m) => ({ default: m.IbArtistScreen })));
+/** Following's Inkbunny inbox (S2b, UX §7). */
+export const IbFollowingScreen = lazy(() => ibCore().then((m) => ({ default: m.IbFollowingScreen })));
 export const IbResultsScreen = lazy(() => ibCore().then((m) => ({ default: m.IbResultsScreen })));
 export const IbSearchPane = lazy(() => ibCore().then((m) => ({ default: m.IbSearchPane })));
 /** An Inkbunny artist's e621 side: "Also on e621 as x", or the question (S3a). */

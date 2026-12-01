@@ -159,3 +159,25 @@ Vercel preview (the owner types; nobody reads the sign-in form, the network or t
 | L11 | Sign in, then on inkbunny.net log out everywhere, then open an Inkbunny feed in the app | "Inkbunny signed you out" once, with Sign in again | |
 
 Not in S2a (so not to check): the inbox, watched artists, your favorites, the heart.
+
+## S2b: the Following inbox (owner's live walk, after the merge)
+
+Against the e2e mock everything below passes (OBLIGATIONS O7.1 to O7.5, OS2b.*). What only the real Inkbunny can answer is the owner's to walk once signed in
+(on a Vercel preview or locally, with the owner typing the sign-in; I read only what the screen shows, GOAL §2). Results go in this table. Look at the order and the
+times, not the art.
+
+| # | Check | Expect | Result |
+|---|---|---|---|
+| F1 | Signed in to Inkbunny (and signed out of e621, or with the chip on Inkbunny), open Following | the inbox in Inkbunny's colours: the posts Inkbunny's "New Submissions" shows, newest added first. Compare the first ten with inkbunny.net/submissionsviewall.php?mode=unreadsubs (or the New Submissions page): same submissions, same order | |
+| F2 | First time signed in on this device, with many unread | the last 7 days carry the gold "New" dot; "N new since your last visit" (or "N+") under the title; the "You're caught up" divider where the 7 days end, with "Older unread posts from Inkbunny are below." under it; say N and about how many days of unread you have | |
+| F3 | A post whose pictures you changed or added to on Inkbunny, or one you know re-entered the inbox | "Updated" in gold where "New" sits (if you have none to hand, say so: the rule is "last file update later than the post time, to the second") | |
+| F4 | Scroll a screen past the divider and stop for a moment | the toast "Marked as seen on this device"; the count line reads "All caught up"; the dots and divider stay; the footnote under the divider reads "Inkbunny still shows them as unread" | |
+| F5 | Reload (same session) | the same dots and divider, nothing unseen | |
+| F6 | Close the tab, come back after 12 hours (or the next day) | nothing is New until Inkbunny adds something: the marker, not the 7 days, is the threshold now | |
+| F7 | Add a new unread submission on Inkbunny (watch someone who posts, or wait), come back to Following | the "N new posts" pill after you return to the tab; tapping it starts the feed over with the new post on top, dotted | |
+| F8 | Page down past the first hundred (the second page loads); leave it a few minutes and keep going | no post twice; if Inkbunny's search expires mid-way you see nothing odd (no repeats, no jump) | |
+| F9 | Sign in to e621 as well | Following shows the chip e621 · Inkbunny; the pick stays across a reload; Both is the next slice | |
+| F10 | Sign out of Inkbunny (Settings › Sources) and open Following | no inbox; e621's own Following (or its landing) with the row "Sign in to Inkbunny to see its new posts" / "Or sign in to Inkbunny"; "Not now" hides it for 30 days; signing back in keeps your marker (no 7-days again) | |
+
+Not in S2b (so not to check): watched artists, your Inkbunny favorites, the heart, hiding favorited, the count of artists you watch, the Both feed.
+

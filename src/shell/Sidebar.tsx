@@ -25,6 +25,7 @@ import { livePool } from "@/shell/gooLive";
 import { getFollows } from "@/state/follows";
 import { newOnFollowing } from "@/state/following";
 import { getGoo } from "@/state/goo";
+import { getIbFlags } from "@/state/ibFlags";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 
@@ -68,6 +69,8 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
   const fresh = useStore(newOnFollowing, (n) => n);
   // a link's borrowed sign-in isn't this browser's account
   const user = useStore(getSession().store, (s) => (s.link ? null : (s.user?.name ?? null)));
+  // Following's count is of one site's feed: Inkbunny's is named for the Inkbunny account (UX §7)
+  const ibUser = useStore(getIbFlags().store, (f) => f.user);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
   const followsUser = useStore(getFollows().store, (f) => f.user);
   const idx = Math.max(0, TABS.findIndex((t) => t.tab === current));
@@ -120,7 +123,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
   // (signed out, Following has no count of its own; the store may still hold the last account's)
   const who = user ? name(user) : "Not signed in";
   const line = user ? (follows !== null ? `${follows.toLocaleString("en-US")} follow${follows === 1 ? "" : "s"}` : "Signed in") : "Sign in";
-  const badge = user && fresh.user === user && fresh.count > 0 && current !== "following" ? (fresh.count > 99 ? "99+" : `${fresh.count}${fresh.more ? "+" : ""}`) : null;
+  const badge = (fresh.site === "ib" ? ibUser : user) && fresh.user === (fresh.site === "ib" ? ibUser : user) && fresh.count > 0 && current !== "following" ? (fresh.count > 99 ? "99+" : `${fresh.count}${fresh.more ? "+" : ""}`) : null;
 
   return (
     <nav className="side" aria-label="Tabs" data-hidden={hidden || undefined} inert={hidden} data-testid="sidebar">

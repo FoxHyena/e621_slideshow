@@ -94,6 +94,10 @@ export interface IbPostExtra {
   e6Id?: E6Id;
   /** what e621 says of that post, so the heart (which does e621 on a bridged post) shows its state and count (S3a) */
   e6Stats?: { faved: boolean; favs: number; /** the e621 account that read `faved` (its username, or null signed out) */ reader?: string | null };
+  /** the time the submission entered the signed-in inbox (`unread_datetime`, microseconds, UTC): what Following's New is measured by (PLAN P7) */
+  inbox?: string;
+  /** an inbox post whose file changed after it was posted: New again, labelled "Updated" (UX §7) */
+  again?: boolean;
   /** Inkbunny types the submission as a Comic (`type_name`): its card's well says "Comic · 12 pages" */
   comic?: boolean;
   /** every page, the first post of a submission only (page 0 included, without its own `pages`) */

@@ -17,9 +17,18 @@ export const BURST_SHOWN = 3;
 
 type Slim = Pick<Post, "id" | "tags">;
 
-/** New means above e621's marker as read at the start of the session (the threshold). */
-export function isNew(post: Pick<Post, "id">, threshold: number | null): boolean {
-  return threshold !== null && e6Number(post.id) > threshold; // P6: e621-only today
+/**
+ * What New is measured by: e621's marker as a number (a post is new above it), or, for Inkbunny's inbox, the
+ * site's own test (`isNewIb`, which reads the inbox time): `isNew`, `dividerIndex` and `feedRows` take either
+ * (ENGINEERING §10). Null: no threshold yet, nothing is new.
+ */
+export type Threshold<P> = number | null | ((post: P) => boolean);
+
+/** New means above the marker as read at the start of the session (the threshold). */
+export function isNew<P extends Pick<Post, "id">>(post: P, threshold: Threshold<P>): boolean {
+  if (threshold === null) return false;
+  if (typeof threshold === "function") return threshold(post);
+  return e6Number(post.id) > threshold; // P6: an e621 number is compared with an e621 post
 }
 
 /**
@@ -28,7 +37,7 @@ export function isNew(post: Pick<Post, "id">, threshold: number | null): boolean
  * post so far is new and more are coming (the divider isn't reached yet). When every post is
  * new and there are no more, it goes after the last one.
  */
-export function dividerIndex(posts: Pick<Post, "id">[], threshold: number | null, exhausted: boolean): number | null {
+export function dividerIndex<P extends Pick<Post, "id">>(posts: P[], threshold: Threshold<P>, exhausted: boolean): number | null {
   if (threshold === null || posts.length === 0) return null;
   const i = posts.findIndex((p) => !isNew(p, threshold));
   if (i === 0) return null;
@@ -42,7 +51,7 @@ export function dividerIndex(posts: Pick<Post, "id">[], threshold: number | null
  * divider, posts without an artist never form one, and a run in `expanded` (by its first post's
  * id) shows whole.
  */
-export function feedRows(posts: Slim[], threshold: number | null, divider: number | null, expanded: ReadonlySet<PostId>): FeedRow[] {
+export function feedRows<P extends Slim>(posts: P[], threshold: Threshold<P>, divider: number | null, expanded: ReadonlySet<PostId>): FeedRow[] {
   const rows: FeedRow[] = [];
   const newEnd = divider ?? (threshold === null ? 0 : posts.length);
   let i = 0;

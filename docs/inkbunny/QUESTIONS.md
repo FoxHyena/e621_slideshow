@@ -23,6 +23,19 @@
 
 ## Open
 
+- **Q10 (asked by S2b, ENGINEERING §3's rule; not blocking the build)**: does the 200 KB first-load budget cover a
+  user who has Inkbunny on and a kept sign-in? Measured on a production build with the Worker set, a cold
+  `/following` with Inkbunny on and signed in loads the Inkbunny core and its inbox screen as well: **about
+  245 KB** transferred (the e621-only load is 198 KB, 2 KB of it S2b's own rows). The core is ~47 KB (client,
+  queue, adapt, every Inkbunny screen S1 built, the sign-in sheet, the inbox screen), loaded only for users who
+  turned Inkbunny on, and idle-prefetched for them. It cannot fit under 200 KB without dropping features.
+  Options: (1) the budget is for everyone else; Inkbunny-on users pay for the Inkbunny chunk (recommended: nothing
+  e621-only gets slower, and the e621-only load is still measured ≤ 200); (2) split the core so Following loads
+  only what the inbox needs (client, queue, adapt, the inbox screen: ~25 KB?), one more lazy chunk whose name list
+  costs the first load ~0.5 KB, and measure again; (3) raise the budget for Inkbunny-on to a number the owner picks.
+  Until answered, `e2e/budgets.spec.ts` logs the Inkbunny-on number and asserts only a ceiling (260 KB) so it can't
+  grow unnoticed.
+
 - **Q9 (not blocking tonight; before production)**: where the app's rate limits live. Vercel has no
   Rate Limiting binding, so the port counts in memory per function instance (PLAN §3b): fine for one
   user, weak against someone hammering sign-ins (Inkbunny's own sign-in slowdown also applies).

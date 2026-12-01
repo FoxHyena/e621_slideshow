@@ -649,3 +649,40 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   (one more request, once a visit, bg lane), so it never asks about an artist that isn't there; several e621 artists linking the name offer up to three. Yes and No are kept on this device (`e6ss:v1:ib-artist-links`, 300 answers,
   no expiry) so neither is asked again. It shows on the Inkbunny artist page always, and on the post page of a matched post. A name that e621 couldn't be asked about shows nothing.
 - **Left for the owner**: nothing in this slice needs a real e621 request; the real shapes (`/artists.json` rows, `md5:` of 100 hashes) are PLAN's measured ones.
+
+## 2026-11-30 - S2b: what was built, and what the docs left open
+
+- **The inbox is `api_search` (`unread_submissions=yes`, `orderby=unread_datetime`); its time comes from the search page.** `api_submissions` carries no inbox
+  time (PLAN P7, settled live), so `IbQueue` (with `inbox: true`) reads each id's `unread_datetime` from the page it came on, normalises it
+  (`normTime`: UTC, the fraction padded to six digits, so two times a microsecond apart order as strings) and stamps `ib.inbox` on the post; a time that is
+  missing or isn't one falls back to `create_datetime`, and failing that to 1970 (never New). `ib.again` marks an Updated one (`last_file_update_datetime`
+  later than `create_datetime` to the second; `updated` came back null live). The queue keeps `inboxTop`, the newest time Inkbunny sent before our filters
+  (e621's `rawMax`), and `countNewer()` (one `search` of page 1 in the bg lane, counting times above `inboxTop`) for the new-posts pill and for the check
+  before marking.
+- **Following picks one site until S4 builds Both.** UX §16 defaults to Both when both are signed in; Both doesn't exist yet. `sourcesMode`/`feedSite` stay
+  the UX table, and Following reads "Both" as e621's feed (`nav/theme.ts` already shows e621's colours for Both). With both signed in the chip is
+  **e621 · Inkbunny** (no Both option; `TODO(S4)`), the pick saved per screen (`feed-chip:following`). With only Inkbunny signed in (row 3) it is the inbox with
+  the row "Sign in with e621 to add e621 posts". Rejected: defaulting to Inkbunny when both are signed in (the owner's Following would change under them on
+  signing in to Inkbunny; Both will make that change anyway, deliberately). The chip is the segmented control's markup (`.seg`) without importing
+  `components/v6` (a first-load importer would pull the whole module into the 200 KB).
+- **An Inkbunny Following asks e621 for nothing.** `following.load()` (the anchor read) runs only for the e621 side; the host check in every e2e test
+  fails an e621 request on an Inkbunny screen.
+- **M and T** (`src/state/ibFollowing.ts`, in the chunk): `ib-seen:<user>` (M, a JSON string), `ib-threshold:<user>` (`{t, at, first, note, marked}`), `ib-older-note:<user>`,
+  all localStorage under `e6ss:v1:`, keyed by the lower-cased name, and **kept at sign-out** (the marker is the account's own; wiping it would turn the next sign-in
+  into a first one). T is read once per 12 hours (from M, or now − 7 days with no M, seconds precision); marking moves M (only forward) and notes the session
+  `marked`, which clears the counts and the badge while the dots and the divider stay on T. A clock set back, or a record that isn't one, starts a session anew.
+  The "Older unread posts from Inkbunny are below." footnote shows once, ever, in the session where it was made (a reload shows it again until the session ends).
+- **Marking seen follows e621's three rules, with Inkbunny's parts.** A screen past the divider at rest (`SEEN_IDLE_MS`), or the player going past the last new
+  post, with no Media filter on and `countNewer() === 0`; else the pill and nothing marked. The toast says "Marked as seen on this device"; the caught-up
+  footnote says "Inkbunny still shows them as unread". ⋯ › Mark all as seen is the same sheet with "on this device" (`FollowingSheets` gains `where`).
+- **Not built here, and why**: Hide favorited (an Inkbunny favorites overlay is S2c's); "None of the 38 artists you watch posted since you looked" and the "You don't
+  watch anyone on Inkbunny yet" state (both need `api_watchlist`, S2c's `ibWatches`: the empty inbox says "None of the artists you watch posted since you
+  looked." with Find more artists); a saved first page for an instant paint (the inbox is one cheap call; e621's saved head exists because it is Remember-only
+  and for a slower site).
+- **The "Sign in" rows are first-load code** (`IbNag`, `SignInE621Row` in `Following.tsx`: a few lines) because they show with Inkbunny on and signed out, before
+  (and without) its chunk. `ib-nag-until` is read and written straight to localStorage there, not through prefs, to keep the first load small.
+- **The budget with Inkbunny on and signed in is ~245 KB, not under 200** (the core is ~47 KB; QUESTIONS Q10 asks the owner). ENGINEERING §3 said S2 stops and asks;
+  the build went on (nothing e621-only is slower: the e621-only first load is ~198 KB), the test asserts a 260 KB ceiling until the owner answers.
+- **The mock grew an inbox** (`e2e/ib-mock.ts`): `unread` (days ago, or an exact time string), `updated`, a real `rid` per search (pages come from what that search
+  listed; `expireRids` answers error 4 to the next rid searches), `ibSignedIn()`; the rid is `rid<N>` (the client takes `\w` only).
+

@@ -6,6 +6,7 @@ import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
 import { bridgePosts } from "./bridge";
 import { BRIDGE_WAIT_MS, e621User, within } from "./bridgeFeed";
 import { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
+import { isUpdated, LONG_AGO, laterTime, normTime } from "./following";
 import { ibKey, submissionOf, type PostId } from "./ids";
 import { rememberSubmission } from "./submission";
 
@@ -40,6 +41,8 @@ export interface IbQueueOpts {
    * sees them, and the e621 heart. Left out, nothing is looked up. It may throw; the feed goes on without.
    */
   bridge?: (posts: Post[], signal: AbortSignal) => Promise<ReadonlyMap<PostId, Post>>;
+  /** the signed-in inbox: each post is stamped with its inbox time (`unread_datetime`, from the search page), PLAN P7 */
+  inbox?: boolean;
 }
 
 interface SearchReply {
@@ -47,7 +50,7 @@ interface SearchReply {
   pages_count?: string | number;
   /** how many submissions the whole search matches (the artist page's "1.2k submissions") */
   results_count_all?: string | number;
-  submissions?: { submission_id: string }[];
+  submissions?: { submission_id: string; unread_datetime?: string | null }[];
 }
 
 /**
@@ -70,6 +73,13 @@ export class IbQueue implements SlideQueue {
   stats: QueueStats = { hidden: 0, blacklisted: 0, rated: 0 };
   /** posts only friends can see, or that are hidden: not something signing in changes (UX §11) */
   unavailable = 0;
+  /**
+   * The inbox only: the newest inbox time Inkbunny sent for this feed, before our filters took any (e621's
+   * `rawMax`): where the marker moves to, and what "anything newer?" compares with. Null until known.
+   */
+  inboxTop: string | null = null;
+  /** after a re-search: the inbox's newest time before it; later arrivals aren't part of this feed */
+  private cutoff: string | null = null;
   readonly site = "ib" as const;
 
   private seen = new Set<PostId>();
@@ -202,6 +212,9 @@ export class IbQueue implements SlideQueue {
           // the search expired: once per refill, search again from the top; `seen` skips what was shown
           if (e instanceof IbError && e.kind === "rid" && !researched) {
             researched = true;
+            // posts that entered the inbox since the first search are above what's loaded: a refresh brings them in (the pill), never
+            // appended below the older ones
+            if (this.opts.inbox) this.cutoff = this.inboxTop;
             this.rid = null;
             this.page = 1;
             continue;
@@ -211,8 +224,11 @@ export class IbQueue implements SlideQueue {
         if (signal.aborted) return;
         const ids = (found.submissions ?? []).map((s) => String(s.submission_id)).filter((s) => /^[1-9]\d{0,9}$/.test(s));
         const pages = Number(found.pages_count ?? 0);
-        const unseen = ids.filter((id) => !this.seen.has(ibKey(Number(id), 0))).slice(0, PAGE_SIZE);
-        const fresh = await this.bridged(unseen.length ? await this.details(unseen, call) : [], signal);
+        const times = this.opts.inbox ? this.noteTimes(found) : null;
+        const unseen = ids
+          .filter((id) => !this.seen.has(ibKey(Number(id), 0)) && !(this.cutoff !== null && (times?.get(id) ?? "") > this.cutoff))
+          .slice(0, PAGE_SIZE);
+        const fresh = await this.bridged(unseen.length ? await this.details(unseen, call, times) : [], signal);
         // the page counts as read only once its posts are in hand: a failed or cancelled details call
         // asks for the same page again (S1d round 1, #1)
         if (signal.aborted) return;
@@ -284,8 +300,45 @@ export class IbQueue implements SlideQueue {
     return r;
   }
 
+  /**
+   * The inbox: each id's time from the search page (`api_submissions` carries none), and the feed's newest.
+   * A submission whose time is missing or isn't one is measured by when it was posted (PLAN P7's fallback).
+   */
+  private noteTimes(found: SearchReply): Map<string, string | null> {
+    const times = new Map<string, string | null>();
+    for (const s of found.submissions ?? []) {
+      const at = normTime(s.unread_datetime);
+      times.set(String(s.submission_id), at);
+      if (this.cutoff === null || at === null || at <= this.cutoff) this.inboxTop = laterTime(this.inboxTop, at);
+    }
+    return times;
+  }
+
+  /**
+   * "Anything newer in the inbox than what's loaded?" (the new-posts pill, and the check before marking
+   * seen): one search for the first page, counting the posts above `inboxTop`. `more`: all of them were newer,
+   * so there may be more past the page.
+   */
+  async countNewer(limit = PAGE_SIZE): Promise<{ count: number; more: boolean }> {
+    const top = this.inboxTop;
+    if (!this.opts.inbox || top === null) return { count: 0, more: false };
+    const fields = await this.fields({ lane: "bg", signal: this.abort.signal, epoch: this.epoch });
+    if (!fields) return { count: 0, more: false };
+    const r = await this.call<SearchReply & Record<string, unknown>>(
+      "search",
+      { ...fields, page: "1", submissions_per_page: String(limit) },
+      { lane: "bg", signal: this.abort.signal, epoch: this.epoch },
+    );
+    const rows = r.submissions ?? [];
+    const count = rows.filter((s) => {
+      const at = normTime(s.unread_datetime);
+      return at !== null && at > top;
+    }).length;
+    return { count, more: rows.length >= limit && count === rows.length };
+  }
+
   /** One `api_submissions` call for up to 100 ids, in the search's order. */
-  private async details(ids: string[], call: IbCallOpts): Promise<Post[]> {
+  private async details(ids: string[], call: IbCallOpts, times: Map<string, string | null> | null = null): Promise<Post[]> {
     const r = await this.call<{ submissions?: IbSubmissionRaw[] } & Record<string, unknown>>(
       "submissions",
       { submission_ids: ids.join(","), show_description: "no", show_writing: "no", show_pools: "no" },
@@ -303,8 +356,14 @@ export class IbQueue implements SlideQueue {
         post = null;
       }
       if (!post) this.seen.add(ibKey(Number(id), 0));
-      // the comic page and the viewer open it without asking again
-      else rememberSubmission(post, this.epoch);
+      else {
+        if (times) {
+          const created = post.ib?.created ?? null;
+          post.ib = { ...post.ib!, inbox: times.get(id) ?? normTime(created) ?? LONG_AGO, ...(isUpdated(created, post.ib?.updated) ? { again: true } : {}) };
+        }
+        // the comic page and the viewer open it without asking again
+        rememberSubmission(post, this.epoch);
+      }
       return post ? [post] : [];
     });
   }
