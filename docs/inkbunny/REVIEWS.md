@@ -1702,3 +1702,13 @@ No important findings. Nits: fixed the e2e bound (1.9 s; the call lands at about
 
 ## S5 the switch's name, brighter (CSS only; no review round)
 Tested by e2e on both sites (computed colours: main = text colour, soft = Link at opacity 1 in the bar, the bubbles, the sidebar row and every Menu row; the lit bubble's soft part at 0.85) and three mutants (soft part dimmed again, main in the label colour, lit soft at 72%). A fresh review was skipped as optional for a stylesheet change.
+
+## Owner's sign-in on local prod (2026-12-01)
+
+The owner signed in to Inkbunny on `localhost:3640` and on the phone over the LAN and saw "Something went wrong.
+Try again." Cause: `next start -H 0.0.0.0` gives route handlers a request URL of `http://0.0.0.0:3640`, so the
+same-origin check (`Origin === url.origin`) answered 403 to every real page; the client reads a bare 403 as "bug".
+Vercel was unaffected (its request URL carries the real host), which is why O1–O7 passed from a preview. Fix
+(eab954f): the page's own origin is also `<protocol>//<Host>`. Test: routes.test.ts "a server bound to 0.0.0.0 …"
+(mutation-checked); checked on the rebuilt server with an unlisted script (no Inkbunny call): localhost and LAN
+origins reach the route, another origin still gets 403.
