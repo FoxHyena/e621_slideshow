@@ -171,7 +171,7 @@ export function SearchScreen() {
         </li>
       </ul>
       <a href="https://e621.net/help/cheatsheet" target="_blank" rel="noopener" className="link-row">
-        Search cheatsheet <ExternalLink aria-hidden />
+        {both ? "e621 search cheatsheet" : "Search cheatsheet"} <ExternalLink aria-hidden />
       </a>
     </div>
   );

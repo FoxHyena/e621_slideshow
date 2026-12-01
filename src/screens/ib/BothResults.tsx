@@ -9,6 +9,7 @@
 import { Info, Link2, MoreHorizontal, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { StateBlock } from "@/components/State";
+import { TagText, tagText } from "@/components/TagText";
 import { mediaLabel } from "@/lib/feed/filters";
 import { MergedQueue } from "@/lib/ib/merge";
 import { mixedNote } from "@/lib/ib/mixed";
@@ -75,9 +76,9 @@ export function BothResultsScreen({ params }: { params: string }) {
         <Toolbar
           middle={
             <h1 tabIndex={-1} className="results-title">
-              <button type="button" className="field6" onClick={() => getNav().openSheet("edit")} aria-label={`Search: ${r.text}. Edit`} data-testid="query-pill">
+              <button type="button" className="field6" onClick={() => getNav().openSheet("edit")} aria-label={`Search: ${tagText(r.text)}. Edit`} data-testid="query-pill">
                 <Search aria-hidden />
-                <span>{r.text}</span>
+                <span><TagText tags={r.text} /></span>
               </button>
             </h1>
           }

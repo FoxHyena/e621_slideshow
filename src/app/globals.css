@@ -9109,10 +9109,6 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   letter-spacing: var(--ls-footnote);
   color: var(--color-muted);
 }
-.search-site {
-  margin-top: 12px;
-  margin-bottom: 12px;
-}
 /* The rows around Inkbunny's Following (UX §16): "Sign in to Inkbunny…" with Not now, and "Sign in with e621…" */
 .ib-nag {
   display: flex;

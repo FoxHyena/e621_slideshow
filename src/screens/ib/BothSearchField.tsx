@@ -89,6 +89,7 @@ export function BothSearchField({
         let e6: AutocompleteTag[] = [];
         let words: KeywordSuggestion[] = [];
         let artists: ArtistSuggestion[] = [];
+        let failed = false;
         const show = () => {
           setFound({ term, rows: mergeSuggestions(e6, words, artists) });
         };
@@ -101,7 +102,9 @@ export function BothSearchField({
               e6 = r;
               show();
             })
-            .catch(() => {}),
+            .catch(() => {
+              failed = true;
+            }),
           askIb
             ? (async () => {
                 // Inkbunny's autosuggest completes a keyword: `red_f` is "red f" there
@@ -112,10 +115,12 @@ export function BothSearchField({
                   artists = await suggestArtists(term, opts);
                   show();
                 }
-              })().catch(() => {})
+              })().catch(() => {
+                failed = true;
+              })
             : Promise.resolve(),
         ]);
-        if (!ctrl.signal.aborted) {
+        if (!ctrl.signal.aborted && !failed) {
           const rows = mergeSuggestions(e6, words, artists);
           if (rows.length) remember(key, rows);
         }

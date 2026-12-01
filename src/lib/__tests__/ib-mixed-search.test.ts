@@ -187,6 +187,19 @@ describe("the order chip on Both", () => {
     expect(q.posts).toHaveLength(33);
   });
 
+  it("cross-posted art shows once in Most favorited too: an e621 copy that comes pages after its Inkbunny twin is dropped", async () => {
+    const e6 = [...Array.from({ length: 8 }, (_, k) => e6At(6000 + k, 5)), e6Post(6100, hex(100), {}, { created_at: day(1) })];
+    const turns = turnKeys();
+    const q = new MergedQueue("both:search", (): MergeChild[] => [
+      { site: "e6", queue: new Fake(e6), key: turns.e6 },
+      { site: "ib", queue: new Fake([ibAt(1, 1), ibAt(2, 1)]), key: turns.ib },
+    ]);
+    await drain(q);
+    expect(q.posts.map(label)).toContain("i1");
+    expect(q.posts.map(label)).not.toContain("e6100");
+    expect(q.posts).toHaveLength(9 + 2 - 1);
+  });
+
   it("one site failing leaves the other's posts going, and the failure is that site's own", async () => {
     const turns = turnKeys();
     const q = new MergedQueue("both:search", (): MergeChild[] => [

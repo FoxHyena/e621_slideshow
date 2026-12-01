@@ -306,7 +306,7 @@ test("a share link round-trips: the page's own address, chips and all, opens the
   // opened fresh (a cold load): the same screen, the same line, the same feed
   e6.searches.length = 0;
   await page.goto(url);
-  await expect(page.getByTestId("query-pill")).toContainText("fox -comic score:>1");
+  await expect(page.getByTestId("query-pill")).toContainText("fox · -comic · score:>1");
   await expect(page.getByTestId("chip-ib-order")).toHaveText("Most favorited");
   await expect(page.getByTestId("both-note")).toContainText("score:>1 narrows e621 only");
   await expect.poll(() => shown(page)).toContain("e5001");

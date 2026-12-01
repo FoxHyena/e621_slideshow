@@ -162,7 +162,12 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
       const e6Results = new URLSearchParams(params).get("tags") !== null;
       if (e6Results || (ib && isIbResults(params))) return { kind: "results", params };
       // a link to Search on Both: with Inkbunny it is its own Results; a build without it opens e621's half (S6)
-      if (isBothResults(params)) return { kind: "results", params: ib ? params : e6ParamsOfBoth(params) };
+      if (isBothResults(params)) {
+        const e6 = ib ? params : e6ParamsOfBoth(params);
+        // no e621 word at all: not e621's whole feed
+        if (!ib && !new URLSearchParams(e6).get("tags")) return { kind: "search" };
+        return { kind: "results", params: e6 };
+      }
       return { kind: "search" };
     }
     case "favorites":

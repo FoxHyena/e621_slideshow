@@ -18,10 +18,11 @@ async function setup(page: Page, side: "e6" | "ib" | "both" = "both") {
     { id: 5002, created_at: new Date(Date.now() - 2.5 * 86_400_000).toISOString(), tags: ["fox"], artist: "red_fern" },
   ]);
   const ib = await mockInkbunny(page, [
-    { id: 9001, artist: "redmoss", ageDays: 1, favs: 412, keywords: ["fox", "autumn"] },
+    { id: 9001, artist: "redmoss", ageDays: 1, favs: 412, keywords: ["red fox", "autumn"] },
     { id: 9002, artist: "redmoss", ageDays: 3, favs: 50, keywords: ["fox"] },
   ]);
   ib.keywords = [
+    { value: "red species", count: 9400 },
     { value: "red fox", count: 9400 },
     { value: "red fur", count: 2100 },
     { value: "red fox girl", count: 310 },
