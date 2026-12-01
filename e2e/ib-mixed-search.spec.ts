@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, ibOn, mockInkbunny, pickSite, siteIs, test, type IbMock, type IbMockSub } from "./ib-mock";
-import { mockE621, mockPost, type E621Mock, type MockPostSpec } from "./mock";
+import { mockE621, type E621Mock, type MockPostSpec } from "./mock";
 
 /**
  * Search on Both (S6; docs/inkbunny/UX.md §5, §18; DESIGN.md "Search follows the switch"; owner-locked 2026-12-01): plain words
