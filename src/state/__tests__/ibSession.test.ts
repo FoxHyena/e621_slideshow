@@ -196,6 +196,13 @@ describe("a sign-in that doesn't go through leaves nothing behind (O3.3)", () =>
     expect(dropWhere).not.toHaveBeenCalled();
   });
 
+  it("an Inkbunny error other than 0 is 'error' with its code, so the sheet can say which", async () => {
+    api = () => ({ body: { error_code: 9, error_message: "x" } });
+    expect(await run(mod.getIbSession().signIn("some_one", PASSWORD, true))).toEqual({ ok: false, reason: "error", code: 9 });
+    expect(urls()).toEqual(["/ib/api/login.php"]);
+    expect(ls.size).toBe(0);
+  });
+
   it("busy, off and unreachable before the website is asked: the same words as every call", async () => {
     for (const [reply, reason] of [
       [{ status: 429, body: { result: "busy" } }, "busy"],

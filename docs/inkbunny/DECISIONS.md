@@ -699,3 +699,13 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **`IB_SID = /^[\w-]{1,256}$/`** (src/lib/storage.ts) for every sid the app takes or keeps; account names stay
   `IB_NAME` (1–64). Why: the owner's first live sign-in failed as "Something went wrong" — Inkbunny's member sids
   are longer than 64 (its API docs' example is 86). Inkbunny documents no sid format; 256 keeps a sanity cap.
+
+## 2026-11-30 — An Inkbunny sid may have commas; a sign-in "error" says Inkbunny's code
+
+- **`IB_SID = /^[\w,-]{1,256}$/`.** The owner's second live try still failed as "Something went wrong" with only
+  `POST /ib/api/login.php 200` in the log, so `ibLogin` threw on a good answer. An Inkbunny sid is a PHP session id,
+  whose 6-bit alphabet is letters, digits, `-` and `,`; an 86-character sid has a comma about 3 times in 4. The
+  comma is safe everywhere a sid goes (form bodies, localStorage). The e2e mock's member sid now has one.
+- **"Something went wrong (Inkbunny error N). Try again."** when Inkbunny answers a sign-in with an error code
+  other than 0 (`SignInResult.code`). Why: we can't read the network or console on the owner's sign-in tab, so the
+  sheet says which error it was. Rejected: logging it server-side (the handler logs nothing by design).

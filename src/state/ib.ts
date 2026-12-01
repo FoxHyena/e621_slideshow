@@ -40,7 +40,8 @@ export interface IbSession {
 const SIGNED_OUT: IbSession = { sid: null, user: null, userId: null, session: null, remember: false, reading: null };
 
 export type SignInFailure = "check" | "error" | "denied" | "busy" | "off" | "unreachable" | "cancelled";
-export type SignInResult = { ok: true; user: string; reading: ReadingOnly | null } | { ok: false; reason: SignInFailure };
+/** `code`: Inkbunny's own error code, when an "error" came with one (said on the sheet, so a live failure can be told apart). */
+export type SignInResult = { ok: true; user: string; reading: ReadingOnly | null } | { ok: false; reason: SignInFailure; code?: number };
 
 export interface IbSessionApi {
   store: Store<IbSession>;
@@ -135,7 +136,9 @@ export function createIbSession(): IbSessionApi {
       try {
         api = await ibLogin(username, password);
       } catch (e) {
-        return { ok: false, reason: failureOf(e) };
+        const reason = failureOf(e);
+        const code = e instanceof IbError && reason === "error" ? e.code : undefined;
+        return code === undefined ? { ok: false, reason } : { ok: false, reason, code };
       }
       // left (a sign-out) while Inkbunny answered: what it made is ended
       if (!live()) {

@@ -154,6 +154,12 @@ test("unreachable and busy keep what you typed and offer Try again", async ({ pa
   const mock = await setup(page);
   await openSheet(page);
   await fill(page);
+  // an Inkbunny error other than "not accepted" says its code, so a live failure can be told apart (before
+  // busy, whose back-off would hold the next try)
+  mock.override = (s) => (s === "login" ? { status: 200, body: { error_code: 9, error_message: "x" } } : null);
+  await page.getByTestId("ib-sign-in-submit").click();
+  await expect(page.getByTestId("ib-sign-in-error")).toHaveText("Something went wrong (Inkbunny error 9). Try again.");
+  await expect(page.getByTestId("ib-sign-in-password")).toHaveValue(IB_TEST_PASSWORD);
   mock.override = (s) => (s === "login" ? { status: 502, body: { result: "upstream" } } : null);
   await page.getByTestId("ib-sign-in-submit").click();
   await expect(page.getByTestId("ib-sign-in-error")).toHaveText("Can't reach Inkbunny right now.");

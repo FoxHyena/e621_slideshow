@@ -16,6 +16,10 @@ import { toast } from "@/shell/toast";
 import { getIbSession, type ReadingOnly, type SignInFailure } from "@/state/ib";
 import { getSession } from "@/state/session";
 
+/** The failure line, with Inkbunny's error code when "error" came with one (a live failure can be told apart). */
+export const failureLine = (reason: SignInFailure, code?: number) =>
+  reason === "error" && code !== undefined ? `Something went wrong (Inkbunny error ${code}). Try again.` : FAILURE[reason];
+
 /** Inkbunny's account settings, where "Enable API Access" is (the API sign-in fails until it's on). */
 export const ACCOUNT_SETTINGS = "https://inkbunny.net/account.php";
 
@@ -87,7 +91,7 @@ export function IbSignInSheet() {
     }
     // the sheet was closed (Back) while Inkbunny answered: the answer still reaches you
     if (!mounted.current) {
-      const why = FAILURE[r.reason];
+      const why = failureLine(r.reason, r.code);
       if (why) toast(why, { classNames: { toast: "toast6-long" } });
       return;
     }
@@ -95,7 +99,7 @@ export function IbSignInSheet() {
     if (r.reason === "denied" || r.reason === "off") setPassword("");
     setShow(false);
     setRetry(r.reason === "unreachable" || r.reason === "busy");
-    setError(FAILURE[r.reason]);
+    setError(failureLine(r.reason, r.code));
     setBusy(false);
   };
 

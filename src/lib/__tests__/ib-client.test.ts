@@ -323,6 +323,8 @@ describe("a member's sign-in on the lane (S2a: O3.2, O3.3, OD.3)", () => {
     handler = () => json({ error_code: 9, error_message: "x" });
     const r = await run(outcome(lane.ibLogin("some_one", "right")));
     expect("err" in r && (r.err as InstanceType<typeof lane.IbError>).kind).toBe("bug");
+    // Inkbunny's own code rides along, so the sheet can say which error it was
+    expect("err" in r && (r.err as InstanceType<typeof lane.IbError>).code).toBe(9);
     // no sid in a reply that says no error
     handler = () => json({ user_id: "1" });
     expect("err" in (await run(outcome(lane.ibLogin("some_one", "right"))))).toBe(true);
@@ -331,6 +333,10 @@ describe("a member's sign-in on the lane (S2a: O3.2, O3.3, OD.3)", () => {
   it("a sid that isn't an Inkbunny sid isn't taken; an id that isn't a number is dropped", async () => {
     handler = () => json({ sid: "a b<script>", user_id: "1" });
     expect("err" in (await run(outcome(lane.ibLogin("some_one", "right"))))).toBe(true);
+    // a PHP session id: letters, digits, '-' and ',' (most real sids have a comma; the owner's second live try)
+    const php = "9nDoJw6pD6GPGtlL3yxN,fiAQpNYoOxw4XoWD4-fCXxwSkM3Qs7f0BxUr12AWiiZ5k1f10c,ugpHagaDvWapR6NhdyiwT";
+    handler = () => json({ sid: php, user_id: "7" });
+    expect(await run(lane.ibLogin("some_one", "right"))).toEqual({ sid: php, userId: "7" });
     handler = () => json({ sid: "okay-sid", user_id: "not a number" });
     expect(await run(lane.ibLogin("some_one", "right"))).toEqual({ sid: "okay-sid", userId: null });
   });

@@ -256,7 +256,8 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
 
 /** Turn Inkbunny on for this profile before the app loads (the Sources switch, ENGINEERING §6). */
 /** The mock's nth member sid, as long as Inkbunny's own example (86 letters and digits): longer than a guest's. */
-export const memberSid = (n: number) => `member-sid-${n}-`.padEnd(86, "Q");
+/** Like a real one: 86 characters of PHP's session alphabet, comma included (the owner's live sign-ins, 2026-11-30). */
+export const memberSid = (n: number) => `member-sid-${n},`.padEnd(86, "Q");
 
 export async function ibOn(page: Page) {
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true })));

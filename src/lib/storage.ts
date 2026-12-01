@@ -67,9 +67,10 @@ export interface IbCreds {
 export const IB_NAME = /^[\w-]{1,64}$/;
 /**
  * An Inkbunny session id. Inkbunny documents no format; its own example is 86 letters and digits, and a member's
- * real sid is longer than a guest's, so 64 was too few (the owner's first live sign-in, 2026-11-30).
+ * real sid is longer than a guest's, so 64 was too few (the owner's first live sign-in, 2026-11-30). It is a PHP
+ * session id, whose 6-bit alphabet is letters, digits, `-` and `,`: most sids have a comma (the second try).
  */
-export const IB_SID = /^[\w-]{1,256}$/;
+export const IB_SID = /^[\w,-]{1,256}$/;
 /** A sealed website session: base64url, no longer than the server takes back (src/server/ib/seal.ts `SEAL_MAX`). */
 export const IB_BLOB = /^[\w-]{1,4096}$/;
 
