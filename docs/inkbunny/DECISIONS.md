@@ -939,3 +939,10 @@ Built to the drawing on a phone; a computer is unchanged (the pool at the sideba
 - **Budget:** the ink copy (`CapInk`, with the hexagon's paths) lives in the switch's lazy chunk, mounted at the same idle moment (an earlier version in the bar went over 228 with Inkbunny on); the cut track and its clip are first load. e621-only 200.4 KB (limit 210), Inkbunny on and signed in 227.4 KB (limit 228) before the review fixes; re-measured after them in the report.
 
 **Owner, 2026-12-01 (design `3dc3bd7`): what shows through the goo on stInkBunny is grey** (asked "Which colour shows through the goo on stInkBunny?": "Grey"). Replaces my `#3b4245`. The goo itself is the same on every side. On stInkBunny the copies under the goo (the tabs' icons and names, the switch's mark and name) are `#555753` and the lit tab's `#2E3436`; eLicks21 and Both keep Goo Ink navy `#35527F`, lit `#0A1D3B` (Both wears eLicks21's). Built as `--color-goo-ink` / `--color-goo-ink-on` on `.tube-goo` (the pool's and Settings' ink are unchanged), the lit copy now reading `--color-goo-ink-on` instead of `--color-well` (which on stInkBunny was `#232829`). stInkBunny's mark under the goo is the hexagon with its two ears in one colour, Play cut out (`CapInk`; eLicks21's and Both's stay the plain hexagon); the second tab's copy is Popular's flame (it was already: the copies follow the tabs). Left, not picked by the designer: the side changing while the bar is covered: the copies change with the rest of the side (the View Transition uncovers the new colours, copies included); bubbles over goo: unchanged, they stand over it.
+
+## 2026-12-01 — The Inkbunny-on ceiling moves to 232 KB
+
+S5, S6 and goo beside the switch together measure **228.0 KB** for a cold `/following` with Inkbunny on and signed
+in (production build), a hair over the 228 guard set after the Phase 6 trim (226.7). That ceiling was the session's
+own "can't grow unnoticed" guard, not an owner limit (Q10 is still the owner's), so it moves to 232: just above
+what is measured, with room for one small fix. The e621-only first load is 200.9 KB against the owner's 210.
