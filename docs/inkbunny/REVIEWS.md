@@ -1405,3 +1405,7 @@ Unit 1124. A round 3 on the fixes follows.
 | 5 | nits: `live()` also skips a side that came in empty for another reason (a filter hiding the first page); `e6Follows` frozen per mount; a buffered e621 twin removed before being shown | accepted (bounded; recorded) |
 
 Round 4 (the last allowed) checks these.
+
+## S4b review round 4 (2026-12-01, 2b5ea0d): clean
+
+One fresh reviewer on the round-3 fixes: no material findings (three accepted-class nits). Final tree: unit 1124; typecheck and lint clean; full e2e (3701) 504 passed + the 7 known environment-only failures (comics:143, comics:264, desktop:130, screens-v6 Dropdowns and Top bar, viewer:185, viewer:212); first load 199.3 KB e621-only, 262.5 KB Inkbunny on and signed in (ceiling 265). S4a's rounds: 1 (4 material, fixed), 2 (material, fixed), and its code was re-read in S4b rounds 1 to 4 (clean at round 4).
