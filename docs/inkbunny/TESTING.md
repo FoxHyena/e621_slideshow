@@ -236,3 +236,15 @@ Use a submission you don't mind favoriting publicly (Inkbunny favorites are publ
 | W1, W2 | **pass**: Artists › Following lists the watched artists; an artist page says "You watch them". The real `api_watchlist` shape is the one the app reads. |
 | F1, HF1 | **pass**: Inkbunny's favorites on the Favorites chip; hide favorited works on the inbox. |
 | H2, H5–H7, H9, W3 | not yet |
+
+### S2a/S2b/S2c owner walk, the sign-out set (2026-11-30, localhost:3630 on ef677f6)
+
+| # | Result |
+|---|---|
+| L3 | **pass**: the sheet's link opens Inkbunny's account page with Enable API Access. |
+| L5 | **pass** (reloads during the walk kept the sign-in). |
+| L7, H9, F10 | **pass**: signed out, the row reads "Sign in to Inkbunny", Following has no inbox, a heart offers "Sign in to Inkbunny to favorite". |
+| L8 | **pass**: Remember off, a reload signs you out. |
+| L9 | **pass**: a wrong password reads the three-cause line. |
+| Signing back in | **pass**: the marker kept, no 7 days of New again. |
+| Still to do | L6 (guest-blocked before sign-in), L10/F6/F7 (a day later), L11 (log out everywhere on inkbunny.net), F3, F8, F9, H2, H5–H7, W3 |
