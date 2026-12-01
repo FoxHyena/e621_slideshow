@@ -416,7 +416,7 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
 
 - **Where.** A phone: the tab bar's right end after a divider, 66 wide (the four tabs 67 instead of 84): the side's mark and its
   name, nothing else. A computer (not drawn by the designer; proposed here): a row under the app's name in the sidebar, mark and
-  name (mark only below 1100 px), the same bubbles opening downward beside it.
+  name (mark only below 1100 px), the same bubbles opening to its right.
 - **Three hands.** A tap raises three bubbles (52 disc with the mark, the name in a pill) top to bottom eLicks21, stInkBunny, Both;
   the side you are on has the accent ring; a tap on one picks it, a tap elsewhere or Esc puts them away. A flick up or down on the
   switch (more than 14, more vertical than sideways, within 200 ms) goes to the next / previous, wrapping, with no bubbles. A press

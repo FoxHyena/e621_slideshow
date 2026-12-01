@@ -67,7 +67,7 @@ export const SignInE621Row = ibInboxPart("SignInE621Row");
 export const IbOpenPill = ibInboxPart("IbOpenPill");
 /** An Inkbunny artist's own avatar over the Bends mark (UX §0.3). */
 export const IbPhotoMark = ibInboxPart("IbPhotoMark");
-/** stInkBunny's second tab, in place of For You (S5, UX §13). */
+/** stInkBunny's second tab, in place of For You (S5, UX §18). */
 export const IbPopularScreen = ibPart("IbPopularScreen");
 export const IbResultsScreen = ibPart("IbResultsScreen");
 export const IbSearchPane = ibPart("IbSearchPane");

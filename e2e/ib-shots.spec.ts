@@ -331,7 +331,7 @@ for (const { tag, viewport } of SIZES) {
       hosts.allowE621();
       await setup(page);
       await page.goto("/favorites");
-      await page.getByTestId("favorites-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await (async () => { await page.getByTestId("site-switch").click(); await page.getByTestId("site-ib").click(); })();
       await page.getByTestId("needs-sign-in").waitFor();
       await shot(page, tag, "62-favorites-ib-signed-out", 600);
       await page.getByTestId("ib-favorites-sign-in").click();
@@ -410,10 +410,10 @@ for (const { tag, viewport } of SIZES) {
       await ibSignedIn(page, mock);
       await e621In(page);
       await page.goto("/following");
-      await page.getByTestId("following-site").waitFor();
+      await page.getByTestId("site-switch").waitFor();
       await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "80-following-chip-e621");
-      await page.getByTestId("following-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await (async () => { await page.getByTestId("site-switch").click(); await page.getByTestId("site-ib").click(); })();
       await page.getByTestId("following-status").waitFor();
       await shot(page, tag, "81-following-chip-inkbunny");
     });
@@ -539,9 +539,9 @@ for (const { tag, viewport } of SIZES) {
       await e621In(page);
       mock.favorites["4242"] = [9100, 9101, 9102];
       await page.goto("/favorites");
-      await page.getByTestId("favorites-site").waitFor();
+      await page.getByTestId("site-switch").waitFor();
       await shot(page, tag, "110-favorites-e621-chip");
-      await page.getByTestId("favorites-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await (async () => { await page.getByTestId("site-switch").click(); await page.getByTestId("site-ib").click(); })();
       await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "111-favorites-inkbunny");
       mock.favorites["4242"] = [];
@@ -654,10 +654,10 @@ for (const { tag, viewport } of SIZES) {
       await page.evaluate(() => document.querySelector("[data-testid=post-also-ib]")?.scrollIntoView({ block: "center" }));
       await shot(page, tag, "201-both-favorites-also-on-inkbunny", 600);
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.getByTestId("favorites-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await (async () => { await page.getByTestId("site-switch").click(); await page.getByTestId("site-ib").click(); })();
       await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "202-favorites-chip-inkbunny");
-      await page.getByTestId("favorites-site").getByRole("radio", { name: "e621" }).click();
+      await (async () => { await page.getByTestId("site-switch").click(); await page.getByTestId("site-e6").click(); })();
       await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "203-favorites-chip-e621");
     });

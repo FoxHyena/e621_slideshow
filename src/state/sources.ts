@@ -20,7 +20,7 @@ export function sourcesMode({ e6, ibOn, ibSignedIn, link = false }: { e6: boolea
 
 const signedIn = (mode: SourcesMode) => ({ e6: mode >= 4, ib: mode === 3 || mode === 6 });
 
-/** The switch's three positions, always in this order (S5, UX §13). */
+/** The switch's three positions, always in this order (S5, UX §18). */
 export const SWITCH_SITES: readonly FeedSite[] = ["e6", "ib", "both"];
 
 /** What the switch shows by default, before the first pick: Both when both are signed in, else the signed-in side, else e621. */
@@ -32,7 +32,7 @@ export function defaultSite(mode: SourcesMode): FeedSite {
 }
 
 /**
- * The app-wide site (the switch, UX §13): the saved pick while Inkbunny is on, else the default. With Inkbunny off there
+ * The app-wide site (the switch, UX §18): the saved pick while Inkbunny is on, else the default. With Inkbunny off there
  * is no switch and the app is e621's alone, whatever was saved.
  */
 export function siteChoice(mode: SourcesMode, saved: FeedSite | null): FeedSite {

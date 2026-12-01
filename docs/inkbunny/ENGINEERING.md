@@ -42,10 +42,10 @@ Everything under `src/lib/ib/` and `src/state/ib*.ts` is reachable only through 
 | `src/state/ibFollowing.ts` | marker M per account (`ib-seen:<user>`), threshold T (12 h), first sign-in T = now − 7 days | O7.* |
 | `src/state/favs.ts` (changed) | one `favKey(post)`: e621 → its id, Inkbunny → `ibKey(sub, 0)` (negative, so the shared `Map<number>`s never collide); `favedOf` and every direct reader (`Following.tsx:239`) go through it; `toggle` branches on `siteOf(post)`; the "Sign in to favorite" gate (`favs.ts:53-55`) goes by the post's site; the Inkbunny call goes through `lazy.ts`'s `ib()` | O6.3; `reset()` clears both (OR.2) |
 | `src/state/ibFlags.ts` (first load, tiny) | `{ on, signedIn, hearts: "ok" \| "open" }`, a plain store the heart buttons, gates (P6 "Hearts") and the theme read without loading the chunk; `picture(ok)`, the sink every Inkbunny `<img>`/`<video>` reports to (§4) | **hydrated synchronously at module init** from `prefs.sources.ib` and the presence of `ib-creds` (a cold load knows "signed in" before first paint); then written by `src/state/ib.ts` |
-| `src/state/sources.ts` (first load, pure) | `sourcesMode({ e6, ibOn, ibSignedIn })` → UX §16's row 1–6, and `chipSites(mode)` | Following, Favorites, the sidebar badge and `themeFor` read it; a unit test walks UX §16 row by row |
+| `src/state/sources.ts` (first load, pure) | `sourcesMode({ e6, ibOn, ibSignedIn })` → UX §16's row 1–6, `siteChoice(mode, saved)`, `feedSite(mode, choice)` (S5: the app-wide switch replaced the per-screen chips) | Following, Favorites, the sidebar badge and `themeFor` read it; a unit test walks UX §16 row by row |
 | `src/state/ibWatches.ts` (chunk) | the Inkbunny watchlist (`api_watchlist`, by user id), for Artists › Following | kept apart from `follows` (a set of lower-cased e621 names, `follows.ts:69`): one list per site, merged only for display |
 | `src/nav/routes.ts` (changed) | `postParam(post)`, `matchesParam(post, param)`, `postRoute(post)`, `artistRoute(post, name)`, `searchRoute(site, q)`; `Read` becomes `{ site: "e6", pool, page } \| { site: "ib", sub, page }`; `SETTINGS_SECTIONS` gains `"sources"` (today `/settings/sources` parses as not found, `:11`, `:84`) | every route writer goes through these (P6 table "Route writers") |
-| `src/nav/theme.ts` (first load, pure) | `themeFor(top, { chips, searchSite, mode })` → `"e6" \| "ib"`, UX §14's table: `top` is the overlay entry if any (a `view=ib…` over a Both feed is Inkbunny; a viewer opened from the player takes the player's), else `cur`; `searchSite` because `parseScreen` drops `/search`'s params (`routes.ts:88-90`); `mode` from `sourcesMode` for "Inkbunny the only one signed in" | the Shell subscribes to prefs, `ibFlags` and the e621 session; a unit test walks the table, including Search home on Inkbunny and §16 row 3 |
+| `src/nav/theme.ts` (first load, pure) | `themeFor(top, { site, mode })` → `"e6" \| "ib"`, UX §14's table: `top` is the overlay entry if any (a `view=ib…` over a Both feed is Inkbunny; a viewer opened from the player takes the player's), else `cur`; `site` is the switch's saved pick (S5; colours follow the switch, a link keeps its own site's); `mode` from `sourcesMode` for "Inkbunny the only one signed in" | the Shell subscribes to prefs, `ibFlags` and the e621 session; a unit test walks the table, including Search home on Inkbunny and §16 row 3 |
 | `src/screens/tagTargets.ts` (changed from `TagActions.tsx:146-152`) | `tagTargets(site, category)`: e621 as today; an Inkbunny keyword → search, blacklist; an Inkbunny artist → open (`/ib-artist`), search, blacklist (`ib:<name>`); no pin for Inkbunny | `onTag(tag, action, post)` carries the post, so a Both feed knows each card's site |
 | `src/lib/ib/webQueue.ts` | one serial queue for all `/ib/web/*` calls, apart from the read lane; reads the newest sealed blob when a call is sent; each call carries the account epoch and a reply from an older epoch is dropped | a heart never waits on paging, two hearts never race one blob, a late reply never restores a signed-out session |
 
@@ -157,7 +157,7 @@ step pages; the player's skip-forward and Shift+→ go to the next post (UX §6)
 | `ib-seen:<user>` | marker M (µs string) | **localStorage always** (not a secret): without it every visit would be a first sign-in (T = now − 7 days), and Inkbunny keeps no read marker to fall back on |
 | `ib-threshold:<user>` | T + set-at | localStorage, 12 h |
 | `sources` (in prefs) | `{ e6: true, ib: false }` | always (no secret) |
-| `feed-chip:following`, `feed-chip:favorites` (in prefs) | `"e6" \| "ib" \| "both"` | always; read at first paint by `themeFor` |
+| `site` (in prefs; S5) | `"e6" \| "ib" \| "both"` | the app-wide switch, read at first paint by `themeFor`; until the first pick it reads the old `feed-chip:following`, then `feed-chip:favorites` (never rewritten); `search-site` now only answers Search on Both |
 | `search-site` (in prefs) | `"e6" \| "ib"` | always; read by `themeFor` |
 | `ib-older-note:<user>` | the one-time "Older unread posts… below" footnote shown (UX §7) | localStorage |
 | `ib-nag-until` (in prefs) | the "Sign in to Inkbunny" rows' "Not now", 30 days (UX §10, §16) | always |
@@ -258,9 +258,9 @@ Inkbunny artist page.
   become token mixes, e.g. `color-mix(in srgb, var(--color-ground) 86%, transparent)`. e621 renders
   the same (a screenshot diff at 375 and 1280 proves it).
 - **Where it's set**: the Shell sets `data-site` on its root (content and tab bar alike) synchronously
-  with `themeFor(top, { chips, searchSite, mode })` (§2): the URL (every `/ib-*` route, an Inkbunny post
+  with `themeFor(top, { site, mode })` (§2): the URL (every `/ib-*` route, an Inkbunny post
   page, Results with `site=ib`), the `search-site` pref for Search home (it has no params,
-  `routes.ts:88-90`), the saved chips with UX §16's fallback, and the sign-in mode (UX §14's table), before the view-transition snapshot
+  `routes.ts:88-90`), the switch's saved pick with UX §16's fallback, and the sign-in mode (UX §14's table), before the view-transition snapshot
   (`src/nav/transition.ts:23`), never from a lazy screen's effect, so a screen never first appears in
   the wrong colours and a reload shows the same ones. A unit test walks UX §14's table. The app mark keeps literal colours where it is the logo (sidebar, Settings) and reads the tokens where it ends a feed or marks "caught up" (`FeedView.tsx:491,555`), via a prop. `--color-panel-2` (the comic page placeholder) is overridden too.
   `themeColor` (`layout.tsx:29`) stays e621's in the static metadata; the Shell updates the `<meta

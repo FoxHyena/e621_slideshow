@@ -90,7 +90,7 @@ export function ArtistsScreen() {
       {!session.ready ? (
         <div className="feed-list" data-testid="feed-waiting" />
       ) : choice === "ib" ? (
-        // stInkBunny: the artists you watch, with no Suggested (Inkbunny has no recommendations to show; UX §13)
+        // stInkBunny: the artists you watch, with no Suggested (Inkbunny has no recommendations to show; UX §18)
         ibSignedIn ? (
           <Suspense fallback={null}>
             <IbWatchRows only />

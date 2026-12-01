@@ -70,7 +70,7 @@ export function IbChips({
           </span>
         )}
         {order && onOrder && <Chip label={ORDER_LABEL[order]} on={order !== "new"} name={ORDER} open={sheet === ORDER} onClick={() => open(ORDER)} testId="chip-ib-order" />}
-        {days !== undefined && onDays && <Chip label={DAYS_LABEL[days] ?? "Week"} on name={DAYS} open={sheet === DAYS} onClick={() => open(DAYS)} testId="chip-ib-days" />}
+        {days !== undefined && onDays && <Chip label={DAYS_LABEL[days] ?? "Week"} on={days !== 7} name={DAYS} open={sheet === DAYS} onClick={() => open(DAYS)} testId="chip-ib-days" />}
       </div>
       {media && onMedia && <FilterSheet sheet={sheet} filters={{ ...DEFAULT_FILTERS, media }} apply={(f) => onMedia(f.media)} />}
       {order && onOrder && sheet === ORDER && (

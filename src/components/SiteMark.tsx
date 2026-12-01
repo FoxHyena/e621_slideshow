@@ -103,6 +103,7 @@ export function SiteMark({ site, className, live }: { site: MarkSite; className?
             <rect x="0" y="-1" width="1" height="2" />
           </clipPath>
         </defs>
+        {/* a faint rim, so the navy half holds on the bar and the bubbles (the same navy) */}
         {site === "ib" ? (
           <>
             {ear(-1)}
@@ -122,6 +123,7 @@ export function SiteMark({ site, className, live }: { site: MarkSite; className?
             {play("split")}
           </>
         )}
+        <path d={HEX} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth=".05" />
       </svg>
     </span>
   );

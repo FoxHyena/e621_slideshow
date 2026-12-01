@@ -18,6 +18,7 @@ import { getFavs } from "@/state/favs";
 import { getArtists } from "@/state/artists";
 import { getFeeds } from "@/state/feeds";
 import { bothFavLine, ibFavCount } from "@/state/favTotals";
+import { getIbFlags } from "@/state/ibFlags";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { BothRow } from "./BothRow";
@@ -43,11 +44,12 @@ export function BothFavoritesScreen() {
   const route = entry.route;
   const q = feed?.queue instanceof MergedQueue ? feed.queue : null;
   // the count line (S5): what each site holds; Inkbunny's is known once its first page is in
+  const ibUser = useStore(getIbFlags().store, (f) => f.user);
   const ibQ = q?.child("ib");
   const ibTotal = ibQ instanceof IbQueue ? ibQ.total : null;
   useEffect(() => {
-    if (ibTotal !== null) ibFavCount.set({ user: null, n: ibTotal });
-  }, [ibTotal]);
+    if (ibTotal !== null) ibFavCount.set({ user: ibUser, n: ibTotal });
+  }, [ibTotal, ibUser]);
   const me = useStore(getSession().store, (x) => x.user?.name ?? null);
   const e6Count = useStore(getArtists().store, (a) => (me && a.user === me ? a.favorites : 0));
   const line = bothFavLine(e6Count, ibTotal);

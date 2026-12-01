@@ -79,7 +79,8 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
   const pick = (next: FeedSite) => {
     const at = here();
     // the bubbles go first, so the colours are uncovered over a clean screen
-    flushSync(close);
+    const back = !!menu.current?.contains(document.activeElement);
+    flushSync(() => close(back));
     setRoll(0);
     go(next, "switch", at);
   };
@@ -113,6 +114,7 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
       } catch {}
     };
     const move = (e: PointerEvent) => {
+      if (h && e.pointerId === h.id && !h.opened && Math.abs(e.clientY - h.y) > FLICK) clearTimeout(h.timer);
       if (!h || e.pointerId !== h.id || !(h.opened || h.was)) return;
       setHot(under(e));
     };
@@ -125,6 +127,8 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
       const hit = s.opened || s.was ? under(e) : null;
       if (hit) return pick(hit);
       if (!s.opened && Math.abs(dy) > FLICK && Math.abs(dy) > Math.abs(dx)) return flick(dy < 0 ? 1 : -1);
+      // a slow move that was not a flick is nothing, not a tap
+      if (!s.opened && (Math.abs(dy) > FLICK || Math.abs(dx) > FLICK)) return;
       // a press that raised the bubbles and let go elsewhere leaves them open
       if (s.opened) return;
       if (s.was) return close();
@@ -174,9 +178,9 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
       const list = items();
       const at = list.indexOf(document.activeElement as HTMLButtonElement);
-      if (at < 0 && !list.length) return;
+      if (!list.length) return;
       e.preventDefault();
-      list[(at + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+      list[at < 0 ? (e.key === "ArrowDown" ? 0 : list.length - 1) : (at + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
@@ -188,7 +192,7 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
     place &&
     createPortal(
       <>
-        <div className="sw-scrim" data-variant={variant} onPointerDown={() => close()} aria-hidden />
+        <div className="sw-scrim" data-variant={variant} onClick={() => close()} aria-hidden />
         <div
           ref={menu}
           className="sw-bubbles"
@@ -199,7 +203,7 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
           style={
             bar
               ? { right: Math.max(8, innerWidth - (place.x + 26)), bottom: innerHeight - place.rect.top + 8 }
-              : { left: place.rect.left, top: place.rect.bottom + 8 }
+              : { left: place.rect.right + 12, top: place.rect.top }
           }
         >
           {SWITCH_SITES.map((s, n) => (

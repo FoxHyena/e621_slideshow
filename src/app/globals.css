@@ -1197,7 +1197,7 @@ html {
   height: 26px;
   margin-left: -0.75px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-outline);
   transform-origin: 50% calc(13px + var(--R));
   pointer-events: none;
 }
@@ -9110,9 +9110,6 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 }
 .ib-nag button.ib-nag-go {
   color: var(--color-gold);
-}
-.ib-site-chip {
-  margin-top: 8px;
 }
 .suggest-heart {
   flex: none;

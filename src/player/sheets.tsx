@@ -268,7 +268,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const screen = base.route.screen;
   // For You's ranked feed (signed in with your own account); signed out it shows Popular, no profile
   const signedIn = useStore(getSession().store, (s) => !!s.creds && !!s.user && !s.link);
-  const forYou = signedIn && screen.kind === "tab" && screen.tab === "for-you";
+  const forYou = siteOf(post.id) === "e6" && signedIn && screen.kind === "tab" && screen.tab === "for-you";
   const by = artists(post)[0];
   const name = by ? artistLabel(post, by) : undefined;
   const site = siteOf(post.id);

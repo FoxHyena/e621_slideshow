@@ -291,7 +291,7 @@ function Tube({ current, onTab, hidden }: Props) {
   const box = { width: W, height: g.H, viewBox: `0 0 ${W} ${g.H}`, "aria-hidden": true } as const;
   const cy = 32 + g.R;
   const rot = (k: number) => `rotate(${((tabAngle(g, k) * 180) / Math.PI).toFixed(3)} ${W / 2} ${cy.toFixed(2)})`;
-  const copies = [...tabs.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), { key: "goo", label: "Goo", Icon: Droplets }];
+  const copies = [...tabs.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), ...(sw ? [] : [{ key: "goo", label: "Goo", Icon: Droplets }])];
 
   return (
     <nav
@@ -317,7 +317,7 @@ function Tube({ current, onTab, hidden }: Props) {
         <path className="ring" d={g.d} />
         <path d={g.hi} transform="translate(0 .5)" />
       </svg>
-      <span className="tube-clip" style={clip(g.di)}>
+      <span className="tube-clip" style={clip(g.dt)}>
         <span className="tube-rail">
           {tabs.map(({ tab, label, Icon }, k) => {
             const on = tab === current;

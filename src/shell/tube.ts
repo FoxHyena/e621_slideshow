@@ -36,6 +36,8 @@ export interface TubeGeo {
   d: string;
   /** the track the capsule fills, PAD inside */
   di: string;
+  /** the track of the tabs: `di` less the switch's room at the right end (the same with no switch), so the secret tab stays out of it */
+  dt: string;
   /** the outer top edge, for the light */
   hi: string;
 }
@@ -47,7 +49,7 @@ export function tubeGeo(W: number, s = BEND, cap = 0): TubeGeo {
   const h = T / 2;
   if (!s) {
     const d = `M${h} 0H${W - h}A${h} ${h} 0 0 1 ${W - h} ${T}H${h}A${h} ${h} 0 0 1 ${h} 0Z`;
-    return { W, R: 0, th: 0, H: T, tw: (W - 2 * PAD - cap) / TAB_COUNT, cap, d, di: d, hi: `M${h} 0H${W - h}` };
+    return { W, R: 0, th: 0, H: T, tw: (W - 2 * PAD - cap) / TAB_COUNT, cap, d, di: d, dt: d, hi: `M${h} 0H${W - h}` };
   }
   const c = W - T;
   const R = (c * c) / 4 / (2 * s) + s / 2;
@@ -57,7 +59,11 @@ export function tubeGeo(W: number, s = BEND, cap = 0): TubeGeo {
   const D = (k: number) =>
     `M${P(-th, R + k)}A${f(R + k)} ${f(R + k)} 0 0 1 ${P(th, R + k)}A${k} ${k} 0 0 1 ${P(th, R - k)}A${f(R - k)} ${f(R - k)} 0 0 0 ${P(-th, R - k)}A${k} ${k} 0 0 1 ${P(-th, R + k)}Z`;
   const o = f(R + h);
-  return { W, R, th, H: T + s, tw: (2 * R * th + T - 2 * PAD - cap) / TAB_COUNT, cap, d: D(h), di: D(h - PAD), hi: `M${P(-th, R + h)}A${o} ${o} 0 0 1 ${P(th, R + h)}` };
+  // the tabs' track ends where the divider stands: a straight cut across the tube there
+  const phi = Math.min(th, (2 * ((2 * R * th + T - 2 * PAD - cap) / TAB_COUNT) - cap / 2) / R);
+  const k = h - PAD;
+  const dt = cap ? `M${P(-th, R + k)}A${f(R + k)} ${f(R + k)} 0 0 1 ${P(phi, R + k)}L${P(phi, R - k)}A${f(R - k)} ${f(R - k)} 0 0 0 ${P(-th, R - k)}A${k} ${k} 0 0 1 ${P(-th, R + k)}Z` : D(k);
+  return { W, R, th, H: T + s, tw: (2 * R * th + T - 2 * PAD - cap) / TAB_COUNT, cap, d: D(h), di: D(h - PAD), dt, hi: `M${P(-th, R + h)}A${o} ${o} 0 0 1 ${P(th, R + h)}` };
 }
 
 /** Where tab k sits: its angle about the bend's centre (radians), or its sideways shift. */
