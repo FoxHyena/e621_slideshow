@@ -97,7 +97,7 @@ export interface IbFollowingApi {
    */
   open(user: string): IbFollowingState;
   /** Move the marker forward to `top` (the newest inbox time sent) and note the session as marked. */
-  mark(top: string): void;
+  mark(top: string, user?: string): void;
   /** The "anything newer?" check's answer. */
   setNewer(newer: boolean): void;
 }
@@ -126,8 +126,10 @@ export function createIbFollowing(kv: Kv = local, now: () => number = Date.now):
       store.set(next);
       return next;
     },
-    mark(top) {
+    mark(top, who) {
       const s = store.get();
+      // a late answer for an account that has left marks nothing
+      if (who !== undefined && s.user !== who.toLowerCase()) return;
       const at = normTime(top);
       if (!s.user || !at) return;
       const marker = laterTime(s.marker, at);

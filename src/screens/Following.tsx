@@ -115,7 +115,7 @@ export function FollowingScreen() {
   const fresh = useStore(newOnFollowing, (n) => n);
   const [grid, setGrid] = useState(false);
   // Inkbunny's inbox, when Inkbunny is on and signed in and the chip (or the lone sign-in) says so (UX §16)
-  const { mode, site } = useFollowingSite(session.creds !== null);
+  const { mode, site } = useFollowingSite(session.creds !== null && !session.link);
 
   useEffect(() => {
     // an Inkbunny screen asks e621 for nothing (the marker is read when e621's own feed shows)
@@ -145,7 +145,7 @@ export function FollowingScreen() {
   );
   // the title row, with something else in place of the tools on the first run's pick list
   const head = (right: ReactNode = tools) => (
-    <TitleRow title="Following" count={fresh.user !== null && fresh.user === session.user?.name && fresh.count > 0 ? newCountLabel(fresh.count, fresh.more) : null}>
+    <TitleRow title="Following" count={fresh.user !== null && fresh.user === session.user?.name && fresh.site !== "ib" && fresh.count > 0 ? newCountLabel(fresh.count, fresh.more) : null}>
       {right}
     </TitleRow>
   );

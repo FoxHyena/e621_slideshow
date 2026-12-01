@@ -89,7 +89,7 @@ export function IbFollowingScreen({ siteChip, below }: { siteChip?: ReactNode; b
   return (
     <GridSet value={setGrid}>
       <div className="screen-frame" data-grid={grid || undefined}>
-        {user && open ? <InboxFeed user={user} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} below={below} /> : head(null, null)}
+        {user && open ? <InboxFeed key={user} user={user} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} below={below} /> : head(null, null)}
         {!open && <div className="feed-list" data-testid="feed-waiting" />}
       </div>
     </GridSet>
@@ -190,7 +190,10 @@ function InboxFeed({
     if (!force && filtered) return;
     const top = q.inboxTop;
     // nothing in the inbox is above what's already marked, or above T: nothing to move
-    if (top === null || top <= (s.marker ?? s.threshold)) return;
+    if (top === null || top <= (s.marker ?? s.threshold)) {
+      if (force) toast("Nothing newer to mark as seen");
+      return;
+    }
     marking.current = true;
     void q
       .countNewer()
@@ -200,7 +203,7 @@ function InboxFeed({
           if (force) toast("New posts came in, so nothing was marked. Refresh to see them.");
           return;
         }
-        fol.mark(top);
+        fol.mark(top, user);
         toast("Marked as seen on this device", { icon: createElement(Eye) });
       })
       .catch((e: unknown) => {

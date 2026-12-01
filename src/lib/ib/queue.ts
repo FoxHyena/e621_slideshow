@@ -71,6 +71,8 @@ export class IbQueue implements SlideQueue {
    * `rawMax`): where the marker moves to, and what "anything newer?" compares with. Null until known.
    */
   inboxTop: string | null = null;
+  /** after a re-search: the inbox's newest time before it; later arrivals aren't part of this feed */
+  private cutoff: string | null = null;
   readonly site = "ib" as const;
 
   private seen = new Set<PostId>();
@@ -203,6 +205,9 @@ export class IbQueue implements SlideQueue {
           // the search expired: once per refill, search again from the top; `seen` skips what was shown
           if (e instanceof IbError && e.kind === "rid" && !researched) {
             researched = true;
+            // posts that entered the inbox since the first search are above what's loaded: a refresh brings them in (the pill), never
+            // appended below the older ones
+            if (this.opts.inbox) this.cutoff = this.inboxTop;
             this.rid = null;
             this.page = 1;
             continue;
@@ -212,8 +217,10 @@ export class IbQueue implements SlideQueue {
         if (signal.aborted) return;
         const ids = (found.submissions ?? []).map((s) => String(s.submission_id)).filter((s) => /^[1-9]\d{0,9}$/.test(s));
         const pages = Number(found.pages_count ?? 0);
-        const unseen = ids.filter((id) => !this.seen.has(ibKey(Number(id), 0))).slice(0, PAGE_SIZE);
         const times = this.opts.inbox ? this.noteTimes(found) : null;
+        const unseen = ids
+          .filter((id) => !this.seen.has(ibKey(Number(id), 0)) && !(this.cutoff !== null && (times?.get(id) ?? "") > this.cutoff))
+          .slice(0, PAGE_SIZE);
         const fresh = unseen.length ? await this.details(unseen, call, times) : [];
         // the page counts as read only once its posts are in hand: a failed or cancelled details call
         // asks for the same page again (S1d round 1, #1)
@@ -262,7 +269,7 @@ export class IbQueue implements SlideQueue {
     for (const s of found.submissions ?? []) {
       const at = normTime(s.unread_datetime);
       times.set(String(s.submission_id), at);
-      this.inboxTop = laterTime(this.inboxTop, at);
+      if (this.cutoff === null || at === null || at <= this.cutoff) this.inboxTop = laterTime(this.inboxTop, at);
     }
     return times;
   }
@@ -287,7 +294,7 @@ export class IbQueue implements SlideQueue {
       const at = normTime(s.unread_datetime);
       return at !== null && at > top;
     }).length;
-    return { count, more: rows.length > 0 && count === rows.length };
+    return { count, more: rows.length >= limit && count === rows.length };
   }
 
   /** One `api_submissions` call for up to 100 ids, in the search's order. */

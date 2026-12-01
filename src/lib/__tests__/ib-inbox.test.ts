@@ -103,6 +103,22 @@ describe("the inbox feed", () => {
     expect(times).toEqual([...times].sort().reverse());
   });
 
+  it("posts that entered the inbox during an expired search stay out of the list and out of inboxTop; the pill counts them", async () => {
+    let arrived = 0;
+    const q = inbox(fake(300, { expireAt: 2, extra: () => arrived }));
+    await q.ensure(0);
+    arrived = 2;
+    await q.ensure(95);
+    await q.ensure(q.posts.length - 1);
+    await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(300);
+    expect(q.posts.some((p) => p.ib!.sub >= 5000)).toBe(false);
+    const times = q.posts.map((p) => p.ib!.inbox!);
+    expect(times).toEqual([...times].sort().reverse());
+    expect(q.inboxTop).toBe(norm(0));
+    expect((await q.countNewer()).count).toBe(2);
+  });
+
   it("countNewer: one search for the first page, counting the posts above the newest loaded (the pill, and the check before marking)", async () => {
     let arrived = 0;
     const q = inbox(fake(10, { extra: () => arrived }));
