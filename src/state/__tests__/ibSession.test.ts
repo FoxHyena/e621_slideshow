@@ -31,6 +31,10 @@ const fake = (m: Map<string, string>) => ({
   getItem: (k: string) => m.get(k) ?? null,
   setItem: (k: string, v: string) => void m.set(k, v),
   removeItem: (k: string) => void m.delete(k),
+  get length() {
+    return m.size;
+  },
+  key: (i: number) => [...m.keys()][i] ?? null,
 });
 const PASSWORD = "hunter2-very-secret";
 
@@ -323,6 +327,35 @@ describe("signing out (O7, ENGINEERING §2)", () => {
     // the sign-out ended the first sign-in; the cancelled one ended what it had made
     expect(sent.filter((s) => s.url === "/ib/web/logout").map((s) => s.fields.session)).toEqual(["sealed-blob_1", "second-blob"]);
     expect(sent.filter((s) => s.url === "/ib/api/logout.php").map((s) => s.fields.sid)).toEqual(["member-sid", "member-sid-2"]);
+  });
+});
+
+describe("what a sign-out leaves on the device (review round 1)", () => {
+  it("a sign-in over a Reading only one ends its sid on Inkbunny, and one over a full one ends both its sessions", async () => {
+    const ib = mod.getIbSession();
+    await run(ib.signIn("some_one", PASSWORD, true));
+    sent.length = 0;
+    web = (p) => (p === "login" ? { body: { result: "ok", session: "second-blob" } } : site(p));
+    await run(ib.signIn("some_one", PASSWORD, true));
+    expect(sent.filter((s) => s.url === "/ib/web/logout").map((s) => s.fields.session)).toEqual(["sealed-blob_1"]);
+    expect(sent.filter((s) => s.url === "/ib/api/logout.php").map((s) => s.fields.sid)).toEqual(["member-sid"]);
+  });
+
+  it("another tab's newer sign-in isn't removed from the device by this tab's sign-out", async () => {
+    const ib = mod.getIbSession();
+    await run(ib.signIn("some_one", PASSWORD, true));
+    // another tab signed in again and kept its own
+    ls.set("e6ss:v1:ib-creds", JSON.stringify({ username: "some_one", sid: "tab-b-sid", session: null, userId: null }));
+    await run(ib.signOut());
+    expect(JSON.parse(ls.get("e6ss:v1:ib-creds")!).sid).toBe("tab-b-sid");
+  });
+
+  it("scroll places of the account's feeds go with the sign-out", async () => {
+    ls.set("e6ss:anchor:ib:x", "1");
+    const ib = mod.getIbSession();
+    await run(ib.signIn("some_one", PASSWORD, true));
+    await run(ib.signOut());
+    expect(ls.has("e6ss:anchor:ib:x")).toBe(false);
   });
 });
 

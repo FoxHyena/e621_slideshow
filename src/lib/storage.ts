@@ -250,8 +250,6 @@ export const storage = {
   },
   /** With Remember the sign-in is written to this device; null removes it (without Remember it lives in memory only). */
   saveIbCreds: (c: IbCreds | null) => write("ib-creds", c),
-  /** The signed-in Inkbunny account's name, from the kept sign-in. */
-  loadIbUser: (): string | null => storage.loadIbCreds()?.username ?? null,
   /** Following's chips (media, hide favorited). Validated by the caller. */
   loadFollowing: (): unknown => read<unknown>("following", null),
   saveFollowing: (f: unknown) => write("following", f),

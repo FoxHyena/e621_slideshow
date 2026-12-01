@@ -16,7 +16,7 @@ import { getNav } from "@/nav/history";
 import { IB_SIGN_IN_SHEET } from "@/nav/routes";
 import { toast } from "@/shell/toast";
 import { actionLook } from "@/shell/toastLook";
-import { IB_NAME, storage } from "@/lib/storage";
+import { IB_NAME, dropAnchors, storage } from "@/lib/storage";
 import { getFeeds } from "./feeds";
 import { getIbFlags } from "./ibFlags";
 import { createStore, type Store } from "./store";
@@ -89,8 +89,12 @@ export function createIbSession(): IbSessionApi {
   /** Leave the account: the lane, the feeds read as the guest again, nothing is kept. */
   const forget = (endsSignIn = true) => {
     if (endsSignIn) attempts++;
+    const was = store.get();
     store.set(SIGNED_OUT);
-    persist(SIGNED_OUT);
+    // another tab may have signed in again since: only the sign-in being left is removed from the device
+    if (storage.loadIbCreds()?.sid === was.sid) persist(SIGNED_OUT);
+    // where a feed was scrolled to names the account's queries (as e621's sign-out drops them)
+    dropAnchors();
     flags.setUser(null);
     flags.setHearts("ok");
     setIbAccount(null);

@@ -87,6 +87,7 @@ export function IbSignInSheet() {
     if (!mounted.current) return;
     // a refused password is typed again; a busy or unreachable Inkbunny is tried again as it was
     if (r.reason === "denied" || r.reason === "off") setPassword("");
+    setShow(false);
     setRetry(r.reason === "unreachable" || r.reason === "busy");
     setError(FAILURE[r.reason]);
     setBusy(false);
@@ -96,6 +97,7 @@ export function IbSignInSheet() {
     <Sheet title="Sign in to Inkbunny" testId="sheet-ib-sign-in" site="ib" locked={busy}>
       <form
         className="signin"
+        method="post"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();

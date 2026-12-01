@@ -106,7 +106,9 @@ describe("the sign-in path never leaves the page's own POST (OD.3, a source scan
   const sheet = read("src/screens/ib/IbSignIn.tsx");
 
   it("the sheet is a fetch, never a form post: no action or method on the form", () => {
-    expect(sheet).not.toMatch(/<form[^>]*\b(action|method)=/);
+    // (`method="post"` only so a regression could never send the password as a GET; there is no `action`)
+    expect(sheet).not.toMatch(/<form[^>]*\baction=/);
+    expect(sheet).not.toMatch(/<form[^>]*\bmethod="get"/);
     expect(sheet).toMatch(/e\.preventDefault\(\)/);
   });
 
