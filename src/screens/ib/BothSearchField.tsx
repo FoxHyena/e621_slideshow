@@ -268,12 +268,12 @@ export function BothSearchField({
                   <span className="row-value suggest-counts">
                     {row.e6 && (
                       <span data-site="e6">
-                        e621<b>{formatCount(row.e6.count)}</b>
+                        e621 <b>{formatCount(row.e6.count)}</b>
                       </span>
                     )}
                     {row.ib && (
                       <span data-site="ib">
-                        Inkbunny{row.ib.count !== null && <b>{formatCount(row.ib.count)}</b>}
+                        Inkbunny{row.ib.count !== null && <> <b>{formatCount(row.ib.count)}</b></>}
                       </span>
                     )}
                   </span>

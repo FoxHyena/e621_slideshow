@@ -31,7 +31,7 @@ export function mixedNote(tokens: MixedToken[]): string | null {
     out.push(`${list(shown)} ${e6.length === 1 ? "narrows" : "narrow"} e621 only.`);
     out.push(e6.some((w) => /^-?score:/i.test(w)) ? "Inkbunny has no score." : `Inkbunny doesn't read ${e6.length === 1 ? "it" : "them"}.`);
   }
-  if (order.length) out.push(`${list(order.slice(0, NAMED))} ${order.length === 1 ? "isn't" : "aren't"} used on Both: the Order chip sorts both sites.`);
+  if (order.length) out.push(`${list(order.length > NAMED ? [...order.slice(0, NAMED), `${order.length - NAMED} more`] : order)} ${order.length === 1 ? "isn't" : "aren't"} used on Both: the Order chip sorts both sites.`);
   // nothing for Inkbunny to look for (only minus and e621 words): its half is empty, which the line says rather than leaving the feed to look half-broken
   if (noText) out.push("Inkbunny needs a plain word to search.");
   return out.length ? out.join(" ") : null;
@@ -92,6 +92,8 @@ export type MixedRow = WordRow | ArtistRow;
 
 /** Rows kept of each kind: the six the designer drew are four words and two artists; a little more room for words. */
 export const WORD_ROWS = 6;
+/** The list shows seven rows before it scrolls: the artists keep their places, so the words give way to them */
+const VISIBLE_ROWS = 7;
 export const ARTISTS_PER_SITE = 2;
 
 const slug = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "_");
@@ -119,8 +121,10 @@ export function mergeSuggestions(e6: AutocompleteTag[], keywords: KeywordSuggest
     else words.set(name, { row: { kind: "word", name, e6: null, ib: { count: k.count } }, at: i });
   });
   const rank = (r: WordRow) => (r.e6 && r.ib ? 0 : r.e6 ? 1 : 2);
-  const rows: MixedRow[] = [...words.values()].sort((a, b) => rank(a.row) - rank(b.row) || a.at - b.at).slice(0, WORD_ROWS).map((w) => w.row);
+  const rows: MixedRow[] = [...words.values()].sort((a, b) => rank(a.row) - rank(b.row) || a.at - b.at).slice(0, 100).map((w) => w.row);
   const ibArtists: ArtistRow[] = artists.map((a) => ({ kind: "artist", site: "ib", name: a.name, icon: a.icon }));
+  const artistRows = Math.min(e6Artists.length, ARTISTS_PER_SITE) + Math.min(ibArtists.length, ARTISTS_PER_SITE);
+  rows.length = Math.min(rows.length, Math.max(3, Math.min(WORD_ROWS, VISIBLE_ROWS - artistRows)));
   for (let i = 0; i < ARTISTS_PER_SITE; i++) {
     if (e6Artists[i]) rows.push(e6Artists[i]);
     if (ibArtists[i]) rows.push(ibArtists[i]);

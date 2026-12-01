@@ -9208,7 +9208,7 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   white-space: nowrap;
 }
 .suggest-counts b {
-  margin-left: 4px;
+  margin-left:  0;
   font-weight: inherit;
   color: var(--color-link);
 }
@@ -9219,6 +9219,7 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   gap: 8px;
 }
 .ib-note-info > svg {
+  color: var(--color-score);
   flex: none;
   width: 16px;
   height: 16px;

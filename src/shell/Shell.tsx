@@ -382,7 +382,12 @@ function PushedScreen({ e }: { e: Entry }) {
     case "results":
       if (isIbResults(screen.params)) return <IbResultsScreen params={screen.params} />;
       // Search on Both (S6); with Inkbunny turned off a link to it opens e621's half
-      if (isBothResults(screen.params)) return ibOn ? <BothResultsScreen params={screen.params} /> : <ResultsScreen params={e6ParamsOfBoth(screen.params)} />;
+      if (isBothResults(screen.params)) {
+        if (ibOn) return <BothResultsScreen params={screen.params} />;
+        const e6 = e6ParamsOfBoth(screen.params);
+        // no e621 word at all: Search, not e621's whole feed
+        return new URLSearchParams(e6).get("tags") ? <ResultsScreen params={e6} /> : <SearchScreen />;
+      }
       return <ResultsScreen params={screen.params} />;
     case "favorites":
       return <FavoritesScreen params={screen.params} />;

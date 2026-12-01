@@ -452,12 +452,14 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) for (const p of l.child.queue.posts) latest.set(p.id, p);
     let changed = false;
     let lostE6 = false;
+    let lostIb = false;
     const next: Post[] = [];
     for (const p of this.posts) {
       const q = latest.get(p.id);
       if (!q) {
         changed = true;
         if (siteOf(p.id) === "e6") lostE6 = true;
+        else lostIb = true;
         this.origin.delete(p.id);
       } else if (q !== this.origin.get(p.id)) {
         changed = true;
@@ -474,6 +476,11 @@ export class MergedQueue implements SlideQueue {
     if (lostE6) {
       this.shown = new ShownMd5s();
       for (const p of next) if (siteOf(p.id) === "e6") this.shown.add(this.origin.get(p.id) ?? p);
+    }
+    // the same for an Inkbunny post that left: its bytes no longer stand for an e621 copy that comes later
+    if (lostIb) {
+      this.ibShown.clear();
+      for (const p of next) if (siteOf(p.id) === "ib" && p.ib?.pageCount === 1) for (const h of submissionHashes(p)) this.ibShown.add(h.toLowerCase());
     }
     if (changed) this.posts = next;
   }

@@ -152,12 +152,12 @@ test("one list of suggestions for both sites: a word both have is one row with b
   // e621's `fox_species` (123,456 posts) is Inkbunny's "fox species" too: one row, both counts
   const both = words.filter({ hasText: "fox species" });
   await expect(both).toHaveCount(1);
-  await expect(both.locator('[data-site="e6"]')).toHaveText("e621123k");
-  await expect(both.locator('[data-site="ib"]')).toHaveText("Inkbunny4.1k");
+  await expect(both.locator('[data-site="e6"]')).toHaveText("e621 123k");
+  await expect(both.locator('[data-site="ib"]')).toHaveText("Inkbunny 4.1k");
   // e621's own word shows its count alone, an Inkbunny keyword its own
   await expect(words.filter({ hasText: "canine" }).locator('[data-site="ib"]')).toHaveCount(0);
   await expect(words.filter({ hasText: "foxy" }).locator('[data-site="e6"]')).toHaveCount(0);
-  await expect(words.filter({ hasText: "foxy" }).locator('[data-site="ib"]')).toHaveText("Inkbunny310");
+  await expect(words.filter({ hasText: "foxy" }).locator('[data-site="ib"]')).toHaveText("Inkbunny 310");
   // artists say which site
   await expect(list.getByTestId("both-suggest-artist-e6")).toContainText("artist on e621");
   await expect(list.getByTestId("both-suggest-artist-ib")).toContainText("foxmoss");

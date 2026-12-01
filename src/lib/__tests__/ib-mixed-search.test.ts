@@ -243,6 +243,13 @@ describe("one list of suggestions for both sites", () => {
     expect(mergeSuggestions([], [], [])).toEqual([]);
   });
 
+  it("the artists keep their places in the seven rows the list shows: the words give way", () => {
+    const e6 = [...Array.from({ length: 10 }, (_, i) => tag(`w${i}`, 10 - i)), tag("a1", 3, 1), tag("a2", 2, 1)];
+    const rows = mergeSuggestions(e6, [], [{ name: "ib1", icon: null }, { name: "ib2", icon: null }]);
+    expect(rows).toHaveLength(7);
+    expect(rows.filter((r) => r.kind === "artist")).toHaveLength(4);
+  });
+
   it("no more than six words", () => {
     const e6 = Array.from({ length: 10 }, (_, i) => tag(`w${i}`, 10 - i));
     expect(mergeSuggestions(e6, [kw("w9", 1)], []).filter((r) => r.kind === "word")).toHaveLength(6);

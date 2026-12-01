@@ -59,7 +59,7 @@ export function BothResultsScreen({ params }: { params: string }) {
       text={
         stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 || mediaLabel(r.media) !== null
           ? "Your filters, ratings or blacklist hide everything that matched."
-          : `Neither site has anything for “${r.text}”.`
+          : `Neither site has anything for “${tagText(r.text)}”.`
       }
       testId="both-results-empty"
       actions={
@@ -95,7 +95,7 @@ export function BothResultsScreen({ params }: { params: string }) {
             <span>{note}</span>
           </p>
         )}
-        {q && <BothRow failures={q.failures} retry={() => q.retry()} />}
+        {q && q.error === null && <BothRow failures={q.failures} retry={() => q.retry()} />}
         <FeedBody feed={feed} grid={grid} route={route} empty={empty} onTag={onSiteTag} />
         <PlayFab feed={feed} route={route} />
         {sheet === "edit" && (
