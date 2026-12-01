@@ -26,8 +26,12 @@ export interface IbMockSub {
   blocked?: "guest" | "friends";
   /** hidden by Inkbunny: to a visitor it isn't there (S1h) */
   hidden?: boolean;
-  /** BBCode, sent by `api_submissions` when asked with `show_description=yes` (S1h) */
+  /** Inkbunny types it a Comic (`type_name`) */
+  comic?: boolean;
+  /** BBCode, shown only when a call asks for descriptions (`show_description=yes`) */
   description?: string;
+  /** a title (default `Made-up <id>`) */
+  title?: string;
 }
 
 export interface IbMock {
@@ -50,7 +54,7 @@ export interface IbMock {
 /** Inkbunny's time format, `ageDays` ago. */
 const when = (ageDays: number) => new Date(Date.now() - ageDays * 86_400_000 - 60_000).toISOString().replace("T", " ").replace("Z", "+00");
 
-function submission(s: IbMockSub, withDescription = false) {
+function submission(s: IbMockSub, describe = false) {
   const files = Array.from({ length: s.pages ?? 1 }, (_, n) => ({
     file_url_screen: `${M}/files/screen/1/${s.id}_${n}.png`,
     file_url_full: `${M}/files/full/1/${s.id}_${n}.png`,
@@ -68,14 +72,15 @@ function submission(s: IbMockSub, withDescription = false) {
   return {
     submission_id: String(s.id),
     username: s.artist ?? "Some_Artist",
-    title: `Made-up ${s.id}`,
+    title: s.title ?? `Made-up ${s.id}`,
+    type_name: s.comic ? "Comic" : "Picture/Pinup",
+    ...(describe && s.description ? { description: s.description } : {}),
     create_datetime: when(s.ageDays ?? 0),
     last_file_update_datetime: when(s.ageDays ?? 0),
     rating_id: String(s.rating ?? 0),
     favorite: "f",
     favorites_count: String(s.favs ?? 3),
     hidden: s.hidden ? "t" : "f",
-    ...(withDescription && s.description ? { description: s.description } : {}),
     friends_only: s.blocked === "friends" ? "t" : "f",
     guest_block: s.blocked === "guest" ? "t" : "f",
     pagecount: String(files.length),
@@ -175,6 +180,17 @@ export function watchHosts(page: Page): { hosts: Set<string>; strangers: () => s
 }
 
 /**
+ * What the host check objects to in a set of requested hosts: each stranger, and e621 on an Inkbunny
+ * screen unless the test opened e621's side. Empty means the run is clean.
+ */
+export function hostProblems(hosts: Iterable<string>, allowE621: boolean): string[] {
+  const seen = [...hosts];
+  const out = seen.filter((h) => !OWNED.test(h)).map((h) => `stranger: ${h}`);
+  if (!allowE621) out.push(...seen.filter((h) => E621.test(h)).map((h) => `e621 on an Inkbunny screen: ${h}`));
+  return out;
+}
+
+/**
  * `test` with the host check on for every test (O1.1, P1): after each one, nothing was requested from
  * a host the mocks don't own (inkbunny.net and *.metapix.net included, localhost only on this run's own
  * port), and `hosts.e621` says whether e621 was asked: an Inkbunny screen never does, so a test that
@@ -186,8 +202,7 @@ export const test = base.extend<{ hosts: { seen: Set<string>; allowE621: () => v
       const w = watchHosts(page);
       let e621 = false;
       await use({ seen: w.hosts, allowE621: () => void (e621 = true) });
-      expect(w.strangers(), "a request left for a host the mocks don't own").toEqual([]);
-      if (!e621) expect([...w.hosts].filter((h) => E621.test(h)), "an Inkbunny screen asked e621").toEqual([]);
+      expect(hostProblems(w.hosts, e621), "a request left for a host it shouldn't").toEqual([]);
     },
     { auto: true },
   ],

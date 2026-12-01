@@ -35,12 +35,13 @@ import { fullUrl, savePost } from "./save";
 import { actionLook } from "@/shell/toastLook";
 import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } from "./sheets";
 import { TimeLeft } from "./timeLeft";
-import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/feed/comics";
+import { ComicBar, PagesSheet, setPlace, useComic, useIbSubmission, usePages, usePool } from "@/feed/comics";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
-import { e6Id, e6Number, idFrom, pageOf, siteOf, submissionOf } from "@/lib/ib/ids";
-import { artistScreen, ibFailure, postLabel, postScreen } from "@/nav/postLinks";
-import { ibCore } from "@/shell/lazy";
+import { idFrom, idNumber, siteOf, submissionOf } from "@/lib/ib/ids";
+import { IbAskFailed, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
+import { cardId, pageInFeed, pageOfOwner } from "@/lib/slideshow/pages";
+import { artistScreen, postLabel, postScreen, siteName } from "@/nav/postLinks";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
@@ -73,48 +74,38 @@ const FIT: View = { s: 1, x: 0, y: 0 };
 /** How long a link waits, once the sign-in is settled, for its screen's feed before it's taken as having none. */
 const FEED_WAIT_MS = 2000;
 
-/** An Inkbunny ask that failed: its words (`IbError.message`), and whether Inkbunny is turned off (no Try again, UX §12). */
-interface ViewFailure {
-  message: string;
-  off: boolean;
-}
-
 /** The post: from the screen's feed when it is there, else asked of e621 (a reload, a link). */
-function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean; failure: ViewFailure | null; retry: () => void } {
+function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean; ibAsk: { sub: number; error: IbAskError; auto: boolean; retry: () => void; retryNow: () => void } | null } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   const feed = reg.bound(base.key);
   useStore(feed?.version ?? reg.generation, (v) => v);
   const viewedId = paramId(id);
-  const inFeed = feed?.queue.posts.find((p) => p.id === viewedId) ?? null;
+  // an Inkbunny page past the first isn't a feed post: it is looked for in its submission's pages
+  const inFeed = pageInFeed(feed?.queue.posts ?? [], viewedId);
   const creds = useStore(getSession().store, (s) => s.creds);
   const user = creds?.username;
   // the post's page already asked for it (src/feed/postCache.ts): no second ask, no loader
   const cached = hasKnownPost(user, id) ? { id, post: knownPost(user, id) ?? null } : null;
-  const [fetched, setFetched] = useState<{ id: string; post: Post | null; failure?: ViewFailure } | null>(null);
-  const [tries, setTries] = useState(0);
+  const [fetched, setFetched] = useState<{ id: string; post: Post | null } | null>(null);
   const got = cached ?? (fetched?.id === id ? fetched : null);
-  // an Inkbunny post is asked of Inkbunny by its submission (its chunk, which a cold link loads; one call a visit, shared with its page)
+  // an Inkbunny post isn't e621's to look up (its own lookup comes with its chunk, S1c)
   const onE621 = viewedId !== null && siteOf(viewedId) === "e6";
+  // one on no feed on screen (a link, a reload) is asked of Inkbunny by its submission (its own door)
+  const isIb = viewedId !== null && siteOf(viewedId) === "ib";
+  const ibSub = useIbSubmission(isIb && !inFeed ? submissionOf(viewedId) : null);
+  const ibPost = isIb && ibSub.post ? pageOfOwner(ibSub.post, viewedId) : ibSub.post;
   useEffect(() => {
-    if (inFeed || got || viewedId === null) return;
+    if (inFeed || got || !onE621) return;
     let live = true;
-    const ask = onE621
-      ? askPost(user, id, () => searchPosts(`id:${id}`, 1, 1, creds))
-      : ibCore()
-          .then((m) => m.loadIbPost(submissionOf(viewedId), pageOf(viewedId)))
-          .then((r) => (r.status === "ready" ? r.post : null));
-    ask.then((p) => live && setFetched({ id, post: p })).catch((e: unknown) => {
-      if (!live) return;
-      // e621's failure reads as it always did (no post); an Inkbunny one says why, and Try again asks anew
-      if (onE621) return setFetched({ id, post: null });
-      setFetched({ id, post: null, failure: ibFailure(e) });
-    });
+    askPost(user, id, () => searchPosts(`id:${id}`, 1, 1, creds))
+      .then((p) => live && setFetched({ id, post: p }))
+      .catch(() => live && setFetched({ id, post: null }));
     return () => {
       live = false;
     };
-  }, [id, viewedId, inFeed, got, creds, user, onE621, tries]);
-  const post = inFeed ?? got?.post ?? null;
+  }, [id, inFeed, got, creds, user, onE621]);
+  const post = inFeed ?? got?.post ?? ibPost ?? null;
   // Whether "not in the feed" means anything yet: a reload asks for the post and the feed's first page
   // together, and the post can come first.
   // No feed binds before the sign-in is settled, so the wait starts from then; only a video waits.
@@ -128,16 +119,11 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   }, [waiting]);
   const q = feed?.queue;
   const feedAnswered = ready && ((!!q && (q.posts.length > 0 || q.exhausted || q.error !== null)) || late);
-  const failure = !post && got !== null ? ((got as { failure?: ViewFailure }).failure ?? null) : null;
-  return {
-    failure,
-    retry: () => {
-      setFetched(null);
-      setTries((t) => t + 1);
-    },
-    post,
-    missing: !inFeed && !failure && (got !== null ? got.post === null : viewedId === null),
-    inFeed: inFeed !== null, feedAnswered };
+  // a failed ask (a 502, a slow-down) is not a missing post: it has its words and a retry (UX §12)
+  const failed = isIb && !inFeed && ibSub.error !== null;
+  const missing = !inFeed && !failed && (isIb ? ibPost === null : got !== null ? got.post === null : !onE621);
+  const ibAsk = failed && viewedId !== null ? { sub: submissionOf(viewedId), error: ibSub.error!, auto: ibSub.auto, retry: ibSub.retry, retryNow: ibSub.retryNow } : null;
+  return { post, missing, inFeed: inFeed !== null, feedAnswered, ibAsk };
 }
 
 /** The viewer, or the comic reader when the route names one (it shares the viewer's place in the shell). */
@@ -199,9 +185,10 @@ function Reader({ base, top }: { base: Entry; top: Entry }) {
 
 function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; turned: boolean; reading?: Reading }) {
   const nav = getNav();
-  const id = reading ? String(top.route.read!.page) : (top.route.view ?? "");
+  const readId = reading ? idFrom(top.route.read!.page) : null;
+  const id = reading ? (readId !== null ? postParam(readId) : String(top.route.read!.page)) : (top.route.view ?? "");
   const sheet = top.sheet;
-  const { post, missing, inFeed, feedAnswered, failure, retry } = useViewedPost(base, id);
+  const { post, missing, inFeed, feedAnswered, ibAsk } = useViewedPost(base, id);
   const [now] = useState(() => Date.now());
   const [controls, setControlsState] = useState(chromeShown);
   const setControls = (f: (c: boolean) => boolean) =>
@@ -220,7 +207,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const comic = useComic(post, reading?.pool ?? null);
   // where you stopped in this comic: the last page open here or in the viewer
   useEffect(() => {
-    if (comic && post) setPlace(comic.pool.id, e6Number(post.id));
+    if (comic && post) setPlace(comic.pool.id, idNumber(post.id));
   }, [comic?.pool.id, post?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // a reader link to a post the comic doesn't list (edited, or the pool changed since): its first page
   const named = usePool(reading?.pool ?? null);
@@ -230,7 +217,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   }, [stray]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = usePages(comic);
   const ids = comic?.pool.post_ids;
-  const at = ids && post ? ids.indexOf(e6Number(post.id)) : -1;
+  const at = ids && post ? ids.findIndex((n) => idFrom(n) === post.id) : -1;
   const blacklist = useStore(getPrefs().store, blacklistOf);
   const username = useStore(getSession().store, (s) => s.user?.name);
   const rules = parseBlacklist(blacklist);
@@ -264,8 +251,10 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** Go to a page in this viewer's place (Back still closes the viewer). */
   const goTo = (pid: number, from = 0) => {
+    const to = idFrom(pid);
+    if (to === null) return;
     enterFrom = from;
-    nav.replace(reading ? { ...top.route, read: { pool: reading.pool, page: pid } } : { ...top.route, view: postParam(e6Id(pid)) });
+    nav.replace(reading ? { ...top.route, read: { pool: reading.pool, page: pid } } : { ...top.route, view: postParam(to) });
   };
   const turning = useRef(false);
   const turnTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -324,7 +313,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       const now = getNav().current().route;
       if (now.view || now.play || now.read) return;
       const pid = paramId(id);
-      const y = pid === null ? null : revealY(base.key, pid);
+      // an Inkbunny page lands on its submission's card
+      const y = pid === null ? null : revealY(base.key, cardId(pid));
       if (y !== null) setLockedY(y);
     },
     [base.key, id],
@@ -789,27 +779,24 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         <div className="player-center">
           <p className="player-note" data-testid="reader-hidden">
             <EyeOff aria-hidden />
-            {displayUrl(post, "sample") === null ? "e621 doesn't show this page here" : "This page is on your blacklist"}
+            {displayUrl(post, "sample") !== null
+              ? "This page is on your blacklist"
+              : siteOf(post.id) === "ib"
+                ? ibBlockedWords(post.ib?.blocked, "page")
+                : `${siteName(siteOf(post.id))} doesn't show this page here`}
           </p>
         </div>
       )}
       {!post && (
         <div className="player-center">
-          {failure ? (
-            <div className="player-note" style={{ pointerEvents: "auto" }} role="alert" data-testid="viewer-error">
-              <p>{failure.message}</p>
-              {!failure.off && (
-                <button type="button" className="glass-btn" onClick={retry} data-testid="viewer-retry">
-                  Try again
-                </button>
-              )}
-            </div>
+          {ibAsk ? (
+            <IbAskFailed sub={ibAsk.sub} error={ibAsk.error} auto={ibAsk.auto} onRetry={ibAsk.retry} onNow={ibAsk.retryNow} />
+          ) : missing && paramId(id) !== null && siteOf(paramId(id)!) === "ib" ? (
+            <IbMissing sub={submissionOf(paramId(id)!)} />
           ) : missing ? (
-            <p className="player-note" role="status" data-testid="viewer-missing">
-              {id.startsWith("ib") ? "This post isn't on Inkbunny" : `No post #${id} on e621`}
-            </p>
+            <p className="player-note">No post #{id} on e621</p>
           ) : (
-            <Loader step={null} label="Finding the post" detail={`#${id.replace(/^ib(\d+).*/, "$1")}`} />
+            <Loader step={null} label="Finding the post" detail={`#${id}`} />
           )}
         </div>
       )}

@@ -90,14 +90,28 @@ export function countLine(total: number | null, segment: Segment): string | null
 /** Why an Inkbunny feed shows nothing, in real counts (the e621 sentence names e621; this one counts ratings too). */
 export function ibNoMatch(filtersOn: number, stats: { blacklisted: number; hidden: number; rated?: number }): string {
   const parts: string[] = [];
-  if (filtersOn > 0) parts.push(`${filtersOn === 1 ? "One filter is" : `${filtersOn} filters are`} on`);
+  if (filtersOn > 0) parts.push(`${["No", "One", "Two", "Three"][filtersOn] ?? filtersOn} ${filtersOn === 1 ? "filter is" : "filters are"} on`);
   const posts = (n: number) => `${n} ${n === 1 ? "post is" : "posts are"}`;
   if (stats.rated) parts.push(`${posts(stats.rated)} left out by your ratings`);
   if (stats.blacklisted) parts.push(`${posts(stats.blacklisted)} hidden by your blacklist`);
   if (stats.hidden) parts.push(`${stats.hidden} ${stats.hidden === 1 ? "post needs" : "posts need"} you signed in to Inkbunny`);
   if (parts.length === 0) return "Nothing on Inkbunny matches this search.";
-  const s = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`;
+  // two read "a and b"; three or more take the Oxford comma
+  const s = parts.length === 1 ? parts[0] : parts.length === 2 ? `${parts[0]} and ${parts[1]}` : `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`;
   return `${s[0].toUpperCase()}${s.slice(1)}.`;
+}
+
+/**
+ * What an empty artist feed says. "guests" and "friends" are about the artist's own work, so only their
+ * Gallery and Scraps can say them: in Favorites the counts are other artists' posts, and the counted
+ * "match" sentence is the answer there ("N posts need you signed in to Inkbunny").
+ */
+export function emptyKind(segment: Segment, stats: { blacklisted: number; hidden: number; rated?: number }, unavailable: number, mediaOn: boolean): "guests" | "match" | "friends" | "quiet" {
+  const own = segment !== "favs";
+  if (own && stats.hidden > 0 && stats.blacklisted + (stats.rated ?? 0) === 0 && !mediaOn) return "guests";
+  if (stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 || mediaOn) return "match";
+  if (own && unavailable > 0) return "friends";
+  return "quiet";
 }
 
 /** Popular's span in the Search URL: `span=day|month`; Week, the default, is left off. */

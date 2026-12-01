@@ -27,7 +27,7 @@ import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
-import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbResultsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbComicScreen, IbResultsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { SIGN_IN_SHEET } from "@/nav/routes";
 
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
@@ -381,11 +381,11 @@ function PushedScreen({ e }: { e: Entry }) {
       return <FeaturesScreen />;
     case "ibArtist":
       return <IbArtistScreen name={screen.name} params={screen.params ?? ""} />;
+    case "ibComic":
+      return <IbComicScreen sub={screen.sub} />;
     case "ibPost":
       // S1h: the post page, in the post page's own lazy slot
       return <PostScreen ib={{ sub: screen.sub, page: screen.page }} />;
-    case "ibComic":
-      // the reader arrives with S1g; until then, not found
       return <NotFoundScreen path={screenPath(screen)} onHome={() => void nav.goTab("following")} />;
     case "settings":
       // (the Settings root is a tab)

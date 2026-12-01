@@ -22,12 +22,17 @@ import type { SearchSettings } from "@/lib/settings";
 import { revealed } from "@/feed/revealed";
 import { onAccountLeft, rememberPosts } from "@/feed/postCache";
 import { getNav } from "@/nav/history";
+import type { Route } from "@/nav/routes";
 import { useShownFeed } from "@/screens/feedParts";
 import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getFeeds, type Feed } from "@/state/feeds";
 import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
-import { e6Number, idFrom, siteOf } from "@/lib/ib/ids";
+import { e6Number, idFrom, idNumber, siteOf } from "@/lib/ib/ids";
+import { ownerOf } from "@/lib/slideshow/pages";
+import { askError, autoAllowed, type IbAskError } from "@/components/IbAskPanel";
+import { ibCore } from "@/shell/lazy";
+import { postScreen } from "@/nav/postLinks";
 
 /** The pages glyph (the mock's "frames": a page with one behind it), at 2.2 stroke like the player's glass. */
 function Pages(props: { className?: string }) {
@@ -93,7 +98,37 @@ export interface Comic {
   /** this post's page, from 1 */
   page: number;
   total: number;
+  /** an Inkbunny submission's own pages, in order (it is its own comic source: no pool is asked of e621) */
+  posts?: Post[];
 }
+
+/** A pool number that is an Inkbunny submission's (`-sub`, see `Read`): e621's are positive. */
+export const isIbPool = (pool: number) => pool < 0;
+
+/**
+ * An Inkbunny submission as a comic (P6: its own source): the submission's title for the name, its pages
+ * as the pool's posts (their keys, as plain numbers: `idFrom` reads them back). `owner` is the
+ * submission's first page, the post that carries `ib.pages`; `at` the page this post is (0-based).
+ * Null for a single page, or a post whose pages aren't known.
+ */
+export function ibComicOf(owner: Post | null | undefined, at: number): Comic | null {
+  const pages = owner?.ib?.pages;
+  if (!owner?.ib || !pages || pages.length < 2) return null;
+  const { sub, title, description } = owner.ib;
+  const name = title.trim() || `Submission ${sub}`;
+  const pool: Pool = { id: -sub, name, category: "series", post_ids: pages.map((p) => idNumber(p.id)), ...(description ? { description } : {}) };
+  return { pool, name, page: Math.min(pages.length, Math.max(0, at) + 1), total: pages.length, posts: pages };
+}
+
+/** The submission an Inkbunny post (or a page of one) belongs to, as its first page with every page, once known. */
+export function ibOwner(post: Post | null | undefined, sub?: number): Post | null {
+  if (post?.ib?.pages) return post;
+  const n = post?.ib?.sub ?? sub;
+  return n === undefined ? null : (ownerOf(n) ?? null);
+}
+
+/** The comic's own screen: e621's pool page, or an Inkbunny submission's reader. */
+const comicScreen = (id: number): Route["screen"] => (isIbPool(id) ? { kind: "ibComic", sub: -id } : { kind: "comic", id });
 
 /** A page's post: null when e621 didn't send it (deleted, or hidden from you), undefined while not known. */
 export type Page = Post | null | undefined;
@@ -105,7 +140,7 @@ export function usePool(id: number | null): Pool | null | undefined {
   const creds = useStore(getSession().store, (s) => s.creds);
   useStore(answered, (n) => n);
   useEffect(() => {
-    if (id !== null) want(id, creds);
+    if (id !== null && !isIbPool(id)) want(id, creds);
   }, [id, creds]);
   return id === null ? undefined : pools.get(id);
 }
@@ -123,12 +158,14 @@ export function comicOf(pool: Pool, page: number | null): Comic {
 export function useComic(post: Post | null, pool: number | null = null): Comic | null {
   const creds = useStore(getSession().store, (s) => s.creds);
   useStore(answered, (n) => n);
-  // e621's pools are e621's: an Inkbunny post is never one's page (its own pages are S1g's)
-  const ids = post && siteOf(post.id) === "ib" ? [] : pool !== null ? [pool] : (post?.pools ?? []);
+  // e621's pools are e621's: an Inkbunny submission is its own comic (below), never asked of e621
+  const ib = (post !== null && siteOf(post.id) === "ib") || (pool !== null && isIbPool(pool));
+  const ids = ib ? [] : pool !== null ? [pool] : (post?.pools ?? []);
   const asked = ids.join(",");
   useEffect(() => {
     for (const id of ids) want(id, creds);
   }, [asked, creds]); // eslint-disable-line react-hooks/exhaustive-deps -- `ids` is `asked`
+  if (ib) return post ? ibComicOf(ibOwner(post, pool !== null && isIbPool(pool) ? -pool : undefined), post.ib?.page ?? 0) : null;
   for (const id of ids) {
     const p = pools.get(id);
     if (!p || (p.category !== "series" && pool === null) || !post) continue;
@@ -212,7 +249,7 @@ export function usePoolName(id: number | null): string | null {
   const creds = useStore(getSession().store, (s) => s.creds);
   useStore(answered, (n) => n);
   useEffect(() => {
-    if (id !== null) want(id, creds);
+    if (id !== null && !isIbPool(id)) want(id, creds);
   }, [id, creds]);
   const pool = id === null ? undefined : pools.get(id);
   return pool ? nameOf(pool) : null;
@@ -242,7 +279,8 @@ export function usePages(comic: Comic | null): Page[] | null {
   const user = creds?.username;
   const key = comic ? `${user ?? ""}:${comic.pool.id}:${comic.pool.post_ids.length}` : "";
   useEffect(() => {
-    if (!comic || !ready || asking.has(key)) return;
+    // an Inkbunny comic holds its pages already
+    if (!comic || comic.posts || !ready || asking.has(key)) return;
     const retry = pagesRetry.get(key);
     if (retry === undefined ? pages.has(key) : Date.now() < retry) return;
     asking.add(key);
@@ -276,7 +314,7 @@ export function usePages(comic: Comic | null): Page[] | null {
         pagesAnswered.set((n) => n + 1);
       });
   }, [key, ready, answers]); // eslint-disable-line react-hooks/exhaustive-deps
-  return comic ? (pages.get(key) ?? null) : null;
+  return comic ? (comic.posts ?? pages.get(key) ?? null) : null;
 }
 
 /** A page's thumb, or nothing to show: hidden by e621, or on your blacklist (and not shown once). */
@@ -295,10 +333,83 @@ function useThumbs(list: Page[] | null) {
   return (i: number) => thumbOf(list?.[i], rules, username);
 }
 
+// ---- an Inkbunny submission, asked for by number -----------------------------------------
+
+/**
+ * An Inkbunny submission's first page (it carries every page) by its number, for the viewer and the reader
+ * when no feed on screen holds it (a link, a reload): the post, null when Inkbunny has none or won't show
+ * it, undefined until known. A failed ask is `error` (the lane's words and cause), with `retry` to ask
+ * again and `retryNow` to lift the lane's back-off first. The Inkbunny code comes in by its door (`ibCore`),
+ * so an e621 visit never loads it.
+ */
+export function useIbSubmission(sub: number | null): { post: Post | null | undefined; error: IbAskError | null; auto: boolean; retry: () => void; retryNow: () => void } {
+  const [got, setGot] = useState<{ sub: number; post: Post | null; error: IbAskError | null } | null>(null);
+  const [tries, setTries] = useState(0);
+  // busy answers in a row: the panel asks again by itself for BUSY_AUTO_MAX of them, then leaves Try now
+  const [busy, setBusy] = useState<{ sub: number | null; n: number }>({ sub, n: 0 });
+  const busyRuns = busy.sub === sub ? busy.n : 0;
+  const known = sub === null ? undefined : ownerOf(sub);
+  useEffect(() => {
+    if (sub === null || known) return;
+    // not cancelled on leaving: an aborted call takes a guest sign-in being made with it, and the answer is kept
+    let live = true;
+    ibCore()
+      .then((m) => m.ibSubmission(sub, { fresh: tries > 0 }))
+      .then((post) => {
+        if (!live) return;
+        setBusy({ sub, n: 0 });
+        setGot({ sub, post, error: null });
+      })
+      .catch(async (e: unknown) => {
+        if (!live || (e instanceof DOMException && e.name === "AbortError")) return;
+        // a chunk that won't load must not leave the panel on its loader
+        const until = await ibCore().then((m) => m.ibPausedUntil()).catch(() => null);
+        if (!live) return;
+        const error = askError(e, until);
+        setBusy((b) => ({ sub, n: error.cause === "busy" && b.sub === sub ? b.n + 1 : error.cause === "busy" ? 1 : 0 }));
+        setGot({ sub, post: null, error });
+      });
+    return () => {
+      live = false;
+    };
+  }, [sub, known, tries]);
+  const retry = () => {
+    setGot(null);
+    setTries((t) => t + 1);
+  };
+  const retryNow = () => void ibCore().then((m) => m.skipIbBackOff()).finally(retry);
+  const auto = autoAllowed(busyRuns);
+  if (sub === null) return { post: undefined, error: null, auto, retry, retryNow };
+  if (known) return { post: known, error: null, auto, retry, retryNow };
+  return got?.sub === sub ? { post: got.post, error: got.error, auto, retry, retryNow } : { post: undefined, error: null, auto, retry, retryNow };
+}
+
 // ---- on a feed card --------------------------------------------------------------
 
 /** The card's well: the pages glyph and "3 / 12". It opens the viewer on this page. */
 export function ComicWell({ post, onOpen }: { post: Post; onOpen: () => void }) {
+  return siteOf(post.id) === "ib" ? <IbWell post={post} /> : <PoolWell post={post} onOpen={onOpen} />;
+}
+
+/**
+ * An Inkbunny multi-page submission's well (UX §6): "Comic · 12 pages ›" when Inkbunny types it a Comic,
+ * else "12 pages ›". Either opens the reader (`/ib-comic/<sub>`), not the viewer.
+ */
+function IbWell({ post }: { post: Post }) {
+  const n = post.ib?.pageCount ?? 1;
+  if (!post.ib || n < 2) return null;
+  const words = `${post.ib.comic ? "Comic · " : ""}${n} pages`;
+  const sub = post.ib.sub;
+  return (
+    <button type="button" className="post-comic" aria-label={`${words}, open`} onClick={() => getNav().push({ screen: { kind: "ibComic", sub }, play: null })} data-testid="card-comic">
+      <Pages />
+      {words}
+      <ChevronRight aria-hidden />
+    </button>
+  );
+}
+
+function PoolWell({ post, onOpen }: { post: Post; onOpen: () => void }) {
   const comic = useComic(post);
   if (!comic) return null;
   return (
@@ -350,7 +461,10 @@ export function ComicGroup({ post }: { post: Post }) {
               className="comic-thumb"
               aria-label={`Page ${i + 1}`}
               aria-current={idFrom(id) === post.id ? "page" : undefined}
-              onClick={() => idFrom(id) !== post.id && getNav().push({ screen: { kind: "post", id }, play: null })}
+              onClick={() => {
+                const page = idFrom(id);
+                if (page !== null && page !== post.id) getNav().push({ screen: postScreen(page), play: null });
+              }}
               data-testid="comic-thumb"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- e621's CDN thumbnails */}
@@ -365,7 +479,7 @@ export function ComicGroup({ post }: { post: Post }) {
 
 /** The comic's own page. */
 export function openComic(id: number) {
-  getNav().push({ screen: { kind: "comic", id }, play: null });
+  getNav().push({ screen: comicScreen(id), play: null });
 }
 
 /**
@@ -376,7 +490,8 @@ export async function closeOntoComic(id: number, entries: number) {
   for (let i = 0; i < entries; i++) await getNav().back();
   const now = getNav().current().route;
   const s = now.screen;
-  if (s.kind === "comic" && s.id === id && !now.play && !now.view && !now.read) return;
+  const own = comicScreen(id);
+  if (s.kind === own.kind && (s.kind === "comic" ? s.id === id : s.kind === "ibComic" && s.sub === -id) && !now.play && !now.view && !now.read) return;
   openComic(id);
 }
 

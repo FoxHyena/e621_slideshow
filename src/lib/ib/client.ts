@@ -1,4 +1,5 @@
 import type { QueueCause } from "@/lib/slideshow/queue";
+import { clearOwners } from "@/lib/slideshow/pages";
 import { IB_API } from "./api";
 import { IB_BACKOFF_MS } from "./worker";
 
@@ -77,6 +78,8 @@ export const ibEpoch = () => epoch;
 export function setIbAccount(sid: string | null) {
   memberSid = sid;
   epoch++;
+  // submissions seen as the other account aren't served to the next
+  clearOwners();
   for (const t of waiting.splice(0)) void t.start();
 }
 
@@ -132,6 +135,7 @@ export function resetIbLane() {
   memberSid = null;
   renewing = null;
   epoch++;
+  clearOwners();
 }
 
 /** Waits out the gap and any back-off: the renewal's calls inside one task keep the pace too. */

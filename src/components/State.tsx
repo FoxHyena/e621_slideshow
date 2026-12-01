@@ -35,7 +35,7 @@ export function StateBlock({
     <div className="state" data-screen={screen || undefined} data-testid={testId}>
       <Goo mood={mood} size={size} />
       <h2 className="state-head">{head}</h2>
-      <p className="state-text">{text}</p>
+      {text !== "" && <p className="state-text">{text}</p>}
       {(extra || actions) && (
         <div className="state-acts">
           {extra}

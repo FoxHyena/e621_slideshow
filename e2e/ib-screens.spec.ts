@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { expect, ibOn, ibSubs, mockInkbunny, test, type IbMockSub } from "./ib-mock";
+import { test as plain, type Page } from "@playwright/test";
+import { expect, hostProblems, ibOn, ibSubs, mockInkbunny, test, watchHosts, type IbMockSub } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -396,4 +396,85 @@ test("a tag held on an Inkbunny card: Search opens Inkbunny's results, with spac
   await expect(page).toHaveURL(/\/search\?site=ib&text=red\+fox$/);
   await expect(ib(page)).toHaveAttribute("data-site", "ib");
   await expect(page.locator('[data-screen="results"]').getByTestId("post-card").first()).toBeVisible();
+});
+
+test("Favorites whose posts all need sign-in: the counted sentence, never 'hides their work'", async ({ page }) => {
+  const mock = await setup(page, [{ id: 7500, artist: "Other_Artist", blocked: "guest" }]);
+  mock.favorites = { "77": [7500] };
+  await page.goto(`/ib-artist/${ARTIST}?s=favs`);
+  await expect(page.getByTestId("ib-artist-empty")).toContainText("1 post needs you signed in to Inkbunny");
+  await expect(page.getByTestId("ib-artist-guests")).toHaveCount(0);
+});
+
+test("Favorites of a name the lookup can't confirm: not 'hasn't favorited anything'; of one it knows is missing: no such artist", async ({ page }) => {
+  const mock = await setup(page);
+  mock.users = [{ id: "5", value: "Quiet_Person_Two" }];
+  await page.goto("/ib-artist/Quiet_Person?s=favs");
+  await expect(page.getByTestId("ib-artist-empty")).toContainText("Nothing here yet");
+  await expect(page.getByTestId("ib-artist-empty")).not.toContainText("hasn’t favorited");
+  mock.users = [];
+  await page.goto("/ib-artist/Nobody_Here?s=favs");
+  await expect(page.getByTestId("ib-artist-missing")).toBeVisible();
+});
+
+test("the end of a feed says what the ratings left out", async ({ page }) => {
+  await setup(page, [
+    { id: 6300, artist: "Mixed_Artist" },
+    { id: 6301, artist: "Mixed_Artist", rating: 2 },
+  ]);
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search", JSON.stringify({ ratings: { s: true, q: true, e: false } })));
+  await page.goto("/ib-artist/Mixed_Artist");
+  await expect(page.getByTestId("feed-end")).toContainText("1 left out by your ratings");
+});
+
+test("a span tap changes Popular in place: the field isn't mounted again (no autofocus, no keyboard), the menu returns focus", async ({ page }) => {
+  await setup(page, Array.from({ length: 40 }, (_, i) => ({ id: 5000 - i, artist: "Pop_Artist", favs: 100 - i })));
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+  await page.goto("/search");
+  await expect(cards(page).first()).toBeVisible();
+  // the same input element before and after: the screen wasn't mounted again
+  await page.getByTestId("ib-search-text").evaluate((el) => void ((el as unknown as { __kept: number }).__kept = 1));
+  await page.getByTestId("ib-search-text").blur();
+  await page.getByTestId("chip-ib-days").click();
+  await page.getByTestId("days-30").click();
+  await expect(page).toHaveURL(/\/search\?span=month$/);
+  await expect(page.getByRole("heading", { name: "Popular this month" })).toBeVisible();
+  expect(await page.getByTestId("ib-search-text").evaluate((el) => (el as unknown as { __kept?: number }).__kept)).toBe(1);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).not.toBe("ib-search-text");
+});
+
+test("a pick replaces the word being typed, even after a space", async ({ page }) => {
+  const mock = await setup(page);
+  mock.keywords = [{ value: "foxy fan", count: 7 }];
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+  await page.goto("/search");
+  await page.getByTestId("ib-search-text").fill("red fox ");
+  await page.getByTestId("ib-suggest-keyword").first().click();
+  await expect(page).toHaveURL(/text=red\+foxy\+fan$/);
+});
+
+// The check itself, run by hand on a page without the auto fixture: it must see the stray request and
+// name it, so these prove the cause (a timeout or a setup error can't pass them, as with test.fail()).
+plain.describe("the host check names a request to a host it shouldn't reach", () => {
+  plain("a stranger", async ({ page }) => {
+    const w = watchHosts(page);
+    await setup(page);
+    await page.route("https://stranger.example/**", (r) => r.abort());
+    await page.goto(`/ib-artist/${ARTIST}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(hostProblems(w.hosts, false)).toEqual([]);
+    // (the page's own CSP would stop a fetch from it: a navigation shows the host check what is asked)
+    await page.goto("https://stranger.example/x").catch(() => {});
+    expect(hostProblems(w.hosts, false)).toEqual(["stranger: stranger.example"]);
+  });
+  plain("e621 on an Inkbunny screen", async ({ page }) => {
+    const w = watchHosts(page);
+    await setup(page);
+    await page.goto(`/ib-artist/${ARTIST}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(hostProblems(w.hosts, false)).toEqual([]);
+    await page.evaluate(() => void fetch("https://e621.net/posts.json").catch(() => {}));
+    await expect.poll(() => hostProblems(w.hosts, false)).toEqual(["e621 on an Inkbunny screen: e621.net"]);
+    expect(hostProblems(w.hosts, true)).toEqual([]);
+  });
 });

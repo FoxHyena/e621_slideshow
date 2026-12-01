@@ -15,6 +15,7 @@ import { OnE621, SheetContext } from "@/components/SheetParts";
 import { StateBlock } from "@/components/State";
 import type { QueueStats } from "@/lib/slideshow/queue";
 import { ibCall } from "@/lib/ib/client";
+import { SUGGEST_MIN } from "@/lib/ib/suggest";
 import { IbQueue } from "@/lib/ib/queue";
 import { mediaLabel } from "@/lib/feed/filters";
 import { siteArtistUrl } from "@/nav/postLinks";
@@ -28,7 +29,7 @@ import { copyText } from "@/screens/actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { IbChips } from "./IbChips";
 import { replaceScreen } from "./nav";
-import { artistSpec, countLine, decodeArtist, ibNoMatch, encodeArtist, SEGMENT_LABEL, type IbArtistView, type Segment } from "./params";
+import { artistSpec, countLine, decodeArtist, emptyKind, ibNoMatch, encodeArtist, SEGMENT_LABEL, type IbArtistView, type Segment } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
 
@@ -49,10 +50,14 @@ type Known = "yes" | "no" | "unsure";
 const asked = new Map<string, Promise<Known>>();
 export function userKnown(name: string, call: typeof ibCall = ibCall): Promise<Known> {
   const key = name.toLowerCase();
+  // the lookup completes from SUGGEST_MIN characters: a shorter name can't be settled by it
+  if (name.length < SUGGEST_MIN) return Promise.resolve("unsure");
   let p = asked.get(key);
   if (!p) {
     p = call<{ results?: { value?: unknown }[] } & Record<string, unknown>>("username_autosuggest", { username: name }, { lane: "user" }).then((r): Known => {
-      const rows = Array.isArray(r.results) ? r.results : [];
+      // only a list that is there and empty is "nothing starts with it"
+      if (!Array.isArray(r.results)) return "unsure";
+      const rows = r.results;
       if (rows.some((u) => typeof u?.value === "string" && u.value.toLowerCase() === key)) return "yes";
       return rows.length === 0 ? "no" : "unsure";
     });
@@ -86,7 +91,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   // for a name this visit has seen posts or an avatar for, nor after the per-visit cap
   const stats = q?.stats;
   const nothingCounted = !!stats && stats.hidden + stats.blacklisted + (stats.rated ?? 0) === 0 && !(q instanceof IbQueue && q.unavailable > 0);
-  const empty = view.segment === "gallery" && !!q && q.exhausted && posts.length === 0 && !q.error && q.cause !== "cap" && nothingCounted && !learned.has(key);
+  const empty = (view.segment === "gallery" || view.segment === "favs") && !!q && q.exhausted && posts.length === 0 && !q.error && q.cause !== "cap" && nothingCounted && !learned.has(key);
   const [missing, setMissing] = useState<{ name: string; known: Known } | null>(null);
   useEffect(() => {
     if (!NAME.test(name) || !empty) return;
@@ -137,37 +142,48 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   const siteHref = siteArtistUrl("ib", name);
   const line = countLine(total, view.segment);
   const unavailable = q instanceof IbQueue ? q.unavailable : 0;
-  const emptyState = (stats: QueueStats) =>
-    // everything they have is for signed-in members: say so, and leave the way out (UX §3, §11)
-    stats.hidden > 0 && stats.blacklisted + (stats.rated ?? 0) === 0 && mediaLabel(view.media) === null ? (
-      <StateBlock
-        mood="look"
-        screen
-        head="This artist hides their work from guests"
-        text="Their submissions are for signed-in members."
-        testId="ib-artist-guests"
-        actions={
-          // TODO(S2): Sign in (gold) beside this, once Inkbunny sign-in exists
-          siteHref && (
-            <a className="btn-tonal" href={siteHref} target="_blank" rel="noopener noreferrer">
-              Open on Inkbunny
-            </a>
-          )
-        }
-      />
-    ) : stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 || mediaLabel(view.media) !== null ? (
-      <StateBlock mood="look" screen head="No posts match" text={ibNoMatch(mediaLabel(view.media) !== null ? 1 : 0, stats)} testId="ib-artist-empty" />
-    ) : unavailable > 0 ? (
-      <StateBlock mood="look" screen head="Nothing to show" text={`${shown} has ${unavailable === 1 ? "a submission" : "submissions"} only friends can see.`} testId="ib-artist-empty" />
-    ) : (
-      <StateBlock
-        mood="look"
-        screen
-        head="Nothing here yet"
-        text={view.segment === "favs" ? `${shown} hasn’t favorited anything.` : `${shown} hasn’t posted any ${view.segment === "scraps" ? "Scraps" : "submissions"}.`}
-        testId="ib-artist-empty"
-      />
-    );
+  const mediaOn = mediaLabel(view.media) !== null;
+  // Favorites of a name the lookup hasn't confirmed can't say "hasn't favorited anything"
+  const favsSettled = learned.has(key) || (missing?.name === key && missing.known === "yes");
+  const emptyState = (stats: QueueStats) => {
+    switch (emptyKind(view.segment, stats, unavailable, mediaOn)) {
+      case "guests":
+        // everything they have is for signed-in members: say so, and leave the way out (UX §3, §11)
+        return (
+          <StateBlock
+            mood="look"
+            screen
+            head="This artist hides their work from guests"
+            text="Their submissions are for signed-in members."
+            testId="ib-artist-guests"
+            actions={
+              // TODO(S2): Sign in (gold) beside this, once Inkbunny sign-in exists
+              siteHref && (
+                <a className="btn-tonal" href={siteHref} target="_blank" rel="noopener noreferrer">
+                  Open on Inkbunny
+                </a>
+              )
+            }
+          />
+        );
+      case "match":
+        return <StateBlock mood="look" screen head="No posts match" text={ibNoMatch(mediaOn ? 1 : 0, stats)} testId="ib-artist-empty" />;
+      case "friends":
+        return (
+          <StateBlock mood="look" screen head="Nothing to show" text={`${shown} has ${unavailable === 1 ? "a submission" : "submissions"} only friends can see.`} testId="ib-artist-empty" />
+        );
+      default:
+        return (
+          <StateBlock
+            mood="look"
+            screen
+            head="Nothing here yet"
+            text={view.segment === "favs" ? (favsSettled ? `${shown} hasn’t favorited anything.` : "Inkbunny showed no favorites for this name.") : `${shown} hasn’t posted any ${view.segment === "scraps" ? "Scraps" : "submissions"}.`}
+            testId="ib-artist-empty"
+          />
+        );
+    }
+  };
 
   return (
     <GridSet value={setGrid}>

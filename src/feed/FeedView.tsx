@@ -456,7 +456,8 @@ export function FeedView({
   }, [view, dividerTop, total]);
 
   const stats = q.stats;
-  const hidden = stats.blacklisted + stats.hidden;
+  // an Inkbunny feed also counts what your ratings leave out (UX §12 words in hiddenNote)
+  const hidden = stats.blacklisted + stats.hidden + (ib ? (stats.rated ?? 0) : 0);
   const firstLoad = posts.length === 0 && !q.error && !q.exhausted;
   // Loading more in the grid: one row of skeleton tiles after the last real row (in the list, so it
   // lines up with the tiles), not the spinner.
@@ -581,8 +582,9 @@ export function FeedView({
   );
 }
 
-function hiddenNote(s: { blacklisted: number; hidden: number }, ib = false): string {
+function hiddenNote(s: { blacklisted: number; hidden: number; rated?: number }, ib = false): string {
   const parts: string[] = [];
+  if (ib && s.rated) parts.push(`${s.rated} left out by your ratings`);
   if (s.blacklisted) parts.push(`${s.blacklisted} hidden by your blacklist`);
   if (s.hidden) parts.push(`${s.hidden} ${s.hidden === 1 ? "post needs" : "posts need"} you signed in${ib ? " to Inkbunny" : ""}`);
   return parts.join(" · ");

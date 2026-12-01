@@ -5,6 +5,7 @@ import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueSta
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
 import { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
 import { ibKey, submissionOf, type PostId } from "./ids";
+import { rememberSubmission } from "./submission";
 
 /** Most submissions one visit shows across every Inkbunny feed (O12.4, UX §12). */
 export const IB_CAP = 600;
@@ -262,6 +263,8 @@ export class IbQueue implements SlideQueue {
         post = null;
       }
       if (!post) this.seen.add(ibKey(Number(id), 0));
+      // the comic page and the viewer open it without asking again
+      else rememberSubmission(post, this.epoch);
       return post ? [post] : [];
     });
   }

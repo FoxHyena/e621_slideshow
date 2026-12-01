@@ -1,7 +1,7 @@
 /**
  * URLs ⇄ routes (UX.md §2). Pure: no window access, so every rule here is unit-tested.
  */
-import { e6Id, ibKey, pageOf, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
+import { e6Id, ibKey, idFrom, idNumber, pageOf, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { IB_WORKER } from "@/lib/ib/worker";
 
 /** This build has Inkbunny (docs/inkbunny/ENGINEERING.md §3): its routes parse only then. */
@@ -51,14 +51,28 @@ export interface Route {
   /**
    * `?read=<pool>-<postId>`, the comic reader over the screen (DESIGN.md "Comics, part two"): over
    * the comic's page, or over the player (with `play`, the slide it was opened from).
+   * An Inkbunny submission reads as `?read=ib<sub>.<page>` (see `Read`).
    */
   read?: Read | null;
 }
 
-/** The comic the reader plays and the page (a post id) it is on. */
+/**
+ * The comic the reader plays and the page (a post id) it is on. An Inkbunny submission is its own comic:
+ * `pool` is its submission's number made negative and `page` the page's key (`idFrom`), so a negative
+ * `pool` says "Inkbunny" (src/feed/comics.tsx).
+ */
 export interface Read {
   pool: number;
   page: number;
+}
+
+/** An Inkbunny page as a `Read` (the reader opens at it). */
+export const readOfIb = (id: PostId): Read => ({ pool: -submissionOf(id), page: idNumber(id) });
+
+/** The Inkbunny page a `Read` names, or null (an e621 read, or a number that isn't a key of that submission). */
+export function idFromRead(r: Read): PostId | null {
+  const id = r.pool < 0 ? idFrom(r.page) : null;
+  return id !== null && siteOf(id) === "ib" && -submissionOf(id) === r.pool ? id : null;
 }
 
 /** Split a path + search into a route. `params` keep their order, minus `play`. `ib`: this build has Inkbunny. */
@@ -66,16 +80,19 @@ export function parseRoute(pathname: string, search: string, ib = IB_BUILD): Rou
   const q = new URLSearchParams(search);
   const play = q.get("play");
   const view = q.get("view");
-  const read = /^([1-9]\d{0,9})-([1-9]\d{0,9})$/.exec(q.get("read") ?? "");
+  const readParam = q.get("read") ?? "";
+  const read = /^([1-9]\d{0,9})-([1-9]\d{0,9})$/.exec(readParam);
+  const readIb = ib ? IB_PARAM.exec(readParam) : null;
   q.delete("play");
   q.delete("view");
-  if (read) q.delete("read");
+  if (read || readIb) q.delete("read");
   const rest = q.toString();
   const path = pathname.replace(/\/+$/, "") || "/";
   const parts = path.split("/").filter(Boolean);
   const screen = parseScreen(path, parts, rest, ib);
   // the reader stands over the player or over the screen itself
   if (read) return { screen, play: play || null, read: { pool: +read[1], page: +read[2] } };
+  if (readIb) return { screen, play: play || null, read: readOfIb(ibKey(+readIb[1], +readIb[2])) };
   // the player wins if a URL somehow names both
   // only what paramId reads back, and an Inkbunny post only in a build with it
   const vid = paramId(view);
@@ -228,7 +245,10 @@ export function routeUrl(r: Route): string {
   const base = screenPath(r.screen);
   const [k, v] = r.play ? ["play", r.play] : r.view ? ["view", r.view] : [null, null];
   let q = k && v ? `${k}=${encodeURIComponent(v)}` : "";
-  if (r.read) q += `${q && "&"}read=${r.read.pool}-${r.read.page}`;
+  if (r.read) {
+    const ibRead = idFromRead(r.read);
+    q += `${q && "&"}read=${ibRead ? postParam(ibRead) : `${r.read.pool}-${r.read.page}`}`;
+  }
   return q ? `${base}${base.includes("?") ? "&" : "?"}${q}` : base;
 }
 
@@ -272,5 +292,7 @@ export function tab(t: Tab): Route {
 
 /** A key that names "the same screen" for keeping it mounted (ignores `play`). */
 export function screenKey(s: Screen): string {
+  // Search's Popular span changes in place: the same screen, so a tap doesn't mount it again (a keyboard, a jump to the top)
+  if (s.kind === "search") return "/search";
   return screenPath(s);
 }

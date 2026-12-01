@@ -37,6 +37,8 @@ export interface IbSubmissionRaw {
   submission_id: string;
   username: string;
   title?: string | null;
+  /** "Comic", "Picture/Pinup", "Sketch" … */
+  type_name?: string | null;
   create_datetime: string;
   last_file_update_datetime?: string | null;
   rating_id: string;
@@ -156,6 +158,7 @@ function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: numb
       icon: ibImage(sub.user_icon_url_large ?? sub.user_icon_url_medium ?? sub.user_icon_url_small),
       ...(why ? { blocked: why } : {}),
       ...(sub.description ? { description: sub.description } : {}),
+      ...(/^comic$/i.test((sub.type_name ?? "").trim()) ? { comic: true } : {}),
       ...(md5 ? { md5 } : {}),
     },
   };
