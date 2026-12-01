@@ -248,3 +248,16 @@ Use a submission you don't mind favoriting publicly (Inkbunny favorites are publ
 | L9 | **pass**: a wrong password reads the three-cause line. |
 | Signing back in | **pass**: the marker kept, no 7 days of New again. |
 | Still to do | L6 (guest-blocked before sign-in), L10/F6/F7 (a day later), L11 (log out everywhere on inkbunny.net), F3, F8, F9, H2, H5–H7, W3 |
+
+## S3b — Inkbunny favorites into For You (owner checks, real accounts)
+
+Everything below is proven against the mocks (OBLIGATIONS O-S3b.1–9). What only your accounts can show:
+
+- [ ] **FY1 Seeds count.** With Inkbunny on, signed in on both sites (Remember on), open For You, then Tune. The sync line reads "Synced … · N more from Inkbunny" within about 15 seconds of opening the app (N is how many of your newest 500 Inkbunny favorites e621 holds by file hash; it can be far below 500). "N favorites read" is still e621's own count.
+- [ ] **FY2 Update ranking.** A first ranking made before the favorites were read offers Update ranking when they land; after tapping it, tags typical of your Inkbunny favorites are among Tune's strongest.
+- [ ] **FY3 Not recommended back.** The e621 posts of your Inkbunny favorites don't appear in For You.
+- [ ] **FY4 A day.** Reload within a day: no new request for your Inkbunny favorites (the seeds are in the profile at once). The next day, one read again.
+- [ ] **FY5 Off and out.** Turn Inkbunny off: Tune's "more from Inkbunny" goes after the sync and For You offers Update ranking. Sign out of Inkbunny: same, and the kept list is forgotten.
+- [ ] **FY6 Footnote.** Settings › Sources shows "Your Inkbunny favorites that are also on e621 help For You." under your account row, with Inkbunny on and signed in; not as a guest or with Inkbunny off.
+- [ ] **FY7 Pace.** (Optional) watch the network panel on a cold read: Inkbunny calls one a second at most, e621 `md5:` requests of up to 100 hashes, nothing else.
+- [ ] **Report back:** how many of your favorites matched (FY1's N) against how many Inkbunny favorites you have; whether For You's taste moved the way you expect. The owner's OK is needed before `large`/`small` hashes are measured on real e621 (STATE follow-up), which could raise N.

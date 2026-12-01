@@ -1250,3 +1250,41 @@ Favorites, the blocked wells) against UX.md and DESIGN.md; session folders `shot
 | 26 | nit (D14): watched-artist rows have no chevron, only an "Inkbunny" footnote | declined: the footnote is UX §7's mark, and e621's follow rows have none either |
 
 Round 1 results: see STATE.
+
+## S3b review round 1 (2026-11-30)
+
+One fresh general reviewer on `6e4cce8..92da9de` (brief: the diff, PLAN P10, UX §16–§17, OBLIGATIONS; prove or break each obligation). Hard rules held (no Inkbunny id reaches e621; off or signed out unchanged; lazy-chunk rule; lanes; stored profile e621-only). 8 findings, 1 material:
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **Material**: without Remember, every `setSeeds` change started a full e621 favorites re-read (`loaded` was null with no Remember) | Fixed: a sync with nothing kept starts from this visit's own last profile (`own`); test `rec-seeds.test.ts` (321 favorites: 3 requests, not 4) |
+| 2 | `favKey` and `signatureOf` can't tell two seed sets of one size apart (a stale fit or saved ranking treated as current) | Fixed: `seedKey(ib)` folded into both only when seeds exist; the e621-only key is unchanged (test pins `me:2:3`) |
+| 3 | A last page answered after the e621 account changed could be kept as "no matches" | Fixed: `readSeeds` throws an abort after `match` when the signal is aborted |
+| 4 | A sign-in as the same member bumps Inkbunny's epoch and silently kills a read in flight | Fixed: one more read after an abort that isn't ours (test) |
+| 5 | Kept seeds of member A stay on the device after a direct switch to member B | Fixed: the key is deleted whenever the member changes, not only on sign-out (test) |
+| 6 | Counts elsewhere (the Tune picture's "N read", loading steps, artists) and the picture's newest-favorites thumbnails include seeds when e621 favorites are few | Declined, recorded in DECISIONS "S3b": seeds are part of what the profile holds; the thumbnails are e621 posts the member did favor on Inkbunny |
+| 7 | 500 seeds enter the shared 1,500-entry bridge memo and can evict a third of what feeds had | Declined: the memo is per visit and a lookup costs one cheap request; a feed re-asks only what it lost |
+| 8 | `keptSeeds` checked only that `tags` was an object | Fixed: lists of strings only, at most 2,000 seeds (tests) |
+
+After the fixes: unit 1079, `tsc` and `eslint` clean.
+
+## S3b review round 2 (2026-11-30)
+
+A second fresh reviewer on `6e4cce8..43ba0e6`, not shown round 1. 6 findings, 1 material; the hard rules held again.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **Material**: round 1's fix #1 did nothing for real users: with IndexedDB available and no Remember, `covers(storedFeats, …)` is false (no stored features), so `start` is null and the favorites were still read again; its test mocked IndexedDB away, so it passed vacuously | Fixed: without Remember the visit's own features are kept in memory too (`ownFeats`); the test now runs with IndexedDB on and was mutation-checked (removing `ownFeats` fails it) |
+| 2 | No integration test that seeds' features reach the learned fit (every `rec` test had IndexedDB off) | Fixed: a Map-backed IndexedDB; a test that the kept features hold the seeds' (id, tags, rating) and the stored fit's key is the seeded profile's |
+| 3 | A read that found nothing to search (a name that is no name, no user id) or no search id for a longer list was kept for a day as "no favorites" | Fixed: both are `complete: false` (used, not kept) |
+| 4 | `setSeeds` compares ids only: same ids with edited e621 tags are dropped for the tab | Declined: tags change rarely; the cache on disk updates and the next visit has them |
+| 5 | The cache write read `remember` from a snapshot taken before the awaits | Fixed: read when written |
+| 6 | `useIbSeedsWait` has only a source-scan unit test (its behaviour rests on e2e); `done` never resets | Declined: the e2e covers the off/signed-out/kept paths; a second wait being skipped is harmless |
+
+After the fixes: unit 1080, `tsc` and `eslint` clean.
+
+## S3b review round 3 (2026-11-30)
+
+A third fresh reviewer on `6e4cce8..de3e301`, told to hunt real bugs and vacuous tests. **No material findings.** 6 minors: #1 fixed (`lookupMatches` marks every asked post `failed` when the e621 account changed during the lookup, so a page is never kept as complete then); #2 (`setSeeds` compares ids only) declined as in round 2; #3 (`keptSeeds` accepts any category key from the device's own cache; only a tampered cache) declined; #4 (`again` relies on the cancelled guard) is correct today, noted; #5 (a second and third sync when seeds arrive late) is by design and recorded in DECISIONS; #6 as round 2. Round 3 is clean: three rounds, the last without a material finding.
+
+Final tree (`s3b-foryou`): unit 1080; `tsc` and `eslint` clean; full e2e (port 3681) 486 passed, 23 skipped, 0 failed (the environment-only failures did not occur on this machine); budget on a production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test` (port 3682, stopped): first load **199.0 KB** e621-only (199.2 before; 1.0 KB room), 416.5 KB with idle prefetch, 255.7 KB with Inkbunny on and signed in.

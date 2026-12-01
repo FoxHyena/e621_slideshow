@@ -131,6 +131,12 @@ export function Sources() {
               </li>
             </ul>
           )}
+          {/* S3b, UX §17: the favorites feed For You through the e621 posts they match; only while Inkbunny is on, for it is then used */}
+          {on && (
+            <p className="group-note" data-testid="sources-foryou-note">
+              <span>Your Inkbunny favorites that are also on e621 help For You.</span>
+            </p>
+          )}
           {!on && <p className="group-note"><span>Turning Inkbunny off doesn&rsquo;t sign you out.</span></p>}
         </>
       ) : (

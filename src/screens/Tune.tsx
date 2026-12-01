@@ -217,8 +217,11 @@ export function TuneScreen() {
                   <InlineLoader label={r.step ? stepText(r.step) : "Syncing favorites…"} size="xs" />
                 ) : profile ? (
                   <>
-                    <b>{profile.favIds.length.toLocaleString("en")} favorites read</b>
-                    <small>Synced {syncedLabel(profile.syncedAt)}</small>
+                    <b>{(profile.favIds.length - (profile.ib?.length ?? 0)).toLocaleString("en")} favorites read</b>
+                    <small data-testid="rec-synced">
+                      Synced {syncedLabel(profile.syncedAt)}
+                      {profile.ib && ` · ${profile.ib.length.toLocaleString("en")} more from Inkbunny`}
+                    </small>
                   </>
                 ) : (
                   <b>No favorites read yet</b>

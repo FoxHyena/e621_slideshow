@@ -49,6 +49,8 @@ export function resetBridgeMemo() {
 export interface MatchOpts {
   signal?: AbortSignal;
   lane?: Lane;
+  /** Filled with the posts e621 could not be asked about (a failed or cut-off request): they are not "e621 has none" (S3b) */
+  failed?: Set<PostId>;
 }
 
 /**
@@ -75,13 +77,17 @@ export async function lookupMatches(posts: Post[], opts: MatchOpts = {}): Promis
   const asked = e621User();
   const found = await lookupOnE621(unknown, { creds: getSession().store.get().creds, signal: opts.signal, lane: opts.lane ?? "page" });
   // another account signed in while it was out: this answer is for the old one
-  if (asked !== e621User()) return new Map();
+  if (asked !== e621User()) {
+    for (const p of unknown) opts.failed?.add(p.id);
+    return new Map();
+  }
   for (const p of unknown) {
     const m = found.matches.get(p.id);
     if (m) {
       keep(p.id, m);
       out.set(p.id, m);
-    } else if (!found.failed.has(p.id) && lookupHashes([p]).length > 0) keep(p.id, null);
+    } else if (found.failed.has(p.id)) opts.failed?.add(p.id);
+    else if (lookupHashes([p]).length > 0) keep(p.id, null);
     // a post with no hash (blocked for guests) wasn't asked: not "e621 has none", so a sign-in that
     // brings its file asks then (S3a merge review, #1)
   }

@@ -365,7 +365,7 @@ describe("a hostile description stays fast (round 2, #2)", () => {
     expect(ibBlockedWords("guest")).toBe("Sign in to Inkbunny to see this post");
   });
 
-  it("there is one fetcher: no screen asks `api_submissions` for a submission but through `ibSubmission` (feeds' details are the queue's)", async () => {
+  it("there is one fetcher: no screen asks `api_submissions` for a submission but through `ibSubmission` (feeds' details are the queue's, and the favorites reader's for For You's seeds)", async () => {
     const { readdirSync, readFileSync, statSync } = await import("node:fs");
     const { join } = await import("node:path");
     const hits: string[] = [];
@@ -378,7 +378,7 @@ describe("a hostile description stays fast (round 2, #2)", () => {
       }
     };
     walk("src");
-    expect(hits.sort()).toEqual(["lib/ib/queue.ts", "lib/ib/submission.ts"]);
+    expect(hits.sort()).toEqual(["lib/ib/queue.ts", "lib/ib/seeds.ts", "lib/ib/submission.ts"]);
   });
 });
 

@@ -22,6 +22,26 @@ export interface Profile {
   reported: number;
   /** ms epoch of the last sync */
   syncedAt: number;
+  /**
+   * Only on a profile that `withSeeds` made: the e621 ids of the Inkbunny favorites it added (at the end of
+   * `favIds`). Never stored: the stored profile is e621's alone.
+   */
+  ib?: number[];
+}
+
+/** A short key of the seeds' ids, "" for none: what tells two seed sets of one size apart (the fit's key, the ranking's inputs). */
+export function seedKey(ib: readonly number[] | undefined): string {
+  if (!ib?.length) return "";
+  let h = 0;
+  for (const id of ib) h = (Math.imul(h, 31) + id) | 0;
+  return `${ib.length}:${(h >>> 0).toString(36)}`;
+}
+
+/** An e621 post that an Inkbunny favorite matched (S3b): what such a favorite adds to the profile. Plain JSON. */
+export interface Seed {
+  id: number;
+  rating: Post["rating"];
+  tags: Post["tags"];
 }
 
 export function emptyProfile(username: string): Profile {
@@ -40,12 +60,35 @@ export function addFavorites(profile: Profile, posts: Post[], now: number): Prof
     if (known.has(e6Number(post.id))) continue;
     known.add(e6Number(post.id));
     fresh.push(e6Number(post.id));
-    for (const [cat, names] of Object.entries(post.tags) as [TagCategoryName, string[] | undefined][]) {
-      for (const name of names ?? []) {
-        const prev = tags[name];
-        tags[name] = { n: (prev?.n ?? 0) + 1, cat };
-      }
-    }
+    countTags(tags, post.tags);
   }
   return { ...profile, tags, favIds: [...fresh, ...profile.favIds], syncedAt: now };
+}
+
+function countTags(counts: Record<string, TagStat>, postTags: Post["tags"]) {
+  for (const [cat, names] of Object.entries(postTags) as [TagCategoryName, string[] | undefined][]) {
+    for (const name of names ?? []) {
+      const prev = counts[name];
+      counts[name] = { n: (prev?.n ?? 0) + 1, cat };
+    }
+  }
+}
+
+/**
+ * The profile as if the matched Inkbunny favorites were e621 favorites (S3b, PLAN P10): each counts once,
+ * after the real ones (so `favIds[0]`, where an incremental sync stops, stays e621's newest), and a seed
+ * the account has favorited on e621 already counts once. With none to add it returns `profile` itself.
+ */
+export function withSeeds(profile: Profile, seeds: readonly Seed[]): Profile {
+  if (seeds.length === 0) return profile;
+  const known = new Set(profile.favIds);
+  const tags = { ...profile.tags };
+  const fresh: number[] = [];
+  for (const seed of seeds) {
+    if (known.has(seed.id)) continue;
+    known.add(seed.id);
+    fresh.push(seed.id);
+    countTags(tags, seed.tags);
+  }
+  return fresh.length === 0 ? profile : { ...profile, tags, favIds: [...profile.favIds, ...fresh], ib: fresh };
 }

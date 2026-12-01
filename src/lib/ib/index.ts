@@ -25,3 +25,9 @@ export { onIbTag } from "@/screens/ib/tags";
 import { getIbSession } from "@/state/ib";
 export { getIbSession };
 void getIbSession();
+
+// S3b: the member's Inkbunny favorites, found on e621, count in For You's profile; started as the chunk loads, so what the
+// device kept reaches For You before its first ranking (a page only: the unit tests that load this file have no window)
+import { getIbSeeds } from "@/state/ibSeeds";
+export { getIbSeeds };
+if (typeof window !== "undefined") void getIbSeeds();
