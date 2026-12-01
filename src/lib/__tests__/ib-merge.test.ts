@@ -1,0 +1,248 @@
+import { describe, expect, it } from "vitest";
+import type { Post } from "@/lib/e621/types";
+import { MergedQueue, type MergeChild } from "@/lib/ib/merge";
+import { e6Id, ibKey, type PostId } from "@/lib/ib/ids";
+import type { QueueCause, SlideQueue } from "@/lib/slideshow/queue";
+import { e6Post, hex, ibPost } from "./ib-bridge-fixtures";
+
+/** Both's merged feed (PLAN P8, P9; UX §10; O8.1, O9.1–O9.3 in the feed). */
+
+/** A child whose posts come `page` at a time, in order; optionally it fails at its nth page. */
+class Fake implements SlideQueue {
+  posts: Post[] = [];
+  exhausted = false;
+  loading = false;
+  error: string | null = null;
+  cause: QueueCause | null = null;
+  stats = { hidden: 0, blacklisted: 0 };
+  query = "fake";
+  pages = 0;
+  asked = 0;
+  constructor(
+    private all: Post[],
+    private page = 3,
+    private failAt: number | null = null,
+    readonly site?: "e6" | "ib",
+  ) {}
+  async ensure(index: number) {
+    this.asked++;
+    if (this.exhausted || this.error) return;
+    if (this.posts.length - 1 - index > 10) return;
+    await Promise.resolve();
+    if (this.failAt !== null && this.pages === this.failAt) {
+      this.error = "down";
+      this.cause = "unreachable";
+      return;
+    }
+    this.pages++;
+    this.posts.push(...this.all.slice(this.posts.length, this.posts.length + this.page));
+    if (this.posts.length >= this.all.length) this.exhausted = true;
+  }
+  remove(id: PostId) {
+    this.posts = this.posts.filter((p) => p.id !== id);
+  }
+  patch(id: PostId, patch: Partial<Post>) {
+    this.posts = this.posts.map((p) => (p.id === id ? { ...p, ...patch } : p));
+  }
+  retry() {}
+  setRules() {}
+}
+
+const at = (n: number): string => `2026-11-${String(10 + n).padStart(2, "0")} 00:00:00.000000`;
+const e6At = (id: number, day: number, md5 = `${id}`.padStart(32, "0")) => e6Post(id, md5, {}, { created_at: at(day) });
+const ibAt = (sub: number, day: number, over = {}) => {
+  const p = ibPost(sub, 1, over);
+  p.ib = { ...p.ib!, created: at(day) };
+  return p;
+};
+const keyOf = (p: Post) => (p.ib ? p.ib.created : p.created_at);
+const merged = (e: SlideQueue, i: SlideQueue, opts: { restart?: () => void } = {}) =>
+  new MergedQueue("both:test", (): MergeChild[] => [
+    { site: "e6", queue: e, key: keyOf },
+    { site: "ib", queue: i, key: keyOf },
+  ], opts);
+
+/** Ask for everything, as a screen scrolling to the end does. */
+async function drain(q: MergedQueue, max = 500) {
+  for (let n = 0; n < max && !q.exhausted && q.error === null; n++) await q.ensure(q.posts.length);
+}
+
+describe("O8.1: the merge emits in order, once each", () => {
+  it("two children by key, newest first; an id from each lane appears once", async () => {
+    const e = new Fake([e6At(5, 9), e6At(4, 6), e6At(3, 2)]);
+    const i = new Fake([ibAt(9, 8), ibAt(8, 5), ibAt(7, 1)]);
+    const q = merged(e, i);
+    await drain(q);
+    expect(q.posts.map((p) => (p.ib ? `i${p.ib.sub}` : `e${p.id}`))).toEqual(["e5", "i9", "e4", "i8", "e3", "i7"]);
+    expect(q.exhausted).toBe(true);
+    expect(q.posts.map((p) => p.id)).toEqual([...new Set(q.posts.map((p) => p.id))]);
+  });
+
+  it("waits for a child that has not loaded: a post it has yet to bring might rank first", async () => {
+    const e = new Fake([e6At(5, 3), e6At(4, 2)], 1);
+    // Inkbunny's first page is slow: nothing is emitted until its head is in
+    let release!: () => void;
+    const i = new Fake([ibAt(9, 9), ibAt(8, 1)], 1);
+    const gate = new Promise<void>((r) => (release = r));
+    const ensure = i.ensure.bind(i);
+    i.ensure = async (n) => {
+      await gate;
+      return ensure(n);
+    };
+    const q = merged(e, i);
+    const p = q.ensure(0);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(q.posts).toEqual([]);
+    release();
+    await p;
+    expect(q.posts[0].ib?.sub).toBe(9);
+  });
+
+  it("property: random sorted children, page sizes and failures give a non-increasing output, each input at most once", async () => {
+    let seed = 20261130;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    const int = (n: number) => Math.floor(rnd() * n);
+    for (let trial = 0; trial < 300; trial++) {
+      const make = (n: number, mk: (id: number, day: number) => Post, base: number) => {
+        const days = Array.from({ length: n }, () => int(40)).sort((a, b) => b - a); // ties are fine
+        return days.map((d, k) => mk(base + k, d));
+      };
+      const E = make(int(30), (id, d) => e6At(id + 1, d), 0);
+      const I = make(int(30), (id, d) => ibAt(id + 1, d), 0);
+      const failE = rnd() < 0.2 ? int(4) : null;
+      const failI = rnd() < 0.2 ? int(4) : null;
+      const q = merged(new Fake(E, 1 + int(7), failE), new Fake(I, 1 + int(7), failI));
+      await drain(q);
+      const keys = q.posts.map(keyOf);
+      for (let k = 1; k < keys.length; k++) expect(keys[k] <= keys[k - 1], `trial ${trial}: ${keys[k]} after ${keys[k - 1]}`).toBe(true);
+      const ids = q.posts.map((p) => p.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      // without failures, everything comes once (these hashes are unique, so no twin is dropped)
+      if (failE === null && failI === null) expect(ids.length).toBe(E.length + I.length);
+      // a child that did not fail comes whole
+      if (failE === null) expect(E.every((p) => ids.includes(p.id))).toBe(true);
+      if (failI === null) expect(I.every((p) => ids.includes(p.id))).toBe(true);
+      // what a failed child gave is a prefix of its list
+      const gaveE = E.filter((p) => ids.includes(p.id)).length;
+      expect(E.slice(0, gaveE).every((p) => ids.includes(p.id))).toBe(true);
+    }
+  });
+});
+
+describe("a failing site is a row, not an empty feed (O8.2)", () => {
+  it("Inkbunny fails: e621's posts go on, and the failure names the site and its cause", async () => {
+    const e = new Fake([e6At(5, 9), e6At(4, 6), e6At(3, 2)], 1);
+    const i = new Fake([ibAt(9, 8)], 1, 0);
+    const q = merged(e, i);
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(5), e6Id(4), e6Id(3)]);
+    expect(q.error).toBeNull();
+    expect(q.failures).toEqual([{ site: "ib", cause: "unreachable", message: "down" }]);
+    expect(q.exhausted).toBe(true);
+  });
+
+  it("both fail with nothing shown: the feed has an error (the screen's own panel)", async () => {
+    const q = merged(new Fake([e6At(5, 9)], 1, 0), new Fake([ibAt(9, 8)], 1, 0));
+    await drain(q);
+    expect(q.posts).toEqual([]);
+    expect(q.error).toBe("down");
+    expect(q.cause).toBe("unreachable");
+  });
+
+  it("a failed child's loaded posts still go out; later ones are missing, and nothing slots into what was shown", async () => {
+    const e = new Fake([e6At(9, 9), e6At(8, 8), e6At(7, 7), e6At(6, 6)], 2);
+    const i = new Fake([ibAt(5, 5), ibAt(4, 4)], 1, 1); // its second page fails
+    const q = merged(e, i);
+    await drain(q);
+    const keys = q.posts.map(keyOf);
+    expect([...keys].sort().reverse()).toEqual(keys);
+    expect(q.failures.map((f) => f.site)).toEqual(["ib"]);
+    expect(q.posts.some((p) => p.ib?.sub === 5)).toBe(true);
+    expect(q.posts.some((p) => p.ib?.sub === 4)).toBe(false);
+  });
+
+  it("Inkbunny's cap is a row too, with no error", async () => {
+    const i = new Fake([ibAt(9, 8)], 1);
+    i.cause = "cap";
+    const q = merged(new Fake([e6At(5, 9)], 1), i);
+    await drain(q);
+    expect(q.failures).toEqual([{ site: "ib", cause: "cap", message: "" }]);
+    expect(q.error).toBeNull();
+  });
+
+  it("retry starts the Both feed over (the screen's restart); it does not revive a child under what is being read", async () => {
+    let restarted = 0;
+    const q = merged(new Fake([e6At(5, 9)], 1), new Fake([], 1, 0), { restart: () => restarted++ });
+    await drain(q);
+    q.retry();
+    expect(restarted).toBe(1);
+    expect(q.failures).toHaveLength(1);
+  });
+});
+
+describe("O9.1–O9.3 in the feed: twins dropped by the P9 rule, nothing wrongly dropped", () => {
+  it("O9.1 · a single-page Inkbunny post whose file is a shown e621 post's is dropped, and the e621 post names it", async () => {
+    // e621 first (newer), then its Inkbunny copy
+    const e = new Fake([e6At(10, 9, hex(100))]);
+    const i = new Fake([ibAt(1, 8)]); // hex(100) is its full hash
+    const q = merged(e, i);
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(10)]);
+    expect(q.dropped).toBe(1);
+    expect(q.twinOf(e6Id(10))?.ib?.sub).toBe(1);
+  });
+
+  it("O9.1 · the Inkbunny copy comes first (newer) while its e621 twin waits in e621's buffer: still shown once", async () => {
+    const e = new Fake([e6At(11, 2), e6At(10, 1, hex(100))]);
+    const i = new Fake([ibAt(1, 9)]);
+    const q = merged(e, i);
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(11), e6Id(10)]);
+    expect(q.dropped).toBe(1);
+  });
+
+  it("O9.2 · a multi-page submission is kept, though a page's bytes are on e621", async () => {
+    const q = merged(new Fake([e6At(10, 9, hex(100))]), new Fake([(() => { const p = ibPost(1, 3); p.ib = { ...p.ib!, created: at(8) }; return p; })()]));
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(10), ibKey(1, 0)]);
+    expect(q.dropped).toBe(0);
+  });
+
+  it("O9.3 · the same source with other bytes is kept: only the file decides", async () => {
+    const e = new Fake([e6At(10, 9, hex(999))]);
+    e.posts = [];
+    const q = merged(e, new Fake([ibAt(1, 8)]));
+    await drain(q);
+    expect(q.posts).toHaveLength(2);
+  });
+
+  it("an e621 post the blacklist hid was never shown: its Inkbunny copy stays", async () => {
+    // the e621 child filtered it, so it never reaches its list
+    const q = merged(new Fake([]), new Fake([ibAt(1, 8)]));
+    await drain(q);
+    expect(q.posts.map((p) => p.ib?.sub)).toEqual([1]);
+  });
+});
+
+describe("the merged list follows its children", () => {
+  it("a patch reaches the child and the shown post; a removal drops it", async () => {
+    const q = merged(new Fake([e6At(5, 9), e6At(4, 6)]), new Fake([ibAt(9, 8)]));
+    await drain(q);
+    q.patch(e6Id(5), { rating: "e" });
+    expect(q.child("e6")!.posts[0].rating).toBe("e");
+    q.remove(ibKey(9, 0));
+    expect(q.child("ib")!.posts).toEqual([]);
+    // synced by the child's change callback in the app; here the queue syncs on the next fill
+    await q.ensure(q.posts.length);
+  });
+
+  it("ensure does not ask a child again while enough is ahead of the reader", async () => {
+    const e = new Fake(Array.from({ length: 40 }, (_, k) => e6At(100 - k, 30)), 40);
+    const i = new Fake([], 1);
+    const q = merged(e, i);
+    await q.ensure(0);
+    const asked = e.asked;
+    await q.ensure(0);
+    expect(e.asked).toBe(asked);
+  });
+});

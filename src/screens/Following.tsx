@@ -29,7 +29,7 @@ import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
 import { getIbFlags } from "@/state/ibFlags";
-import { feedSite, sourcesMode, type SourcesMode } from "@/state/sources";
+import { chipSites, feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
 import { IbFollowingScreen } from "@/shell/lazy";
 import { SiteChip } from "./SiteChip";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
@@ -116,7 +116,7 @@ export function FollowingScreen() {
   const fresh = useStore(newOnFollowing, (n) => n);
   const [grid, setGrid] = useState(false);
   // Inkbunny's inbox, when Inkbunny is on and signed in and the chip (or the lone sign-in) says so (UX §16)
-  const { mode, site } = useFollowingSite(session.creds !== null && !session.link);
+  const { mode, site, chip, sites } = useFollowingSite(session.creds !== null && !session.link);
 
   useEffect(() => {
     // an Inkbunny screen asks e621 for nothing (the marker is read when e621's own feed shows)
@@ -160,7 +160,7 @@ export function FollowingScreen() {
   if (site === "ib")
     return (
       <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
-        <IbFollowingScreen siteChip={mode === 6 ? <SiteChip site="ib" /> : undefined} below={mode === 3 ? <SignInE621Row /> : undefined} />
+        <IbFollowingScreen siteChip={sites ? <SiteChip site={chip} sites={sites} /> : undefined} below={mode === 3 ? <SignInE621Row /> : undefined} />
       </Suspense>
     );
 
@@ -189,7 +189,7 @@ export function FollowingScreen() {
           ) : fs.status === "error" ? (
             <ErrorPanel error={fs.error ?? "e621 didn't answer"} onRetry={() => void following.load()} testId="following-error" />
           ) : (
-            <FollowingFeed fs={fs} grid={grid} sheet={sheet} siteChip={mode === 6 ? <SiteChip site="e6" /> : undefined} />
+            <FollowingFeed fs={fs} grid={grid} sheet={sheet} siteChip={sites ? <SiteChip site={chip} sites={sites} /> : undefined} />
           )}
         </>
       )}
@@ -483,11 +483,12 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
  * Which site Following shows (UX §16): UX's table decides by sign-in and the saved chip. "Both" is S4's; until it
  * is built, Both is shown as e621's feed (the theme says the same, `nav/theme.ts`).
  */
-function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib" } {
+function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; chip: FeedSite; sites: readonly FeedSite[] | null } {
   const flags = useStore(getIbFlags().store, (f) => f);
   const saved = useStore(getPrefs().store, (p) => p.ib.chips.following);
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
-  return { mode, site: feedSite("following", mode, saved) === "ib" ? "ib" : "e6" };
+  const chip = feedSite("following", mode, saved);
+  return { mode, site: chip === "ib" ? "ib" : "e6", chip, sites: chipSites("following", mode) };
 }
 
 /** "Not now" on a "Sign in to Inkbunny" row hides it for 30 days (UX §10, §16): `ib-nag-until`, kept on this device. */

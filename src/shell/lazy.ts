@@ -41,6 +41,8 @@ export const IbFollowingScreen = lazy(() => ibCore().then((m) => ({ default: m.I
 export const IbWatchRows = lazy(() => ibCore().then((m) => ({ default: m.IbWatchRows })));
 /** Favorites on Inkbunny's chip (S2c, UX §8). */
 export const IbFavoritesScreen = lazy(() => ibCore().then((m) => ({ default: m.IbFavoritesScreen })));
+/** Favorites on Both's chip (S4a, UX §8, §10). */
+export const BothFavoritesScreen = lazy(() => ibCore().then((m) => ({ default: m.BothFavoritesScreen })));
 export const IbResultsScreen = lazy(() => ibCore().then((m) => ({ default: m.IbResultsScreen })));
 export const IbSearchPane = lazy(() => ibCore().then((m) => ({ default: m.IbSearchPane })));
 /** An Inkbunny artist's e621 side: "Also on e621 as x", or the question (S3a). */

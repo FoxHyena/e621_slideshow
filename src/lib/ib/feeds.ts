@@ -1,4 +1,5 @@
 import type { Rating } from "@/lib/e621/types";
+import type { BlacklistRule } from "@/lib/query/blacklist";
 import type { SearchSettings } from "@/lib/settings";
 import type { Feed, Registry } from "@/state/feeds";
 import { lookupMatches } from "./bridgeFeed";
@@ -13,7 +14,7 @@ import { IbQueue, type IbCall, type IbSearchFields } from "./queue";
 export type IbFeedSpec =
   | { kind: "artist"; name: string; scraps?: boolean; order?: IbOrder }
   /** someone's favorites by name; `id` is their user id when it is known (your own: no lookup), S2c */
-  | { kind: "favs"; name: string; id?: string }
+  | { kind: "favs"; name: string; id?: string; /** by when each was uploaded, not when you favorited it: what Both merges favorites by (S4, PLAN P8) */ uploaded?: boolean }
   | { kind: "popular"; days: number }
   | { kind: "search"; text: string; order?: IbOrder }
   /** the signed-in inbox: the "New Submissions" of the artists you watch, newest added first (S2b, PLAN P7) */
@@ -45,7 +46,7 @@ function canon(spec: IbFeedSpec): IbFeedSpec {
       // Inkbunny's names are case-blind: /ib-artist/Fox and /ib-artist/fox are one feed
       return { kind: "artist", name: spec.name.toLowerCase(), ...(spec.scraps ? { scraps: true } : {}), ...(spec.order === "pop" ? { order: "pop" } : {}) };
     case "favs":
-      return { kind: "favs", name: spec.name.toLowerCase(), ...(spec.id && /^[1-9]\d{0,11}$/.test(spec.id) ? { id: spec.id } : {}) };
+      return { kind: "favs", name: spec.name.toLowerCase(), ...(spec.id && /^[1-9]\d{0,11}$/.test(spec.id) ? { id: spec.id } : {}), ...(spec.uploaded ? { uploaded: true } : {}) };
     case "popular":
       return { kind: "popular", days: dayslimit(spec.days) };
     case "search":
@@ -101,8 +102,8 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
       case "favs": {
         if (!NAME.test(spec.name)) return null;
         const id = spec.id && /^[1-9]\d{0,11}$/.test(spec.id) ? spec.id : await userId(spec.name, call, opts);
-        // in the order they were favorited (UX §4)
-        return id ? { favs_user_id: id, orderby: "fav_datetime" } : null;
+        // in the order they were favorited (UX §4); Both lists them by upload date (P8)
+        return id ? { favs_user_id: id, orderby: spec.uploaded ? "create_datetime" : "fav_datetime" } : null;
       }
       case "popular":
         return { orderby: "favs", dayslimit: String(dayslimit(spec.days)) };
@@ -114,18 +115,21 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
   };
 }
 
+/** A spec's queue, not in the registry: the feed's own (`ibFeed`), or a child of Both's (`bothFeeds.ts`). */
+export function ibQueue(spec: IbFeedSpec, env: IbFeedEnv, rules: BlacklistRule[], onChange: () => void, call: IbCall = ibCall): IbQueue {
+  return new IbQueue(describe(spec), searchFields(spec, call), {
+    ratings: env.ratings,
+    media: env.media,
+    rules,
+    onChange,
+    call,
+    inbox: spec.kind === "inbox",
+    hideFaved: env.hideFaved,
+    bridge: env.bridge === false ? undefined : (posts, signal) => lookupMatches(posts, { signal, lane: "page" }),
+  });
+}
+
 /** The live feed for a spec, made on first ask (it doesn't fetch). */
 export function ibFeed(registry: Registry, spec: IbFeedSpec, env: IbFeedEnv, call: IbCall = ibCall): Feed {
-  return registry.custom(ibFeedKey(spec, env), (onChange, rules) =>
-    new IbQueue(describe(spec), searchFields(spec, call), {
-      ratings: env.ratings,
-      media: env.media,
-      rules,
-      onChange,
-      call,
-      inbox: spec.kind === "inbox",
-      hideFaved: env.hideFaved,
-      bridge: env.bridge === false ? undefined : (posts, signal) => lookupMatches(posts, { signal, lane: "page" }),
-    }),
-  );
+  return registry.custom(ibFeedKey(spec, env), (onChange, rules) => ibQueue(spec, env, rules, onChange, call));
 }

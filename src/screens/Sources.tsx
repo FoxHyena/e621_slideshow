@@ -14,6 +14,7 @@ import { ibCore } from "@/shell/lazy";
 import { toast } from "@/shell/toast";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
+import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { openIbSignIn } from "./actions";
 import { CANT_LOAD_INKBUNNY, ensureInkbunnyOn, rows, turnOnState } from "./ibTurnOn";
@@ -22,6 +23,7 @@ export function Sources() {
   const flags = getIbFlags();
   const { on, user, hearts } = useStore(flags.store, (f) => f);
   const { busy, failed } = useStore(turnOnState, (s) => s);
+  const e6SignedIn = useStore(getSession().store, (s) => !!s.creds && !!s.user && !s.link);
   // who the "Sign out of Inkbunny?" question is about: it ends with that sign-in, not carried to the next
   const [asked, setAsked] = useState<string | null>(null);
   const asking = user !== null && asked === user;
@@ -135,6 +137,12 @@ export function Sources() {
           {on && (
             <p className="group-note" data-testid="sources-foryou-note">
               <span>Your Inkbunny favorites that are also on e621 help For You.</span>
+            </p>
+          )}
+          {/* S4, UX §16: both signed in is what turns Both on in Following and Favorites */}
+          {on && (
+            <p className="group-note" data-testid="sources-both-note">
+              <span>{e6SignedIn ? "Following and Favorites can show both sites together: pick Both at the top." : "Sign in to e621 too, and Following and Favorites can show both sites together."}</span>
             </p>
           )}
           {!on && <p className="group-note"><span>Turning Inkbunny off doesn&rsquo;t sign you out.</span></p>}

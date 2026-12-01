@@ -1,0 +1,54 @@
+"use client";
+
+import { useEffect } from "react";
+import { ibStateWords } from "@/components/StatePanels";
+import type { SiteFailure } from "@/lib/ib/merge";
+import { openIbSignIn } from "@/screens/actions";
+
+/** Busy retries by itself after this long (UX §10) while the list is still at the top; further down it waits for a tap (nothing slots into what you read). */
+const BUSY_MS = 30_000;
+
+const NAME = { e6: "e621", ib: "Inkbunny" } as const;
+
+/** The words of the one row a failing site gets in Both (UX §10 and §12's table), and its action. */
+export function bothRowWords(f: SiteFailure): { text: string; action: "retry" | "sign-in" | null } {
+  if (f.site === "ib") {
+    if (f.cause === "signed-out") return { text: "Inkbunny signed you out", action: "sign-in" };
+    if (f.cause === "off" || f.cause === "cap") return { text: `${ibStateWords(f.cause).head}`, action: null };
+    if (f.cause === "busy") return { text: ibStateWords("busy").head, action: "retry" };
+  }
+  return { text: `${NAME[f.site]} posts are missing`, action: "retry" };
+}
+
+/**
+ * Both when one site can't give posts (UX §10, P8): the other's posts show, with this one row above them. Retry
+ * starts the Both feed over; it never slots posts in under what is being read (principle 2).
+ */
+export function BothRow({ failures, retry }: { failures: SiteFailure[]; retry: () => void }) {
+  const busy = failures.some((f) => f.cause === "busy");
+  useEffect(() => {
+    if (!busy) return;
+    const t = setTimeout(() => {
+      if (window.scrollY < 80) retry();
+    }, BUSY_MS);
+    return () => clearTimeout(t);
+  }, [busy, retry]);
+  if (failures.length === 0) return null;
+  return (
+    <div className="feed-more-row both-row" role="status" data-testid="both-row">
+      {failures.map((f) => {
+        const w = bothRowWords(f);
+        return (
+          <div key={f.site} data-site={f.site} data-testid={`both-row-${f.site}`}>
+            <span>{w.text}</span>
+            {w.action && (
+              <button type="button" className="btn-tonal" data-size="compact" onClick={w.action === "retry" ? retry : openIbSignIn} data-testid={w.action === "retry" ? "both-retry" : "both-sign-in"}>
+                {w.action === "retry" ? "Retry" : "Sign in"}
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

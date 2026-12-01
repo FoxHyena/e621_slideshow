@@ -155,6 +155,8 @@ export interface E621Mock {
   pools: MockPool[];
   /** ids asked for in each /pools.json request */
   poolLookups: number[][];
+  /** what a `fav:<name>` search lists, in order (null: it lists `posts`, as every search does): Both's favorites (S4) */
+  favSearch: ReturnType<typeof mockPost>[] | null;
   /** e621's artists with their links (`/artists.json`), for the Inkbunny artist bridge */
   artists: MockArtist[];
   /** the `url_matches` patterns asked in each /artists.json request */
@@ -207,6 +209,7 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     poolLookups: [],
     artists: [],
     artistLookups: [],
+    favSearch: null,
   };
   /** stable subscription ids per tag, like e621's rows */
   const subIds = new Map<string, number>();
@@ -242,6 +245,7 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
       if (tags.includes("nothing_matches")) return postList([]);
       if (tags.includes("server_error") || state.searchFails(tags)) return json(route, { success: false, message: "Mock search failure" }, 422);
       let list = state.posts;
+      if (state.favSearch && /(?:^| )fav:\S+/.test(tags)) list = state.favSearch;
       // `search:subscriptions`: posts with any followed tag (nothing without the anchor, like e621)
       if (tags.split(" ").includes("search:subscriptions")) {
         const subs = auth ? state.subscriptions : null;

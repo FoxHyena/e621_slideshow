@@ -39,6 +39,7 @@ export function IbChips({
   onDays,
   hideFaved,
   onHideFaved,
+  fixedOrder,
 }: {
   media?: Media;
   onMedia?: (m: Media) => void;
@@ -49,6 +50,8 @@ export function IbChips({
   /** Hide favorited (S2c): a toggle chip, on the signed-in screens (Following) */
   hideFaved?: boolean;
   onHideFaved?: (on: boolean) => void;
+  /** An order that can't be changed (Both's favorites: "Newest uploads", UX §8): shown as a chip so the screen says how it is ordered */
+  fixedOrder?: string;
 }) {
   const { sheet } = useScreen();
   const open = (name: string) => getNav().openSheet(name);
@@ -60,6 +63,11 @@ export function IbChips({
           <button type="button" className="chip" data-on={hideFaved || undefined} aria-pressed={hideFaved} onClick={() => onHideFaved(!hideFaved)} data-testid="chip-hide-faved">
             <span>Hide favorited</span>
           </button>
+        )}
+        {fixedOrder && (
+          <span className="chip" aria-disabled="true" data-testid="chip-order-fixed">
+            <span>{fixedOrder}</span>
+          </span>
         )}
         {order && onOrder && <Chip label={ORDER_LABEL[order]} on={order !== "new"} name={ORDER} open={sheet === ORDER} onClick={() => open(ORDER)} testId="chip-ib-order" />}
         {days !== undefined && onDays && <Chip label={DAYS_LABEL[days] ?? "Week"} on name={DAYS} open={sheet === DAYS} onClick={() => open(DAYS)} testId="chip-ib-days" />}

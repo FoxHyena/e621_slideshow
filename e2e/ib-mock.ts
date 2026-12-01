@@ -216,6 +216,8 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
         if (f.scraps === "only") list = list.filter((s) => s.scraps);
         else if (f.scraps === "no") list = list.filter((s) => !s.scraps);
         if (f.favs_user_id) list = (mock.favorites[f.favs_user_id] ?? []).flatMap((id) => list.filter((s) => s.id === id));
+        // Both lists favorites by upload date (S4, PLAN P8): newest posted first, whatever the order they were favorited in
+        if (f.favs_user_id && f.orderby === "create_datetime") list = [...list].sort((x, y) => (x.ageDays ?? 0) - (y.ageDays ?? 0));
         if (f.dayslimit) list = list.filter((s) => (s.ageDays ?? 0) <= Number(f.dayslimit));
         if (f.text) list = list.filter((s) => (s.keywords ?? ["red fox"]).some((k) => k.toLowerCase().includes(f.text.toLowerCase())));
         if (f.orderby === "favs") list = [...list].sort((a, b) => (b.favs ?? 3) - (a.favs ?? 3));

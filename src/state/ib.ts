@@ -122,6 +122,7 @@ export function createIbSession(): IbSessionApi {
     flags.setHearts("ok");
     setIbAccount(null);
     getFeeds().dropWhere("ib:");
+    getFeeds().dropWhere("both:");
   };
   /** End sessions on Inkbunny, best effort: the app has forgotten them already. */
   const end = async (sid: string | null, session: string | null) => {
@@ -196,6 +197,7 @@ export function createIbSession(): IbSessionApi {
       // feeds and the lane now read as this account; what the guest or the last account saw isn't served on
       setIbAccount(api.sid);
       getFeeds().dropWhere("ib:");
+      getFeeds().dropWhere("both:");
       // a sign-in this one replaces ends on Inkbunny too
       void end(before.sid && before.sid !== api.sid ? before.sid : null, before.session && before.session !== next.session ? before.session : null);
       return { ok: true, user: username, reading: next.reading };
