@@ -3616,43 +3616,60 @@ html {
   inset: 50% 0 auto;
   translate: 0 -50%;
 }
-/* the viewer: the feed's 56 glass disc, centred on the video, is Play and Pause */
+/* the viewer: the feed's 56 glass disc, centred on the video, is a sign and never takes a tap:
+   the spinner while it waits, and a 0.7 s flash of what a double tap, a click or Space just did */
 .video-disc {
   display: grid;
   place-items: center;
   width: 56px;
   height: 56px;
   border-radius: 999px;
-  opacity: 0;
   pointer-events: none;
-  transition:
-    opacity 200ms ease-out,
-    transform 100ms ease-out;
 }
-.video-disc[data-shown] {
-  opacity: 1;
-  pointer-events: auto;
+.video-disc[data-flash] {
+  opacity: 0;
+  animation: video-flash 700ms ease-out both;
 }
-.video-disc:active {
-  transform: scale(0.94);
+@keyframes video-flash {
+  0% {
+    opacity: 0;
+    scale: 0.8;
+  }
+  14.3%,
+  57.1% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
 }
 .video-disc svg {
   width: 26px;
   height: 26px;
 }
-.video-disc svg.solid {
+.video-disc svg.solid,
+.vbar-play svg.solid {
   fill: currentColor;
 }
 .video-disc svg.solid[data-play] {
   translate: 2px 0;
 }
-.video-disc[data-failed] svg {
-  width: 24px;
-  height: 24px;
+/* the viewer's Play, at the bar's left end: 44 glass, a 22 glyph (Try again's refresh: 20) */
+.vbar-play {
+  flex: none;
 }
-.video-disc:focus-visible {
-  outline: 2px solid var(--color-gold);
-  outline-offset: 2px;
+.vbar-play svg {
+  width: 22px;
+  height: 22px;
+}
+.vbar-play svg.solid[data-play] {
+  translate: 1.5px 0;
+}
+.vbar-play[data-failed] svg {
+  width: 20px;
+  height: 20px;
 }
 /* waiting: the checklist's spinner at 26 */
 .video-spin {
@@ -3693,6 +3710,19 @@ html {
   }
   .video-spin {
     animation: none;
+  }
+  /* the flash appears at once, without the scale, and fades */
+  .video-disc[data-flash] {
+    animation-name: video-flash-still;
+  }
+}
+@keyframes video-flash-still {
+  0%,
+  57.1% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 .art-circle:focus-visible,

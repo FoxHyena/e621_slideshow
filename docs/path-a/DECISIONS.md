@@ -3094,3 +3094,33 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   click on the video still plays or pauses; Space is unchanged; the track's inset is 112.
 - Checked in the mock in a browser: a tap, a double tap, the drag and mute. Not tried with a real
   video or a finger, and not against the builder's PR.
+
+## 2026-11-30 — Built: a video's Play is in the bar, a double tap plays or pauses (builder)
+- **The owner,** trying PR 70's preview: "I think play should be on the bottom so that tapping the
+  screen dismisses the controls like it might in youtube, maybe with double tapping pressing
+  play/pause"; then "send to designer". The designer's lock is the entry above.
+- **Built** (DESIGN.md "A video: the viewer, the bar, the slideshow"):
+  - Play, Pause or Try again is at the bar's left end (`VideoBar`'s `play`, the viewer only). It is
+    centred under Favorite, and the track starts 112 in.
+  - The disc in the middle never takes a tap. It shows the spinner (`role="status"`, "Loading"),
+    or a 0.7 s flash after a double tap, a click on a computer or Space.
+  - A tap shows or hides the controls, paused or playing. A double tap plays or pauses and leaves
+    them as they were. A video zooms by pinch only.
+  - The slideshow's bar has no Play.
+- **Builder's calls:**
+  - Playing no longer brings the controls back by itself (it did when the disc was the button).
+    Pausing stops their 2.5 s timer, so they never leave while paused.
+  - Found while building, and fixed: a tap on a phone also sends the browser's compatibility mouse
+    events. The viewer took them for a mouse, so a double tap brought the controls back. A tap on
+    the bar's Play also held them up for good, as if a pointer rested there. A mouse's moves and
+    hover now count only for a mouse or a pen (`pointerType` not "touch"), in a comic too. Try
+    again keeps keyboard focus when the bar starts afresh; Play flashes only once the video really
+    plays.
+- **Tests:** `e2e/video.spec.ts`, 10 tests. Real touch drives:
+  - a tap hiding the controls while paused;
+  - a double tap playing with the Play flash, without zooming and with the controls left hidden;
+  - a double tap pausing with the Pause flash;
+  - a tap on Play, after which the controls still leave.
+  The 375 geometry is: Play under Favorite, the track at 112 and 151 wide, mute under Save. Try
+  again is on Play with the middle empty. The slideshow's bar has no Play.
+- **Not checked:** a real phone, or a real e621 video.

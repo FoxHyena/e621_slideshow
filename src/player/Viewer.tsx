@@ -4,8 +4,9 @@
  * The picture viewer (`?view=<postId>`, DESIGN.md "A post on its own"): one picture full screen, to
  * zoom and save, without the slideshow. The player's room and glass: ✕, the artist's row, and
  * Favorite, Post info, Share and Save. One tap shows or hides the buttons; a double tap zooms (it
- * does not favorite here); pinch zooms 1 to 5 times, a drag moves a zoomed picture, and a drag down
- * on an unzoomed one closes. On a computer the wheel zooms and Post info stands beside the picture.
+ * does not favorite here; on a video it plays or pauses); pinch zooms 1 to 5 times, a drag moves a
+ * zoomed picture, and a drag down on an unzoomed one closes. On a computer the wheel zooms and Post
+ * info stands beside the picture.
  */
 import { ChevronLeft, ChevronRight, CircleAlert, Download, EyeOff, Heart, Info, Maximize, Minimize, Pause, Play, RefreshCw, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -39,6 +40,8 @@ import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/f
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 
+/** The disc's flash after a double tap, a click or Space: in 100 ms, held 300, out 300. */
+const FLASH_MS = 700;
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
 const MAX_ZOOM = 5;
@@ -428,17 +431,57 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     clearTimeout(waitTimer.current);
     setWaitLong(false);
   };
+  /** Try again had focus: the fresh bar's Play takes it (the bar starts afresh with each try). */
+  const refocusPlay = useRef(false);
   const retry = () => {
+    refocusPlay.current = !!document.activeElement?.matches("[data-testid=video-play]");
     setFailed(false);
     setPlaying(false);
     setTries((t) => t + 1);
   };
+  useEffect(() => {
+    if (!refocusPlay.current) return;
+    refocusPlay.current = false;
+    box.current?.querySelector<HTMLElement>("[data-testid=video-play]")?.focus();
+  }, [tries]);
   const togglePlay = () => {
     if (failed) return retry();
     const v = clip.current;
     if (!v) return;
     if (v.paused) void v.play().catch(() => {});
     else v.pause();
+  };
+  /** Played or paused by anything but the Play button (a double tap, a click, Space): the disc flashes
+   * what it now does, for 0.7 s. */
+  const [flash, setFlash] = useState<{ play: boolean; n: number } | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
+  const showFlash = (on: boolean) => {
+    // (the spinner holds the middle while it waits)
+    if (waitLong) return;
+    setFlash((f) => ({ play: on, n: (f?.n ?? 0) + 1 }));
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS);
+  };
+  const togglePlayFlash = () => {
+    const v = clip.current;
+    if (failed || !v) return togglePlay();
+    // Play flashes once it really plays (a refused play() stays paused, and says nothing)
+    if (v.paused)
+      void v
+        .play()
+        .then(() => showFlash(true))
+        .catch(() => {});
+    else {
+      v.pause();
+      showFlash(false);
+    }
+  };
+  /** After a double tap, a click or Space: the buttons, and their timer by what the video now does. */
+  const pokeVideo = () => {
+    setControls(() => true);
+    const v = clip.current;
+    stepAside(!!v && !v.paused);
   };
   /** Mute is the app's one setting (Settings › Slideshow, "Mute videos"). */
   const mute = () => {
@@ -482,6 +525,13 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       hideTimer.current = setTimeout(() => {
         if (!hovering.current && !scrubbing.current && !focusInside()) setControls(() => false);
       }, HIDE_CONTROLS_MS);
+  };
+  // the pointer over the bottom row keeps it (a mouse's or a pen's: a finger's tap would hold it for ever)
+  const hover = (e: React.PointerEvent) => {
+    if (e.pointerType !== "touch") hovering.current = true;
+  };
+  const unhover = () => {
+    hovering.current = false;
   };
   const poke = () => {
     if (!reading && !vid) return;
@@ -624,6 +674,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         }
         return;
       }
+      // a video plays or pauses (owner: "Play / pause"); it zooms by pinch only
+      if (vid) return togglePlayFlash();
       if (view.current.s > 1.01) paint(FIT, true);
       else zoomAt(TAP_ZOOM, ...fromCentre(e.clientX, e.clientY), true);
       return;
@@ -633,8 +685,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     tapTimer.current = setTimeout(() => {
       // on a computer a click on the video plays or pauses it
       if (vid && mouse) {
-        togglePlay();
-        return poke();
+        togglePlayFlash();
+        return pokeVideo();
       }
       const shown = !controls;
       setControls(() => shown);
@@ -699,8 +751,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       // (Space on a focused button is that button's own; on the track it plays and pauses)
       if (e.key === " " && !(e.target as Element | null)?.closest?.("button")) {
         e.preventDefault();
-        togglePlay();
-        return poke();
+        togglePlayFlash();
+        return pokeVideo();
       }
       if (e.key === "m" || e.key === "M") {
         mute();
@@ -769,7 +821,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const src = post ? displayUrl(post, "sample") : null;
   const full = post?.files.original.url ?? null;
   // paused, the reader keeps its buttons, as the player does; so does a paused video, and one being dragged
-  const showControls = (controls || !!reading?.paused || (vid && (!playing || scrub))) && !zoomed;
+  const showControls = (controls || !!reading?.paused || (vid && scrub)) && !zoomed;
   const poster = post?.files.sample.jpg ?? post?.files.preview.jpg ?? undefined;
 
   const ended = !!reading?.ended;
@@ -796,7 +848,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       data-paused={reading ? reading.paused || undefined : undefined}
       data-video={vid || undefined}
       data-scrub={scrub || undefined}
-      onMouseMove={reading || vid ? poke : undefined}
+      // a mouse or a pen: a tap's compatibility mouse events would bring the buttons back after a double tap
+      onPointerMove={reading || vid ? (e) => e.pointerType !== "touch" && poke() : undefined}
     >
       <div
         ref={stage}
@@ -841,14 +894,15 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                 }}
                 // the buttons leave 2.5 s after it starts playing (`play`, not `playing`: a loop's
                 // seek back to the start fires `playing` again, and would keep them up for ever)
+                // (shown or hidden, they stay as they are: a double tap leaves them alone)
                 onPlay={() => {
-                  if (scrubbing.current) return;
-                  setControls(() => true);
-                  stepAside(true);
+                  if (!scrubbing.current) stepAside(true);
                 }}
                 onPause={() => {
                   setPlaying(false);
                   waitEnd();
+                  // paused, they don't leave by themselves
+                  clearTimeout(hideTimer.current);
                 }}
                 onError={videoFailed}
                 data-testid="viewer-video"
@@ -876,29 +930,20 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           <Loader step={{ phase: "media" }} size="md" bare delayMs={600} label={video ? "Loading video" : "Loading image"} icons={[ImageIcon]} />
         </div>
       )}
-      {vid && (
+      {vid && !failed && (waitLong || flash) && (
+        // the disc is a sign, never a button: a tap on it is a tap on the video
         <div className="player-center">
-          <button
-            type="button"
-            className="video-disc"
-            aria-label={failed ? "Try again" : playing ? "Pause" : "Play"}
-            inert={!((showControls && !scrub) || failed) || undefined}
-            data-shown={(showControls && !scrub) || waitLong || failed || undefined}
-            data-failed={failed || undefined}
-            data-wait={(waitLong && !failed) || undefined}
-            onClick={togglePlay}
-            data-testid="video-disc"
-          >
-            {failed ? (
-              <RefreshCw aria-hidden />
-            ) : waitLong ? (
+          {waitLong ? (
+            <div className="video-disc" role="status" aria-label="Loading" data-wait="" data-testid="video-disc">
               <span className="video-spin" aria-hidden />
-            ) : playing ? (
-              <Pause aria-hidden className="solid" />
-            ) : (
-              <Play aria-hidden className="solid" data-play="" />
-            )}
-          </button>
+            </div>
+          ) : (
+            flash && (
+              <div key={flash.n} className="video-disc" aria-hidden data-flash={flash.play ? "play" : "pause"} data-testid="video-disc">
+                {flash.play ? <Play className="solid" data-play="" /> : <Pause className="solid" />}
+              </div>
+            )
+          )}
         </div>
       )}
       {reading && post && hidden && !ended && (
@@ -970,7 +1015,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           </>
         )}
         {post && reading && !ended && (
-          <div className="player-bottom" onMouseEnter={() => (hovering.current = true)} onMouseLeave={() => (hovering.current = false)}>
+          <div className="player-bottom" onPointerEnter={hover} onPointerLeave={unhover}>
             <div className="player-lead">
               {comic && <ComicBar comic={comic} up />}
               <div className="player-who">
@@ -1041,7 +1086,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           </div>
         )}
         {post && !reading && (
-          <div className="player-bottom" onMouseEnter={() => (hovering.current = true)} onMouseLeave={() => (hovering.current = false)}>
+          <div className="player-bottom" onPointerEnter={hover} onPointerLeave={unhover}>
             {comic && <ComicBar comic={comic} />}
             <button
               type="button"
@@ -1097,7 +1142,17 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                 <Download aria-hidden />
               </button>
             </div>
-            {vid && <VideoBar key={tries} find={() => clip.current} muted={muted} onMute={mute} onScrub={onScrub} length={post.files.meta.duration} />}
+            {vid && (
+              <VideoBar
+                key={tries}
+                find={() => clip.current}
+                muted={muted}
+                onMute={mute}
+                onScrub={onScrub}
+                length={post.files.meta.duration}
+                play={{ playing, failed, onToggle: togglePlay }}
+              />
+            )}
           </div>
         )}
       </div>

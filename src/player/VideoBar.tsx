@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * The video bar (DESIGN.md "A video: the viewer, the bar, the slideshow"): the time now, a track you
- * can drag (the slideshow timer's track with a thumb), the length, and mute. In the viewer it stands
- * under the four buttons; in the slideshow, while it is paused on a video, in the progress bar's place.
+ * The video bar (DESIGN.md "A video: the viewer, the bar, the slideshow"): Play (the viewer's only),
+ * the time now, a track you can drag (the slideshow timer's track with a thumb), the length, and mute.
+ * In the viewer it stands under the four buttons; in the slideshow, while it is paused on a video, in
+ * the progress bar's place (no Play there: gold is that screen's only play button).
  * A drag that starts on it is its own: it never closes the viewer, turns a page or changes a slide.
  */
-import { Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** Shift with an arrow, or an arrow on the track, moves this far (the designer's number). */
@@ -46,10 +47,12 @@ interface VideoBarProps {
   onScrub?: (on: boolean) => void;
   /** e621's length, until the file says its own. */
   length?: number | null;
+  /** The viewer's Play at the bar's left end (Try again when the video failed). */
+  play?: { playing: boolean; failed: boolean; onToggle: () => void };
   testId?: string;
 }
 
-export function VideoBar({ find, muted, onMute, onScrub, length, testId = "video-bar" }: VideoBarProps) {
+export function VideoBar({ find, muted, onMute, onScrub, length, play, testId = "video-bar" }: VideoBarProps) {
   const [t, setT] = useState(0);
   const [len, setLen] = useState(length ?? 0);
   const [loaded, setLoaded] = useState(0);
@@ -174,6 +177,18 @@ export function VideoBar({ find, muted, onMute, onScrub, length, testId = "video
   const style = { "--p": p, "--l": loaded, "--hp": hover ?? 0 } as React.CSSProperties;
   return (
     <div className="vbar" data-testid={testId}>
+      {play && (
+        <button
+          type="button"
+          className="art-circle vbar-play"
+          aria-label={play.failed ? "Try again" : play.playing ? "Pause" : "Play"}
+          data-failed={play.failed || undefined}
+          onClick={play.onToggle}
+          data-testid="video-play"
+        >
+          {play.failed ? <RefreshCw aria-hidden /> : play.playing ? <Pause aria-hidden className="solid" /> : <Play aria-hidden className="solid" data-play="" />}
+        </button>
+      )}
       <span className="vbar-t" data-testid="video-time">
         {clock(t)}
       </span>
