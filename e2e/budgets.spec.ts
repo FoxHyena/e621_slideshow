@@ -39,7 +39,9 @@ test("JS transferred on a cold load of /following", async ({ page }) => {
   await page2.goto("/following", { waitUntil: "networkidle" });
   const all = await page2.evaluate(scripts);
   console.log(`  plus idle prefetch of every screen: ${all.reduce((n, s) => n + s.kb, 0).toFixed(1)} KB in all`);
-  expect(kb).toBeLessThanOrEqual(200);
+  // 210, not 200: the owner raised the e621-only first load by 10 KB (2026-12-01, S5 arrival follow-up; QUESTIONS Q10) for the
+  // switch's room, the Popular label and the arrival's state helpers; the Inkbunny-on ceiling below is separate
+  expect(kb).toBeLessThanOrEqual(210);
 });
 
 /**

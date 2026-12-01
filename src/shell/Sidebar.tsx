@@ -134,6 +134,13 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
   const line = user ? (follows !== null ? `${follows.toLocaleString("en-US")} follow${follows === 1 ? "" : "s"}` : "Signed in") : "Sign in";
   const badge = (fresh.site === "ib" ? ibUser : user) && fresh.user === (fresh.site === "ib" ? ibUser : user) && fresh.count > 0 && current !== "following" ? (fresh.count > 99 ? "99+" : `${fresh.count}${fresh.more ? "+" : ""}`) : null;
 
+  const brand = (
+    <div className="side-brand">
+      <AppMark className="side-mark" />
+      <Wordmark className="side-name" />
+    </div>
+  );
+
   return (
     <nav className="side" aria-label="Tabs" data-hidden={hidden || undefined} inert={hidden} data-testid="sidebar">
       {!narrow && (
@@ -151,11 +158,8 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
           }
         />
       )}
-      <div className="side-brand">
-        <AppMark className="side-mark" />
-        <Wordmark className="side-name" />
-      </div>
-      {sw && <LazySiteSwitch />}
+      {/* with Inkbunny on, this row IS the switch (it opens the Menu); until its chunk comes, and with Inkbunny off, it is the app's */}
+      {sw ? <LazySiteSwitch fallback={brand} /> : brand}
       <div
         ref={tabsRef}
         className="side-tabs"

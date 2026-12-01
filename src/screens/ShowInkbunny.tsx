@@ -11,9 +11,8 @@ import { Layers } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SwitchRow } from "@/components/v6";
 import { getIbFlags } from "@/state/ibFlags";
-import { getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
-import { CANT_LOAD_INKBUNNY, ensureInkbunnyOn, rows, turnOnState } from "./ibTurnOn";
+import { CANT_LOAD_INKBUNNY, ensureInkbunnyOn, fading, rows, turnInkbunnyOff, turnOnState } from "./ibTurnOn";
 
 export { CANT_LOAD_INKBUNNY, ensureInkbunnyOn, turnInkbunnyOn } from "./ibTurnOn";
 
@@ -21,6 +20,7 @@ export function ShowInkbunny() {
   const flags = getIbFlags();
   const on = useStore(flags.store, (f) => f.on);
   const { busy, failed } = useStore(turnOnState, (s) => s);
+  const fade = useStore(fading, (f) => f);
   const [cold] = useState(() => !flags.store.get().on);
   // an earlier failure's footnote isn't this row's; and while a row is up the footnote is enough
   useEffect(() => {
@@ -42,9 +42,9 @@ export function ShowInkbunny() {
           }
           title="Show Inkbunny in the app"
           line="Its posts and search join your feeds."
-          on={on || busy}
+          on={(on && !fade) || busy}
           disabled={busy}
-          set={(v) => (v ? void ensureInkbunnyOn() : getPrefs().setIbOn(false))}
+          set={(v) => (v ? void ensureInkbunnyOn() : turnInkbunnyOff())}
           testId="ib-show-switch"
         />
       </div>

@@ -418,18 +418,25 @@ One app-wide choice, **eLicks21 · stInkBunny · Both**, in place of Following's
 Inkbunny is on (§1); with it off there is no switch and the app is as before. Saved as one key (`site`).
 
 - **Where.** A phone: the tab bar's right end after a divider, 66 wide (the four tabs 65.5 instead of 84): the side's mark and its
-  name, nothing else. A computer (not drawn by the designer; proposed here): a row under the app's name in the sidebar, mark and
-  name (mark only below 1100 px), the same bubbles opening to its right.
+  name, nothing else. A computer (owner 2026-12-01, "Menu"; design `7692d22`): the sidebar's first row IS the switch, with no extra row:
+  the side's mark (36) where the app's stood, its name in the wordmark's type, an up-down chevron (16, muted) 8 from the row's end
+  (mark alone below 1100 px). Hover and open wear the 5% row wash, 4 past the row each side. With Inkbunny off the row is the app's,
+  not a button.
 - **Three hands.** A tap raises three bubbles (52 disc with the mark, the name in a pill) top to bottom eLicks21, stInkBunny, Both;
   the side you are on has the accent ring; a tap on one picks it, a tap elsewhere or Esc puts them away. A flick up or down on the
   switch (more than 14, more vertical than sideways, within 200 ms) goes to the next / previous, wrapping, with no bubbles. A press
   held 200 ms raises the bubbles under the thumb, the one under it grows (1.14), letting go on one picks it, elsewhere leaves them open.
   Keyboard: the switch is a button (`aria-haspopup=menu`); Enter opens three `menuitemradio`s, arrows walk them, Esc closes.
+  **On a computer there are no bubbles:** a click, Enter or Space opens the app's own dropdown with the Menu (216 wide, 4 under the row, three
+  44 rows with a 24 mark and the name, the sliding capsule on the current side; a radio group of three radios, the app's Menu); a pick, a
+  click outside or Esc closes it. A press held 200 ms opens it and letting go on a row picks it (a mouse can). **S is the next side,
+  Shift S the one before** (wrapping; not in a field, not under an open dialog; listed in Keyboard shortcuts while Inkbunny is on); the
+  wheel does not change sides.
 - **Marks.** eLicks21 the app's hexagon; stInkBunny the hexagon in Inkbunny's grey, a green Play and two ears; Both half and half
   (navy left, grey right, Play half gold half green, no ears). The name: "st" in the link colour (muted), "InkBunny" plain.
-- **First arrival** (owner 2026-12-01): turning Inkbunny on in Settings moves the tabs to their narrower places (65.5 wide, the last 6 short of the divider), grows the switch in at the bar's end and fades the divider in; the app stays on eLicks21. One toast once ever: "Inkbunny is on" / "Change sides at the end of the bar" (it replaces "Inkbunny turned on · Undo" that time). No tour. Turning it off removes the switch without a toast.
+- **First arrival** (owner 2026-12-01): turning Inkbunny on in Settings moves the tabs to their narrower places (65.5 wide, the last 6 short of the divider), grows the switch in at the bar's end and fades the divider in; the app stays on eLicks21. One toast once ever: "Inkbunny is on" / "Change sides at the end of the bar" ("at the top of the sidebar" on a computer; it replaces "Inkbunny turned on · Undo" that time). No tour. Turning it off: the divider and switch fade out (160 ms), then the tabs move back to 84; no toast. The same arrival and welcome play whatever turned Inkbunny on (a link, a post, a keyword), and the user stays on the screen they asked for.
 - **Changing side.** The new colours are uncovered, never faded: a circle from the switch after a pick (560 ms), a rise from the bar
-  after a flick (640 ms), by a View Transition; the tab bar's own colours change at once. Reduced motion: at once.
+  after a flick (640 ms), by a View Transition (on a computer the circle comes from the mark and the key's or flick's sweep from the sidebar, 720 ms); the tab bar's own colours change at once. Reduced motion: at once.
 - **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on
   eLicks21 and Both; the route stays `/for-you`); Following, Favorites (§16); Search (§5; Both asks which site); Artists:
   eLicks21 lists who you follow on e621 with Suggested, stInkBunny only the artists you watch (no Suggested: Inkbunny has no

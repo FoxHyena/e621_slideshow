@@ -13,16 +13,16 @@ import { SwitchRow } from "@/components/v6";
 import { ibCore } from "@/shell/lazy";
 import { toast } from "@/shell/toast";
 import { getIbFlags } from "@/state/ibFlags";
-import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { openIbSignIn } from "./actions";
-import { CANT_LOAD_INKBUNNY, ensureInkbunnyOn, rows, turnOnState } from "./ibTurnOn";
+import { CANT_LOAD_INKBUNNY, ensureInkbunnyOn, fading, rows, turnInkbunnyOff, turnOnState } from "./ibTurnOn";
 
 export function Sources() {
   const flags = getIbFlags();
   const { on, user, hearts } = useStore(flags.store, (f) => f);
   const { busy, failed } = useStore(turnOnState, (s) => s);
+  const fade = useStore(fading, (f) => f);
   const e6SignedIn = useStore(getSession().store, (s) => !!s.creds && !!s.user && !s.link);
   // who the "Sign out of Inkbunny?" question is about: it ends with that sign-in, not carried to the next
   const [asked, setAsked] = useState<string | null>(null);
@@ -70,9 +70,9 @@ export function Sources() {
               </span>
             }
             title="Inkbunny"
-            on={on || busy}
+            on={(on && !fade) || busy}
             disabled={busy}
-            set={(v) => (v ? void ensureInkbunnyOn(true) : getPrefs().setIbOn(false))}
+            set={(v) => (v ? void ensureInkbunnyOn() : turnInkbunnyOff())}
             testId="sources-ib-switch"
           />
         </li>

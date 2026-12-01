@@ -1145,9 +1145,22 @@ html {
   border-radius: 999px;
 }
 .tube-ind {
+  transition: transform 500ms var(--ease-slide);
+}
+/* the lit pill is the indicator's one child-less drawing, so its width can change (the switch arriving or going: the tabs go 84 to
+   65.5 and back) without any layout beyond itself: it is centred on the indicator, which turns about the bend as ever */
+.tube-ind::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: var(--tw);
+  margin-left: calc(var(--tw) / -2);
+  border-radius: 999px;
   background: var(--color-raised-hi);
   box-shadow: var(--inset-shadow-lit);
-  transition: transform 500ms var(--ease-slide);
+  contain: layout style paint;
 }
 .tube-tab {
   display: flex;
@@ -1386,60 +1399,118 @@ html {
     opacity: 0;
   }
 }
-/* on a computer: the same button in the sidebar, under the app's name */
+/* on a computer the sidebar's first row IS the switch (DESIGN.md "On a computer the switch is the top of the sidebar, and it opens the
+   Menu"): the side's mark where the app's stood, its name in the wordmark's type, a chevron 8 from the row's end; the row wash
+   (5% white) 4 past the row each side on hover and while open */
 .side-switch {
+  position: relative;
   flex: none;
-  display: flex;
-  align-items: center;
-  height: 44px;
-  margin-top: 8px;
-  padding: 0 14px 0 10px;
+  width: 100%;
   border: 0;
-  border-radius: 999px;
-  background: var(--color-well);
-  box-shadow: var(--shadow-sunk);
-  color: var(--color-link);
+  background: none;
+  color: var(--color-fg);
   font-family: var(--font-rounded);
+  text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.side-switch::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+  border-radius: 16px;
+  background: color-mix(in srgb, white 5%, transparent);
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.side-switch:hover::before,
+.side-switch[aria-expanded="true"]::before {
+  opacity: 1;
+}
 .side-switch .sw-face {
   flex-direction: row;
-  gap: 10px;
+  gap: 12px;
+  position: relative;
+}
+.side-switch .side-mark {
+  width: 36px;
+  height: 36px;
+  flex: none;
 }
 .side-switch .sw-face .wm {
-  font-size: var(--text-body);
-  line-height: var(--text-body--line-height);
-  font-weight: 600;
+  font-size: var(--text-section);
+  line-height: var(--text-section--line-height);
+  font-weight: 500;
+}
+.side-switch .sw-face .wm i {
+  color: var(--color-link);
+  opacity: 1;
+}
+.sw-chev {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  color: var(--color-muted);
 }
 .side-switch:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
+  border-radius: 16px;
+}
+/* a row of the Menu: the mark at 24, the name 10 after it */
+.sw-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+}
+.sw-opt .wm {
+  font-weight: 600;
+  color: inherit;
+}
+.sw-opt .wm i {
+  opacity: 0.72;
+  color: inherit;
+}
+.menu-row:has(> .sw-opt[data-hot]) {
+  color: var(--color-fg);
 }
 @media (max-width: 1099px) {
   .side-switch {
-    width: 44px;
+    width: 36px;
     padding: 0;
-    justify-content: center;
   }
-  .side-switch .sw-face .wm {
+  .side-switch::before {
+    inset: -8px;
+  }
+  .side-switch .sw-face .wm,
+  .side-switch .sw-chev {
     display: none;
   }
 }
-/* The first arrival (turning Inkbunny on in Settings; ibTurnOn.ts sets data-sw-arrive for a moment): the tabs and the lit pill move to
-   their narrower places, the switch grows in at the bar's end, the divider fades in. No tour, no dimming. */
+/* The first arrival (turning Inkbunny on, from anywhere; ibTurnOn.ts sets data-sw-arrive for a moment): the tabs and the lit pill
+   move to their narrower places and the pill's width follows (420 ms; the tabs' own width is invisible, they are only their icon
+   and label), the switch grows in at the bar's end, the divider fades in. Turning it off: the switch and divider fade out first
+   (data-sw-leave, 160 ms), then the tabs move back the same way. No tour, no dimming. */
 :root[data-sw-arrive] .tube :is(.tube-ind, .tube-tab) {
   transition: transform 420ms cubic-bezier(0.3, 1.3, 0.5, 1), translate 420ms cubic-bezier(0.3, 1.3, 0.5, 1), color 200ms ease-out;
+}
+:root[data-sw-arrive] .tube .tube-ind::before {
+  transition: width 420ms cubic-bezier(0.3, 1.3, 0.5, 1), margin-left 420ms cubic-bezier(0.3, 1.3, 0.5, 1);
 }
 :root[data-sw-arrive] .tube .sw-face {
   animation: sw-grow 500ms cubic-bezier(0.3, 1.5, 0.5, 1) 140ms both;
 }
-:root[data-sw-arrive] .tube .tube-div {
+:root[data-sw-arrive] :is(.tube .tube-div, .side-switch .sw-chev) {
   animation: sw-fade 300ms ease-out 200ms both;
 }
 @keyframes sw-grow {
   from {
-    transform: scale(0.3);
+    scale: 0;
     opacity: 0;
   }
 }
@@ -1448,8 +1519,15 @@ html {
     opacity: 0;
   }
 }
+:root[data-sw-leave] :is(.tube .tube-div, .tube .tube-cap, .side-switch .sw-chev) {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  pointer-events: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  :root[data-sw-arrive] .tube :is(.tube-ind, .tube-tab, .sw-face, .tube-div) {
+  :root[data-sw-arrive] :is(.tube .tube-ind, .tube .tube-tab, .tube .sw-face, .tube .tube-div, .side-switch .sw-chev),
+  :root[data-sw-arrive] .tube .tube-ind::before,
+  :root[data-sw-leave] :is(.tube .tube-div, .tube .tube-cap, .side-switch .sw-chev) {
     animation: none;
     transition: none;
   }
@@ -1481,6 +1559,23 @@ html {
 :root[data-nav="switch"]::view-transition-new(tabbar),
 :root[data-nav="roll"]::view-transition-new(tabbar) {
   animation: none;
+}
+:root[data-nav="switch"][data-sw-from="side"]::view-transition-new(root) {
+  animation-duration: 720ms;
+}
+:root[data-nav="roll"][data-sw-from="side"]::view-transition-new(root) {
+  animation: sw-side 720ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+:root[data-sw-from="side"]::view-transition-group(root) {
+  animation-duration: 720ms;
+}
+@keyframes sw-side {
+  0% {
+    clip-path: ellipse(0px 150% at 0% 50%);
+  }
+  100% {
+    clip-path: ellipse(1500px 150% at 0% 50%);
+  }
 }
 @keyframes sw-circle {
   from {

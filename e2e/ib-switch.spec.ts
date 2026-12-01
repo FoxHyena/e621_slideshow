@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, ibOn, ibSignedIn, mockInkbunny, pickSite, siteIs, test } from "./ib-mock";
+import { expect, ibOn, ibSignedIn, mockInkbunny, pickSite, siteIs, switchTold, test } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -15,6 +15,59 @@ const KEY = "e6ss:v1:site";
 const saved = (page: Page) => page.evaluate((k) => localStorage.getItem(k), KEY);
 const sw = (page: Page) => page.getByTestId("site-switch");
 const shell = (page: Page) => page.locator(".shell");
+
+/** What the bar looks like on every frame from now: the pill's width, a tab's layout width, and whether the switch is there or fading. */
+async function watchBar(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __rec: Record<string, number | boolean>[]; __raf: number };
+    const seen = new Map<string, unknown>();
+    (window as unknown as { __anims: unknown[] }).__anims = [];
+    w.__rec = [];
+    const look = () => {
+      for (const a of document.getAnimations()) {
+        const t = a.effect?.getTiming();
+        const n = a as unknown as { animationName?: string; transitionProperty?: string };
+        const e = a.effect as KeyframeEffect | null;
+        const name = n.animationName ?? n.transitionProperty ?? "";
+        const target = e?.target?.className?.toString() ?? "";
+        const pseudo = e?.pseudoElement ?? "";
+        const key = `${name}|${target}|${pseudo}`;
+        if (seen.has(key)) continue;
+        const rec = { name, duration: Number(t?.duration), delay: Number(t?.delay), easing: t?.easing ?? "", target, pseudo };
+        seen.set(key, rec);
+        (window as unknown as { __anims: unknown[] }).__anims.push(rec);
+      }
+    };
+    // timers too: a busy machine skips frames, and a 300 ms fade must still be seen
+    setInterval(look, 15);
+    const tick = () => {
+      look();
+      const ind = document.querySelector(".tube-ind");
+      const tab = document.querySelector<HTMLElement>('[data-testid="tab-following"]');
+      const cap = document.querySelector<HTMLElement>('[data-testid="site-switch"]');
+      w.__rec.push({
+        leave: document.documentElement.hasAttribute("data-sw-leave"),
+        sw: !!cap,
+        capOpacity: cap ? +getComputedStyle(cap).opacity : -1,
+        pill: ind ? parseFloat(getComputedStyle(ind, "::before").width) : 0,
+        tab: tab ? tab.offsetWidth : 0,
+      });
+      w.__raf = requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+async function frames(page: Page) {
+  return page.evaluate(() => {
+    const w = window as unknown as { __rec: { leave: boolean; sw: boolean; capOpacity: number; pill: number; tab: number }[]; __raf: number };
+    cancelAnimationFrame(w.__raf);
+    return w.__rec;
+  });
+}
+/** Every CSS animation and transition seen in the bar since `watchBar`, by name/property with its timing. */
+async function running(page: Page) {
+  return page.evaluate(() => (window as unknown as { __anims: { name: string; duration: number; delay: number; easing: string; target: string; pseudo: string }[] }).__anims);
+}
 
 async function setup(page: Page) {
   await mockE621(page);
@@ -335,6 +388,131 @@ test.describe("on a phone", () => {
     await expect(page.locator("[data-sonner-toast]").last()).toContainText("Inkbunny turned on");
   });
 
+  test("arrival: the switch grows in (500 ms, after 140), the divider fades in (300 ms, after 200), the tabs and the pill move over in 420 ms and the pill's width follows", async ({ page }) => {
+    await mockE621(page);
+    await mockInkbunny(page);
+    await page.goto("/settings/sources");
+    await expect(page.getByTestId("tab-following")).toBeVisible();
+    const wide = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".tube-ind")!, "::before").width));
+    expect(wide).toBeGreaterThan(80);
+    await watchBar(page);
+    await page.getByRole("switch").first().click();
+    await expect(sw(page)).toBeVisible();
+    const a = await running(page);
+    const grow = a.find((x) => x.name === "sw-grow");
+    expect([grow?.duration, grow?.delay]).toEqual([500, 140]);
+    // (a CSS animation's easing is its keyframes', so ask the style)
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector(".sw-face")!).animationTimingFunction)).toBe("cubic-bezier(0.3, 1.5, 0.5, 1)");
+    const fade = a.find((x) => x.name === "sw-fade");
+    expect([fade?.duration, fade?.delay]).toEqual([300, 200]);
+    const pill = a.find((x) => x.name === "width" && x.pseudo === "::before");
+    expect([pill?.duration, pill?.easing]).toEqual([420, "cubic-bezier(0.3, 1.3, 0.5, 1)"]);
+    const slide = a.find((x) => x.name === "transform" && x.target.includes("tube-tab"));
+    expect([slide?.duration, slide?.easing]).toEqual([420, "cubic-bezier(0.3, 1.3, 0.5, 1)"]);
+    await page.waitForTimeout(700);
+    const f = await frames(page);
+    // the pill's width moves through the places between, ending at the narrower tab's
+    const end = f[f.length - 1].pill;
+    expect(end).toBeLessThan(wide - 8);
+    expect(f.filter((x) => x.pill > end + 2 && x.pill < wide - 2).length).toBeGreaterThan(2);
+    // and the arrival leaves nothing behind: not a cold load's state
+    await expect(page.locator("html")).not.toHaveAttribute("data-sw-arrive", "", { timeout: 4000 });
+  });
+
+  test("turning Inkbunny off: the divider and switch fade out (160 ms), then the tabs move back to 84; the app is on eLicks21; no toast", async ({ page }) => {
+    await setup(page);
+    await switchTold(page);
+    await page.goto("/settings/sources");
+    await expect(sw(page)).toBeVisible();
+    await page.waitForTimeout(800);
+    const toasts = await page.locator("[data-sonner-toast]").count();
+    await watchBar(page);
+    await page.getByRole("switch").first().click();
+    await expect(sw(page)).toHaveCount(0);
+    await page.waitForTimeout(700);
+    const f = await frames(page);
+    const gone = f.findIndex((x) => !x.sw);
+    expect(gone).toBeGreaterThan(0);
+    // before the tabs moved (their width is where they were), the switch faded: still there, going, and the bar's flag was up
+    const before = f.slice(0, gone);
+    expect(before.some((x) => x.leave && x.sw)).toBe(true);
+    expect(before.every((x) => x.tab < 70)).toBe(true);
+    expect(Math.min(...before.map((x) => x.capOpacity))).toBeLessThan(0.5);
+    // then the switch is gone and the tabs are 84 again, the pill with them
+    const after = f.slice(gone);
+    expect(after.every((x) => !x.leave)).toBe(true);
+    expect(after[after.length - 1].tab).toBeGreaterThan(80);
+    expect(after[after.length - 1].pill).toBeGreaterThan(80);
+    // the pill's width moves back through the places between (420 ms)
+    expect(after.filter((x) => x.pill > 67 && x.pill < 83).length).toBeGreaterThan(2);
+    await expect(shell(page)).toHaveAttribute("data-site", "e6");
+    expect(await page.locator("[data-sonner-toast]").count()).toBeLessThanOrEqual(toasts);
+  });
+
+  test("arrival and leaving from a link: the post's switch plays the same arrival and the once-ever welcome (one toast), and the user stays on the post", async ({ page }) => {
+    await mockE621(page);
+    await mockInkbunny(page, [{ id: 9001, artist: "Fox_Painter" }]);
+    await page.goto("/ib-post/9001");
+    await expect(page.getByTestId("post-card")).toBeVisible();
+    await expect(sw(page)).toHaveCount(0);
+    await watchBar(page);
+    await page.getByTestId("ib-show-switch").click();
+    await expect(sw(page)).toBeVisible();
+    const grow = (await running(page)).find((x) => x.name === "sw-grow");
+    expect([grow?.duration, grow?.delay]).toEqual([500, 140]);
+    const toast = page.locator("[data-sonner-toast]");
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toContainText("Inkbunny is on");
+    await expect(toast).toContainText("Change sides at the end of the bar");
+    await expect(toast.getByRole("button")).toHaveCount(0);
+    // stays on the post the link asked for, whatever side the switch is on
+    await expect(page).toHaveURL(/\/ib-post\/9001$/);
+    await expect(page.getByTestId("post-card")).toBeVisible();
+    // the welcome was said: turned off and on again, the ordinary toast with Undo, and never both
+    await page.getByTestId("ib-show-switch").click();
+    await expect(sw(page)).toHaveCount(0);
+    await page.getByTestId("ib-show-switch").click();
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("Inkbunny turned on");
+    await expect(page.locator("[data-sonner-toast]").first().getByRole("button", { name: "Undo" })).toBeVisible();
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Inkbunny is on" })).toHaveCount(0);
+  });
+
+  test("a keyword on a link turns Inkbunny on with the arrival and the welcome, then searches it", async ({ page }) => {
+    await mockE621(page);
+    await mockInkbunny(page);
+    await page.goto("/ib-post/9000");
+    await expect(page.getByTestId("post-card")).toBeVisible();
+    await page.getByTestId("post-tag").nth(1).click();
+    await page.getByTestId("tag-action-search").click();
+    await expect(page).toHaveURL(/\/search\?site=ib&text=red\+fox/);
+    await expect(sw(page)).toBeVisible();
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+    await expect(page.locator("[data-sonner-toast]")).toContainText("Inkbunny is on");
+  });
+
+  test("reduced motion: the switch is simply there, and simply gone", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mockE621(page);
+    await mockInkbunny(page);
+    await page.goto("/settings/sources");
+    await expect(page.getByTestId("tab-following")).toBeVisible();
+    await watchBar(page);
+    await page.getByRole("switch").first().click();
+    await expect(sw(page)).toBeVisible();
+    const a = await running(page);
+    expect(a.filter((x) => ["sw-grow", "sw-fade"].includes(x.name))).toHaveLength(0);
+    expect(a.filter((x) => (x.pseudo === "::before" && x.name === "width") || x.target.includes("tube"))).toHaveLength(0);
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("Inkbunny is on");
+    await page.getByRole("switch").first().click();
+    await expect(sw(page)).toHaveCount(0);
+    await page.waitForTimeout(400);
+    const f = await frames(page);
+    // never faded, never half-way: the pill is one width or the other on every frame
+    expect(f.some((x) => x.leave)).toBe(false);
+    expect(f.every((x) => x.pill < 70 || x.pill > 80)).toBe(true);
+    expect(f[f.length - 1].pill).toBeGreaterThan(80);
+  });
+
   test("an older build's chip is the first pick: Following's, then Favorites'; picking wins from then on", async ({ page }) => {
     await setup(page);
     await page.addInitScript(() => {
@@ -372,19 +550,149 @@ test.describe("on a phone", () => {
 });
 
 test.describe("on a computer", () => {
-  test("the sidebar holds the switch under the app's name: a click opens the bubbles, a pick changes the app's colours", async ({ page }) => {
+  const menu = (page: Page) => page.getByTestId("site-menu");
+
+  test("the sidebar's first row IS the switch (no extra row): the side's mark and name, a chevron; a click opens the Menu, a pick changes the app's colours", async ({ page }) => {
     await setup(page);
     await page.goto("/following");
     await expect(page.getByTestId("sidebar")).toBeVisible();
     await expect(sw(page)).toContainText("eLicks21");
+    // one row: the first, where the app's mark and name stood; it has the chevron, and nothing else sits between it and the tabs
+    await expect(page.locator(".side-brand")).toHaveCount(1);
+    await expect(sw(page)).toHaveClass(/side-brand/);
+    await expect(sw(page).locator(".sw-chev")).toBeVisible();
+    const mark = (await sw(page).locator(".sitemark").boundingBox())!;
+    expect([Math.round(mark.width), Math.round(mark.height)]).toEqual([36, 36]);
+    const row = (await sw(page).boundingBox())!;
+    const chev = (await sw(page).locator(".sw-chev").boundingBox())!;
+    expect([Math.round(chev.width), Math.round(row.x + row.width - (chev.x + chev.width))]).toEqual([16, 8]);
+    const tabs = (await page.getByTestId("tab-following").boundingBox())!;
+    expect(tabs.y - (row.y + row.height)).toBeLessThan(30);
     await sw(page).click();
-    await expect(page.getByTestId("site-menu")).toBeVisible();
+    await page.waitForTimeout(400);
+    // the app's own dropdown, the Menu: 216 wide, 4 under the row, its left edge 4 before the row's, three 44 rows, no bubbles
+    await expect(menu(page)).toBeVisible();
+    await expect(page.locator(".sw-bubbles")).toHaveCount(0);
+    const drop = (await menu(page).locator(".drop").boundingBox())!;
+    expect(Math.round(drop.width)).toBe(216);
+    expect(Math.round(drop.y - (row.y + row.height))).toBe(4);
+    expect(Math.round(drop.x - (row.x - 4))).toBe(0);
+    await expect(menu(page).getByRole("radio")).toContainText(["eLicks21", "stInkBunny", "Both"]);
+    const rows = await menu(page).locator(".menu-row").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(rows).toEqual([44, 44, 44]);
+    await expect(menu(page).getByTestId("site-e6")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("site-ib").click();
+    await expect(menu(page)).toHaveCount(0);
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
     await expect(shell(page)).toHaveAttribute("data-site", "ib");
     await expect(page.getByTestId("tab-for-you")).toContainText("Popular");
     await page.reload();
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
+  });
+
+  test("the Menu opens with Enter or Space, closes with Esc or a click outside, and the switch has the focus again", async ({ page }) => {
+    await setup(page);
+    await page.goto("/following");
+    await expect(sw(page)).toBeVisible();
+    await sw(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
+    await expect(sw(page)).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(menu(page)).toBeVisible();
+    await page.getByTestId("drop-outside").click({ position: { x: 900, y: 500 } });
+    await expect(menu(page)).toHaveCount(0);
+    expect(await saved(page)).toBeNull();
+  });
+
+  test("press, slide, let go with a mouse: held 200 ms the Menu opens, letting go on a row picks it", async ({ page }) => {
+    await setup(page);
+    await page.goto("/following");
+    await expect(sw(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    const { x, y } = await centre(page);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForTimeout(350);
+    await expect(menu(page)).toBeVisible();
+    const target = (await page.getByTestId("site-both").boundingBox())!;
+    await page.mouse.move(target.x + 40, target.y + 22, { steps: 4 });
+    await expect(page.getByTestId("site-both").locator("[data-to]")).toHaveAttribute("data-hot", "true");
+    await page.mouse.up();
+    await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+    await expect(menu(page)).toHaveCount(0);
+  });
+
+  test("S is the next side, Shift S the one before, round and round; a field keeps its S; the wheel does not change sides", async ({ page }) => {
+    await setup(page);
+    await page.goto("/following");
+    await expect(sw(page)).toBeVisible();
+    await page.keyboard.press("s");
+    await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
+    await page.keyboard.press("s");
+    await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+    await page.keyboard.press("s");
+    await expect(sw(page)).toHaveAttribute("data-site-is", "e6");
+    await page.keyboard.press("Shift+S");
+    await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+    await page.getByTestId("tab-following").hover();
+    await page.mouse.wheel(0, 300);
+    await page.mouse.wheel(300, 0);
+    await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+    // in a field the letter is a letter
+    await page.goto("/search");
+    const field = page.locator('[role="search"] input, [role="search"] textarea, [role="search"] [contenteditable]').first();
+    await field.focus();
+    await page.keyboard.type("sss");
+    await expect(field).toHaveValue("sss");
+    await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+  });
+
+  test("Keyboard shortcuts lists S only while Inkbunny is on", async ({ page }) => {
+    await setup(page);
+    await page.goto("/settings");
+    await page.getByTestId("app-keys").click();
+    await expect(page.getByTestId("sheet-keys")).toContainText("Next side, the side before");
+  });
+
+  test("Keyboard shortcuts has no S with Inkbunny off", async ({ page }) => {
+    await mockE621(page);
+    await page.goto("/settings");
+    await page.getByTestId("app-keys").click();
+    await expect(page.getByTestId("sheet-keys")).toContainText("Play from this post");
+    await expect(page.getByTestId("sheet-keys")).not.toContainText("Next side");
+  });
+
+  test("the welcome toast on a computer says where the switch is: the top of the sidebar", async ({ page }) => {
+    await mockE621(page);
+    await mockInkbunny(page);
+    await page.goto("/settings");
+    await page.getByTestId("sources-ib-switch").click();
+    const toast = page.locator("[data-sonner-toast]").first();
+    await expect(toast).toContainText("Inkbunny is on");
+    await expect(toast).toContainText("Change sides at the top of the sidebar");
+    await expect(sw(page)).toHaveClass(/side-brand/);
+  });
+
+  test.describe("icon-only sidebar (900 to 1099)", () => {
+    test.use({ viewport: { width: 1000, height: 760 } });
+    test("the mark alone is the switch; the Menu opens at its full 216 over the page", async ({ page }) => {
+      await setup(page);
+      await page.goto("/following");
+      await expect(sw(page)).toBeVisible();
+      await expect(sw(page).locator(".wm")).toBeHidden();
+      await expect(sw(page).locator(".sw-chev")).toBeHidden();
+      await sw(page).click();
+      const drop = (await menu(page).locator(".drop").boundingBox())!;
+      expect(Math.round(drop.width)).toBe(216);
+      const m = (await sw(page).boundingBox())!;
+      // under the 52 wash, centred on the mark
+      expect(Math.round(drop.x - (m.x + m.width / 2 - 26))).toBe(0);
+      await page.getByTestId("site-both").click();
+      await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+    });
   });
 
   test("with Inkbunny off the sidebar has no switch", async ({ page }) => {

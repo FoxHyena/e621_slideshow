@@ -1,5 +1,5 @@
 import { test as plain, type Page } from "@playwright/test";
-import { expect, ibOn, mockInkbunny, test, type IbMockSub } from "./ib-mock";
+import { expect, ibOn, mockInkbunny, switchTold, test, type IbMockSub } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -20,6 +20,8 @@ const subs = (): IbMockSub[] => [
 async function setup(page: Page, on = true) {
   await mockE621(page);
   const mock = await mockInkbunny(page, subs());
+  // the once-ever welcome is the switch spec's; these are about the ordinary toast
+  await switchTold(page);
   if (on) await ibOn(page);
   return mock;
 }

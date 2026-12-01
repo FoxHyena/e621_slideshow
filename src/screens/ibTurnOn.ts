@@ -4,6 +4,8 @@
  */
 import { Check } from "lucide-react";
 import { createElement } from "react";
+import { calm } from "@/feed/motion";
+import { RAIL_QUERY } from "@/shell/rail";
 import { ibCore } from "@/shell/lazy";
 import { toast } from "@/shell/toast";
 import { act, actionLook } from "@/shell/toastLook";
@@ -13,36 +15,82 @@ import { createStore } from "@/state/store";
 
 export const CANT_LOAD_INKBUNNY = "Couldn't load Inkbunny. Check your connection and try again.";
 
+/** How long the switch and its divider take to fade when Inkbunny goes off, before the tabs move back (DESIGN: 160 ms). */
+export const LEAVE_MS = 160;
+
 /**
- * Turn Inkbunny on once its code has loaded: "on", with the toast (Undo turns it off again), or "failed"
- * when the code won't load, with nothing changed (UX §1: the switch slides back, a footnote says why).
+ * Turn Inkbunny on once its code has loaded: "on", with the switch's arrival (the bar's tabs move over, the switch grows in) and a
+ * toast, or "failed" when the code won't load, with nothing changed (UX §1: the switch slides back, a footnote says why).
+ * Whatever turned it on (Settings, a link, a post, a keyword) gets the same arrival; the toast is the once-ever welcome the
+ * first time, else "Inkbunny turned on" with Undo, and never both.
  */
 export async function turnInkbunnyOn(
   load: () => Promise<unknown>,
   setOn: (on: boolean) => void,
   say: (message: string, opts: Record<string, unknown>) => void,
-  welcome = false,
 ): Promise<"on" | "failed"> {
   try {
     // the switch's own code too, so it arrives with the tabs
-    await Promise.all([load(), welcome ? import("@/shell/SiteSwitch") : null]);
+    await Promise.all([load(), import("@/shell/SiteSwitch")]);
   } catch {
     return "failed";
   }
-  if (welcome) arrive();
+  stopLeaving();
+  arrive();
   setOn(true);
-  // from Settings, the first time the switch arrives (once ever) it says so in place of "turned on" (S5, owner 2026-12-01): no
-  // Undo then, the row's own switch turns it off again. Turned on from a link or a post, the ordinary toast.
-  if (welcome && !told()) say("Inkbunny is on", { description: "Change sides at the end of the bar", icon: createElement(Check, { "data-tone": "ok" } as Record<string, string>), duration: 4000 });
-  else say("Inkbunny turned on", { ...actionLook(), action: act("Undo", () => setOn(false)) });
+  // the first time the switch arrives (once ever) it says so in place of "turned on" (S5, owner 2026-12-01): no Undo then, the
+  // row's own switch turns it off again. Every later turn-on gets the ordinary toast.
+  if (!told()) say("Inkbunny is on", { description: where(), icon: createElement(Check, { "data-tone": "ok" } as Record<string, string>), duration: 4000 });
+  else say("Inkbunny turned on", { ...actionLook(), action: act("Undo", () => turnInkbunnyOff(setOn)) });
   return "on";
 }
 
-/** Marks <html> for 2 s so the bar's arrival animates (globals.css `data-sw-arrive`); not on a cold load. */
+/** Where the switch is, as the welcome says it: the end of the tab bar on a phone, the top of the sidebar on a computer. */
+function where(): string {
+  return typeof matchMedia === "function" && matchMedia(RAIL_QUERY).matches ? "Change sides at the top of the sidebar" : "Change sides at the end of the bar";
+}
+
+/** Marks <html> for 2 s so the bar's arrival (or its tabs moving back) animates (globals.css `data-sw-arrive`); not on a cold load. */
 function arrive() {
+  if (typeof document === "undefined") return;
   const el = document.documentElement;
   el.dataset.swArrive = "";
-  setTimeout(() => delete el.dataset.swArrive, 2000);
+  clearTimeout(arriveTimer);
+  arriveTimer = setTimeout(() => delete el.dataset.swArrive, 2000);
+}
+let arriveTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** True while the switch is fading out on its way off (the row's own switch already shows "off"). */
+export const fading = createStore(false);
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** A turn-on during the fade keeps the switch: the fade is undone and the pending turn-off dropped. */
+function stopLeaving() {
+  if (fadeTimer === undefined) return;
+  clearTimeout(fadeTimer);
+  fadeTimer = undefined;
+  fading.set(false);
+  if (typeof document !== "undefined") delete document.documentElement.dataset.swLeave;
+}
+
+/**
+ * Turn Inkbunny off the way the design draws it (INKBUNNY-SWITCH section 3): the divider and the switch fade out (160 ms), then the
+ * tabs move back to 84 wide, and the app is on eLicks21; no toast. Reduced motion, or no switch on screen yet: just off.
+ */
+export function turnInkbunnyOff(setOn: (on: boolean) => void = (v) => getPrefs().setIbOn(v)): void {
+  if (typeof document === "undefined") return setOn(false);
+  if (fadeTimer !== undefined) return;
+  if (calm() || !document.querySelector(".tube-div, .side-switch")) return setOn(false);
+  const el = document.documentElement;
+  el.dataset.swLeave = "";
+  fading.set(true);
+  fadeTimer = setTimeout(() => {
+    fadeTimer = undefined;
+    delete el.dataset.swLeave;
+    fading.set(false);
+    arrive();
+    setOn(false);
+  }, LEAVE_MS);
 }
 
 /** Whether the switch's welcome toast was said already (`switch-told`, kept on this device); saying it records it. */
@@ -69,14 +117,19 @@ export const rows = { count: 0 };
  * footnote says so (a toast, when no row is on screen) and nothing else should happen. One turn-on at a time; a call
  * during one waits for it. `busy` always clears, and the returned promise never rejects.
  */
-export function ensureInkbunnyOn(welcome = false): Promise<boolean> {
+export function ensureInkbunnyOn(): Promise<boolean> {
+  // turned off a moment ago and fading: this is a change of mind, not a second turn-on
+  if (fadeTimer !== undefined) {
+    stopLeaving();
+    return Promise.resolve(true);
+  }
   if (getIbFlags().store.get().on) return Promise.resolve(true);
   if (turning) return turning;
   turnOnState.set({ busy: true, failed: false });
   const run = (async () => {
     let r: "on" | "failed" = "failed";
     try {
-      r = await turnInkbunnyOn(ibCore, (v) => getPrefs().setIbOn(v), toast, welcome);
+      r = await turnInkbunnyOn(ibCore, (v) => getPrefs().setIbOn(v), toast);
     } catch {
       r = "failed";
     } finally {

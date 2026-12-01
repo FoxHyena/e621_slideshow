@@ -53,6 +53,7 @@
   website session, not the sid. Recommendation: a later, separate change; it touches Next's bootstrap
   (DECISIONS slice 8 chose `'unsafe-inline'` to keep pages static).
 - **Q10 update (S4b, for the owner)**: with both accounts signed in, Both is the default, so a cold /following now loads the Both screen too: 262.2 KB (was 258.3 KB for Inkbunny alone). The test's ceiling moved from 260 to 265 KB so it still catches growth; e621-only is 199.3 KB. The answer to Q10 (does 200 KB cover an Inkbunny-on user?) is still yours.
+- **Q10 update (S5 arrival follow-up, owner 2026-12-01): the e621-only first-load budget is 210 KB, not 200.** `e2e/budgets.spec.ts` asserts 210 for e621-only; the Inkbunny-on ceiling stays 228 KB. Q10's question (does the budget cover an Inkbunny-on user?) stays as the S5 entries left it.
 
 ## Q11: Tier 3, watch / unwatch artists from the app (proposal; not blocking; outside the goal)
 

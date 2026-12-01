@@ -310,6 +310,11 @@ export async function pickSite(page: Page, site: "e6" | "ib" | "both") {
   await page.getByTestId(`site-${site}`).click();
 }
 
+/** The switch's once-ever welcome toast was said already on this profile (S5): later turn-ons get "Inkbunny turned on" with Undo. */
+export async function switchTold(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:switch-told", "1"));
+}
+
 export async function ibOn(page: Page) {
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true })));
 }

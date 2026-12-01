@@ -554,6 +554,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     clearTimeout(hideTimer.current);
     if (playing)
       hideTimer.current = setTimeout(() => {
+        // `hovering` can outlive the pointer (a leave missed while the bar re-rendered under it): ask the page, and forget a stale one
+        if (hovering.current && !box.current?.querySelector(".player-bottom:hover")) hovering.current = false;
         if (!hovering.current && !scrubbing.current && !focusInside()) setControls(() => false);
       }, HIDE_CONTROLS_MS);
   };

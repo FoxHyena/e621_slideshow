@@ -8,17 +8,23 @@
  *  - a flick up or down (more than 14, more up-and-down than sideways, let go within 200 ms) goes to the next side or the
  *    one before, round and round, with no bubbles;
  *  - a press held 200 ms raises the bubbles under the thumb; the bubble under it grows and letting go on one picks it.
- * On a computer (the sidebar) it is the same button with a tap, a click or the keyboard. The new colours are uncovered, never
- * faded: a circle from the switch after a pick, a rise from the bar after a flick (src/app/globals.css, `data-nav`);
- * reduced motion changes them at once. Its own chunk: only Inkbunny-on loads it.
+ * On a computer (the sidebar, DESIGN.md "On a computer the switch is the top of the sidebar, and it opens the Menu", owner 2026-12-01)
+ * the sidebar's first row IS the switch: the side's mark and name where the app's stood, a chevron at the row's end. A click,
+ * Enter or Space opens the app's own dropdown (the Menu with its sliding capsule, no bubbles); a press held 200 ms opens it
+ * under the pointer and letting go on a row picks it; S is the next side, Shift S the one before. The new colours are
+ * uncovered, never faded: a circle from the switch after a pick, a rise from the bar (or a sweep from the sidebar) after a
+ * flick or the key (src/app/globals.css, `data-nav`); reduced motion changes them at once. Its own chunk: only Inkbunny-on loads it.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { ChevronsUpDown } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
+import { Menu, MenuRow } from "@/components/Menu";
 import { SiteMark, SiteName, SITE_LABEL } from "@/components/SiteMark";
 import { runTransition } from "@/nav/transition";
 import { getPrefs } from "@/state/prefs";
 import { currentSite, useSwitch } from "@/state/site";
 import { SWITCH_SITES, type FeedSite } from "@/state/sources";
+import { Dropdown, type Place as DropPlace } from "./Dropdown";
 import { CAP, capTransform, type TubeGeo } from "./tube";
 
 /** A press held this long raises the bubbles under the thumb; a flick must be over before it. */
@@ -34,10 +40,22 @@ interface Place {
   rect: DOMRect;
 }
 
-/** Go to a side. A flick (`how` = roll) uncovers the colours from the bar, a pick from the switch. */
-function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }, done?: () => void): void {
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/** Where the Menu hangs on a computer: 4 under the row, its left edge on the row's wash (4 past the row; the icon-only sidebar's 52 wash). */
+function menuPlace(anchor: HTMLElement | null, _box: HTMLDivElement | null, w: number, vw: number): DropPlace {
+  const r = anchor?.getBoundingClientRect();
+  if (!r) return { top: 96, left: 16, maxHeight: 400 };
+  const left = r.width < 100 ? r.left + r.width / 2 - 26 : r.left - 4;
+  return { top: r.bottom + (r.width < 100 ? 8 : 4), left: Math.max(8, Math.min(left, vw - 8 - w)), maxHeight: Math.max(160, innerHeight - r.bottom - 20) };
+}
+
+/** Go to a side. A flick (`how` = roll) uncovers the colours from the bar (or the sidebar), a pick from the switch. */
+function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }, done?: () => void, side = false): void {
   if (next === currentSite()) return done?.();
   const root = document.documentElement;
+  if (side) root.dataset.swFrom = "side";
+  else delete root.dataset.swFrom;
   root.style.setProperty("--sw-x", `${Math.round(at.x)}px`);
   root.style.setProperty("--sw-y", `${Math.round(at.y)}px`);
   root.style.setProperty("--sw-r", `${Math.ceil(Math.hypot(Math.max(at.x, innerWidth - at.x), Math.max(at.y, innerHeight - at.y)))}px`);
@@ -73,7 +91,9 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
 
   const here = () => {
     const rect = btn.current!.getBoundingClientRect();
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, rect };
+    // on a computer the colours come from the mark, not the middle of the row
+    const m = (!geo && btn.current!.querySelector(".sitemark")?.getBoundingClientRect()) || rect;
+    return { x: m.left + m.width / 2, y: m.top + m.height / 2, rect };
   };
   const close = (refocus = false) => {
     setPlace(null);
@@ -83,15 +103,15 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
   const pick = (next: FeedSite) => {
     const at = here();
     // the bubbles go first, so the colours are uncovered over a clean screen
-    const back = !!menu.current?.contains(document.activeElement);
+    const back = !!document.activeElement?.closest(".sw-bubbles, .drop");
     flushSync(() => close(back));
     setRoll(0);
-    go(next, "switch", at);
+    go(next, "switch", at, undefined, !geo);
   };
   const flick = (d: 1 | -1) => {
     const next = SWITCH_SITES[(SWITCH_SITES.indexOf(now.current.site) + d + SWITCH_SITES.length) % SWITCH_SITES.length];
     setRoll(d);
-    go(next, "roll", { x: innerWidth / 2, y: innerHeight });
+    go(next, "roll", geo ? { x: innerWidth / 2, y: innerHeight } : { x: 0, y: innerHeight / 2 }, undefined, !geo);
   };
 
   // the three hands, native so they run before the tab bar's own drag (which this switch must not start)
@@ -166,10 +186,27 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // On a computer: S is the next side, Shift S the one before (a mouse cannot flick). Not in a field, not under an open dialog,
+  // not while the sidebar is away (a viewer over it). Not the wheel: over the tabs it finds Goo.
+  useEffect(() => {
+    if (geo) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "s" || e.repeat || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      if (btn.current?.closest("[inert],[aria-hidden=true]")) return;
+      if ([...document.querySelectorAll<HTMLElement>("[role=dialog]")].some((d) => !d.closest("[inert],[aria-hidden=true],[hidden]") && d.getClientRects().length > 0)) return;
+      e.preventDefault();
+      flick(e.shiftKey ? -1 : 1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+    // flick only reads refs and setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geo]);
+
   // Esc puts the bubbles away; the arrow keys walk them; a keyboard opening focuses the side you are on
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!open) return;
+    if (!open || !geo) return;
     const items = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>("[data-to]") ?? [])];
     if (document.activeElement === btn.current) items().find((b) => b.dataset.to === now.current.site)?.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
@@ -188,12 +225,33 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [open]);
+  }, [open, geo]);
 
   const name = SITE_LABEL[site];
   const bar = variant === "bar";
+  // on a computer: the app's own dropdown, the Menu (a row's `data-to` is what a press-and-slide reads)
+  const menuBox =
+    place &&
+    !bar &&
+    createPortal(
+      <Dropdown anchor="site" label="Site" width={216} menu at={menuPlace} testId="site-menu" onClose={() => close(true)}>
+        <Menu label="Site">
+          {SWITCH_SITES.map((s) => (
+            <MenuRow key={s} on={s === site} onPick={() => pick(s)} testId={`site-${s}`}>
+              <span className="sw-opt" data-to={s} data-hot={hot === s || undefined}>
+                <SiteMark site={s} />
+                <SiteName site={s} />
+                <span className="sr-only">{SITE_LABEL[s]}</span>
+              </span>
+            </MenuRow>
+          ))}
+        </Menu>
+      </Dropdown>,
+      document.body,
+    );
   const bubbles =
     place &&
+    bar &&
     createPortal(
       <>
         <div className="sw-scrim" data-variant={variant} onClick={() => close()} aria-hidden />
@@ -243,20 +301,23 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
       <button
         ref={btn}
         type="button"
-        className={bar ? "tube-tab tube-cap" : "side-switch"}
+        className={bar ? "tube-tab tube-cap" : "side-brand side-switch"}
         style={style}
+        data-menu={bar ? undefined : "site"}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Showing ${name}. ${bar ? "Choose a side, or flick up or down for the next" : "Choose a side"}`}
+        aria-label={`Showing ${name}. ${bar ? "Choose a side, or flick up or down for the next" : "Choose a side, or press S for the next"}`}
         data-testid="site-switch"
         data-site-is={site}
       >
         <span className="sw-face" key={site} data-roll={roll || undefined}>
-          <SiteMark site={site} live={fresh} />
+          <SiteMark className={bar ? undefined : "side-mark"} site={site} live={fresh} />
           <SiteName site={site} />
         </span>
+        {!bar && <ChevronsUpDown aria-hidden className="sw-chev" />}
       </button>
       {bubbles}
+      {menuBox}
     </>
   );
 }

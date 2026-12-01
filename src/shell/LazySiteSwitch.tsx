@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, type ComponentProps } from "react";
+import { lazy, Suspense, type ComponentProps, type ReactNode } from "react";
 
 /**
  * The site switch (S5) comes in its own chunk once the page is idle, like the goo's drawing code (the JS budget): the bar and the
@@ -8,8 +8,9 @@ import { lazy, Suspense, type ComponentProps } from "react";
  */
 const SiteSwitch = lazy(() => new Promise<typeof import("./SiteSwitch")>((go) => (window.requestIdleCallback ?? setTimeout)(() => go(import("./SiteSwitch")))));
 
-export const LazySiteSwitch = (p: ComponentProps<typeof SiteSwitch>) => (
-  <Suspense fallback={null}>
+/** `fallback`: what stands there until the chunk arrives (the sidebar's row, which the switch replaces: no shift). */
+export const LazySiteSwitch = ({ fallback = null, ...p }: ComponentProps<typeof SiteSwitch> & { fallback?: ReactNode }) => (
+  <Suspense fallback={fallback}>
     <SiteSwitch {...p} />
   </Suspense>
 );

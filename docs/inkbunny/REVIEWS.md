@@ -1669,3 +1669,6 @@ No correctness or data bugs; e621-only users unchanged. Findings and outcomes:
 7. The welcome toast says "at the end of the bar" on a computer too (low): left, the owner's words; recorded.
 Nits left: keyboard order Settings, Goo, switch opens the secret; the lit pill slides behind its tab when Inkbunny is turned off or on away from Settings; Artists on Both with one site signed in still offers Suggested.
 **Checks** (a very loaded machine: the full run was cut at about 40 specs, and the affected specs run in groups): tsc, eslint clean; unit 1143; e2e ib-*, phase5, following, foryou, goo, artists, desktop, nav, settings (see STATE).
+
+## S5 arrival follow-up (code review, fresh agent)
+(pending)
