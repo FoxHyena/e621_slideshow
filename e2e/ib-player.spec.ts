@@ -43,12 +43,13 @@ test.describe("the player steps through every page (UX §6)", () => {
   test("→ and a swipe go page by page, then to the next post; the label says the page, the counter counts posts", async ({ page }) => {
     await setup(page);
     await play(page);
-    await expect(player(page).locator(".post-time")).toContainText("#9000 · page 1 of 3");
+    await expect(player(page).locator(".post-time")).toContainText("#9000");
+    await expect(player(page).getByTestId("slide-comic")).toContainText("Read from page 1");
     await expect(page.getByTestId("counter")).toHaveText(/^1 \/ \d+\+?$/);
     await page.keyboard.press("ArrowRight");
     await at(page, 9000, 1);
     await expect(page).toHaveURL(/[?&]play=ib9000\.1(&|$)/);
-    await expect(player(page).locator(".post-time")).toContainText("page 2 of 3");
+    await expect(player(page).locator(".post-time")).not.toContainText("page");
     // a swipe left (touch) turns the page too; a swipe right turns back
     const swipe = (from: number, to: number) =>
       page.evaluate(
@@ -342,7 +343,9 @@ test.describe("a comic Inkbunny doesn't show a guest (UX §11)", () => {
     await page.goto("/ib-comic/7000");
     await expect(page.getByTestId("ib-blocked")).toContainText("Sign in to Inkbunny to see this post");
     await expect(page.getByTestId("ib-blocked").getByTestId("open-on-inkbunny")).toHaveAttribute("href", "https://inkbunny.net/s/7000");
-    await expect(page.getByTestId("comic-tile").first()).toHaveAccessibleName("Page 1, Sign in to Inkbunny to see this page");
+    // nothing is reachable: no header, no tiles, and the lock block says why
+    await expect(page.getByTestId("comic-tile")).toHaveCount(0);
+    await expect(page.getByTestId("comic-pages")).toHaveCount(0);
     await expect(page.getByTestId("comic-play")).toHaveCount(0);
     // the reader on a locked page says it too
     await page.goto("/ib-comic/7000?read=ib7000.1");
@@ -353,7 +356,7 @@ test.describe("a comic Inkbunny doesn't show a guest (UX §11)", () => {
     await setup(page, blocked("friends"));
     await page.goto("/ib-comic/7000");
     await expect(page.getByTestId("ib-blocked")).toContainText("Only the artist's friends can see this");
-    await expect(page.getByTestId("comic-tile").first()).toHaveAccessibleName("Page 1, Only the artist's friends can see this");
+    await expect(page.getByTestId("comic-tile")).toHaveCount(0);
     await expect(page.getByTestId("comic-play")).toHaveCount(0);
   });
 });

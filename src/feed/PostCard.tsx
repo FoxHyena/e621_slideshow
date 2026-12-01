@@ -275,18 +275,22 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
               </span>
             )}
             <span className="post-when">
-              {fresh && (
-                <b className="post-new" data-testid="card-new">
-                  New
-                </b>
-              )}
-              {fresh && " · "}
-              <SiteWord post={post} />
-              <time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>
-                {ago(post.created_at, now)}
-              </time>
-              {" · "}
-              <PostIdWords post={post} mono />
+              {/* where the site is named, the number stays whole and the lead ends in the ellipsis instead (globals.css) */}
+              <span className="post-when-lead">
+                {fresh && (
+                  <b className="post-new" data-testid="card-new">
+                    New
+                  </b>
+                )}
+                {fresh && " · "}
+                <SiteWord post={post} />
+                <time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>
+                  {ago(post.created_at, now)}
+                </time>
+                {" · "}
+              </span>
+              {/* in a feed the "N pages" pill says the page; the post's own page keeps the words */}
+              <PostIdWords post={post} mono pageWords={!!tagless} />
             </span>
           </div>
         </div>

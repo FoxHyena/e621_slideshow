@@ -193,10 +193,14 @@ export function IbComicScreen({ sub }: { sub: number }) {
             <div className="comic-main">
               {/* every page locked: say why, rather than a wall of locks (UX §11), where the pages would start */}
               {locked && <IbBlocked sub={sub} kind={post.ib?.blocked} />}
+              {/* nothing is reachable when every page is locked: no header, no tiles */}
+              {!locked && (
               <div className="list-label">
                 <span>Pages</span>
                 {placeAt >= 0 && <span data-testid="comic-place">You are on page {placeAt + 1}</span>}
               </div>
+              )}
+              {!locked && (
               <div className="comic-pages" data-testid="comic-pages">
                 {pages.map((p, i) => (
                   <IbTile
@@ -209,6 +213,7 @@ export function IbComicScreen({ sub }: { sub: number }) {
                   />
                 ))}
               </div>
+              )}
             </div>
             {/* a locked comic's state block has its way out: one Open on Inkbunny, not two */}
             {!locked && (
@@ -219,7 +224,7 @@ export function IbComicScreen({ sub }: { sub: number }) {
                   </span>
                   <span className="row-text">
                     <b>Open on Inkbunny</b>
-                    <small>Submission #{sub}</small>
+                    <small>Post #{sub}</small>
                   </span>
                   <ChevronRight aria-hidden className="row-chev" />
                 </a>
@@ -285,7 +290,7 @@ function IbTile({ n, page, here, src, onOpen }: { n: number; page: Post; here: b
       data-testid="comic-tile"
       data-missing={locked || undefined}
     >
-      <span className="comic-pic" data-empty={!src || undefined} style={src && ratio ? { aspectRatio: ratio } : undefined}>
+      <span className="comic-pic" data-empty={!src || undefined} style={src ? (ratio ? { aspectRatio: ratio } : undefined) : { aspectRatio: ratio ?? "4 / 3" }}>
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element -- Inkbunny's thumbnails, through the Worker
           <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />

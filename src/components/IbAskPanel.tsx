@@ -5,7 +5,7 @@
  * found nothing, or finds it blocked: UX §11 and §12's words, in one place so the screens agree. The
  * failure's panel is the feed's (`SitePanel`, by cause); Open on Inkbunny is always offered.
  */
-import { ExternalLink } from "lucide-react";
+import { Ban, ExternalLink, Lock } from "lucide-react";
 import { useEffect } from "react";
 import type { QueueCause } from "@/lib/slideshow/queue";
 import { ibPageUrl } from "@/lib/ib/ids";
@@ -95,5 +95,13 @@ export function ibBlockedWords(kind: "guest" | "friends" | "hidden" | undefined,
 /** Where a blocked post stands, for the comic page: the words and Open on Inkbunny. The compact Sign in comes with S2's sign-in. */
 export function IbBlocked({ sub, kind }: { sub: number; kind: "guest" | "friends" | "hidden" | undefined }) {
   const text = kind === "guest" ? "Inkbunny hides it from guests." : kind === "friends" ? "Inkbunny shows it to their friends only." : "";
-  return <StateBlock mood="look" size={96} head={ibBlockedWords(kind)} text={text} testId="ib-blocked" actions={<OpenOnInkbunny sub={sub} />} />;
+  // the post page's lock well, so a locked post says it the same way on both screens (round 2, #7)
+  return (
+    <div className="post-gate" data-site="ib" data-testid="ib-blocked">
+      {kind === "hidden" ? <Ban aria-hidden /> : <Lock aria-hidden />}
+      <b>{ibBlockedWords(kind)}</b>
+      {text && <small>{text}</small>}
+      <OpenOnInkbunny sub={sub} />
+    </div>
+  );
 }

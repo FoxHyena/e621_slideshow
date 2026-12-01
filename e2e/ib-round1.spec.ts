@@ -31,10 +31,10 @@ test.describe("which site, quietly (UX §0.3)", () => {
     await page.goto(`/ib-artist/${A}`);
     const when = cards(page).first().locator(".post-when");
     await expect(when).toBeVisible();
-    await expect(when).toContainText(/^Inkbunny · .+ · #9000 · page 1 of 3$/);
+    await expect(when).toContainText(/^Inkbunny · .+ · #9000$/);
     await expect(when.getByTestId("post-site")).toHaveText("Inkbunny");
-    expect(await when.getByTestId("post-site").evaluate((n) => getComputedStyle(n).fontWeight)).toBe("600");
-    // the number is the mono span; "page 1 of 3" is the footnote's own face
+    expect(await when.getByTestId("post-site").evaluate((n) => getComputedStyle(n).fontWeight)).toBe("700");
+    // the number is the mono span; a feed card leaves "page 1 of 3" to its pill
     await expect(when.locator(".post-id")).toHaveText("#9000");
     expect(await when.locator(".post-id").evaluate((n) => getComputedStyle(n).fontFamily)).toMatch(/mono|Menlo/i);
     expect(await when.evaluate((n) => getComputedStyle(n).fontFamily)).not.toMatch(/mono|Menlo/i);
@@ -53,7 +53,7 @@ test.describe("which site, quietly (UX §0.3)", () => {
     await setup(page);
     await page.goto("/ib-post/9000?view=ib9000.1");
     const viewer = page.getByTestId("viewer");
-    await expect(viewer.locator(".post-time")).toContainText(/^Inkbunny · .+ · #9000 · page 2 of 3$/);
+    await expect(viewer.locator(".post-time")).toContainText(/^Inkbunny · .+ · #9000$/);
     await expect(viewer.locator(".post-name").first()).toContainText("Fox Painter");
     await viewer.getByTestId("info-button").click();
     const info = page.getByTestId("sheet-info");
@@ -67,7 +67,7 @@ test.describe("which site, quietly (UX §0.3)", () => {
   test("the player's bar says Inkbunny", async ({ page }) => {
     await setup(page);
     await page.goto(`/ib-artist/${A}?play=ib9000.0`);
-    await expect(page.getByTestId("player").locator(".post-time")).toContainText(/^Inkbunny · .+ · #9000 · page 1 of 3$/);
+    await expect(page.getByTestId("player").locator(".post-time")).toContainText(/^Inkbunny · .+ · #9000$/);
   });
 
   test("a Pictures-only Inkbunny post's footnote has no page words", async ({ page }) => {
@@ -184,10 +184,10 @@ test.describe("the comic page", () => {
     await expect(blocked).toContainText("Only the artist's friends can see this");
     await expect(page.getByTestId("open-on-inkbunny")).toHaveCount(1);
     await expect(page.getByTestId("comic-ib")).toHaveCount(0);
-    const [b, pages, side] = [(await blocked.boundingBox())!, (await page.getByTestId("comic-pages").boundingBox())!, (await page.getByTestId("comic-artist").boundingBox())!];
-    // in the left (main) column, above where the pages start, clear of the side column
+    const [b, side] = [(await blocked.boundingBox())!, (await page.getByTestId("comic-artist").boundingBox())!];
+    // in the left (main) column, clear of the side column; nothing is reachable, so no pages under it
     expect(b.x + b.width).toBeLessThanOrEqual(side.x);
-    expect(b.y + b.height).toBeLessThanOrEqual(pages.y - 16);
+    await expect(page.getByTestId("comic-pages")).toHaveCount(0);
     // and on a phone it is spaced from the artist card above it
     await page.setViewportSize({ width: 375, height: 812 });
     const [b2, s2] = [(await blocked.boundingBox())!, (await page.getByTestId("comic-artist").boundingBox())!];
@@ -230,4 +230,75 @@ test.describe("a cold link (UX §13)", () => {
     const r2 = (await row.boundingBox())!;
     expect(r2.x).toBeGreaterThanOrEqual(side.x);
   });
+});
+
+test.describe("round 2", () => {
+  test("the ⋯ head: only the number in mono, the page words plain, the site word first; the popover keeps 'Open on Inkbunny' on one line", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/9000/2");
+    await page.getByTestId("post-more").click();
+    const line = page.getByTestId("sheet-post").locator(".sheet-ctx small");
+    await expect(line).toHaveText("Inkbunny · #9000 · page 2 of 3");
+    expect(await line.locator(".post-id").evaluate((n) => getComputedStyle(n).fontFamily)).toMatch(/mono|Menlo/i);
+    expect(await line.evaluate((n) => getComputedStyle(n).fontFamily)).not.toMatch(/mono|Menlo/i);
+    const row = page.getByTestId("sheet-post").locator("[data-site-link]");
+    expect((await row.locator("span").boundingBox())!.height).toBeLessThan(24);
+  });
+
+  test("Post info's site word is bold, on the same line as the footnote", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/9000?view=ib9000.1");
+    await page.getByTestId("viewer").getByTestId("info-button").click();
+    const site = page.getByTestId("info-line").getByTestId("post-site");
+    expect(await site.evaluate((n) => getComputedStyle(n).fontWeight)).toBe("700");
+  });
+
+  test("on a phone the suggestions span the row, back button to Search, and the footnote steps aside", async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+    await page.goto("/search");
+    await page.getByTestId("ib-search-text").fill("fox");
+    const list = page.getByTestId("ib-suggest");
+    await expect(list).toBeVisible({ timeout: 10_000 });
+    const [l, row] = [(await list.boundingBox())!, (await page.locator(".search-form .head-row").boundingBox())!];
+    expect(Math.round(l.width)).toBe(Math.round(row.width));
+    await expect(page.getByTestId("ib-search-note")).toBeHidden();
+  });
+
+  test("a locked comic: the lock block alone, no Pages header, no tiles; a locked post's well has no second Open on Inkbunny", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-comic/8001");
+    await expect(page.getByTestId("ib-blocked").locator("svg.lucide-lock")).toBeVisible();
+    await expect(page.getByText("Pages", { exact: true })).toHaveCount(0);
+    await page.goto("/ib-post/8001");
+    await expect(page.getByTestId("post-gate").getByTestId("open-on-inkbunny")).toHaveCount(0);
+    await expect(page.getByText("Open on Inkbunny")).toHaveCount(1);
+    // the sentence fits on one line
+    const small = page.getByTestId("post-gate").locator("small");
+    const lh = await small.evaluate((n) => parseFloat(getComputedStyle(n).lineHeight));
+    expect((await small.boundingBox())!.height).toBeLessThan(lh * 1.5);
+  });
+
+  test("the comic page's link says 'Post #', and the player's capsule shows its hint whole at 1280", async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/ib-comic/9000");
+    await expect(page.getByTestId("comic-ib")).toContainText("Post #9000");
+    await page.goto(`/ib-artist/${A}?play=ib9000.0`);
+    const hint = page.getByTestId("slide-comic").locator("small");
+    await expect(hint).toBeVisible();
+    expect(await hint.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+  });
+});
+
+plain("an e621 post's ⋯ head and Post info carry no site word while Inkbunny is off, and none of the mono is lost", async ({ page }) => {
+  await mockE621(page);
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "tester", apiKey: "goodkey" })));
+  await page.goto("/search?tags=wolf&view=1149");
+  await page.getByRole("button", { name: "Post info" }).click();
+  const line = page.getByTestId("info-line");
+  await expect(line).toContainText("#1149");
+  await expect(line).not.toContainText("e621");
+  await expect(line.getByTestId("post-site")).toHaveCount(0);
 });

@@ -5,17 +5,18 @@
  * a name, a footnote) and the "Open on e621" (or "Open on Inkbunny") row.
  */
 import { ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
 import Avatar from "@/components/Avatar";
 import type { Site } from "@/lib/ib/ids";
 
 /** The ⋯ sheet's context line: whose post or artist this sheet is about. */
-export function SheetContext({ seed, title, line, photo }: { seed: string; title: string; line: string; photo?: string | null }) {
+export function SheetContext({ seed, title, line, photo, plain }: { seed: string; title: string; line: ReactNode; photo?: string | null; plain?: boolean }) {
   return (
     <div className="sheet-ctx">
       <Avatar seed={seed} photo={photo} className="post-avatar" />
       <span className="row-text">
         <b>{title}</b>
-        <small>{line}</small>
+        <small data-plain={plain || undefined}>{line}</small>
       </span>
     </div>
   );

@@ -32,6 +32,7 @@ export function IbSearchPane() {
     <>
       <form
         className="search-form"
+        data-ib
         role="search"
         onSubmit={(e) => {
           e.preventDefault();

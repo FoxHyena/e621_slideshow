@@ -76,3 +76,9 @@ S1g review round 3: clean (4 nits fixed); `ib-busy.test.ts` added. Ready to merg
 which expected the artist keyword in lower case and was updated (the file passes, 64/64 with `ib-screens` and the new `ib-round1.spec.ts`, 16 tests).
 Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, port 3632, server stopped): first load 196.2 KB of 200 (was 195.9), 407.7 KB with idle prefetch.
 Screenshots retaken (28 a size) in the session's `shots-s1-r2`.
+
+## S1 UX and design round 2 (results)
+
+14 findings (3 important, the rest nits): all fixed or answered, 4 declined (REVIEWS "S1 UX and design round 2", DECISIONS 2026-11-30). Results: unit 850; `tsc` and `eslint` clean; full e2e (3633) 385 passed, 20 skipped, 8 failed: the 7 environment-only ones plus `settings.spec.ts:76` (a known flake; the file passes alone); `ib-round1` 22 and the other Inkbunny specs pass. Budget (3634, stopped): first load 196.3 KB, 408.0 KB with idle prefetch. Shots in `shots-s1-r3` (31 a size).
+
+Open follow-ups (S1 UX): e621's TagInput suggestions are as wide as the input, so long tag names truncate at 375 the same way Inkbunny's did; not changed here (e621 is out of scope).

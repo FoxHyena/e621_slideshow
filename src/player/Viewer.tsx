@@ -858,7 +858,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                   <span className="post-name">{by && post ? artistLabel(post, by) : "unknown artist"}</span>
                   <span className="post-time">
                     <SiteWord post={post} />
-                    {ago(post.created_at, now)} · <PostIdWords post={post} />
+                    {ago(post.created_at, now)} · <PostIdWords post={post} pageWords={false} />
                   </span>
                 </span>
                 {/* no Follow pill on an Inkbunny post (UX §15) */}
@@ -939,7 +939,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                 </span>
                 <span className="post-time">
                   <SiteWord post={post} />
-                  {ago(post.created_at, now)} · <PostIdWords post={post} />
+                  {ago(post.created_at, now)} · <PostIdWords post={post} pageWords={false} />
                 </span>
               </span>
             </button>

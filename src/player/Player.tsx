@@ -576,7 +576,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
                   <span className="post-name">{by ? artistLabel(current, by) : "unknown artist"}</span>
                   <span className="post-time">
                     <SiteWord post={current} />
-                    {ago(current.created_at, now)} · <PostIdWords post={current} />
+                    {ago(current.created_at, now)} · <PostIdWords post={current} pageWords={false} />
                   </span>
                 </span>
                 {/* no Follow pill on an Inkbunny post (UX §15) */}

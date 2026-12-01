@@ -169,7 +169,9 @@ describe("the card and the slide (UX §0.3, §15; O12.2)", () => {
     const html = await card(ib);
     // which site, bold and first; the number alone in mono, the page words in the footnote's face (UX §0.3)
     expect(html).toContain('<b class="post-site" data-testid="post-site">Inkbunny</b> · <time');
-    expect(html).toContain('<span class="post-id">#3812345</span> · page 1 of 3');
+    // the "3 pages" pill says the page in a feed: not in the footnote
+    expect(html).toContain('<span class="post-id">#3812345</span></span>');
+    expect(html).not.toContain("page 1 of 3</span>");
     // the artist in the username's own case
     expect(html).toContain('aria-label="Post 3812345 · page 1 of 3 by Some Artist"');
     expect(html).toContain(`src="${W}/img/usericons/large/1/someone.png"`);

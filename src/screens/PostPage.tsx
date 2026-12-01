@@ -37,11 +37,11 @@ import { useStore } from "@/state/store";
 import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from "./actions";
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
-import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
+import { e6Id, e6Number, ibKey, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 import { plainDescription, postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { ibCore } from "@/shell/lazy";
 import { PostIdWords, SiteWord } from "@/components/PostFoot";
-import { IbAskFailed, IbMissing, OpenOnInkbunny } from "@/components/IbAskPanel";
+import { IbAskFailed, IbMissing } from "@/components/IbAskPanel";
 import { useIbSubmission } from "@/feed/comics";
 import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
 
@@ -327,25 +327,16 @@ export function PostBody({ post }: { post: Post }) {
  */
 function IbGate({ post, now }: { post: Post; now: number }) {
   const why = post.ib?.blocked;
-  const open = <OpenOnInkbunny sub={post.ib?.sub ?? submissionOf(post.id)} />;
+  // the page's own "Open on Inkbunny" row is under it: one way out, not two (round 2, #10)
   if (why === "guest")
     return (
       <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Sign in to Inkbunny to see this post" text="Inkbunny hides it from guests.">
         {/* TODO(S2): the compact Sign in; the sign-in sheet arrives with S2 */}
-        {open}
       </Gate>
     );
   if (why === "friends")
-    return (
-      <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Only the artist's friends can see this" text="Inkbunny shows it to their friends only.">
-        {open}
-      </Gate>
-    );
-  return (
-    <Gate post={post} now={now} icon={<Ban aria-hidden />} head="This post can't be shown here" text="Inkbunny didn't send a picture for it.">
-      {open}
-    </Gate>
-  );
+    return <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Only the artist's friends can see this" text="Inkbunny shows it to their friends only." />;
+  return <Gate post={post} now={now} icon={<Ban aria-hidden />} head="This post can't be shown here" text="Inkbunny didn't send a picture for it." />;
 }
 
 /** The feed's gate in the picture's place: why it can't be shown, and a way past when there is one. */
@@ -361,13 +352,16 @@ function Gate({ post, now, icon, head, text, children }: { post: Post; now: numb
               <span>{by ? artistLabel(post, by) : "unknown artist"}</span>
             </span>
             <span className="post-when">
-              <SiteWord post={post} />
-              {ago(post.created_at, now)} · <PostIdWords post={post} mono />
+              <span className="post-when-lead">
+                <SiteWord post={post} />
+                {ago(post.created_at, now)} ·{" "}
+              </span>
+              <PostIdWords post={post} mono />
             </span>
           </div>
         </div>
       </header>
-      <div className="post-gate">
+      <div className="post-gate" data-site={post.ib ? "ib" : undefined}>
         {icon}
         <b>{head}</b>
         <small>{text}</small>

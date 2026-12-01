@@ -27,9 +27,9 @@ const subs = (): IbMockSub[] => [
   { id: 7000, artist: LONG, favs: 90, keywords: ["otter"] },
 ];
 
-async function setup(page: Page, on = true): Promise<IbMock> {
+async function setup(page: Page, on = true, list: IbMockSub[] = subs()): Promise<IbMock> {
   await mockE621(page);
-  const mock = await mockInkbunny(page, subs());
+  const mock = await mockInkbunny(page, list);
   mock.users = [
     { id: "77", value: A },
     { id: "78", value: "Foxglove" },
@@ -63,13 +63,21 @@ for (const { tag, viewport } of SIZES) {
 
     test("artist, favorites, scraps", async ({ page }) => {
       await setup(page);
+      // the header wears the avatar once a post has brought it; wait for that, so one artist has one face in every shot
+      const face = () => page.getByTestId("artist-hero").locator("img").waitFor();
       await page.goto(`/ib-artist/${A}`);
+      await page.getByTestId("post-card").first().waitFor();
+      await face();
       await shot(page, tag, "01-artist-gallery");
       await page.goto(`/ib-artist/${A}?s=scraps`);
+      await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "02-artist-scraps");
       await page.goto(`/ib-artist/${A}?s=favs`);
+      await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "03-favorites-by-name");
       await page.goto(`/ib-artist/${LONG}`);
+      await page.getByTestId("post-card").first().waitFor();
+      await face();
       await shot(page, tag, "04-artist-long-name");
       // a user Inkbunny knows with nothing posted, and a name it doesn't know
       await page.goto("/ib-artist/Foxglove");
@@ -78,6 +86,27 @@ for (const { tag, viewport } of SIZES) {
       await page.goto("/ib-artist/Nobody_Here");
       await page.getByTestId("ib-artist-missing").waitFor();
       await shot(page, tag, "26-artist-not-found");
+    });
+
+    test("guest-blocked artist, the end-of-feed gap, Popular empty for a span", async ({ page }) => {
+      // all older than a day, so Popular's "today" is empty
+      await setup(page, true, [
+        { id: 6001, artist: "Shy_Artist", blocked: "guest", ageDays: 5 },
+        { id: 6002, artist: "Shy_Artist", blocked: "guest", ageDays: 5 },
+        { id: 6100, artist: "Mixed_Artist", title: "Made-up Mixed", ageDays: 5 },
+        { id: 6101, artist: "Mixed_Artist", blocked: "guest", ageDays: 5 },
+        { id: 6102, artist: "Mixed_Artist", blocked: "guest", ageDays: 5 },
+      ]);
+      await page.goto("/ib-artist/Shy_Artist");
+      await page.getByTestId("ib-artist-guests").waitFor();
+      await shot(page, tag, "29-artist-guests-hidden");
+      await page.goto("/ib-artist/Mixed_Artist");
+      await page.getByTestId("feed-end").waitFor();
+      await shot(page, tag, "30-end-of-feed-gap");
+      await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+      await page.goto("/search?span=day");
+      await page.getByTestId("ib-popular-empty").waitFor();
+      await shot(page, tag, "31-popular-empty-day");
     });
 
     test("search, autocomplete, popular, results", async ({ page }) => {

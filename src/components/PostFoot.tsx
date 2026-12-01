@@ -30,15 +30,16 @@ export function SiteWord({ post, after = " · " }: { post: Pick<Post, "id">; aft
 
 /**
  * The post's number, and the words about its page after it in the footnote's own face. `mono` sets the number in mono
- * (the card and the post page); the bars and Post info already are one face or the other as a whole.
+ * (the card and the post page); the bars and Post info already are one face or the other as a whole. `pageWords` off leaves
+ * them to the pill that already says it (the card's "3 pages", the viewer's counter).
  */
-export function PostIdWords({ post, mono = false }: { post: Pick<Post, "id" | "ib">; mono?: boolean }) {
+export function PostIdWords({ post, mono = false, pageWords = true }: { post: Pick<Post, "id" | "ib">; mono?: boolean; pageWords?: boolean }) {
   const { id, page } = postLabelParts(post);
   return (
     <>
       {mono ? <span className="post-id">{id}</span> : id}
       {/* where a line wraps (the bars), "page 2 of 3" stays together */}
-      {page && (mono ? ` · ${page}` : <> · <span className="nowrap">{page}</span></>)}
+      {pageWords && page && (mono ? <span className="post-page"> · {page}</span> : <> · <span className="nowrap">{page}</span></>)}
     </>
   );
 }

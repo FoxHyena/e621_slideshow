@@ -552,3 +552,11 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   `artistLabel()` is the one place that turns one into the other for display.
 - **Cold-link row** goes under the picture with CSS (`:has` and `display: contents` on the side column, the row `order: 1`), not a second instance of the row, so its
   turn-on state stays one.
+
+## 2026-11-30 - S1 UX and design round 2
+
+- **Page words live where nothing else says the page**: the post page header, Post info and the ⋯ head. Feed cards have the "N pages" pill, and the viewer and player have the counter and the comic pill.
+- **The site word in a footnote is never what gets cut**: `.post-when:has(.post-site)` is a flex row whose lead ends in the ellipsis and whose number stays whole; a footnote without a site word (e621, Inkbunny off) is the old inline text.
+- **Suggestions for Inkbunny span the row** (back to Search) by moving the list's positioning to the row for `.search-form[data-ib]`; e621's list is unchanged.
+- **One face per artist is the posts' face**: the artist header reads the avatar from the artist's posts only; no extra ask for the autosuggest icon.
+- **A locked comic is the post page's lock block**, with its own Open on Inkbunny (the links row is dropped there) and no tiles.

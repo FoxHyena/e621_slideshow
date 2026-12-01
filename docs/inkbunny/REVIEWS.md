@@ -992,3 +992,28 @@ numbered as the fix list gave them: 1-6 important, 7-12 nits; three more were de
 | D3 | declined: relabelling the 1280 sidebar's e621 account chip on Inkbunny screens | S2 adds the Inkbunny account |
 
 Round 1 results: see STATE (unit, e2e, budget).
+
+## S1 UX and design round 2
+
+Three fresh reviewers read 6df4899: UX, design, and a code review for e621 regressions (none found). Findings are numbered as the fix list gave them.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important**: the ⋯ head's line is all mono and has no site word | fixed: `SheetContext.line` takes a node; the head is `SiteWord` + `PostIdWords` (only the `#id` mono for Inkbunny, the page words plain); e621's head with Inkbunny off is the same text in the same face; e2e `the ⋯ head…` |
+| 2 | **important**: Post info's site word not bold | fixed: `.post-site` is 700 everywhere; the order stays "site · #id · page · time" (e621's line is "#id · time", so the two match with the site word in front); with Inkbunny on, e621's word is 12 px beside its 12 px mono id (the ⋯ head and Post info); e2e bold check |
+| 3 | **important**: Inkbunny suggestions only as wide as the input at 375; the footnote peeks out | fixed: for the Inkbunny form only (`.search-form[data-ib]`) the list hangs from the whole row, back button to Search; the footnote is hidden while it is open (`:has(.suggest)`); e621's TagInput list is untouched (its names truncate the same way at 375: see STATE follow-ups); e2e |
+| 4 | nit: `.post-gate small` 26ch splits a line that fits | fixed: 36ch for an Inkbunny gate (`data-site="ib"`); e621's gate keeps 26ch; e2e one line |
+| 5 | nit: the ⋯ popover wraps "Open on Inkbunny" | fixed: a popover holding an Inkbunny row is 320 wide (`:has([data-site-link="ib"])`); e621's stays 300; e2e |
+| 6 | nit: "Submission #8970" | fixed: "Post #8970" |
+| 7 | nit: the locked comic uses the Goo "?"; tiles are portrait | fixed: the lock block of the post page (`.post-gate`); when every page is locked there is no "Pages" header and no tiles; a tile with no picture (a partly locked comic) takes the thumbnail aspect (4:3) instead of portrait; ib-player e2e updated |
+| 8 | nit: page words repeated and truncated | fixed: dropped from feed cards, the viewer and player bars; kept on the post page header, Post info and the ⋯ head; `postLabel` for aria-labels and toasts as it was |
+| 9 | nit: the player's comic pill truncates its hint at 1280 | fixed: an Inkbunny capsule sizes to its content, up to 320; e2e |
+| 10 | nit: Open on Inkbunny twice on a blocked post page | fixed: only the page's row; the well has none (the comic page's block keeps its own: the links row is gone there, round 1 #5) |
+| 11 | nit: the artist's avatar flips between photo and Bends | found: only timing and data. The header reads the avatar from the artist's own posts, so it shows the Bends mark until the first post has arrived, in the busy, unreachable and empty states (no post, nothing to read), and in Favorites (other people's posts). The shots now wait for the cards and the photo. No fallback to the autosuggest icon: it is asked only for an empty gallery, and a second ask per artist page costs a lane slot (DECISIONS) |
+| 12 | code nits | fixed: where a footnote names its site the lead ("New · e621 · 2h ·") takes the ellipsis and the number stays whole (`.post-when:has(.post-site)`, a flex row; without a site word the markup renders as before); e2e: an e621 post's Post info line has no site word while Inkbunny is off |
+| 13 | shots | added 29 the guest-blocked artist, 30 the end-of-feed gap, 31 Popular empty for "today"; the 600-post cap shot skipped (the e2e needs 2 minutes of scrolling) |
+| 14 | the sidebar lights Following on Search, Popular and Results | left: e621's Search is the same (`activeTab` lights the tab a pushed screen was opened from) |
+| D1 | declined: the guest heart's toast with no action | UX §9's words are in; its Sign in action is S2's |
+| D2 | declined: Popular's heading and the chip's green ring | UX §5's words; the ring is DESIGN's selected state |
+| D3 | declined: co-credited artists in lower case | only the uploader's case is known |
+| D4 | declined: Results without the site switch | not in the spec; the theme and the footnote carry it |

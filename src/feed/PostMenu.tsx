@@ -7,12 +7,13 @@
  */
 import { postParam } from "@/nav/routes";
 import { Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import { OnE621, SheetContext } from "@/components/SheetParts";
 import { artistLabel, artists } from "@/lib/feed/format";
 import { getNav } from "@/nav/history";
 import { openPaused } from "@/player/intent";
 import { blacklistLine, sharePost } from "@/screens/actions";
-import { artistScreen, postLabel, postRef, postScreen, sitePostUrl } from "@/nav/postLinks";
+import { artistScreen, postRef, postScreen, sitePostUrl } from "@/nav/postLinks";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
 import { favedOf, getFavs, heartLands } from "@/state/favs";
@@ -34,7 +35,6 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
   const close = () => getNav().back();
   const name = artist ? artistLabel(post, artist) : undefined;
   const site = siteOf(post.id);
-  const label = postLabel(post);
   const onSite = <OnE621 href={sitePostUrl(post.id)} close={close} site={site} />;
   return (
     <Sheet
@@ -42,7 +42,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
       testId="sheet-post"
       pop
       head={
-        <SheetContext seed={artist ?? `post:${post.id}`} photo={post.ib?.icon} title={name ?? "unknown artist"} line={label} />
+        <SheetContext seed={artist ?? `post:${post.id}`} photo={post.ib?.icon} title={name ?? "unknown artist"} line={<><SiteWord post={post} /><PostIdWords post={post} mono={site === "ib"} /></>} plain={site === "ib"} />
       }
     >
       {tile ? (

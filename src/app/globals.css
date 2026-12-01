@@ -1689,6 +1689,23 @@ html {
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--ls-footnote);
 }
+/* a footnote that names its site: the lead ("New · e621 · 2h ·") ends in the ellipsis, the number stays whole (a 320 phone) */
+.post-when:has(.post-site) {
+  display: flex;
+}
+.post-when:has(.post-site) > .post-when-lead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.post-when:has(.post-site) > .post-id,
+.post-when:has(.post-site) > .post-page {
+  flex: none;
+}
+.post-page {
+  white-space: pre;
+}
 .post-new {
   color: var(--color-gold);
   font-family: var(--font-rounded);
@@ -1703,7 +1720,7 @@ html {
 }
 .post-site {
   font-family: var(--font-sans);
-  font-weight: 600;
+  font-weight: 700;
   word-spacing: normal;
 }
 .post-id {
@@ -2870,6 +2887,16 @@ html {
   word-spacing: normal;
   letter-spacing: normal;
 }
+/* an Inkbunny post's line: footnote text, only its number mono (DESIGN "The Two Voices Rule") */
+.sheet-ctx .row-text > small[data-plain] {
+  font-family: var(--font-sans);
+  font-size: var(--text-footnote);
+}
+/* the site word beside an e621 number: the number's 12 */
+.sheet-ctx .row-text > small:not([data-plain]) .post-site,
+.info-who .row-text > small:not([data-site]) .post-site {
+  font-size: 12px;
+}
 .well-group {
   border-radius: var(--radius-art);
   background: var(--color-well);
@@ -3258,6 +3285,10 @@ html {
     width: 300px;
     max-height: none;
     animation: drop-in 150ms ease-out;
+  }
+  /* Inkbunny's rows say "inkbunny.net" beside the label: 320, so "Open on Inkbunny" keeps one line */
+  .sheet-layer[data-pop]:has([data-site-link="ib"]) .sheet {
+    width: 320px;
   }
   .sheet-layer[data-pop] .sheet-x {
     display: none;
@@ -6773,6 +6804,9 @@ li[data-state="done"] .first-step-n svg,
   letter-spacing: normal;
   text-wrap: balance;
 }
+.post-gate[data-site="ib"] small {
+  max-width: 36ch;
+}
 .post-gate small {
   max-width: 26ch;
   text-wrap: balance;
@@ -7818,6 +7852,11 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
     justify-self: center;
     width: 280px;
   }
+  /* an Inkbunny comic's capsule sizes to its title and hint, up to 320 */
+  .player-lead .viewer-comic[data-site="ib"] {
+    width: auto;
+    max-width: 320px;
+  }
 }
 @media (min-width: 1180px) {
   .player-bottom:has(> .player-lead .viewer-comic) {
@@ -8004,9 +8043,8 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   margin-bottom: 0;
 }
 /* a locked comic says why where its pages would start: a state block with room above and below */
-.comic-main > .state {
-  margin: 8px 0 24px;
-  padding: 0;
+.comic-main > .post-gate {
+  margin: 0 0 24px;
 }
 /* the reader's end: on Player Black, Goo waving, "The end", and two glass buttons */
 .comic-end {
@@ -8155,6 +8193,16 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 }
 .ib-segs {
   margin-top: 16px;
+}
+/* Inkbunny's suggestions span the whole row, back button to Search, so names have room (e621's list stays under its field); the footnote steps aside while they are open */
+.search-form[data-ib] .head-row {
+  position: relative;
+}
+.search-form[data-ib] .field6 {
+  position: static;
+}
+.search-form[data-ib]:has(.suggest) + .ib-note {
+  display: none;
 }
 .ib-note {
   margin: 8px 0 12px;

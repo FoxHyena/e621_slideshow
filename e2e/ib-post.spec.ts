@@ -99,7 +99,9 @@ test("a guest-blocked post: the can't-be-shown well with the lock, 'Sign in to I
   const gate = page.getByTestId("post-gate");
   await expect(gate).toContainText("Sign in to Inkbunny to see this post");
   await expect(gate.locator("svg.lucide-lock")).toBeVisible();
-  await expect(gate.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/8000");
+  // one Open on Inkbunny: the page's row, none in the well (round 2, #10)
+  await expect(gate.getByRole("link", { name: "Open on Inkbunny" })).toHaveCount(0);
+  await expect(page.getByTestId("post-e621")).toHaveAttribute("href", "https://inkbunny.net/s/8000");
   await expect(page.getByTestId("post-card")).toHaveCount(0);
 });
 
@@ -109,7 +111,8 @@ test("a friends-only post: 'Only the artist's friends can see this' with Open on
   const gate = page.getByTestId("post-gate");
   await expect(gate).toContainText("Only the artist's friends can see this");
   await expect(gate).not.toContainText("Sign in");
-  await expect(gate.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/8001");
+  await expect(gate.getByRole("link", { name: "Open on Inkbunny" })).toHaveCount(0);
+  await expect(page.getByTestId("post-e621")).toHaveAttribute("href", "https://inkbunny.net/s/8001");
 });
 
 test("a failed ask says why and Try again asks anew (UX §12)", async ({ page }) => {
