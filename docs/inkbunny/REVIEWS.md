@@ -1244,3 +1244,9 @@ A second fresh reviewer on `6e4cce8..43ba0e6`, not shown round 1. 6 findings, 1 
 | 6 | `useIbSeedsWait` has only a source-scan unit test (its behaviour rests on e2e); `done` never resets | Declined: the e2e covers the off/signed-out/kept paths; a second wait being skipped is harmless |
 
 After the fixes: unit 1080, `tsc` and `eslint` clean.
+
+## S3b review round 3 (2026-11-30)
+
+A third fresh reviewer on `6e4cce8..de3e301`, told to hunt real bugs and vacuous tests. **No material findings.** 6 minors: #1 fixed (`lookupMatches` marks every asked post `failed` when the e621 account changed during the lookup, so a page is never kept as complete then); #2 (`setSeeds` compares ids only) declined as in round 2; #3 (`keptSeeds` accepts any category key from the device's own cache; only a tampered cache) declined; #4 (`again` relies on the cancelled guard) is correct today, noted; #5 (a second and third sync when seeds arrive late) is by design and recorded in DECISIONS; #6 as round 2. Round 3 is clean: three rounds, the last without a material finding.
+
+Final tree (`s3b-foryou`): unit 1080; `tsc` and `eslint` clean; full e2e (port 3681) 486 passed, 23 skipped, 0 failed (the environment-only failures did not occur on this machine); budget on a production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test` (port 3682, stopped): first load **199.0 KB** e621-only (199.2 before; 1.0 KB room), 416.5 KB with idle prefetch, 255.7 KB with Inkbunny on and signed in.
