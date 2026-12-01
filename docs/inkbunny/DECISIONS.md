@@ -846,3 +846,21 @@ Nine e621 changes landed on main while the Inkbunny branch grew (a video in the 
 - **Toast actions are glyphs now** (main's DESIGN "Toast": a 28 round button, its word the label). The three Inkbunny toasts with a word-button went through `act(...)`: "Undo" on "Inkbunny turned on", and "Sign in again" on "Inkbunny signed you out" and the Reading only toast (which also lost the button's class by overriding `classNames`). `GLYPHS` gained "Sign in again" (the log-in glyph); the accessible name is unchanged.
 - **Mark all as seen on the inbox and Both stays on while newer posts are unmarked** (`canMark` is `newCount > 0`, as e621's), and **Both's merge order and its divider share one set of start thresholds**: they move to the marks only when a feed starts afresh (the pill, a refresh, a filter change), never while one is on screen, so the divider cannot sit above an unseen post.
 - **Tests that opened ⋯ › Mark all as seen on a short list** now turn a filter on first (as main's own test does): at 0.5 s at rest the short list marks itself before the menu opens, which is the rule working.
+
+## 2026-12-01 — One switch for both sites (owner)
+
+The design session's proposal (branch `claude/design-on-main`, commit `9afb0f4`:
+`docs/path-a/INKBUNNY-SWITCH.md`, `/DESIGN.md` "One switch for both sites", `docs/path-a/mocks/screens-v6.html`
+section `site`) is the next slice, **S5, on this branch**, after the draft PR opens with S1–S4. Owner, 2026-12-01:
+
+- **Where:** "Next slice, same branch". The draft PR opens now and updates as S5 lands.
+- **stInkBunny's second tab:** "Popular now". Inkbunny's Popular (Today / Week / Month) moves from Search's empty
+  state into the second tab on stInkBunny; a real Inkbunny For You can replace it later.
+- **Mixed search:** "Later, not in S5". Search follows the switch on eLicks21 and stInkBunny; on Both it keeps
+  asking which site, as today.
+- This reopens two lines GOAL §2 listed as decided: "Search stays one site at a time" (now: Search follows the
+  switch; still one site per search) and the three-way chip "only on Following and Favorites" (now: one app-wide
+  switch replaces the Following chip, the Favorites chip and Search's switch).
+- Locked by the owner in the design session (DECISIONS there, "2026-11-30 — One switch for both sites"): one
+  switch at the tab bar's right end with bubbles, order eLicks21 · stInkBunny · Both; tap, flick up/down (wraps),
+  press-slide-let go; no dots; Both's mark half and half, no ear; the name stInkBunny with "st" muted.
