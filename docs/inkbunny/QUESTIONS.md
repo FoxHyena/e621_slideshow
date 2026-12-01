@@ -99,4 +99,4 @@ a new review round, account risk) for a small gain. If the owner wants it: first
 site, as the heart's was (TESTING); then watch only (no unwatch) in the first build, one at a time, with Undo, and
 Sources saying that watching is public.
 
-**Owner's decision:**
+**Owner's decision:** 2026-12-01, asked "Should I build a Watch button in the app?": "Yes, start measuring". First the measuring step: the owner reads the website's Watch (and Unwatch) request in their own browser's DevTools and reports its URL, method and field names (never token or session values); then a build plan per the recommendation above.
