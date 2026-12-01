@@ -461,6 +461,36 @@ for (const { tag, viewport } of SIZES) {
       await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "93-heart-reading-only-pill");
     });
+    test("S2 the heart: Reading only pill on a three-page card", async ({ page }) => {
+      const mock = await setup(page, false);
+      await ibSignedIn(page, mock, IB_TEST_USER, null);
+      await page.goto(`/ib-artist/${A}`);
+      const card = page.locator(`[data-testid="post-card"][data-post-id="${-(9000 * 10_000)}"]`);
+      await card.waitFor();
+      await card.scrollIntoViewIfNeeded();
+      // the card's foot (tags, pages pill, the heart row) above the tab bar
+      await card.evaluate((el) => {
+        let p: HTMLElement | null = el.parentElement;
+        while (p && p.scrollHeight <= p.clientHeight) p = p.parentElement;
+        (p ?? document.scrollingElement)?.scrollBy(0, el.getBoundingClientRect().bottom - (innerHeight - 150));
+      });
+      await shot(page, tag, "95-heart-reading-only-three-pages");
+    });
+    test("S2 Hide favorited: nothing left", async ({ page }) => {
+      const list: IbMockSub[] = [
+        { id: 9100, artist: A, unread: 0.1 },
+        { id: 9101, artist: A, unread: 0.5 },
+      ];
+      const mock = await setup(page, false, list);
+      await ibSignedIn(page, mock);
+      mock.faved.add(9100);
+      mock.faved.add(9101);
+      await page.goto("/following");
+      await page.getByTestId("post-card").first().waitFor();
+      await page.getByTestId("chip-hide-faved").click();
+      await page.waitForTimeout(600);
+      await shot(page, tag, "114-inbox-hide-favorited-empty");
+    });
     test("S2 the heart signed out", async ({ page }) => {
       await setup(page);
       await page.goto(`/ib-artist/${A}`);

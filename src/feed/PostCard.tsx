@@ -102,7 +102,9 @@ function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef?: RefObject<HTM
       >
         <Heart aria-hidden />
         <span>{compact(count)}</span>
-        <span>Open on Inkbunny ↗</span>
+        <span className="fav-open">
+          Open<span className="fav-open-on"> on Inkbunny</span> ↗
+        </span>
       </a>
     );
   return (

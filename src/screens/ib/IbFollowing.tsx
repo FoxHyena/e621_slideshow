@@ -30,6 +30,7 @@ import { toast } from "@/shell/toast";
 import { getFeeds } from "@/state/feeds";
 import { getIbFlags } from "@/state/ibFlags";
 import { getIbFollowing } from "@/state/ibFollowing";
+import { getIbWatches } from "@/state/ibWatches";
 import { newOnFollowing } from "@/state/following";
 import { getPrefs } from "@/state/prefs";
 import { shallow, useStore } from "@/state/store";
@@ -134,7 +135,9 @@ function InboxFeed({
   const more = !!q && !q.exhausted && (!last || fresh(last));
   // Once marked seen this session nothing here is unseen: the counts clear, the dots and the divider stay on T.
   const unseen = fs.marked ? 0 : newCount;
-  const label = newCountLabel(unseen, more && !fs.marked);
+  // watching no one: nothing to be caught up on, so no subtitle (the empty state says why)
+  const watchesNone = useStore(getIbWatches().store, (w) => w.status === "ready" && w.watches.length === 0);
+  const label = watchesNone ? "" : newCountLabel(unseen, more && !fs.marked);
   useEffect(() => newOnFollowing.set({ user, count: unseen, more: more && !fs.marked, site: "ib" }), [user, unseen, more, fs.marked]);
 
   const rowsFor = useCallback(

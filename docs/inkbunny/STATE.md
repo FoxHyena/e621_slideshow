@@ -115,3 +115,9 @@ questions left for the owner (the "Or" row above e621's landing; the sidebar's "
 (`settings.spec.ts:76`, a known flake: passes alone); new `e2e/ib-round-s2-1.spec.ts` (8). Budget (production build with the Worker set, 3692, stopped): first load 198.9 KB e621-only (was 199.1), 254.0 KB Inkbunny on
 and signed in (Q10), 414.5 KB with idle prefetch. Shots: 100 (50 a size) in the session's `shots-s2-r1` and, after the fixes, `shots-s2-r2`; `e2e/ib-shots.spec.ts` now takes the S2 screens too (`-g S2`).
 Open follow-up: the white smear on the tab bar in the heart shots (goo caught mid-flight by `animations: "disabled"`, not reproduced as a DOM leak): look on a device; the three-page card's Reading only pill at 375 has no shot.
+
+
+## S2 UX and design round 2 (results)
+
+13 rows in REVIEWS "S2 UX and design round 2" (UX 6 and design 8 findings, plus the owner's two answers): 2 important (the Reading only footer overflowing at 375, found by both; the Show button's hit area), both fixed; 4 nits fixed, 5 declined with reasons. Owner decisions built: "Or sign in to Inkbunny" now sits under e621's landing card; the 1280 sidebar footer says "e621: Not signed in" while Inkbunny is on (unchanged when off). Not clean: a round 3 is needed.
+Checks: unit 1012; typecheck and lint clean; full e2e (3691) passed apart from known flakes (following:283, ib-following:243/333, all pass alone); new `e2e/ib-round-s2-2.spec.ts` (5); first load 198.9 KB e621-only, 254.1 KB Inkbunny on and signed in, 414.5 KB with idle prefetch. Shots: `shots-s2-r3` (before), `shots-s2-r4` (after), in the session scratchpad. Still with the owner: the white smear on the tab bar (shots 90-92).

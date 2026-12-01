@@ -384,7 +384,7 @@ e621. This is the only fallback rule (§1's "fall back to e621" is its Sources-o
 | e621 | Inkbunny | Following | Favorites | Artists › Following |
 |---|---|---|---|---|
 | signed out | off | e621's landing (as today) | e621's needs-sign-in (as today) | as today |
-| signed out | on, signed out | e621's landing, plus a row "Or sign in to Inkbunny" | chip e621 · Inkbunny; each side: needs-sign-in (§8) | as today |
+| signed out | on, signed out | e621's landing, plus a row "Or sign in to Inkbunny" under the landing's card, above Popular | chip e621 · Inkbunny; each side: needs-sign-in (§8) | as today |
 | signed out | on, signed in | the Inkbunny inbox, Inkbunny-themed; a row "Sign in with e621 to add e621 posts" | chip e621 · Inkbunny, on Inkbunny; e621 side: needs-sign-in | Inkbunny watches |
 | signed in | off | as today | as today | as today |
 | signed in | on, signed out | e621 feed, plus a one-line row "Sign in to Inkbunny to see its new posts" | chip e621 · Inkbunny; Inkbunny side: needs-sign-in | e621 follows |

@@ -1292,3 +1292,27 @@ Final tree (`s3b-foryou`): unit 1080; `tsc` and `eslint` clean; full e2e (port 3
 ## S3b merge review (`9dadbce`, 2026-11-30)
 
 S3b (`s3b-foryou` at `e41d3da`) merged onto `10c5f66` (one heart, the S2 UX round 1). DECISIONS and REVIEWS conflicted (both appended); both sides kept. A fresh reviewer read the merge for integration faults (the one-heart `favs.ts` against S3b's seeds, the Favorites chip, the lazy-chunk rule): **no findings**. Unit 1080; `tsc` and `eslint` clean; full e2e (port 3633) **494 passed, 0 failed**; budget (port 3634, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`): first load 199.0 KB e621-only, 255.7 KB Inkbunny on and signed in.
+
+
+## S2 UX and design round 2
+
+Two fresh reviewers (UX, design) read 104 screenshots at 375 and 1280 (`e2e/ib-shots.spec.ts` "S2", now with the three-page card's Reading only pill and Hide favorited's empty state) against UX.md and DESIGN.md; session folders `shots-s2-r3` (before) and `shots-s2-r4` (after). Round 1's declined items were given as settled. 14 findings (UX 6, design 8), 11 rows below; 3 important (one found by both). Numbers are mine; U = UX, D = design.
+The owner also answered the two copy questions left by round 1 (rows 12, 13).
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important** (U1, D1): 375-93/95 Reading only on a multi-page post: the copy-link chip, "3 pages" and "120 Open on Inkbunny ↗" need ~381 px in a 343 row; the link chip is pushed off the card | fixed: under 480 px the pill reads "120 · Open ↗" (the aria-label keeps the words); e2e (every footer child inside the card, no overflow) |
+| 2 | **important** (D2): 375 sign-in sheet's Show button is 32 tall with no hit area to 44 | fixed: `.signin-paste::before` reaches 44 (e621's Paste shares it); e2e |
+| 3 | nit (U2): the count runs into the words ("120 Open on Inkbunny") | fixed: a muted middot between them, at every width |
+| 4 | nit (U3): 375-77 "You don't watch anyone" with the subtitle "All caught up" | fixed: no subtitle while the watch list is known empty; e2e |
+| 5 | nit (U4, D4): Search on Inkbunny, "Popular this week" indented 16 | fixed: `[data-testid="ib-popular"] > .list-label` has no left padding; e2e |
+| 6 | nit (D5): the slow-sign-in hint touches the button and is indented 14 | fixed: 8 under the button, centred (CSS only; no test) |
+| 7 | nit (U5): Reading only's account row says only "Reading only"; the cause is gone with the toast | declined: UX §1's words; the cause isn't stored (nothing keeps it past the toast) |
+| 8 | nit (U6, D3): the Inkbunny nag row sits above the subtitle on e621's Following, e621's below the chips on the inbox | declined: round 1 #8 (the row stays between title and count); the Inkbunny inbox's e621 row sits in the feed on purpose (UX §16) |
+| 9 | nit (D6): Cancel and Sign out are the same tonal button | declined: signing out only ends this app's session and asks first; e621's is the same |
+| 10 | nit (D7): the Remember row shows a darker band after the tap | declined: pressed/focus state under `animations: "disabled"`; not reproduced as a stuck state |
+| 11 | nit (D8): toast height differs with the Play FAB | declined: e621's behaviour (round 1 #24, #25) |
+| 12 | owner (2026-11-30): "Or sign in to Inkbunny" | done: moved under e621's landing card, above Popular, words kept; UX §16 row 2; e2e (order) |
+| 13 | owner (2026-11-30): the 1280 sidebar footer | done: "e621: Not signed in" only while Inkbunny is on; unchanged with it off; e2e both |
+
+Round 2 results: not clean (2 important, both fixed); a round 3 needs to find nothing important. See STATE. Unit 1012; typecheck and lint clean; full e2e (3691) 488 passed + the known flakes (following:283, ib-following:243/333 passed alone); first load 198.9 KB e621-only, 254.1 KB with Inkbunny on and signed in.

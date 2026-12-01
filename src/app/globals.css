@@ -2135,6 +2135,17 @@ html {
   text-decoration: none;
   white-space: nowrap;
 }
+/* the count and the words are two things: a middot between them */
+.fav-pill.fav-pill-out > span:first-of-type::after {
+  content: " ·";
+  color: var(--color-muted);
+}
+/* at phone width "Open ↗" (the aria-label has it all), so the link, "3 pages" and this pill fit one row */
+@media (max-width: 480px) {
+  .fav-pill.fav-pill-out .fav-open-on {
+    display: none;
+  }
+}
 .fav-pill.fav-pill-out:active {
   transform: none;
 }
@@ -4395,6 +4406,9 @@ html {
   word-spacing: 0.08em;
   --ls-footnote: normal;
   letter-spacing: normal;
+}
+[data-testid="ib-popular"] > .list-label {
+  padding-left: 0;
 }
 .list-label > button,
 .list-label > span:last-child:not(:first-child) {
@@ -6699,6 +6713,15 @@ li[data-state="done"] .first-step-n svg,
 .signin-key.field6 {
   padding-right: 4px;
 }
+.signin-paste {
+  position: relative;
+}
+/* the 44 touch area of a 32 button, inside the 44 field */
+.signin-paste::before {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
 .signin-paste.btn-tonal {
   flex: none;
   height: 32px;
@@ -6717,6 +6740,11 @@ li[data-state="done"] .first-step-n svg,
 }
 .signin-hint {
   color: var(--color-muted);
+}
+/* the slow hint under Sign in, not under a field: on the button's edge, centred */
+.signin-go + .signin-hint {
+  margin: 8px 0 0;
+  text-align: center;
 }
 .signin-note {
   display: flex;
