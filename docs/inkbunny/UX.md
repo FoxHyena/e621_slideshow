@@ -137,10 +137,36 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
 
 ## 5. Popular and Search (Inkbunny)
 
-- **Search follows the site switch (§18, S5):** eLicks21 is e621's Search, stInkBunny is Inkbunny's. **On Both it asks which site**, as before the switch: the segmented "e621 · Inkbunny" control above the field, kept apart from the switch (its own saved choice, `search-site`). Mixed search (one query on both sites) is not built. On Inkbunny
+- **Search follows the site switch (§18, S5, S6):** eLicks21 is e621's Search, stInkBunny is Inkbunny's, and **Both is one box for both
+  sites** (S6, owner-locked 2026-12-01; the next bullet). Search no longer asks which site on Both; the old `search-site` question is
+  gone. With Inkbunny on, the field wears the side's mark (20 wide) where the magnifier was, on Search itself (not in Results'
+  edit sheet), and its empty words are "Search tags" · "Search keywords" · "Search both"; with Inkbunny off it has its magnifier.
+  On Inkbunny
   the field takes **keywords** (spaces allowed; autocomplete from `api_search_autosuggest`, rows show the
   keyword and its count) and artist names (rows from `api_username_autosuggest` with avatars, "Artist").
   The e621 tag syntax help is replaced by one footnote: "Inkbunny matches keywords loosely."
+- **Search on Both (S6).** One field; results at `/search?site=both&text=…` (the Media chip `m=`, the order `o=pop`).
+  - **Plain words go to both sites** (e621 reads them as tags, Inkbunny as keywords). **A minus hides on both:** e621 in its
+    query; for Inkbunny the app hides, by keyword, the posts that carry it (DECISIONS: Inkbunny's own search is not known to take a
+    minus, so the app never relies on it). **Words only e621 has** (`score:`, `rating:`, `fav:`, any word with a colon, `~`, a `*`)
+    narrow the e621 half only, and one line under the chips names them: "score:>200 narrows e621 only. Inkbunny has no score."
+    (two or more: "rating:s and fav:me narrow e621 only. Inkbunny doesn't read them."; past three the rest are counted). A typed
+    `order:` is not used: "order:score isn't used on Both: the Order chip sorts both sites." With no plain word Inkbunny has
+    nothing to search, and the line adds "Inkbunny needs a plain word to search."
+  - **Order chip:** Newest (upload time across both) or Most favorited (the sites take turns, each in its own order: e621's
+    `order:favcount`, Inkbunny's `orderby=favs`; e621 first). No score order.
+  - **While typing:** one list for the word at the caret. A word both sites have is one row with both counts ("e621 182k",
+    "Inkbunny 9.4k", the counts in the link colour); a word one site has shows its own. e621's tag colours stay. Artists come after, one
+    of each site in turn, ending "artist on e621" / "artist on Inkbunny". A pick puts the word (with its `-` or `~`) in the field; an
+    Inkbunny artist opens their page, an e621 artist is a tag like any other. Inkbunny's calls keep to its lane: after 250 ms of quiet,
+    from 3 characters, once per word, cancelled the moment the word changes; names only while the field holds one word.
+  - **Results:** one merged feed (S4's), each post naming its site; the pill with your words; chips Media and Order (the order chip
+    says "Most favorited" where Inkbunny's says "Popular"); the line above; one site failing is S4's per-site row; both empty is "No
+    posts match" with the words named; Play plays the mixed feed; "Copy share link" copies the page's own address.
+  - **Recent on Both** is its own list (a Both query means plain words on both sites; replayed on one site it would mean something
+    else), apart from e621's and Inkbunny's. Saved searches are e621's and stay as they are on Both (they open e621's Results).
+  - **A Both link without Inkbunny** (a build that has none, or Inkbunny turned off) opens e621's half: the words e621 reads, Media,
+    and Most favorited as e621's favorites order.
 - **Popular** is **stInkBunny's second tab** (§18), no longer Search's empty state: "Popular", a line "Most favorited on Inkbunny
   this week.", by favorites (`orderby=favs`, `dayslimit=7`), with the chips **Media** and **Today · Week · Month**. Its span and Media
   are kept while the app is open, not in the address (a tab's address has no parameters; `/search?span=` is gone).
@@ -431,7 +457,7 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
 - **Changing side.** The new colours are uncovered, never faded: a circle from the switch after a pick (560 ms), a rise from the bar
   after a flick (640 ms), by a View Transition; the tab bar's own colours change at once. Reduced motion: at once.
 - **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on
-  eLicks21 and Both; the route stays `/for-you`); Following, Favorites (§16); Search (§5; Both asks which site); Artists:
+  eLicks21 and Both; the route stays `/for-you`); Following, Favorites (§16); Search (§5; Both is one box for both sites, S6); Artists:
   eLicks21 lists who you follow on e621 with Suggested, stInkBunny only the artists you watch (no Suggested: Inkbunny has no
   recommendations), Both the two lists as before.
 - **Popular on stInkBunny** (§5): "Popular" title, a note line, chips Media and Today · Week · Month. Shuffle (in the design's chips)
@@ -439,6 +465,6 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
 - **Your favorites on Both** (owner, 2026-12-01): the row under Search opens one mixed feed of both sites' favorites, newest uploads
   first (§8); its second line, and the line under the screen's title, read "1,284 on e621 · 312 on Inkbunny" (Inkbunny's count once its
   first page has been read, else only e621's); no Score chip. Each site alone stays recently favorited.
-- **Not in S5.** Mixed search on Both (locked design, built later; `SearchScreen` has the place). A stInkBunny For You.
+- **Mixed search on Both** is S6 (§5). **Not built:** a stInkBunny For You; a tap on the field's mark opening the three sides (not drawn).
 - **Migration.** An older build's saved chips become the first pick (Following's, else Favorites'), until one is made; the old keys
   are left untouched.

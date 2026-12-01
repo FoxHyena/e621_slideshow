@@ -10,7 +10,6 @@ import { useState } from "react";
 import { getNav } from "@/nav/history";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
-import { useSwitch } from "@/state/site";
 import { useStore } from "@/state/store";
 import { IbSearchField } from "./IbSearchField";
 import { openIbArtist, openIbResults } from "./nav";
@@ -18,8 +17,6 @@ import { openIbArtist, openIbResults } from "./nav";
 export function IbSearchPane() {
   const history = useStore(getPrefs().store, (p) => p.ib.history);
   const signedIn = useStore(getIbFlags().store, (f) => f.user !== null);
-  // on Both, Favorites lists both sites: its row says so
-  const both = useSwitch().choice === "both";
   const [text, setText] = useState("");
   const typing = text.trim() !== "";
   const search = (t: string) => openIbResults(t);
@@ -70,7 +67,7 @@ export function IbSearchPane() {
         </section>
       )}
 
-      {/* as on e621's side: the way to your favorites (Inkbunny's on stInkBunny; on Both, both sites') */}
+      {/* as on e621's side: the way to your favorites (Inkbunny's; Both's Search is its own, BothSearch.tsx) */}
       {signedIn && !typing && (
         <ul className="list-group">
           <li>
@@ -88,7 +85,7 @@ export function IbSearchPane() {
                 <Heart />
               </span>
               <span className="row-text">
-                <b>{both ? "Your favorites" : "Your Inkbunny favorites"}</b>
+                <b>Your Inkbunny favorites</b>
               </span>
               <ChevronRight aria-hidden className="row-chev" />
             </a>
