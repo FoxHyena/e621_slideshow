@@ -22,7 +22,7 @@ import { IbQueue } from "@/lib/ib/queue";
 import { getNav } from "@/nav/history";
 import { paramId } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
-import { onFeedTag } from "@/screens/actions";
+import { onIbTag } from "./tags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
@@ -362,7 +362,7 @@ function InboxFeed({
             <EmptyInbox />
           )
         }
-        onTag={onFeedTag}
+        onTag={onIbTag}
         rowsFor={rowsFor}
         fresh={fresh}
         caughtNote={caughtNote}

@@ -360,8 +360,8 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
             data-marked={marked?.includes(t) || undefined}
             aria-label={marked?.includes(t) ? `${t.replaceAll("_", " ")}, For You picked this` : undefined}
             data-picked={hold.held?.tag === t || undefined}
-            onPointerDown={(e) => hold.onPointerDown(e, t, c)}
-            onClick={(e) => hold.onClick(e, t, c)}
+            onPointerDown={(e) => hold.onPointerDown(e, t, c, post.id)}
+            onClick={(e) => hold.onClick(e, t, c, post.id)}
             onContextMenu={(e) => e.preventDefault()}
             aria-haspopup="dialog"
             data-testid="card-tag"

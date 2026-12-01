@@ -1,6 +1,7 @@
 import type { TagAction } from "@/components/TagActions";
-import type { TagCategoryName } from "@/lib/e621/types";
-import { blacklistLine } from "@/screens/actions";
+import type { Post, TagCategoryName } from "@/lib/e621/types";
+import { siteOf } from "@/lib/ib/ids";
+import { blacklistLine, onFeedTag } from "@/screens/actions";
 import { openIbArtist, openIbResults } from "./nav";
 
 /**
@@ -17,4 +18,13 @@ export function onIbTag(tag: string, action: TagAction, category?: TagCategoryNa
     if (artist) blacklistLine(`ib:${tag}`, `${tag} (Inkbunny)`);
     else blacklistLine(tag);
   }
+}
+
+/**
+ * A held tag on a feed that mixes the sites (Both): the post it was held on decides. An Inkbunny post's
+ * tag acts on Inkbunny (`onIbTag`); an e621 post's keeps e621's (`onFeedTag`).
+ */
+export function onSiteTag(tag: string, action: TagAction, category?: TagCategoryName, id?: Post["id"]): void {
+  if (id !== undefined && siteOf(id) === "ib") onIbTag(tag, action, category);
+  else onFeedTag(tag, action);
 }

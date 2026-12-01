@@ -1581,3 +1581,33 @@ Full e2e ran under a load of 30–65 (system daemons), 18 min: 493 passed; the f
 **Results**: `tsc` and `eslint` clean; unit 1133 (86 files; three tests' toast mocks gained `act`, `ib-cold` reads the glyph button's name). E2E full run (3 workers, load 20 to 90): 548 passed, 11 failed, 119 skipped; on a rerun of the 11 with 2 workers, 7 pass, and the rest are: following:315 (fails the same on `origin/main` itself in this environment: the sidebar link is named "Following, 10 new"), ib-screens:153 (failed the same before this merge; REVIEWS S4 round 4), and phase5:371 at 375 and 1280, which asserted that an Inkbunny video does not open the viewer and now asserts that it does, with its bar (fixed, passes). Tests changed for the new rules: ib-following (dots clear after a mark; newer posts waiting are marked, with the toast and the pill, then "1 new"), and three that open ⋯ › Mark all as seen or Refresh on a short list now turn a filter on first, because at 0.5 s at rest the list marked itself before the menu opened.
 
 **Budget** (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`): first load **201.1 KB** e621-only (limit 200; the branch alone was 199.5, **`origin/main` alone is 192.2**), **264.2 KB** with Inkbunny on and signed in (ceiling 263; was 262.7). Both rise by about 1.5 KB, which is what main's own new first-load code (Back to top, the wider toasts, the video hand-off in the card, the viewer's bar wiring in the shell, the features and artist-card changes) adds on top of the branch's Inkbunny share; the merge's own additions are the "Sign in again" glyph and three `act` calls, a few hundred bytes. Not trimmed and the ceilings not raised: for the owner.
+
+## Phase 6 final review (2026-12-01)
+
+Three reviews of the whole branch: code (`high`), security, and integration with the e621 features. The code review's four findings are fixed here; the fifth (Post info's Search on an e621 tag) was fixed in 5bcef60.
+
+### Code review (high)
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | important: an Inkbunny card's held tags ran e621 actions on Inkbunny's Following and Favorites and on Both (Search opened e621 Results, Open on an artist chip an e621 artist page, Blacklist added a bare name instead of `ib:<name>`) | fixed: the two Inkbunny-only screens use `onIbTag`; the Both screens use `onSiteTag` (`src/screens/ib/tags.ts`), which reads the post the tag was held on (the card passes `post.id` through the hold and the overlay's `onAction` as a fourth, optional argument) and calls `onIbTag` for an Inkbunny post and `onFeedTag` for an e621 one. Post info's Inkbunny Search now adds the keyword to Recent searches on Inkbunny, as `openIbResults` does (`getPrefs().addIbHistory` in `sheets.tsx`, no import of an Inkbunny screen) |
+| 2 | important: the player stopped preloading when its queue grew in place (the effect depended on `slides`, which for e621 is the queue's own array; origin/main depended on `posts.length`) | fixed: `posts.length` is back in the preload effect's dependencies |
+| 3 | nit: an Inkbunny heart made e621's Favorites read again | fixed: `FavState` has `changed` (e621) and `changedIb`; e621 Favorites reads the first, Inkbunny's the second, Both's their sum |
+| 4 | nit: For You's seeds wait never started again (`done` stayed true after a sign-out and a sign-in in the same visit) | fixed: `done` resets when the wait stops applying |
+| 5 | e621 Post info's Search lost Recent searches and the saved search defaults | fixed in 5bcef60 (it goes through `openResults` again) |
+
+Tests (each fails with its fix undone): `src/screens/ib/__tests__/tags-site.test.ts`, `src/state/__tests__/favs-changed-by-site.test.ts`, `src/lib/__tests__/ib-seeds-wait.test.ts`, and `e2e/ib-review-fixes.spec.ts` (held tag in Inkbunny's Following and Favorites, on Both by card, Post info's Recent search, a cold player preloading as posts arrive).
+
+### Security review
+
+No finding at 8/10 or above. Worth hardening, not fixed:
+
+- (a) the `/ib` login routes work as a guessing relay: the limiters are per instance, in memory. Tracked as Q9; `IB_ON` stays off in production until there is a shared limiter.
+- (b) the memory limiter fails closed at 10,000 keys: the same fix as (a).
+- (c) `script-src 'unsafe-inline'`: Q6.
+- (d) Inkbunny links lack `noreferrer`: moot, since no Referrer-Policy is set and browsers then send only the origin cross-site.
+- (e) `/dev/ib-check`: deleted in 9837f38.
+
+### Integration review (e621 features)
+
+One important finding (the preload, the same as code review #2, fixed in 5bcef60's successor above). Nits: first-load bytes (a budget trim is under way elsewhere); two extra boolean store subscriptions per card (no re-renders); a hand-written `ib:` blacklist line now means an Inkbunny artist (accepted). Checked clean: storage, ids, hearts, Following, For You, PWA and SEO, share links.

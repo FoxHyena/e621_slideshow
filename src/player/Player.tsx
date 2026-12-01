@@ -247,7 +247,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       if (url) entries.push({ url, video: false });
     }
     preloader.sync(entries);
-  }, [queue, slides, index, playback.preloadCount, playback.quality, preloader]);
+  }, [queue, slides, posts.length, index, playback.preloadCount, playback.quality, preloader]);
   useEffect(() => () => preloader.clear(), [preloader]);
 
   // ---- slide timer ----------------------------------------------------------

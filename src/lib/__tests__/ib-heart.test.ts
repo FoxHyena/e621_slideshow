@@ -190,7 +190,7 @@ describe("the Inkbunny heart in favs (UX §9)", () => {
     expect(favCountOf(f.store.get(), post(5, 1))).toBe(6);
     await tick();
     expect(sent).toEqual([[5, true]]);
-    expect(f.store.get().changed).toBe(1);
+    expect(f.store.get().changedIb).toBe(1);
     f.toggle(post(5, 1, false));
     await tick();
     expect(sent.at(-1)).toEqual([5, false]);
@@ -202,7 +202,7 @@ describe("the Inkbunny heart in favs (UX §9)", () => {
     await tick();
     expect(favedOf(f.store.get(), post(5))).toBe(false);
     expect(favCountOf(f.store.get(), post(5))).toBe(5);
-    expect(f.store.get().changed).toBe(0);
+    expect(f.store.get().changedIb).toBe(0);
   });
 
   it("a website session that expired rolls back and offers the sign-in, which then does the heart", async () => {
@@ -225,7 +225,7 @@ describe("the Inkbunny heart in favs (UX §9)", () => {
     await tick();
     expect(favedOf(f.store.get(), post(5))).toBe(false);
     expect(favedOf(f.store.get(), post(6))).toBe(false);
-    expect(f.store.get().changed).toBe(0);
+    expect(f.store.get().changedIb).toBe(0);
   });
 
   it("signed out of Inkbunny nothing is sent or changed; the sign-in is offered, with the heart held for it", () => {

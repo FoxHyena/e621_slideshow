@@ -291,7 +291,12 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
     if (action === "open") getNav().push({ screen: artistScreen(site, tag), play: null });
     // e621's search keeps its Recent searches entry and the saved search defaults, as on a feed
     else if (site === "e6") openResults(tag);
-    else getNav().push({ screen: resultsScreen(site, tag.replaceAll("_", " ")), play: null });
+    else {
+      const text = tag.replaceAll("_", " ");
+      // as the Inkbunny search screens do (openIbResults): the keyword goes into Recent searches
+      getPrefs().addIbHistory(text);
+      getNav().push({ screen: resultsScreen(site, text), play: null });
+    }
   };
   const hold = useTagHold((t, a) => void act(t, a));
   /** "post #123" in the description: close the sheet and the player or viewer, then its page */

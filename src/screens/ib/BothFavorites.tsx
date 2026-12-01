@@ -10,7 +10,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { MergedQueue } from "@/lib/ib/merge";
-import { onFeedTag } from "@/screens/actions";
+import { onSiteTag } from "./tags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { getFavs } from "@/state/favs";
@@ -31,7 +31,8 @@ export function BothFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
   const [grid, setGrid] = useState(false);
   useEffect(() => {
     if (!visible || !feed) return;
-    const changed = getFavs().store.get().changed;
+    const { changed: e6, changedIb } = getFavs().store.get();
+    const changed = e6 + changedIb;
     if (seenChanged !== null && seenChanged !== changed) getFeeds().drop(feed.key);
     seenChanged = changed;
   }, [visible, feed]);
@@ -61,7 +62,7 @@ export function BothFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
               <StateBlock mood="snooze" screen head="No favorites yet" text="Tap the heart on a post and it shows up here." testId="favorites-empty" />
             )
           }
-          onTag={onFeedTag}
+          onTag={onSiteTag}
         />
         <PlayFab feed={feed} route={route} />
         {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}

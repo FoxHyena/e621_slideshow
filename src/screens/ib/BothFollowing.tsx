@@ -24,7 +24,7 @@ import { getNav } from "@/nav/history";
 import { paramId } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { ChipsRow } from "@/feed/Chips";
-import { onFeedTag } from "@/screens/actions";
+import { onSiteTag } from "./tags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useShownFeed } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
@@ -489,7 +489,7 @@ function BothFeed({
             <StateBlock mood="snooze" screen head="No posts yet" text="None of the artists you follow or watch has posted since you looked." testId="following-empty" />
           )
         }
-        onTag={onFeedTag}
+        onTag={onSiteTag}
         rowsFor={rowsFor}
         fresh={fresh}
         caughtNote={caughtNote}
