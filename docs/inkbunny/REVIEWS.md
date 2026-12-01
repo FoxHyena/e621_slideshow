@@ -1185,3 +1185,13 @@ Fixed:
 6. `window.open` for Reading only gets `noreferrer` too; the Open on Inkbunny link's label says it opens a new tab and whether it is favorited; your favorites' id is re-checked in `searchFields`.
 
 Not changed, and why: the player's and viewer's heart keep `aria-pressed` in Reading only (a separate, larger change to those bars; noted for the owner walk); `readingOnly` doesn't end the dropped session on Inkbunny (a robot check would stop the logout too; it expires); a client cooldown after busy (the server's limits bound it); `changed` stays one counter (a Favorites reload after any heart is correct, just early); the Sort chip on Artists with only Inkbunny signed in does nothing to Inkbunny's rows (they are A to Z, listed in DECISIONS).
+
+## S2c review round 2 (2026-11-30; fresh code and security reviewers, on 6f95bd8..754eec7)
+
+Security: clean (no high or medium; no leak, cross-account write, injection or settings call). Code: no confirmed bug in the production code; e621's paths unchanged.
+
+Fixed (tests that did not prove their claim, code reviewer, medium):
+1. The e2e "signing out forgets the hearts" used `page.goto`, which wipes memory anyway: the wiring is now proved in `src/state/__tests__/favs-reset.test.ts` (an Inkbunny sign-out or another account resets Inkbunny's hearts through `getFavs()`), and the e2e is renamed to what it shows.
+2. The e2e "a heart given elsewhere shows up in Favorites" was vacuous: it now hearts a post, goes to Favorites in the same page session and expects the card. That found a real gap: `IbFavorites` kept its last-seen heart count in a ref, lost when the screen remounted, so a remounted screen showed its cached list; the count is now module-level.
+
+Declined, with reasons: a pending heart after the sheet was closed (two reviewers, low): it needs the user's own tap on that heart and on the toast's Sign in, and lapses after 60 s and on an account switch; there is no clean close signal for a sheet (DECISIONS). A heart that timed out at 30 s may have gone through on Inkbunny (low): noted in DECISIONS; the next load shows the truth. A retry after a sign-in sends `add` from a stale post (low; the form with `stars=1` is an add, not a toggle). Heart B lost silently when heart A found the session dead (low; rolled back, A's toast says what to do).

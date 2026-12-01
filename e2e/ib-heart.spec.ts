@@ -251,13 +251,27 @@ test("Favorites has Inkbunny's chip: your favorites, newest favorited first; emp
   expect(mock.calls.some((c) => c.script === "username_autosuggest")).toBe(false);
 });
 
-test("Favorites on Inkbunny: empty says so, and a heart given elsewhere shows up when you come back (UX §8)", async ({ page, hosts }) => {
+test("Favorites on Inkbunny: empty says so; a heart given on another screen is there when you go to Favorites in the same visit (UX §8)", async ({ page, hosts }) => {
   hosts.allowE621();
-  const mock = await setup(page, { signedIn: true });
+  await setup(page, { signedIn: true });
   await page.goto("/favorites");
   await expect(page.getByTestId("favorites-empty")).toContainText("No Inkbunny favorites yet");
   await expect(page.getByTestId("favorites-empty")).toContainText("Tap ♡ on a post to add one.");
-  expect(mock.calls.length).toBeGreaterThan(0);
+  // the same page session: an in-app route change, so the app's own state is what is tested
+  await page.getByTestId("favorites-site").getByRole("radio", { name: "e621" }).click();
+  await page.evaluate(() => {
+    history.pushState(null, "", "/ib-artist/Fox_Painter");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(card(page, 9001).getByTestId("card-fav")).toBeVisible();
+  await card(page, 9001).getByTestId("card-fav").click();
+  await expect(card(page, 9001).getByTestId("card-fav")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => {
+    history.pushState(null, "", "/favorites");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.getByTestId("favorites-site").getByRole("radio", { name: "Inkbunny" }).click();
+  await expect(card(page, 9001)).toBeVisible();
 });
 
 test("Favorites signed out of Inkbunny: the Inkbunny side asks for the sign-in with a gold button; e621's side is its own (UX §16)", async ({ page, hosts }) => {
@@ -358,7 +372,7 @@ test("Hide favorited in the inbox leaves out what you have favorited on Inkbunny
   await expect(page.getByTestId("post-card")).toHaveCount(2);
 });
 
-test("signing out forgets the hearts: the pill is back to what Inkbunny said, and the next account starts clean (OR.2)", async ({ page, hosts }) => {
+test("after signing out and in as someone else a post shows what Inkbunny says (the in-memory half of OR.2 is src/state/__tests__/favs-reset.test.ts)", async ({ page, hosts }) => {
   hosts.allowE621();
   await setup(page, { signedIn: true });
   await openArtist(page);

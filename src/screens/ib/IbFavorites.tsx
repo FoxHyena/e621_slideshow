@@ -6,7 +6,7 @@
  * sets 1 star (e6-sync's behaviour). Signed out: the needs-sign-in block with a gold Sign in. Empty: "No Inkbunny
  * favorites yet". In this chunk (`src/shell/lazy.ts`): only an Inkbunny-on Favorites on Inkbunny's chip loads it.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { onFeedTag, openIbSignIn } from "@/screens/actions";
@@ -20,6 +20,9 @@ import { useStore } from "@/state/store";
 import { IbChips } from "./IbChips";
 import { useIbFeed } from "./useIbFeed";
 
+/** The heart count this screen last saw, kept across its remounts: a heart given elsewhere since means the list is read again. */
+let seenChanged: number | null = null;
+
 export function IbFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
   const { entry, visible } = useScreen();
   const { sheet } = useScreen();
@@ -29,12 +32,11 @@ export function IbFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
   const feed = useIbFeed(spec, media);
   const [grid, setGrid] = useState(false);
   // Coming back after favoriting or unfavoriting anywhere: read the list again (as e621's does)
-  const seen = useRef<number | null>(null);
   useEffect(() => {
     if (!visible || !feed) return;
     const changed = getFavs().store.get().changed;
-    if (seen.current !== null && seen.current !== changed) getFeeds().drop(feed.key);
-    seen.current = changed;
+    if (seenChanged !== null && seenChanged !== changed) getFeeds().drop(feed.key);
+    seenChanged = changed;
   }, [visible, feed]);
   const route = entry.route;
 

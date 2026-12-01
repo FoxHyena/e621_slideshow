@@ -729,3 +729,4 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **Empty inbox**: the count comes from the watchlist when it is known; watching no one has its own state with a link to inkbunny.net.
 - **First load**: e621-only 199.1 KB of 200 (was 198.0); Inkbunny on and signed in 254.0 KB (was 250.5; QUESTIONS Q10 still open).
 - **Not built**: a "Favorite on Inkbunny" row in menus; Inkbunny-side sort of watches; real avatars for every watch (needs a call per artist); watching from the app (Tier 3).
+- **Known edges (S2c review round 2)**: a heart that times out (30 s) is rolled back and says "Couldn't reach Inkbunny" though the server may have finished it (the next read shows the truth); the pending heart can fire up to 60 s after a toast's Sign in even if the sheet was closed and a sign-in made another way (it is the heart the user tapped); the player's and viewer's heart keep `aria-pressed` in Reading only.
