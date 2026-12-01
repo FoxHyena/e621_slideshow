@@ -256,7 +256,7 @@ test.describe("round 2", () => {
   test("on a phone the suggestions span the row, back button to Search, and the footnote steps aside", async ({ page }) => {
     await setup(page);
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+    await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
     await page.goto("/search");
     await page.getByTestId("ib-search-text").fill("fox");
     const list = page.getByTestId("ib-suggest");
@@ -402,7 +402,7 @@ test.describe("round 3", () => {
   test("the keyword note keeps its space while suggestions are open", async ({ page }) => {
     await setup(page);
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+    await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
     await page.goto("/search");
     const note = page.getByTestId("ib-search-note");
     const before = (await note.boundingBox())!;

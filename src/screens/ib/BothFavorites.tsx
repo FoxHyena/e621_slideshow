@@ -10,11 +10,15 @@ import { useEffect, useState } from "react";
 import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { MergedQueue } from "@/lib/ib/merge";
+import { IbQueue } from "@/lib/ib/queue";
 import { onSiteTag } from "./tags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { getFavs } from "@/state/favs";
+import { getArtists } from "@/state/artists";
 import { getFeeds } from "@/state/feeds";
+import { bothFavLine, ibFavCount } from "@/state/favTotals";
+import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { BothRow } from "./BothRow";
 import { IbChips } from "./IbChips";
@@ -38,6 +42,15 @@ export function BothFavoritesScreen() {
   }, [visible, feed]);
   const route = entry.route;
   const q = feed?.queue instanceof MergedQueue ? feed.queue : null;
+  // the count line (S5): what each site holds; Inkbunny's is known once its first page is in
+  const ibQ = q?.child("ib");
+  const ibTotal = ibQ instanceof IbQueue ? ibQ.total : null;
+  useEffect(() => {
+    if (ibTotal !== null) ibFavCount.set({ user: null, n: ibTotal });
+  }, [ibTotal]);
+  const me = useStore(getSession().store, (x) => x.user?.name ?? null);
+  const e6Count = useStore(getArtists().store, (a) => (me && a.user === me ? a.favorites : 0));
+  const line = bothFavLine(e6Count, ibTotal);
 
   return (
     <GridSet value={setGrid}>
@@ -48,6 +61,11 @@ export function BothFavoritesScreen() {
         <h1 tabIndex={-1} className="screen-title">
           Your favorites
         </h1>
+        {line && (
+          <p className="ib-note" data-testid="both-fav-count">
+            {line}
+          </p>
+        )}
         <IbChips media={media} onMedia={onMedia} fixedOrder="Newest uploads" />
         {q && <BothRow failures={q.failures} retry={() => q.retry()} />}
         <FeedBody

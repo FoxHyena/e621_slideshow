@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, ibOn, ibSignedIn, mockInkbunny, test, type IbMock, type IbMockSub } from "./ib-mock";
+import { expect, ibOn, ibSignedIn, mockInkbunny, pickSite, test, type IbMock, type IbMockSub } from "./ib-mock";
 import { mockE621, mockPost, type E621Mock, type MockPostSpec } from "./mock";
 
 /**
@@ -46,15 +46,17 @@ const shown = (page: Page) =>
       return id < 0 ? `ib${Math.floor(-id / 10_000)}` : `e${id}`;
     }),
   );
-const chip = (page: Page) => page.getByTestId("favorites-site");
-const chipOf = (page: Page, feed: string) => page.getByTestId(`${feed}-site`);
+const sw = (page: Page) => page.getByTestId("site-switch");
 
-test("both signed in: the chip offers e621 · Inkbunny · Both, Both by default (UX §16)", async ({ page, hosts }) => {
+test("both signed in: the switch offers eLicks21 · stInkBunny · Both, Both by default (UX §16, §18)", async ({ page, hosts }) => {
   hosts.allowE621();
   await setup(page);
   await page.goto("/favorites");
-  await expect(chip(page).getByRole("radio")).toHaveText(["e621", "Inkbunny", "Both"]);
-  await expect(chip(page).getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+  await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+  await sw(page).click();
+  await expect(page.getByTestId("site-menu").getByRole("menuitemradio")).toHaveText([/eLicks21/, /stInkBunny/, /Both/]);
+  await expect(page.getByTestId("site-both")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("post-card").first()).toBeVisible();
 });
 
@@ -72,26 +74,31 @@ test("Favorites on Both: both sites' favorites in one list, newest uploaded firs
   await expect(page.getByTestId("chip-order-fixed")).toHaveText("Newest uploads");
 });
 
-test("a chip tap switches the site and is kept for Favorites (UX §10)", async ({ page, hosts }) => {
+test("a switch pick changes the site, and it is kept across a reload (UX §10, §18)", async ({ page, hosts }) => {
   hosts.allowE621();
   await setup(page);
   await page.goto("/favorites");
   await expect(page.getByTestId("post-card").first()).toBeVisible();
-  await chip(page).getByRole("radio", { name: "Inkbunny" }).click();
+  await pickSite(page, "ib");
   await expect.poll(() => shown(page)).toEqual(["ib9001", "ib9002", "ib9003", "ib9004"]);
-  await chip(page).getByRole("radio", { name: "e621" }).click();
+  await pickSite(page, "e6");
   await expect.poll(() => shown(page)).toEqual(["e5001", "e5002", "e5003"]);
-  await chip(page).getByRole("radio", { name: "Both" }).click();
+  await pickSite(page, "both");
   await page.reload();
-  await expect(chip(page).getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+  await expect(sw(page)).toHaveAttribute("data-site-is", "both");
   await expect.poll(() => shown(page)).toHaveLength(6);
 });
 
-test("only Inkbunny signed in (or a guest): the chip has no Both (UX §16)", async ({ page, hosts }) => {
+test("Both with one side signed in shows that side (UX §16): e621 alone while Inkbunny is a guest", async ({ page, hosts }) => {
   hosts.allowE621();
   await setup(page, { ibSignedOut: true });
   await page.goto("/favorites");
-  await expect(chip(page).getByRole("radio")).toHaveText(["e621", "Inkbunny"]);
+  // no pick yet: eLicks21 (§16 row 5); Both is a pick that still gives e621's list
+  await expect(sw(page)).toHaveAttribute("data-site-is", "e6");
+  await pickSite(page, "both");
+  await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+  await expect.poll(() => shown(page)).toEqual(["e5001", "e5002", "e5003"]);
+  await expect(page.getByTestId("both-row")).toHaveCount(0);
 });
 
 test("Inkbunny can't be reached: e621's favorites show with one row, and Retry starts the feed over (O8.2)", async ({ page, hosts }) => {
@@ -169,7 +176,7 @@ test("Following on Both: New posts of both sites on top in time order, one divid
   await followingSetup(page);
   await e621Slow(page);
   await page.goto("/following");
-  await expect(chipOf(page, "following").getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+  await expect(sw(page)).toHaveAttribute("data-site-is", "both");
   // New: ib9100 (2.4 h), e2003 (7 h), ib9101 (1 d), e2002 (2 d); then the divider; then e2001 (4 d), ib9102 (10 d)
   await expect.poll(() => shown(page)).toEqual(["ib9100", "e2003", "ib9101", "e2002", "e2001", "ib9102"]);
   await expect(page.getByTestId("card-new")).toHaveCount(4);

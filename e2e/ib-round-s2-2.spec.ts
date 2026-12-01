@@ -34,15 +34,16 @@ test("the sign-in sheet's Show button reaches 44 tall (finding 2)", async ({ pag
   expect(reach).toBeGreaterThanOrEqual(44);
 });
 
-test("Inkbunny's Popular label sits on the same edge as the chips (finding 3)", async ({ page }) => {
+test("Popular's note sits on the same edge as the chips (finding 3; S5: Popular is a tab)", async ({ page }) => {
   await mockE621(page);
   await mockInkbunny(page, subs());
   await ibOn(page);
-  await page.goto("/search");
-  await page.getByTestId("search-site").getByRole("radio", { name: "Inkbunny" }).click();
-  const label = page.locator('[data-testid="ib-popular"] > .list-label');
-  await expect(label).toBeVisible();
-  expect(await label.evaluate((e) => getComputedStyle(e).paddingLeft)).toBe("0px");
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
+  await page.goto("/for-you");
+  const note = page.getByTestId("ib-popular-note");
+  await expect(note).toBeVisible();
+  const [n, c] = [(await note.boundingBox())!, (await page.getByTestId("chip-media").boundingBox())!];
+  expect(Math.round(n.x)).toBe(Math.round(c.x));
 });
 
 test("watching no one: the inbox header has no 'All caught up' (finding 4)", async ({ page }) => {

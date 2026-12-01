@@ -18,6 +18,8 @@ import { getFeeds } from "@/state/feeds";
 import { getIbFlags } from "@/state/ibFlags";
 import { getIbSession } from "@/state/ib";
 import { useStore } from "@/state/store";
+import { IbQueue } from "@/lib/ib/queue";
+import { ibFavCount } from "@/state/favTotals";
 import { IbChips } from "./IbChips";
 import { useIbFeed } from "./useIbFeed";
 
@@ -40,6 +42,10 @@ export function IbFavoritesScreen() {
     seenChanged = changed;
   }, [visible, feed]);
   const route = entry.route;
+  const total = feed?.queue instanceof IbQueue ? feed.queue.total : null;
+  useEffect(() => {
+    if (user && total !== null) ibFavCount.set({ user, n: total });
+  }, [user, total]);
 
   return (
     <GridSet value={setGrid}>

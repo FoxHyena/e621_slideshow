@@ -299,6 +299,17 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
 /** Like a real one: 86 characters of PHP's session alphabet, comma included (the owner's live sign-ins, 2026-11-30). */
 export const memberSid = (n: number) => `member-sid-${n},`.padEnd(86, "Q");
 
+/** Start this profile on a side of the site switch (S5): "e6" is eLicks21, "ib" stInkBunny. The pick the app keeps (`site`). */
+export async function siteIs(page: Page, site: "e6" | "ib" | "both") {
+  await page.addInitScript((s) => localStorage.setItem("e6ss:v1:site", JSON.stringify(s)), site);
+}
+
+/** Pick a side with the switch, as a finger would: a tap, then the bubble. */
+export async function pickSite(page: Page, site: "e6" | "ib" | "both") {
+  await page.getByTestId("site-switch").click();
+  await page.getByTestId(`site-${site}`).click();
+}
+
 export async function ibOn(page: Page) {
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true })));
 }

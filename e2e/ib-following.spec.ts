@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, ibSignedIn, mockInkbunny, test, unreadTime, type IbMock, type IbMockSub, memberSid } from "./ib-mock";
+import { expect, ibSignedIn, mockInkbunny, pickSite, test, unreadTime, type IbMock, type IbMockSub, memberSid } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -294,7 +294,7 @@ test("signed out of both, with Inkbunny on: e621's landing and the row 'Or sign 
   expect(searches(mock)).toHaveLength(0);
 });
 
-test("with Inkbunny off nothing about it is on Following (the row, the chip, the chunk)", async ({ page, hosts }) => {
+test("with Inkbunny off nothing about it is on Following (the row, the switch, the chunk)", async ({ page, hosts }) => {
   hosts.allowE621();
   await mockE621(page);
   await mockInkbunny(page, inbox());
@@ -302,10 +302,10 @@ test("with Inkbunny off nothing about it is on Following (the row, the chip, the
   await page.goto("/following");
   await expect(page.getByTestId("post-card").first()).toBeVisible();
   await expect(page.getByTestId("ib-nag")).toHaveCount(0);
-  await expect(page.getByTestId("following-site")).toHaveCount(0);
+  await expect(page.getByTestId("site-switch")).toHaveCount(0);
 });
 
-test("signed in to both: a chip e621 · Inkbunny · Both, Both first; each site when picked, kept across a reload (UX §16 row 6, §10)", async ({ page, hosts }) => {
+test("signed in to both: the switch starts on Both; each site when picked, kept across a reload (UX §16 row 6, §10, §18)", async ({ page, hosts }) => {
   hosts.allowE621();
   const e6 = await mockE621(page);
   e6.subscriptions = ["fox_artist"];
@@ -318,22 +318,21 @@ test("signed in to both: a chip e621 · Inkbunny · Both, Both first; each site 
     }
   });
   await page.goto("/following");
-  const chip = page.getByTestId("following-site");
-  await expect(chip).toBeVisible();
+  const sw = page.getByTestId("site-switch");
+  await expect(sw).toBeVisible();
   // S4: Both is the default when both are signed in (it reads Inkbunny's inbox too)
-  await expect(chip.getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
-  await chip.getByRole("radio", { name: "e621" }).click();
+  await expect(sw).toHaveAttribute("data-site-is", "both");
+  await pickSite(page, "e6");
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
-  await expect(chip.getByRole("radio", { name: "e621" })).toHaveAttribute("aria-checked", "true");
-  await chip.getByRole("radio", { name: "Inkbunny" }).click();
+  await expect(sw).toHaveAttribute("data-site-is", "e6");
+  await pickSite(page, "ib");
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "ib");
   await expect(status(page)).toHaveText("3 new since your last visit");
-  await expect(page.getByTestId("following-site")).toBeVisible();
   await page.reload();
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "ib");
   await expect(status(page)).toHaveText("3 new since your last visit");
   // and back
-  await page.getByTestId("following-site").getByRole("radio", { name: "e621" }).click();
+  await pickSite(page, "e6");
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
 });
 

@@ -126,18 +126,21 @@ for (const { tag, viewport } of SIZES) {
       await page.getByTestId("feed-end").scrollIntoViewIfNeeded();
       await page.evaluate(() => document.querySelector("[data-testid=feed-end]")?.scrollIntoView({ block: "center" }));
       await shot(page, tag, "30-end-of-feed-gap");
-      await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
-      await page.goto("/search?span=day");
+      await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
+      await page.goto("/for-you");
+      await page.getByTestId("chip-ib-days").click();
+      await page.getByTestId("days-1").click();
       await page.getByTestId("ib-popular-empty").waitFor();
       await shot(page, tag, "31-popular-empty-day");
     });
 
     test("search, autocomplete, popular, results", async ({ page }) => {
       await setup(page);
-      await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
-      await page.goto("/search");
+      await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
+      await page.goto("/for-you");
       await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "05-popular");
+      await page.goto("/search");
       await page.getByTestId("ib-search-text").fill("fox");
       // the keyword ask comes first, the artist ask about a second after it (the lane's pace)
       await page.getByTestId("ib-suggest-favs").waitFor({ timeout: 10_000 });
@@ -563,7 +566,8 @@ for (const { tag, viewport } of SIZES) {
       await e621In(page);
       mock.favorites["4242"] = [9000];
       await page.goto("/search");
-      await page.getByTestId("search-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await page.evaluate(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
+      await page.reload();
       await page.getByTestId("ib-open-favorites").waitFor();
       await shot(page, tag, "120-search-your-favorites");
     });

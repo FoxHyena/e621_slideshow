@@ -94,7 +94,6 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
     const el = btn.current;
     if (!el) return;
     let h: { id: number; x: number; y: number; opened: boolean; was: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
-    let skip = -1e9;
     const under = (e: PointerEvent): FeedSite | null => {
       const b = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-to]");
       return (b?.dataset.to as FeedSite | undefined) ?? null;
@@ -122,7 +121,6 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
       const s = h;
       h = null;
       clearTimeout(s.timer);
-      skip = e.timeStamp;
       const [dx, dy] = [e.clientX - s.x, e.clientY - s.y];
       const hit = s.opened || s.was ? under(e) : null;
       if (hit) return pick(hit);
@@ -139,7 +137,7 @@ export default function SiteSwitch({ variant = "bar", style }: { variant?: "bar"
     // the click after a pointer is the pointer's (above); a keyboard's click has no pointer behind it
     const click = (e: MouseEvent) => {
       e.stopPropagation();
-      if (e.detail !== 0 || e.timeStamp - skip < 250) return;
+      if (e.detail !== 0) return;
       if (now.current.open) close();
       else setPlace(here());
     };

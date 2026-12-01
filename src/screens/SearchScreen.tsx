@@ -8,6 +8,7 @@ import { ChevronRight, ExternalLink, Heart, Star, Trash2 } from "lucide-react";
 import { Suspense } from "react";
 import { Seg } from "@/components/v6";
 import { IbSearchPane } from "@/shell/lazy";
+import { bothFavLine, ibFavCount } from "@/state/favTotals";
 import { useSiteChoice } from "@/state/site";
 import { TagText, tagText } from "@/components/TagText";
 import { SORT_LABEL } from "@/lib/feed/filters";
@@ -52,6 +53,9 @@ export function SearchScreen() {
   // did before the switch (its own choice, kept apart). With Inkbunny off the switch is e621's alone (UX §1, §5).
   const choice = useSiteChoice();
   const savedSite = useStore(getPrefs().store, (p) => p.ib.searchSite);
+  const ibFavs = useStore(ibFavCount, (c) => c.n);
+  // Mixed search (the locked design for Both: plain words to both sites, one suggestion list, one results feed) is not in S5.
+  // It slots in here: `choice === "both"` would render a mixed pane in place of the question, with `site` unused.
   const site = choice === "ib" || (choice === "both" && savedSite === "ib") ? "ib" : "e6";
   const switcher = choice === "both" && (
     <Seg<"e6" | "ib">
@@ -157,7 +161,11 @@ export function SearchScreen() {
             </span>
             <span className="row-text">
               <b>Your favorites</b>
-              {favCount > 0 && <small data-testid="favorites-count">{`${favCount.toLocaleString("en-US")} post${favCount === 1 ? "" : "s"}`}</small>}
+              {choice === "both" ? (
+                bothFavLine(favCount, ibFavs) && <small data-testid="favorites-count">{bothFavLine(favCount, ibFavs)}</small>
+              ) : (
+                favCount > 0 && <small data-testid="favorites-count">{`${favCount.toLocaleString("en-US")} post${favCount === 1 ? "" : "s"}`}</small>
+              )}
             </span>
             <ChevronRight aria-hidden className="row-chev" />
           </a>

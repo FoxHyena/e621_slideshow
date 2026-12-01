@@ -14,8 +14,8 @@ published page before Phase 4.
    there is no Sources row either.
 2. **Inkbunny views look like Inkbunny.** A screen showing only Inkbunny wears the Inkbunny theme
    (§14): the same components, Inkbunny's greys and green in place of e621's navies and gold, across
-   the whole screen, tab bar included. The theme comes from the screen's address and its saved chip,
-   never from how you got there. Mixed screens (Both, Settings) stay e621-themed.
+   the whole screen, tab bar included. The theme comes from the site switch (§18) or a link's own site,
+   never from how you got there. Both is navy and gold.
 3. **Which site, quietly, always.** Once Inkbunny is on, every post says where it's from in the post
    panel's footnote line, muted, right after any New or Updated badge: "**Inkbunny** · 2h ago · #3812345" or "**e621** · 2h ago ·
    #4512345", and a cross-post adds "· Also on Inkbunny" (or "· Also on e621") after the id. Inkbunny artists also wear their real avatar (a 36 photo disc in the mark's place) where
@@ -137,14 +137,15 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
 
 ## 5. Popular and Search (Inkbunny)
 
-- **Search tab, both sites on:** the segmented "e621 · Inkbunny" switch above the field. On Inkbunny
+- **Search follows the site switch (§18, S5):** eLicks21 is e621's Search, stInkBunny is Inkbunny's. **On Both it asks which site**, as before the switch: the segmented "e621 · Inkbunny" control above the field, kept apart from the switch (its own saved choice, `search-site`). Mixed search (one query on both sites) is not built. On Inkbunny
   the field takes **keywords** (spaces allowed; autocomplete from `api_search_autosuggest`, rows show the
   keyword and its count) and artist names (rows from `api_username_autosuggest` with avatars, "Artist").
   The e621 tag syntax help is replaced by one footnote: "Inkbunny matches keywords loosely."
-- **Popular** (Search's empty state on Inkbunny, like e621's Popular today): "Popular this week" by
-  favorites (`orderby=favs`, `dayslimit=7`), with a chip **Today · Week · Month**.
+- **Popular** is **stInkBunny's second tab** (§18), no longer Search's empty state: "Popular", a line "Most favorited on Inkbunny
+  this week.", by favorites (`orderby=favs`, `dayslimit=7`), with the chips **Media** and **Today · Week · Month**. Its span and Media
+  are kept while the app is open, not in the address (a tab's address has no parameters; `/search?span=` is gone).
 - Results: the usual Results screen, order chip **Newest · Popular** (no score order on Inkbunny).
-- The site switch remembers its last choice. Recent and Saved searches are per site; the Inkbunny side's
+- Recent and Saved searches are per site; the Inkbunny side's
   section headers read "Recent on Inkbunny". Tapping a keyword on an Inkbunny post opens Search on
   Inkbunny (with Inkbunny off, see §13).
 - States: loading and the feed states are the e621 ones (skeleton cards; "Couldn't load" + Try again);
@@ -176,7 +177,7 @@ it follow §16.
 ```
   Following                      🔍 ▦ ⋯
   12 new
-  [e621 · Inkbunny · Both] [Media ▾]
+  [Media ▾]   (the site is the switch, §18)
   ┌ card • Inkbunny · 2h ago ┐
   ┌ card • Updated · Inkbunny · 5h ago ┐     "Updated" in the accent where "New" sits
   ──── ✓ You're caught up ────
@@ -253,7 +254,7 @@ toast.
 - **First paint**: the e621 side keeps its saved first page (instant, as today). Both waits at most
   1.5 s for Inkbunny; after that it shows e621 with the row "Loading Inkbunny…", and Inkbunny's posts
   arrive behind the new-posts pill, never into the list you're reading.
-- The chip's choice is saved per screen (Following and Favorites each keep their own).
+- Both is a position of the one site switch (§18): one choice for the whole app, not a chip per screen.
 - The "Sign in to Inkbunny" rows of §16 have a "Not now" that hides them for 30 days.
 
 ## 11. Guest-blocked, hidden and missing posts
@@ -298,35 +299,35 @@ Both, else stops on the cap block, with a toast either way.
 
 "If we have an Inkbunny-specific mode, styled like our existing components but themed like Inkbunny."
 
-**The rule: the theme comes from the screen's address and its saved chip, never from how you got
-there.** Every `/ib-*` route and every Inkbunny post page is Inkbunny-themed, whatever you came from; so
-are Inkbunny feeds. A reload, a restored app or a pasted link shows the same colours.
+**The rule (S5): the colours follow the site switch (§18), not the screen; a link keeps its own site's. Never how you got
+there.** Every `/ib-*` route and every Inkbunny post page is Inkbunny-themed, whatever the switch says; every other screen of the app
+wears the switch's colours (stInkBunny is Inkbunny's, eLicks21 and Both are navy and gold). A reload, a restored app or a pasted link shows the same colours.
 
 | Screen | Theme |
 |---|---|
 | `/ib-artist`, `/ib-post`, `/ib-comic`; any Inkbunny post page, viewer or comic | Inkbunny |
-| Search, Popular, Results with the site switch on Inkbunny | Inkbunny |
-| Following or Favorites with the chip on Inkbunny (or Inkbunny the only one signed in) | Inkbunny |
+| Inkbunny's Results (`site=ib&text=`) | Inkbunny, whatever the switch says |
+| Following, Popular (the second tab), Artists, Search, Favorites, Settings (Sources included), the features page | the switch's: Inkbunny on stInkBunny, navy and gold on eLicks21 and Both. No pick yet: Both when both are signed in, Inkbunny when it is the only one signed in (§16), else e621 |
 | The player | the feed's: an Inkbunny feed Inkbunny, a Both or e621 feed e621 (slides don't flip) |
 | Both feeds | e621 (each Inkbunny post shows its "Inkbunny" footnote) |
-| For You, Artists, Settings (Sources included), every e621 screen | e621 |
+| An e621 post page, comic, artist page, Tune, e621 Results (a link to an e621 page) | e621, whatever the switch says |
+| With Inkbunny off (no switch) | e621 everywhere but a link to an Inkbunny page |
 | Sign-in sheets | their own site's (§2) |
 | Other sheets and toasts | the screen they open over |
 
 The viewer opened from the player keeps the player's theme (so a Both slideshow never flips).
 
 Paths: Both → an Inkbunny post turns Inkbunny at the post (the cue that you're now on Inkbunny), and
-back is e621 again. Artists › Following → an Inkbunny artist: Inkbunny. Hold a tag on an Inkbunny post →
-Search on Inkbunny: Inkbunny.
+back is the switch's again. Artists › Following → an Inkbunny artist: Inkbunny. Hold a tag on an Inkbunny post →
+Results on Inkbunny: Inkbunny (a link keeps its own site's colours; it does not move the switch).
 
 **The whole screen follows**, tab bar, header, Play, scrims, dividers and focus rings included, so each
 screen has one accent. The app mark keeps its gold and pale blue where it's the app's logo (the sidebar,
 Settings); where it ends a feed or marks "You're caught up" (`FeedView`), or stands in as an artist's
-fallback avatar, it takes the screen's accent and link colours. **A chip tap recolours the whole screen, tab bar included, at once** with the content
-swap (the chip's own selection moves as today); accepted, since colours don't animate, and the owner
-OKs it with the screens page. The browser's status bar
-colour (`theme-color`) follows where the platform allows. A tab change into a screen of the other theme
-recolours with the screen change; colours themselves never animate.
+fallback avatar, it takes the screen's accent and link colours. **A switch pick recolours the whole app, tab bar included**: the new colours are uncovered by a circle from the switch (a pick) or rise
+from the bar (a flick), never faded (§18); the tab bar's own colours change at once under it. The browser's status bar
+colour (`theme-color`) follows where the platform allows. A change into a screen of the other theme (a link to an Inkbunny page over
+eLicks21, say) recolours with the screen change; colours themselves never fade.
 
 **What changes:** colour tokens only. Components, sizes, radii, lips, motion and icons stay. The palette
 is Inkbunny's own (Tango, read from `inkbunny.net/css82/global.rev35.min.css`): its nav green `#73d216`
@@ -377,20 +378,22 @@ Not used: Inkbunny's orange (`#f57900`, its watch links) and link blue (`#3465a4
 
 e621 is always on (§1). Inkbunny on or off is the Sources switch.
 
-**The chip rule**: Favorites has a site chip whenever Inkbunny is on (e621 · Inkbunny; Both is added
-when both are signed in). Following has one only when both are signed in. Default: Both when both are signed
-in, else the signed-in side, else e621. **A saved chip that's no longer possible** (Both after one side
-signs out, Inkbunny after it's turned off) falls back the same way: the remaining signed-in side, else
-e621. This is the only fallback rule (§1's "fall back to e621" is its Sources-off case). This table is the only place the chip is decided.
+**The switch rule (S5, §18)**: there is no per-screen chip. One app-wide site (eLicks21 · stInkBunny · Both) is offered whenever
+Inkbunny is on. Default before the first pick: Both when both are signed in, else the signed-in side, else eLicks21. eLicks21 and
+stInkBunny are what they say on Following and Favorites (a side signed out shows its own needs-sign-in block). **Both needs both
+signed in**: with one signed in, Following and Favorites show that side's feed (the colours stay navy and gold), with neither, e621's
+landing. With Inkbunny off there is no switch and everything is e621's. This is the only fallback rule (§1's "fall back to
+e621" is its Sources-off case), and this table the only place a feed's site is decided. The table's last three columns read: the
+default site, then what each feed shows on each pick.
 
-| e621 | Inkbunny | Following | Favorites | Artists › Following |
+| e621 | Inkbunny | Following (default pick) | Favorites | Artists › Following |
 |---|---|---|---|---|
 | signed out | off | e621's landing (as today) | e621's needs-sign-in (as today) | as today |
 | signed out | on, signed out | e621's landing, plus a row "Or sign in to Inkbunny" under the landing's card, above Popular | chip e621 · Inkbunny; each side: needs-sign-in (§8) | as today |
 | signed out | on, signed in | the Inkbunny inbox, Inkbunny-themed; a row "Sign in with e621 to add e621 posts" | chip e621 · Inkbunny, on Inkbunny; e621 side: needs-sign-in | Inkbunny watches |
 | signed in | off | as today | as today | as today |
 | signed in | on, signed out | e621 feed, plus a one-line row "Sign in to Inkbunny to see its new posts" | chip e621 · Inkbunny; Inkbunny side: needs-sign-in | e621 follows |
-| signed in | on, signed in | chip e621 · Inkbunny · Both (default Both) | the same chip | both, Inkbunny rows with an "Inkbunny" footnote |
+| signed in | on, signed in | Both by default; each site when picked | the same | Both: e621 follows then Inkbunny rows; stInkBunny: only the watched artists |
 
 For You is e621-only in every row.
 
@@ -405,3 +408,33 @@ For You is e621-only in every row.
   Tune counts e621's favorites as read and adds "· N more from Inkbunny" to its sync line when there are seeds; a
   first ranking made before the favorites were read is offered Update ranking when they land.
 
+
+## 18. The site switch (S5, owner 2026-11-30 and 2026-12-01)
+
+One app-wide choice, **eLicks21 · stInkBunny · Both**, in place of Following's chip, Favorites' chip and Search's switch. Only while
+Inkbunny is on (§1); with it off there is no switch and the app is as before. Saved as one key (`site`).
+
+- **Where.** A phone: the tab bar's right end after a divider, 66 wide (the four tabs 67 instead of 84): the side's mark and its
+  name, nothing else. A computer (not drawn by the designer; proposed here): a row under the app's name in the sidebar, mark and
+  name (mark only below 1100 px), the same bubbles opening downward beside it.
+- **Three hands.** A tap raises three bubbles (52 disc with the mark, the name in a pill) top to bottom eLicks21, stInkBunny, Both;
+  the side you are on has the accent ring; a tap on one picks it, a tap elsewhere or Esc puts them away. A flick up or down on the
+  switch (more than 14, more vertical than sideways, within 200 ms) goes to the next / previous, wrapping, with no bubbles. A press
+  held 200 ms raises the bubbles under the thumb, the one under it grows (1.14), letting go on one picks it, elsewhere leaves them open.
+  Keyboard: the switch is a button (`aria-haspopup=menu`); Enter opens three `menuitemradio`s, arrows walk them, Esc closes.
+- **Marks.** eLicks21 the app's hexagon; stInkBunny the hexagon in Inkbunny's grey, a green Play and two ears; Both half and half
+  (navy left, grey right, Play half gold half green, no ears). The name: "st" in the link colour (muted), "InkBunny" plain.
+- **Changing side.** The new colours are uncovered, never faded: a circle from the switch after a pick (560 ms), a rise from the bar
+  after a flick (640 ms), by a View Transition; the tab bar's own colours change at once. Reduced motion: at once.
+- **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on
+  eLicks21 and Both; the route stays `/for-you`); Following, Favorites (§16); Search (§5; Both asks which site); Artists:
+  eLicks21 lists who you follow on e621 with Suggested, stInkBunny only the artists you watch (no Suggested: Inkbunny has no
+  recommendations), Both the two lists as before.
+- **Popular on stInkBunny** (§5): "Popular" title, a note line, chips Media and Today · Week · Month. Shuffle (in the design's chips)
+  is not built (needs the API's `random`; later).
+- **Your favorites on Both** (owner, 2026-12-01): the row under Search opens one mixed feed of both sites' favorites, newest uploads
+  first (§8); its second line, and the line under the screen's title, read "1,284 on e621 · 312 on Inkbunny" (Inkbunny's count once its
+  first page has been read, else only e621's); no Score chip. Each site alone stays recently favorited.
+- **Not in S5.** Mixed search on Both (locked design, built later; `SearchScreen` has the place). A stInkBunny For You.
+- **Migration.** An older build's saved chips become the first pick (Following's, else Favorites'), until one is made; the old keys
+  are left untouched.

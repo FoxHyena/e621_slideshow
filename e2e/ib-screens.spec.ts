@@ -1,5 +1,5 @@
 import { test as plain, type Page } from "@playwright/test";
-import { expect, watchedProblems, ibOn, ibSubs, mockInkbunny, test, watchHosts, type IbMockSub } from "./ib-mock";
+import { expect, watchedProblems, ibOn, ibSubs, mockInkbunny, test, watchHosts, type IbMockSub, pickSite } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -161,33 +161,35 @@ test("favorites by name (UX §4): the Favorites segment lists what they favorite
   await expect(page.getByTestId("chip-media")).toBeVisible();
 });
 
-test("Search: the site switch shows only with Inkbunny on, remembers its choice, and Inkbunny is themed", async ({ page }) => {
+test("Search follows the switch: no switch with Inkbunny off; stInkBunny's keywords, remembered, and Inkbunny is themed (UX §5, §18)", async ({ page }) => {
   await mockE621(page);
   await page.goto("/search");
   await expect(page.getByTestId("search-tags")).toBeVisible();
   // off: nothing changes (no switch)
   await expect(page.getByTestId("search-site")).toHaveCount(0);
+  await expect(page.getByTestId("site-switch")).toHaveCount(0);
 
-  const mock = await setup(page);
+  await setup(page);
   await page.goto("/search");
-  await expect(page.getByTestId("search-site")).toBeVisible();
+  await expect(page.getByTestId("site-switch")).toBeVisible();
+  // on eLicks21 Search is e621's, and it does not ask which site
+  await expect(page.getByTestId("search-site")).toHaveCount(0);
   await expect(ib(page)).toHaveAttribute("data-site", "e6");
-  await page.getByTestId("search-site").getByRole("radio", { name: "Inkbunny" }).click();
+  await pickSite(page, "ib");
   await expect(ib(page)).toHaveAttribute("data-site", "ib");
   await expect(page.getByTestId("ib-search-text")).toBeVisible();
   await expect(page.getByTestId("ib-search-note")).toHaveText("Inkbunny matches keywords loosely.");
   await expect(page.getByTestId("search-tags")).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:search-site"))).toBe('"ib"');
+  expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:site"))).toBe('"ib"');
   // remembered across a reload
   await page.reload();
   await expect(ib(page)).toHaveAttribute("data-site", "ib");
   await expect(page.getByTestId("ib-search-text")).toBeVisible();
-  void mock;
 });
 
 test("Search on Inkbunny: autocomplete rows, a keyword search, Recent, and Results with the order chip", async ({ page }) => {
   const mock = await setup(page);
-  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
   await page.goto("/search");
   const field = page.getByTestId("ib-search-text");
   await field.fill("fo");
@@ -240,15 +242,16 @@ test("Search on Inkbunny: autocomplete rows, a keyword search, Recent, and Resul
 
 test("a blank Inkbunny text opens Search, not Results", async ({ page }) => {
   await setup(page);
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
   await page.goto("/search?site=ib&text=%20");
-  await expect(page.getByTestId("search-site")).toBeVisible();
+  await expect(page.getByTestId("ib-search-text")).toBeVisible();
   await expect(page.getByTestId("query-pill")).toHaveCount(0);
 });
 
 test("the search field: nothing under 3 characters, a changed word cancels the one before, no stale rows", async ({ page }) => {
   const mock = await setup(page);
   mock.keywords = [...mock.keywords, { value: "foxy fan", count: 7 }];
-  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
   await page.goto("/search");
   const field = page.getByTestId("ib-search-text");
   await field.fill("fo");
@@ -275,12 +278,13 @@ test("Results with no match: No submissions match", async ({ page }) => {
   await expect(page.getByTestId("ib-results-empty")).toContainText("Inkbunny matched no keywords for “zzzzzz”.");
 });
 
-test("Popular: the empty state of Search on Inkbunny, by favorites, with Today · Week · Month (UX §5)", async ({ page }) => {
+test("Popular is stInkBunny's second tab: by favorites, with Today · Week · Month (UX §5, §18)", async ({ page }) => {
   const mock = await setup(page);
-  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
-  await page.goto("/search");
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
+  await page.goto("/for-you");
   const pop = page.getByTestId("ib-popular");
-  await expect(pop.getByRole("heading", { name: "Popular this week" })).toBeVisible();
+  await expect(pop.getByRole("heading", { name: "Popular" })).toBeVisible();
+  await expect(pop.getByTestId("ib-popular-note")).toHaveText("Most favorited on Inkbunny this week.");
   await expect(cards(page).first()).toBeVisible();
   expect(searches(mock)[0]).toMatchObject({ orderby: "favs", dayslimit: "7" });
   // the most favorited first
@@ -289,25 +293,20 @@ test("Popular: the empty state of Search on Inkbunny, by favorites, with Today �
   // Today leaves out what is 3 days old
   await page.getByTestId("chip-ib-days").click();
   await page.getByTestId("days-1").click();
-  await expect(page).toHaveURL(/\/search\?span=day$/);
-  await expect(pop.getByRole("heading", { name: "Popular today" })).toBeVisible();
+  await expect(pop.getByTestId("ib-popular-note")).toHaveText("Most favorited on Inkbunny today.");
   await expect.poll(() => searches(mock).at(-1)).toMatchObject({ orderby: "favs", dayslimit: "1" });
   await expect(page.locator('[data-post-id="7001"]')).toHaveCount(0);
-  // a reload keeps the span, and Week leaves the address
-  await page.reload();
-  await expect(page.getByTestId("chip-ib-days")).toContainText("Today");
-  await page.getByTestId("chip-ib-days").click();
-  await page.getByTestId("days-7").click();
-  await expect(page).toHaveURL(/\/search$/);
-  // and typing takes Popular away
-  await page.getByTestId("ib-search-text").fill("ot");
-  await expect(pop).toHaveCount(0);
+  // a tab's address has no parameters: the span is kept while the app is open, not in the address
+  await expect(page).toHaveURL(/\/for-you$/);
+  // and Search no longer has a Popular of its own
+  await page.goto("/search");
+  await expect(page.getByTestId("ib-popular")).toHaveCount(0);
 });
 
 test("Popular with nothing for the span: Nothing popular today yet, and Week", async ({ page }) => {
   await setup(page, [{ id: 7001, artist: "Other_Artist", favs: 40, ageDays: 3 }]);
-  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
-  await page.goto("/search");
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
+  await page.goto("/for-you");
   await expect(cards(page).first()).toBeVisible();
   await page.getByTestId("chip-ib-days").click();
   await page.getByTestId("days-1").click();
@@ -428,26 +427,24 @@ test("the end of a feed says what the ratings left out", async ({ page }) => {
   await expect(page.getByTestId("feed-end")).toContainText("1 left out by your ratings");
 });
 
-test("a span tap changes Popular in place: the field isn't mounted again (no autofocus, no keyboard), the menu returns focus", async ({ page }) => {
+test("a span tap changes Popular in place: the menu closes and the tab stays (no new address, no new screen)", async ({ page }) => {
   await setup(page, Array.from({ length: 40 }, (_, i) => ({ id: 5000 - i, artist: "Pop_Artist", favs: 100 - i })));
-  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
-  await page.goto("/search");
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
+  await page.goto("/for-you");
   await expect(cards(page).first()).toBeVisible();
-  // the same input element before and after: the screen wasn't mounted again
-  await page.getByTestId("ib-search-text").evaluate((el) => void ((el as unknown as { __kept: number }).__kept = 1));
-  await page.getByTestId("ib-search-text").blur();
   await page.getByTestId("chip-ib-days").click();
+  await expect(page.getByTestId("sheet-ib-days")).toBeVisible();
   await page.getByTestId("days-30").click();
-  await expect(page).toHaveURL(/\/search\?span=month$/);
-  await expect(page.getByRole("heading", { name: "Popular this month" })).toBeVisible();
-  expect(await page.getByTestId("ib-search-text").evaluate((el) => (el as unknown as { __kept?: number }).__kept)).toBe(1);
-  expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).not.toBe("ib-search-text");
+  await expect(page.getByTestId("sheet-ib-days")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/for-you$/);
+  await expect(page.getByTestId("ib-popular-note")).toHaveText("Most favorited on Inkbunny this month.");
+  await expect(page.getByTestId("chip-ib-days")).toContainText("Month");
 });
 
 test("a pick replaces the word being typed, even after a space", async ({ page }) => {
   const mock = await setup(page);
   mock.keywords = [{ value: "foxy fan", count: 7 }];
-  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
   await page.goto("/search");
   await page.getByTestId("ib-search-text").fill("red fox ");
   await page.getByTestId("ib-suggest-keyword").first().click();
