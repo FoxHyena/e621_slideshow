@@ -1,6 +1,6 @@
 import type { Post } from "@/lib/e621/types";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
-import { ibCall, ibEpoch, isIbAbort, type IbCallOpts } from "./client";
+import { ibCall, ibEpoch, IbError, isIbAbort, type IbCallOpts } from "./client";
 
 /**
  * One Inkbunny post, asked for by its submission (docs/inkbunny/UX.md §6, §11; PLAN P6 "Fetch by id"): the
@@ -83,7 +83,7 @@ export async function loadIbPost(sub: number, page: number, opts: IbCallOpts = {
             try {
               post = raw ? adaptSubmission(raw) : null;
             } catch {
-              throw new Error("Something went wrong");
+              throw new IbError("Something went wrong", "bug");
             }
             // hidden: Inkbunny keeps the submission from everyone; to a visitor it isn't there
             if (post?.ib?.blocked === "hidden") post = null;

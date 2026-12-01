@@ -242,6 +242,17 @@ test.describe("the viewer: fetch by site, Zoom and Save through the Worker (ENGI
     await expect(page.getByTestId("viewer-retry")).toHaveCount(0);
   });
 
+  test("Post info shows the description as plain text, as the page does (round 2, #1)", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/9000/2?view=ib9000.1");
+    await expect(viewer(page)).toHaveAttribute("data-post-id", key(9000, 1));
+    await viewer(page).getByTestId("info-button").click();
+    // the sheet is a dialog inside the viewer's: look for its text, not a dialog
+    await expect(page.getByTestId("info-desc")).toHaveText("Hello there, see my page");
+    await expect(page.getByText("[b]")).toHaveCount(0);
+    await expect(page.locator('a[href*="example.test"]')).toHaveCount(0);
+  });
+
   test("a viewer link to a submission that isn't there says so, in Inkbunny's words", async ({ page }) => {
     await setup(page);
     await page.goto("/ib-post/424242?view=ib424242.0");

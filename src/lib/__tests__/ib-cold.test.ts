@@ -59,7 +59,9 @@ describe("a build without Inkbunny (NEXT_PUBLIC_IB_WORKER unset)", () => {
     expect(ibLinkOut({ kind: "ibArtist", name: "a b" })).toBeNull();
     expect(ibLinkOut({ kind: "post", id: 5 })).toBeUndefined();
     expect(ibLinkOut({ kind: "results", params: "site=ib&text=fox" })).toBeUndefined();
-    // the shell asks it first, ahead of the switch that would load `ibCore` for any of these screens
+    // The shell asks it first, ahead of the switch that would load `ibCore` for any of these screens. This reads the source: PushedScreen
+    // is lazy components under a Next shell, which this node-only vitest can neither render nor run effects for (a render test would
+    // need a DOM and the whole shell). The behaviour itself is e2e: the unavailable screen is not reachable there, the Worker being set.
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("src/shell/Shell.tsx", "utf8");
     const at = src.indexOf("function PushedScreen");

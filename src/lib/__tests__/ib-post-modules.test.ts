@@ -250,7 +250,7 @@ describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => 
   };
 
   it("plainDescription drops BBCode and keeps what it wrapped; nothing becomes a link", async () => {
-    const { plainDescription } = await import("@/screens/PostPage");
+    const { plainDescription } = await import("@/nav/postLinks");
     expect(plainDescription("[b]Bold[/b] and [i]slanted[/i], see [url=https://example.test/x]my page[/url]\r\n\r\n\r\n\r\nBye")).toBe("Bold and slanted, see my page\n\nBye");
     expect(plainDescription("[name]some_artist[/name] [iconname]x[/iconname] <b>not html</b>")).toBe("some_artist x <b>not html</b>");
     expect(plainDescription("a [ not a tag ] and 3 < 4 [1]")).toBe("a [ not a tag ] and 3 < 4 [1]");
@@ -258,6 +258,8 @@ describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => 
     // the artist's own brackets are theirs (review round 1, #1)
     expect(plainDescription("[Part 1 of 3] [WIP]\n[Verse 1]\n[Commission closed] [sic]")).toBe("[Part 1 of 3] [WIP]\n[Verse 1]\n[Commission closed] [sic]");
     expect(plainDescription("[b]x[/b]")).toBe("x");
+    // a value may hold spaces, for a known tag only (round 2, #3)
+    expect(plainDescription("[color=rgb(1, 2, 3)]x[/color] [WIP=a b]")).toBe("x [WIP=a b]");
     expect(plainDescription("[B]x[/B] [color=red]y[/color] [size=20]z[/size]")).toBe("x y z");
     expect(plainDescription("[url=javascript:alert(1)]x[/url]")).toBe("x");
     // a space after the name isn't BBCode; an image is dropped whole, its address too
@@ -308,6 +310,31 @@ describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => 
     expect(html).toContain("Only the artist&#x27;s friends can see this");
     expect(html).toContain("Open on Inkbunny");
     expect(html).not.toContain("Sign in to Inkbunny");
+  });
+});
+
+describe("a hostile description stays fast (round 2, #2)", () => {
+  it("50 KB of unclosed [img] tags, or of [img= with no end, finishes at once and keeps no markup", async () => {
+    const { plainDescription } = await import("@/nav/postLinks");
+    for (const bad of ["[img]".repeat(10_000), "[img=".repeat(10_000), "[img]x".repeat(8_000) + "[/img]", "[b=".repeat(17_000), "[".repeat(50_000)]) {
+      const t = performance.now();
+      const out = plainDescription(bad);
+      expect(performance.now() - t, bad.slice(0, 8)).toBeLessThan(500);
+      expect(typeof out).toBe("string");
+    }
+    expect(plainDescription("[img]".repeat(10_000))).toBe("");
+    // a closed pair goes whole, an unclosed one after it is just a tag
+    expect(plainDescription("a[img]https://example.test/p.png[/img]b[img]c")).toBe("abc");
+  });
+
+  it("ibFailure: an IbError's own words, `off` marked; anything else is unreachable", async () => {
+    const { ibFailure } = await import("@/nav/postLinks");
+    const err = (kind: string, m: string) => Object.assign(new Error(m), { kind });
+    expect(ibFailure(err("busy", "Inkbunny asked us to slow down"))).toEqual({ message: "Inkbunny asked us to slow down", off: false });
+    expect(ibFailure(err("off", "Inkbunny is turned off for now"))).toEqual({ message: "Inkbunny is turned off for now", off: true });
+    expect(ibFailure(new TypeError("Failed to fetch dynamically imported module"))).toEqual({ message: "Couldn't reach Inkbunny", off: false });
+    expect(ibFailure(new DOMException("The request was cancelled", "AbortError"))).toEqual({ message: "Couldn't reach Inkbunny", off: false });
+    expect(ibFailure(null)).toEqual({ message: "Couldn't reach Inkbunny", off: false });
   });
 });
 

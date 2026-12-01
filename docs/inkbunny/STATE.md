@@ -19,6 +19,10 @@ Before production (Phase 6, not now): the owner answers **Q9** (where the rate l
 `IB_ON=1` for Production along with the merge. `IB_JAR_KEY` is set (Preview and Production). The
 Origin check holds on previews; on a LAN address it is still unchecked.
 
+Open follow-ups (S1h): the owner should confirm Inkbunny's real BBCode tag list (`section`, `hr`, `spoiler`, `list`… are not
+stripped: `plainDescription`, `src/nav/postLinks.ts`); `useIbPost` and `useViewedPost` pass no abort signal, so a screen left
+mid-ask still finishes its (shared, kept) ask; the 200 ms busy dot on the "Show Inkbunny in the app" switch.
+
 Open follow-ups (S3 library): `request()` in `src/lib/e621/client.ts` throws a raw SyntaxError on a non-JSON 200 (a Cloudflare page); `bigStorage.open` has no timeout (pre-existing); measure whether `large`/`small` hashes add matches on real e621 (needs the owner's OK to make real e621 requests).
 
 Follow-ups: strip the Worker to pictures only (review + the owner's deploy yes); a longer sign-in

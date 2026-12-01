@@ -38,7 +38,7 @@ import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from ".
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
 import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
-import { postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
+import { ibFailure, plainDescription, postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { ibCore } from "@/shell/lazy";
 import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
 
@@ -96,18 +96,7 @@ function useIbPost(sub: number, page: number): [Found, () => void] {
     ibCore()
       .then((m) => m.loadIbPost(sub, page))
       .then((r) => live && setFound({ key, f: r }))
-      .catch(
-        (e: unknown) =>
-          live &&
-          setFound({
-            key,
-            f: {
-              status: "error",
-              message: e instanceof Error && e.message ? e.message : "Inkbunny didn't answer.",
-              off: (e as { kind?: string } | null)?.kind === "off",
-            },
-          }),
-      );
+      .catch((e: unknown) => live && setFound({ key, f: { status: "error", ...ibFailure(e) } }));
     return () => {
       live = false;
     };
@@ -304,10 +293,14 @@ export function PostBody({ post }: { post: Post }) {
 
   const act = (tag: string, action: TagAction, category?: TagCategoryName) => {
     // an Inkbunny keyword or artist: Inkbunny's own targets (its chunk is loaded: the post came from it)
-    // (with Inkbunny off, a tap on a keyword or artist turns it on first, UX §13; if it can't, nothing else happens)
-    if (ib) return void ensureInkbunnyOn().then(async (on) => {
-      if (on) (await ibCore()).onIbTag(tag, action, category);
-    });
+    // (with Inkbunny off, opening an artist or searching a keyword turns it on first, UX §13; if it can't, nothing else happens.
+    // Blacklisting needs no Inkbunny feed)
+    if (ib) {
+      const go = async () => (await ibCore()).onIbTag(tag, action, category);
+      return void (action === "open" || action === "search" ? ensureInkbunnyOn().then(async (on) => {
+        if (on) await go();
+      }) : go());
+    }
     if (action === "blacklist") return blacklistLine(tag);
     if (action === "pin") {
       getRec().togglePin(tag);
@@ -423,26 +416,6 @@ function Gate({ post, now, icon, head, text, children }: { post: Post; now: numb
       </div>
     </article>
   );
-}
-
-/** Inkbunny's BBCode tag names: only these are markup; any other `[bracketed words]` are the artist's own text. */
-const BBCODE = "b|i|u|s|url|color|size|left|center|right|quote|q|name|icon|iconname|thumb|sup|sub|img";
-/** `[img]…[/img]` whole (its URL too), then a known tag, open or close, with an optional `=value` (no space). */
-const IMG = /\[img(?:=[^\]\s]*)?\][\s\S]*?\[\/img\]/gi;
-const TAG = new RegExp(`\\[\\/?(?:${BBCODE})(?:=[^\\]\\s]*)?\\]`, "gi");
-
-/**
- * An Inkbunny description as plain text (UX §6): its BBCode tags are dropped and what they wrapped stays,
- * so `[b]hi[/b] [url=https://x]there[/url]` reads "hi there". Nothing becomes a link or markup, and an
- * artist's own brackets (`[WIP]`, `[Part 1 of 3]`) stay.
- */
-export function plainDescription(raw: string | null | undefined): string {
-  return (raw ?? "")
-    .replace(/\r\n?/g, "\n")
-    .replace(IMG, "")
-    .replace(TAG, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 /** "Description" and every tag by kind, under the Post info sheet's labels; then the file line. */

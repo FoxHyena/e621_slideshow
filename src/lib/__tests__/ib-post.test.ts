@@ -13,6 +13,14 @@ vi.mock("@/lib/ib/client", () => ({
   ibCall: (...a: unknown[]) => ibCall(...a),
   ibEpoch: () => epoch,
   isIbAbort: (e: unknown) => e instanceof DOMException && e.name === "AbortError",
+  IbError: class IbError extends Error {
+    constructor(
+      message: string,
+      readonly kind: string,
+    ) {
+      super(message);
+    }
+  },
 }));
 
 type Post = typeof import("@/lib/ib/post");

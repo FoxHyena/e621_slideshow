@@ -19,7 +19,7 @@ import { ago, artists, compact } from "@/lib/feed/format";
 import type { PlaybackSettings } from "@/lib/settings";
 import { getNav, type Entry } from "@/nav/history";
 import { blacklistLine } from "@/screens/actions";
-import { artistScreen, postLabel, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
+import { artistScreen, plainDescription, postLabel, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
@@ -359,10 +359,10 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
         </section>
       )}
       {/* an Inkbunny description is BBCode: shown as plain text, no links rendered from it (UX §6) */}
-      {post.ib?.description?.trim() && (
+      {plainDescription(post.ib?.description) && (
         <section className="info-kind" aria-label="Description">
           <h3 className="info-label">Description</h3>
-          <InfoDesc key={String(post.id)} text={post.ib.description} plain />
+          <InfoDesc key={String(post.id)} text={plainDescription(post.ib?.description)} plain />
         </section>
       )}
       {KINDS.map(([c, label]) => {

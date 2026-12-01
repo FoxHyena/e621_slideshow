@@ -39,7 +39,7 @@ import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/f
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 import { e6Id, e6Number, idFrom, pageOf, siteOf, submissionOf } from "@/lib/ib/ids";
-import { artistScreen, postLabel, postScreen } from "@/nav/postLinks";
+import { artistScreen, ibFailure, postLabel, postScreen } from "@/nav/postLinks";
 import { ibCore } from "@/shell/lazy";
 
 /** A second tap this soon is a double tap. */
@@ -108,7 +108,7 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
       if (!live) return;
       // e621's failure reads as it always did (no post); an Inkbunny one says why, and Try again asks anew
       if (onE621) return setFetched({ id, post: null });
-      setFetched({ id, post: null, failure: { message: e instanceof Error && e.message ? e.message : "Inkbunny didn't answer.", off: (e as { kind?: string } | null)?.kind === "off" } });
+      setFetched({ id, post: null, failure: ibFailure(e) });
     });
     return () => {
       live = false;
@@ -796,7 +796,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       {!post && (
         <div className="player-center">
           {failure ? (
-            <div className="player-note" style={{ pointerEvents: "auto" }} data-testid="viewer-error">
+            <div className="player-note" style={{ pointerEvents: "auto" }} role="alert" data-testid="viewer-error">
               <p>{failure.message}</p>
               {!failure.off && (
                 <button type="button" className="glass-btn" onClick={retry} data-testid="viewer-retry">
@@ -805,7 +805,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
               )}
             </div>
           ) : missing ? (
-            <p className="player-note" data-testid="viewer-missing">
+            <p className="player-note" role="status" data-testid="viewer-missing">
               {id.startsWith("ib") ? "This post isn't on Inkbunny" : `No post #${id} on e621`}
             </p>
           ) : (

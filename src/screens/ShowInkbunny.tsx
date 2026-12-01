@@ -9,7 +9,7 @@
  * such a page turns Inkbunny on first, the same way (§13): `ensureInkbunnyOn`.
  */
 import { Layers } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SwitchRow } from "@/components/v6";
 import { ibCore } from "@/shell/lazy";
 import { toast } from "@/shell/toast";
@@ -41,18 +41,30 @@ export async function turnInkbunnyOn(
 
 /** What the row shows while Inkbunny is being turned on, and after a load that failed. */
 const state = createStore({ busy: false, failed: false });
+/** The turn-on in flight: a second tap joins it. */
+let turning: Promise<boolean> | null = null;
+/** Rows on screen: with none, a failure has nowhere to say so but a toast. */
+let rows = 0;
 
 /**
- * Inkbunny is on, or is turned on now (the toast, Undo); false when its code won't load, the row's footnote
- * says so and nothing else should happen. One turn-on at a time.
+ * Inkbunny is on, or is turned on now (the toast, Undo); false when its code won't load: the row's footnote
+ * says so (a toast, when no row is on screen) and nothing else should happen. One turn-on at a time; a tap
+ * during one waits for it.
  */
-export async function ensureInkbunnyOn(): Promise<boolean> {
-  if (getIbFlags().store.get().on) return true;
-  if (state.get().busy) return false;
+export function ensureInkbunnyOn(): Promise<boolean> {
+  if (getIbFlags().store.get().on) return Promise.resolve(true);
+  if (turning) return turning;
   state.set({ busy: true, failed: false });
-  const r = await turnInkbunnyOn(ibCore, (v) => getPrefs().setIbOn(v), toast);
-  state.set({ busy: false, failed: r === "failed" });
-  return r === "on";
+  const run = turnInkbunnyOn(ibCore, (v) => getPrefs().setIbOn(v), toast).then((r) => {
+    state.set({ busy: false, failed: r === "failed" });
+    if (r === "failed" && rows === 0) toast(CANT_LOAD_INKBUNNY);
+    return r === "on";
+  });
+  turning = run;
+  void run.finally(() => {
+    if (turning === run) turning = null;
+  });
+  return run;
 }
 
 export function ShowInkbunny() {
@@ -60,6 +72,13 @@ export function ShowInkbunny() {
   const on = useStore(flags.store, (f) => f.on);
   const { busy, failed } = useStore(state, (s) => s);
   const [cold] = useState(() => !flags.store.get().on);
+  // an earlier failure's footnote isn't this row's; and while a row is up the footnote is enough
+  useEffect(() => {
+    if (!cold) return;
+    rows++;
+    state.set((x) => (x.failed ? { ...x, failed: false } : x));
+    return () => void rows--;
+  }, [cold]);
   if (!cold) return null;
 
   return (

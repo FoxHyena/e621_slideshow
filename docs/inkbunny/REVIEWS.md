@@ -807,3 +807,22 @@ Two reviewers. Fixed in the commit after ec6ad76.
 
 Round 1 results: unit 826 (821 before); tsc and eslint clean; full e2e 328 passed, 6 skipped, 5 failed: comics :143 and :264, desktop :130, viewer :185 (environment-only), settings :76 (load flake; passes alone with viewer and settings, 24/24). Budget: first load 195.4 KB (S1h build 195.3), 396.7 KB with idle prefetch. Mutations: any bracketed word stripped fails the `plainDescription` test; the viewer reading every failure as missing fails its e2e.
 
+## Phase 4, S1h review round 2
+
+One important finding and nits; the reviewer confirmed round 1's five fixes (no loops, no double requests, no XSS path, nothing touching e621).
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **important** the viewer's Post info showed the BBCode raw | fixed: `plainDescription` moved to `src/nav/postLinks.ts` (first load, shared by the page and the sheet), the sheet calls it. Unit tests; e2e on the sheet; mutation (the sheet using the raw text) fails it |
+| 2 | the image-pair regex was quadratic on many unclosed `[img]` | fixed: an `indexOf` pass for closed pairs, the rest left to the tag pass; values bounded to 200 characters. Unit test (50 KB of `[img]`, of `[img=`, of `[b=`, of `[`); mutation (the old regex) fails it at 1.3 s |
+| 3 | a space inside a tag's `=value` | fixed for whitelisted names (`[color=rgb(1, 2, 3)]`). No tag added that can't be confirmed; STATE lists it for the owner |
+| 4 | the turn-on's `failed` never reset; a silent failure with no row; a tap during a turn-on did nothing | fixed: reset on mount; a toast when no row is on screen; a second tap joins the turn-on in flight |
+| 5 | blacklist turned Inkbunny on | fixed: only open and search do |
+| 6 | a failed chunk import or a surviving abort reached the user raw | fixed: `ibFailure` (page and viewer): "Couldn't reach Inkbunny" with Try again; an unreadable reply is an `IbError` "bug". Unit tests |
+| 7 | the viewer's failure and missing words weren't announced | fixed: `role="alert"` and `role="status"` |
+| 8 | the Shell guard's source-order check | kept, with a comment: a render test needs the DOM and the Next shell, which node-only vitest lacks |
+| 9 | a unit test of `useViewedPost`'s failure branch | not added: it needs effects and a renderer; the e2e covers it and OBLIGATIONS says e2e only |
+| 10 | the two hooks pass no signal | left; listed in STATE |
+
+Round 2 results: unit 828 (826 before); tsc and eslint clean; full e2e 333 passed, 6 skipped, 1 failed (this slice's own new Post info test, which looked for two dialogs; fixed, `ib-post.spec.ts` 19/19, and mutation-checked). No environment-only failure appeared on that run. Budget: first load 195.7 KB (round 1 195.4; the shared description code is now first load), 397.0 KB with idle prefetch.
+
