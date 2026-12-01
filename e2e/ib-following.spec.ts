@@ -252,8 +252,9 @@ test("signed out of Inkbunny, with e621 signed in: e621's feed, plus a row that 
     }
   });
   await page.goto("/following");
-  // e621's own screen, in e621's colours
+  // e621's own screen, in e621's colours; this account follows no one, so it is e621's first run, and the row stays there too
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
+  await expect(page.getByRole("heading", { name: "Find artists to follow" })).toBeVisible();
   const nag = page.getByTestId("ib-nag");
   await expect(nag).toContainText("Sign in to Inkbunny to see its new posts");
   await nag.getByTestId("ib-nag-sign-in").click();
@@ -300,7 +301,7 @@ test("with Inkbunny off nothing about it is on Following (the row, the chip, the
   await expect(page.getByTestId("following-site")).toHaveCount(0);
 });
 
-test("signed in to both: a chip e621 · Inkbunny; Inkbunny's inbox when picked, kept across a reload (UX §16 row 6; Both is S4's)", async ({ page, hosts }) => {
+test("signed in to both: a chip e621 · Inkbunny · Both, Both first; each site when picked, kept across a reload (UX §16 row 6, §10)", async ({ page, hosts }) => {
   hosts.allowE621();
   const e6 = await mockE621(page);
   e6.subscriptions = ["fox_artist"];
@@ -315,9 +316,11 @@ test("signed in to both: a chip e621 · Inkbunny; Inkbunny's inbox when picked, 
   await page.goto("/following");
   const chip = page.getByTestId("following-site");
   await expect(chip).toBeVisible();
-  await expect(chip.getByRole("radio", { name: "e621" })).toBeVisible();
+  // S4: Both is the default when both are signed in (it reads Inkbunny's inbox too)
+  await expect(chip.getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+  await chip.getByRole("radio", { name: "e621" }).click();
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
-  expect(searches(mock)).toHaveLength(0);
+  await expect(chip.getByRole("radio", { name: "e621" })).toHaveAttribute("aria-checked", "true");
   await chip.getByRole("radio", { name: "Inkbunny" }).click();
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "ib");
   await expect(status(page)).toHaveText("3 new since your last visit");

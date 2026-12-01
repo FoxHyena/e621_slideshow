@@ -1535,3 +1535,16 @@ Fresh reviewers on `shots-s4-r4`: **UX 3 important, design 0.** The round is not
 | 5 | nits (design): a half-failed heart looks whole; two sign-in prompts; the Inkbunny-led twin shows no e621 score; Retry 32 px in a capture | declined (decided / settled); the hit area is 44 |
 
 **Results:** unit 1126 (86 files); e2e full run under a load average of 100 to 350: 429 passed, 90 failed, then 74 of 90 on a `--workers 2` rerun; the rest pass alone (nav:33, foryou:54, text-spacing, ib-bridge:184) or are known flakes (following:283, ib-following:243), or fail the same without this slice's source changes (ib-both:209, ib-heart:207, ib-screens:153, checked by reverting `src`); the new `ib-round-s4.spec.ts` and `ib-both` pass; first load 199.5 KB (e621-only, limit 200), 262.7 KB (Inkbunny on and signed in, ceiling 263); shots in `scratchpad/shots-s4-r1` to `r4`.
+
+## S4 UX rounds merge (`s4-ux` at `d023bda`, 2026-12-01)
+
+The four S4 UX/design rounds (above) fast-forwarded onto `d64e281`. Round 4 left three UX "important" items that are the owner's calls, not bugs (the one heart gives no on-card cue that it favorites both sites; sites are told apart by the footnote word alone; no shots of rare states such as both sides failed). Checking the merge on a quieter machine found four test problems and one product gap, fixed in `08d48f1` and the commit after it:
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | ib-both "Following on Both" and "marking seen" raced: Inkbunny's inbox (more than one request on its 1 req/s lane) sits at the 1.5 s first paint, so it often came late (behind the pill) and e621 was marked seen alone | fixed (test): both hold e621's first page back 2.5 s, so the merge waits for Inkbunny ("never an empty feed"); 3 of 3 repeats pass. **For the owner (B6)**: on the real site Inkbunny's posts will often come behind the pill rather than in the first paint |
+| 2 | ib-heart "a matched post has one heart" counted any e621 `favorites.json` request; since S3b, the Inkbunny chunk starts `getIbSeeds()` → `getRec()`, whose profile sync GETs the member's e621 favorites | fixed (test): counts POST/DELETE only. The background sync is a follow-up (STATE) |
+| 3 | **product gap** (pre-existing since S2b): a signed-in e621 user who follows no one gets e621's first run, which dropped the "Sign in to Inkbunny" row (UX §16 row 5); the row flashed while follows loaded, then went | fixed: `FirstRun`'s head carries the row in mode 5; ib-following:243 waits for the first run and is mutation-checked (fails on the old Following) |
+| 4 | ib-following "signed in to both" still asserted S2b's e621 default with no Inkbunny search; S4 made Both the default | fixed (test): Both checked first, then e621 and Inkbunny picked and kept |
+
+Full e2e ran under a load of 30–65 (system daemons), 18 min: 493 passed; the failures rerun with 2 workers, then 1: all pass but the known flake following:283 and the four above (fixed). Unit 1126; `tsc`, `eslint` clean. Budget (fresh production build): first load **199.5 KB** e621-only, 417.2 KB with idle prefetch, **262.7 KB** Inkbunny on and signed in (ceiling 263).

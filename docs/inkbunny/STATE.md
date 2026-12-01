@@ -21,6 +21,8 @@ Origin check holds on previews; on a LAN address it is still unchecked.
 
 Open follow-ups (owner walk): a member's post hidden by their own Inkbunny ratings (`hidden`) is counted as unavailable ("isn't on Inkbunny"); word it as a rating; a guest never sees a guest-blocked post (`api_submissions` leaves it out), so the guest well "Sign in to see this post" shows only from a cold link.
 
+Open follow-ups (S4 merge): since S3b, loading the Inkbunny chunk starts `getIbSeeds()` → `getRec()`, so an Inkbunny-on user signed in to e621 runs a For You profile sync (a GET of their e621 favorites) without opening For You; decide whether `getIbSeeds` should wait for For You. Inkbunny's inbox usually misses Both's 1.5 s first paint (more than one request on its lane): its posts then come behind the pill (B6 will show how often).
+
 Open follow-ups (S1h): the owner should confirm Inkbunny's real BBCode tag list (`section`, `hr`, `spoiler`, `list`… are not
 stripped: `plainDescription`, `src/nav/postLinks.ts`); `useIbPost` and `useViewedPost` pass no abort signal, so a screen left
 mid-ask still finishes its (shared, kept) ask; the 200 ms busy dot on the "Show Inkbunny in the app" switch.

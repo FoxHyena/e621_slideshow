@@ -182,7 +182,11 @@ export function FollowingScreen() {
             </>
           }
         >
-          <FirstRun key={session.user?.name} head={head} popular={<Popular grid={grid} />} browsing={(on) => setBrowsingAs(on ? (session.user?.name ?? null) : null)} hasFollows={browsing && !noOne} />
+          <FirstRun
+            key={session.user?.name}
+            // a first run (no follows yet) keeps the "Sign in to Inkbunny" row under the title too (UX §16 row 5)
+            head={mode === 5 ? (right) => <>{head(right)}<IbNag text="Sign in to Inkbunny to see its new posts" /></> : head}
+            popular={<Popular grid={grid} />} browsing={(on) => setBrowsingAs(on ? (session.user?.name ?? null) : null)} hasFollows={browsing && !noOne} />
         </Suspense>
       ) : (
         <>
