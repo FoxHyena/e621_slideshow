@@ -188,3 +188,24 @@ Not in S2b (so not to check): watched artists, your Inkbunny favorites, the hear
 |---|---|
 | L1–L2 | **fail**: "Something went wrong. Try again." twice. The server saw two `POST /ib/api/login.php` → 200 and no website step, so the app refused Inkbunny's answer. Cause: a member's sid is longer than the 64 characters the app allowed (Inkbunny's documented example sid is 86 letters and digits; guest sids are shorter, which is why guest mode worked). Fixed: `IB_SID` allows 1–256 word characters, in the guest and member sign-in and in the kept sign-in; the e2e mock's member sid is now 86 characters, and the sign-in e2e fails with the old limit. The two sids Inkbunny made then were never used and expire on their own. |
 | L3–L11, F1–F10 | not yet (retry after the fix) |
+
+## S2c: the heart, watched artists and your Inkbunny favorites (owner's live walk, after the merge)
+
+The owner presses the real hearts; nothing in the build or its tests ever does. Sign in with Remember on, on a real build with the Worker and `IB_JAR_KEY` set.
+Use a submission you don't mind favoriting publicly (Inkbunny favorites are public) and un-favorite it at the end.
+
+- [ ] **H1 Heart.** On an Inkbunny card tap the pill: it fills, the count goes up by one, no toast. On Inkbunny the submission shows as favorited. A second tap un-favorites (count back, and gone on Inkbunny). Try the same from the player (the heart and the F key) and the viewer.
+- [ ] **H2 Pages.** A multi-page submission: favoriting page 3 lights the heart on page 1 and on the card.
+- [ ] **H3 Reload.** After reload the heart is still filled (Inkbunny's own `favorite` flag), and the count matches Inkbunny's.
+- [ ] **H4 Rotated cookie.** Heart three different posts in a row, then sign out and sign in: no error at any step (the website session is resealed after each heart).
+- [ ] **H5 Friends-only.** A friends-only submission you can see: the heart rolls back with "Only the artist's friends can favorite this" (only if you have one; else skip).
+- [ ] **H6 Expired session.** (Hard to do by hand; the mock covers it.) If a heart ever says "Sign in to Inkbunny again to favorite", its Sign in does that heart after you sign in again, with one toast.
+- [ ] **H7 Reading only.** Sign in with a wrong website path if you can; or in dev set `NEXT_PUBLIC_IB_WORKER` to a server with no `IB_JAR_KEY`: the pill becomes an outlined "Open on Inkbunny ↗" link keeping the count, and a tap opens the post in a new tab.
+- [ ] **H8 Matched post.** A post that is also on e621 has e621's heart and a second outlined "Inkbunny" pill; each favorites on its own site only (check both sites).
+- [ ] **H9 Signed out.** Sign out of Inkbunny: hearts on Inkbunny posts offer "Sign in to Inkbunny to favorite"; the pills are back to what Inkbunny says for a guest.
+- [ ] **W1 Watched artists.** Artists › Following lists the artists you watch on Inkbunny, each with an "Inkbunny" footnote, and "You watch N artists on Inkbunny" at the end; one opens its artist page. (Their avatars are the Bends mark until you've seen a post of theirs this visit.)
+- [ ] **W2 Artist page.** An artist you watch says "· You watch them"; one you don't has "Watch on Inkbunny ↗", which opens their Inkbunny page.
+- [ ] **W3 Empty inbox.** Once marked seen and nothing new: "None of the N artists you watch posted since you looked." (If you watch no one: "You don't watch anyone on Inkbunny yet" with a link to Inkbunny.)
+- [ ] **F1 Favorites.** Favorites has an e621 · Inkbunny chip; Inkbunny's side lists your favorites newest-favorited first (compare with Inkbunny's own list), no stars shown. Un-favoriting a post and coming back removes it.
+- [ ] **HF1 Hide favorited.** On the inbox, the chip hides the posts you have favorited on Inkbunny and shows them again when off.
+- [ ] **Shape check to report back:** the real `api_watchlist` reply (does it carry `watches` with `user_id` and `username`?). The app reads those two; if the list is empty on a real account that watches people, that is the first thing to look at.

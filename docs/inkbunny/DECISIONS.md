@@ -699,3 +699,33 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **`IB_SID = /^[\w-]{1,256}$/`** (src/lib/storage.ts) for every sid the app takes or keeps; account names stay
   `IB_NAME` (1–64). Why: the owner's first live sign-in failed as "Something went wrong" — Inkbunny's member sids
   are longer than 64 (its API docs' example is 86). Inkbunny documents no sid format; 256 keeps a sanity cap.
+
+## 2026-11-30 - S2c: what was built, and what the docs left open
+
+- **The heart is `favs.toggle` branching on the target's site** (`state/favs.ts`); the website call is `ibHeart` in the chunk (`lib/ib/heart.ts`), reached through `ibCore()`.
+  Outcomes `ok | failed | sign-in | stale`: the overlay rolls back on anything but `ok`; `stale` (the account changed) changes nothing and says nothing. A successful heart shows no toast.
+- **`webQueue`** (`lib/ib/webQueue.ts`) is the one chain for `/ib/web/fav` and `/ib/web/logout`: each call reads the newest blob when sent, a heart queued before an account change is refused,
+  one in flight has its reply dropped, and a sign-out waits behind what is in flight and ends the newest blob that call's reply brought. `state/ib.ts` bumps its epoch on sign-in, sign-out, a dead sid and Reading only.
+  The sign-in's own `webLogin` is not in it (one call, own state).
+- **Reading only at a heart**: `robot`, `changed` and `off` drop the website session (`ibSession.readingOnly(cause)`: the account stays signed in, the blob is removed from the device, `hearts: "open"`),
+  roll the heart back and say UX §2's line (with "Sign in again"); that counts as the visit's one cause line. `signed-out` also drops the blob, with the cause unknown (no line on later taps), and offers
+  "Sign in to Inkbunny again to favorite" · Sign in. Chosen: robot at a *heart* ends hearting for good (until a sign-in), as at sign-in, rather than retrying per tap: the app never works around a check.
+- **Pending heart**: a Sign in toast action keeps the heart for 5 minutes (`PENDING_MS`); `ibFlags.signedIn(user, hearts)` (new, one call replacing `setUser` + `setHearts` in a sign-in) tells it how the sign-in ended:
+  `ok` does the heart (under the sign-in's one toast), `open` drops it. Rejected: dropping it when the sheet closes (no clean signal); the 5 minutes covers it.
+- **`favs.reset(site?)`**: an e621 account change resets e621's overlay only, an Inkbunny change (the `ibFlags` user) Inkbunny's only, no argument both. Rejected: one reset for both (signing in to Inkbunny would blank e621's optimistic hearts).
+- **Keys**: an Inkbunny own heart is keyed by page 0 of its submission (`ibKey(sub, 0)`), so all pages light together; `heartOf(post, own?)`, `favedOf`, `favCountOf` take `own` for the matched post's second pill.
+  The Inkbunny count folds your toggle in (`heartLabelCount` for an Inkbunny post is `favCountOf`); e621's label keeps its old behaviour.
+- **The second pill is on the card (and so the post page), not in the player, viewer or tile menu**: UX §9 describes a pill; those places keep e621's heart for a matched post. Rejected for now: a "Favorite on Inkbunny" row in the tile menu.
+- **Reading only pill**: `<a href target=_blank rel=noopener>` (a real link, so no popup blocker), "heart count Open on Inkbunny ↗", filled glyph if favorited. At 375 wide the footer is tight: the owner looks at it in the walk (TESTING H7).
+  Player, viewer, F key and the tile menu use `window.open` from the tap (`ib.open`), then the lazy cause line. A double tap in Reading only opens nothing.
+- **`api_watchlist`** (`state/ibWatches.ts`): one call a visit (10 minutes fresh), page lane, `{ watches: [{ user_id, username }] }`. The shape is read from the API wiki, never measured live: TESTING asks the owner to confirm it.
+  It needs no user id in the request (the sid says who); `ib-creds.userId` is used for your favorites instead.
+- **Watched artists in Artists › Following**: below e621's follows (or alone with only Inkbunny signed in), each row an "Inkbunny" footnote opening `/ib-artist/<name>`, A to Z, and "You watch N artists on Inkbunny".
+  No sort or filter for them (the list carries no times), and avatars are the real ones only where this visit has seen a post of theirs (`learnedIcon`); else the Bends mark. Suggested stays e621's (needs-sign-in with only Inkbunny).
+- **The artist page**: "· You watch them" on the muted line, or a `follow-pill` "Watch on Inkbunny ↗" linking to their page (UX §3); nothing while the list isn't known.
+- **Favorites on Inkbunny's chip** (`screens/ib/IbFavorites.tsx`, in the chunk): `{ kind: "favs", name, id }` with your user id from `ib-creds` (no name lookup), newest favorited first, a Media chip, needs-sign-in with a gold Sign in,
+  "No Inkbunny favorites yet"; it reloads when you come back after a heart (`favs.changed`). The stars are not shown (UX §8). `SiteChip` moved out of Following to be shared; Both stays S4's (with both signed in the chip is e621 · Inkbunny, as Following's).
+- **Hide favorited on the inbox** is client side: `IbQueue` option `hideFaved` passes over posts whose `favorite` flag (the account's own) is true; the key names it. Posts you favorite while looking stay until the next load, as e621's `-fav:you` behaves.
+- **Empty inbox**: the count comes from the watchlist when it is known; watching no one has its own state with a link to inkbunny.net.
+- **First load**: e621-only 199.1 KB of 200 (was 198.0); Inkbunny on and signed in 254.0 KB (was 250.5; QUESTIONS Q10 still open).
+- **Not built**: a "Favorite on Inkbunny" row in menus; Inkbunny-side sort of watches; real avatars for every watch (needs a call per artist); watching from the app (Tier 3).
