@@ -957,3 +957,13 @@ entries, for an ask and a feed's hand-over; a hand-over no longer replaces a des
 Results on the final tree: unit 849; `tsc` and `eslint` clean; full e2e 364 passed, 6 skipped, 7 failed, exactly the environment-only ones
 (comics :143 and :264, desktop :130, screens-v6 :164 and :464, viewer :185 and :212); budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`)
 first load 195.9 KB, 406.9 KB with idle prefetch. The earlier "845 / 366 / 195.9" results were the merge commit's.
+
+## Phase 4, S1g and S1h merged here (72dbd77)
+
+S1g merged first (3b37eb5); s1h-post then merged that in and moved both slices onto one fetcher
+(`ibSubmission`), reviewed (0 important in code; fixed in 2b2bb41), and merged here (72dbd77).
+On 72dbd77: unit 849, `tsc` and `eslint` clean; full e2e 364 passed, 6 skipped, 7 failed, exactly the
+environment-only set (comics:143, :264, desktop:130, screens-v6:164, :464, viewer:185, :212); Inkbunny
+e2e 61/61 on the S1g merge. Budget on a production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`:
+first load 195.9 KB of 200 (406.8 KB with idle prefetch). `e2e/ib-shots.spec.ts` (skipped unless
+`E6_SHOTS` is set) takes every Inkbunny guest screen at 375×812 and 1280 for the S1 UX and design rounds.
