@@ -1610,4 +1610,4 @@ No finding at 8/10 or above. Worth hardening, not fixed:
 
 ### Integration review (e621 features)
 
-One important finding (the preload, the same as code review #2, fixed in 5bcef60's successor above). Nits: first-load bytes (a budget trim is under way elsewhere); two extra boolean store subscriptions per card (no re-renders); a hand-written `ib:` blacklist line now means an Inkbunny artist (accepted). Checked clean: storage, ids, hearts, Following, For You, PWA and SEO, share links.
+One important finding (Post info's Search on an e621 tag, the same as code review #5, fixed in 5bcef60). Nits: first-load bytes (a budget trim is under way elsewhere); two extra boolean store subscriptions per card (no re-renders); a hand-written `ib:` blacklist line now means an Inkbunny artist (accepted). Checked clean: storage, ids, hearts, Following, For You, PWA and SEO, share links.
