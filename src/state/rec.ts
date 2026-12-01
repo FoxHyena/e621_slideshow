@@ -20,7 +20,8 @@ import {
   type Learned,
   type Negatives,
 } from "@/lib/recommend/model";
-import type { Profile } from "@/lib/recommend/profile";
+import { withSeeds, type Profile, type Seed } from "@/lib/recommend/profile";
+import { e6Id } from "@/lib/ib/ids";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
 import { computeWeights, coveredTags, NO_OVERRIDES, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
 import { storage } from "@/lib/storage";
@@ -53,6 +54,11 @@ export interface Rec {
   toggleMute(tag: string): void;
   /** Tune's "Filter artists" */
   setNoArtists(on: boolean): void;
+  /**
+   * The e621 posts the account's Inkbunny favorites matched (S3b): they count as favorites in the profile, after the
+   * real ones. `[]` takes them out again. The Inkbunny chunk calls this; with it never loaded nothing differs.
+   */
+  setSeeds(seeds: readonly Seed[]): void;
 }
 
 function recApi(userId: number, creds: Credentials): RecApi {
@@ -149,6 +155,13 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
   const patch = (p: Partial<RecState>) => store.set((s) => ({ ...s, ...p }));
   let account: { key: string; userId: number; name: string; creds: Credentials } | null = null;
   let cancel: (() => void) | null = null;
+  // The Inkbunny favorites' e621 posts (S3b) and e621's own profile apart from them: only the latter is stored
+  let seeds: readonly Seed[] = [];
+  let base: Profile | null = null;
+  // a sync's place: seeds that arrive before `merged` are used by it, later ones need another sync after it
+  let running = false;
+  let merged = false;
+  let again = false;
 
   function sync(full: boolean) {
     cancel?.();
@@ -159,6 +172,9 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
     cancel = () => {
       cancelled = true;
     };
+    running = true;
+    merged = false;
+    again = false;
     const { name, creds } = a;
     const api = recApi(a.userId, creds);
     const onProgress = (next: Step) => {
@@ -179,13 +195,18 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         const read: Post[] = [];
         const p = await syncProfile(start, name, api, now(), onProgress, (posts) => read.push(...posts));
         if (cancelled) return;
-        patch({ profile: p });
+        base = p;
+        const mine = seeds;
+        // e621's own profile is what is stored; the Inkbunny favorites join it only here, in memory
+        const m = withSeeds(p, mine);
+        merged = true;
+        patch({ profile: m });
         if (keep && !storage.saveProfile(p)) warn("Favorites profile is too big to save on this device; it will be rebuilt next visit");
-        let c = await refreshTagCache(storage.loadTagCache(), tagsToLookUp(p), api, now(), onProgress);
+        let c = await refreshTagCache(storage.loadTagCache(), tagsToLookUp(m), api, now(), onProgress);
         if (cancelled) return;
         try {
           // the strongest tags' implications, for covered tags (weights.ts); without them nothing is covered
-          const strongest = topTags(computeWeights(p, countsOf(c), c.site?.n ?? 0, store.get().overrides), Infinity);
+          const strongest = topTags(computeWeights(m, countsOf(c), c.site?.n ?? 0, store.get().overrides), Infinity);
           c = await refreshImplied(c, strongest, api, now());
         } catch {
           // e621 refused or is down: the tags count as before, and the next sync asks again
@@ -195,13 +216,13 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         storage.saveTagCache(c);
         if (canLearn) {
           try {
-            const feats = mergeFeatures(storedFeats, p, read);
+            const feats = mergeFeatures(storedFeats, m, [...read, ...mine.map((x) => ({ ...x, id: e6Id(x.id) }))]);
             if (keep) await bigStorage.set(featKey(name), feats);
             const search = (q: string, page: number, limit: number) => searchPosts(q, page, limit, creds, undefined, "bg");
             const neg = await refreshNegatives(await bigStorage.get<Negatives>(NEG_KEY), search, now(), onProgress);
             await bigStorage.set(NEG_KEY, neg);
             onProgress({ phase: "learn", done: 0 });
-            const l = await fitLearned(keep ? await bigStorage.get<Learned>(learnedKey(name)) : undefined, p, feats, neg, () => cancelled, onProgress);
+            const l = await fitLearned(keep ? await bigStorage.get<Learned>(learnedKey(name)) : undefined, m, feats, neg, () => cancelled, onProgress);
             if (cancelled || !l) return;
             patch({ fit: l });
             if (keep) await bigStorage.set(learnedKey(name), l);
@@ -213,7 +234,12 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
       } catch (e) {
         if (!cancelled) patch({ error: e instanceof Error ? e.message : String(e) });
       } finally {
-        if (!cancelled) patch({ syncing: false, step: null });
+        if (!cancelled) {
+          running = false;
+          patch({ syncing: false, step: null });
+          // seeds that came after this sync took its profile
+          if (again) sync(false);
+        }
       }
     })();
   }
@@ -235,11 +261,14 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
       cancel = null;
       if (!key || !name || !creds || user?.id == null) {
         account = null;
+        base = null;
+        running = false;
         patch({ name: null, profile: null, fit: null, overrides: NO_OVERRIDES, syncing: false, step: null, error: null, loaded: true });
         return;
       }
       account = { key, userId: user.id, name, creds };
-      patch({ name, profile: storage.loadProfile(name), fit: null, overrides: storage.loadOverrides(name), error: null, loaded: false });
+      base = storage.loadProfile(name);
+      patch({ name, profile: base && withSeeds(base, seeds), fit: null, overrides: storage.loadOverrides(name), error: null, loaded: false });
       // Last session's fit, so ranking uses it before this session's sync is done.
       const mine = account;
       const got = bigStorage.get<Learned>(learnedKey(name)).catch(() => undefined);
@@ -269,6 +298,16 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         pinned: without(o.pinned, tag),
         muted: o.muted.includes(tag) ? without(o.muted, tag) : [...o.muted, tag],
       });
+    },
+    setSeeds(next) {
+      const same = next.length === seeds.length && next.every((x, i) => x.id === seeds[i].id);
+      if (same) return;
+      seeds = next;
+      if (!account) return;
+      if (base) patch({ profile: withSeeds(base, seeds) });
+      // the ranking's inputs change: tags to look up, the fit. A sync running takes them if it hasn't merged yet.
+      if (!running) sync(false);
+      else if (merged) again = true;
     },
     setNoArtists(on) {
       const o = store.get().overrides;

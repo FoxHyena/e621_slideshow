@@ -64,7 +64,7 @@ export function covers(stored: FavFeatures | undefined, profile: Profile): boole
 }
 
 /** Stored features plus freshly read favorites, trimmed to the profile's favorites. */
-export function mergeFeatures(stored: FavFeatures | undefined, profile: Profile, posts: Post[]): FavFeatures {
+export function mergeFeatures(stored: FavFeatures | undefined, profile: Profile, posts: readonly Pick<Post, "id" | "tags" | "rating">[]): FavFeatures {
   const known = stored?.username === profile.username ? stored.feats : {};
   const fresh: Record<string, string[]> = {};
   for (const p of posts) fresh[e6Number(p.id)] = features(p);

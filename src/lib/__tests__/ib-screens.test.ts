@@ -467,6 +467,14 @@ describe("For You never receives an Inkbunny post (O6.9)", () => {
       expect(text.match(/@\/lib\/ib\/(?!ids\b)\w+|@\/lib\/ib["']|@\/screens\/ib|useIbFeed|ibCore|IbQueue|ibFeed/g), f).toBeNull();
     }
   });
+
+  it("the one thing For You asks of the Inkbunny chunk is to wait for the seeds, in a file that touches no post (S3b, O-S3b.9)", () => {
+    const text = readFileSync(join(__dirname, "../../screens/ibSeedsWait.ts"), "utf8");
+    // what it names of Inkbunny: the door, the seeds' `settled`, and the flags (first load)
+    expect([...new Set(text.match(/@\/lib\/ib\/\w+|@\/screens\/ib|IbQueue|ibFeed|useIbFeed|\bPost\b|getIbSeeds|ibCore|getIbFlags/g))].sort()).toEqual(["getIbFlags", "getIbSeeds", "ibCore"]);
+    // For You itself names the wait and nothing more
+    expect(readFileSync(join(__dirname, "../../screens/ForYou.tsx"), "utf8")).toMatch(/useIbSeedsWait/);
+  });
 });
 
 describe("Recent on Inkbunny: its own list (UX §5)", () => {

@@ -1,0 +1,219 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Post } from "@/lib/e621/types";
+import { e6Id } from "@/lib/ib/ids";
+import type { Seed } from "@/lib/recommend/profile";
+import { makePost } from "@/lib/__tests__/fixtures";
+
+/**
+ * S3b: `rec` with Inkbunny favorites' e621 posts as seeds (O-S3b.3, O-S3b.5). e621's client, the session and IndexedDB are
+ * fakes; the stored profile is the real one, in a fake localStorage.
+ */
+const remember = vi.hoisted(() => ({ on: true }));
+vi.mock("@/state/session", () => ({ getSession: () => ({ store: { get: () => ({ remember: remember.on }) } }) }));
+vi.mock("@/shell/toast", () => ({ toast: vi.fn() }));
+vi.mock("@/lib/bigStorage", () => ({ bigStorage: { available: async () => false, get: async () => undefined, set: async () => true, del: async () => {} } }));
+const api = vi.hoisted(() => ({
+  favorites: [] as Post[],
+  getFavorites: vi.fn(),
+  gate: null as null | Promise<void>,
+}));
+vi.mock("@/lib/e621/client", () => ({
+  getUser: async () => ({ favorite_count: api.favorites.length }),
+  getFavorites: async (...a: unknown[]) => {
+    api.getFavorites(...a);
+    if (api.gate) await api.gate;
+    return api.favorites;
+  },
+  getTags: async () => [],
+  getImplications: async () => [],
+  newestPostId: async () => 1000,
+  searchPosts: async () => [],
+}));
+
+let ls: Map<string, string>;
+const fake = (m: Map<string, string>) => ({
+  getItem: (k: string) => m.get(k) ?? null,
+  setItem: (k: string, v: string) => void m.set(k, v),
+  removeItem: (k: string) => void m.delete(k),
+});
+beforeEach(() => {
+  ls = new Map();
+  vi.stubGlobal("localStorage", fake(ls));
+  vi.stubGlobal("sessionStorage", fake(new Map()));
+  vi.resetModules();
+  api.favorites = [makePost({ id: e6Id(3), tagList: ["wolf"] }), makePost({ id: e6Id(2), tagList: ["wolf", "fox"] })];
+  api.getFavorites.mockClear();
+  api.gate = null;
+  remember.on = true;
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const seed = (id: number, tags: Seed["tags"] = { general: ["fox", "red_fox"] }): Seed => ({ id, rating: "s", tags });
+const USER = { id: 7, name: "me" };
+const CREDS = { username: "me", apiKey: "k" };
+
+async function make() {
+  const { createRec } = await import("../rec");
+  const rec = createRec(() => {});
+  const idle = async () => {
+    for (let i = 0; i < 200; i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (!rec.store.get().syncing && rec.store.get().profile) return;
+    }
+    throw new Error("sync didn't finish");
+  };
+  const settle = async () => {
+    // a sync that starts as another ends
+    await idle();
+    await new Promise((r) => setTimeout(r, 5));
+    await idle();
+  };
+  return { rec, idle, settle };
+}
+const stored = () => JSON.parse(ls.get("e6ss:v1:profile:me") ?? "null");
+/** a re-sync stamps a new time; nothing else */
+const untimed = <T extends object | null>(p: T) => (p ? { ...p, syncedAt: 0 } : p);
+
+describe("O-S3b.3 · seeds count in the profile, and only the profile", () => {
+  it("with none ever given, the profile is e621's alone, as stored, and each sync reads favorites once", async () => {
+    const { rec, idle } = await make();
+    rec.setAccount(CREDS, USER);
+    await idle();
+    const p = rec.store.get().profile!;
+    expect(p.favIds).toEqual([3, 2]);
+    expect(p.ib).toBeUndefined();
+    expect(stored()).toEqual(p);
+    expect(api.getFavorites).toHaveBeenCalledTimes(1);
+  });
+
+  it("seeds given after a sync join the profile at once, the stored profile stays e621's, and another sync follows", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    const alone = stored();
+    rec.setSeeds([seed(10), seed(11)]);
+    expect(rec.store.get().profile).toMatchObject({ favIds: [3, 2, 10, 11], ib: [10, 11] });
+    await settle();
+    const p = rec.store.get().profile!;
+    expect(p.favIds).toEqual([3, 2, 10, 11]);
+    expect(p.tags.red_fox.n).toBe(2);
+    expect(untimed(stored())).toEqual(untimed(alone));
+    expect(JSON.stringify(stored())).not.toContain("red_fox");
+    expect(api.getFavorites).toHaveBeenCalledTimes(2);
+  });
+
+  it("an incremental sync stops where e621's newest favorite is: seeds don't move the anchor", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    rec.setSeeds([seed(10)]);
+    await settle();
+    // a new favorite on e621 arrives
+    api.favorites = [makePost({ id: e6Id(4), tagList: ["cat"] }), ...api.favorites];
+    rec.rebuild();
+    await settle();
+    expect(rec.store.get().profile!.favIds).toEqual([4, 3, 2, 10]);
+  });
+
+  it("taking the seeds out puts the profile back as it was", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    const alone = rec.store.get().profile!;
+    rec.setSeeds([seed(10)]);
+    await settle();
+    rec.setSeeds([]);
+    expect(untimed(rec.store.get().profile)).toEqual(untimed(alone));
+    await settle();
+    expect(untimed(rec.store.get().profile)).toEqual(untimed(alone));
+    expect(rec.store.get().profile!.ib).toBeUndefined();
+  });
+
+  it("seeds given before the account is there are in its profile from the first sync", async () => {
+    const { rec, settle } = await make();
+    rec.setSeeds([seed(10)]);
+    rec.setAccount(CREDS, USER);
+    await settle();
+    expect(rec.store.get().profile).toMatchObject({ favIds: [3, 2, 10], ib: [10] });
+    expect(api.getFavorites).toHaveBeenCalledTimes(1);
+    expect(stored().favIds).toEqual([3, 2]);
+  });
+
+  it("a profile kept from the last visit is shown with the seeds at once, before its sync answers", async () => {
+    const first = await make();
+    first.rec.setAccount(CREDS, USER);
+    await first.settle();
+    vi.resetModules();
+    api.gate = new Promise(() => {}); // e621 never answers
+    const { rec } = await make();
+    rec.setSeeds([seed(10)]);
+    rec.setAccount(CREDS, USER);
+    expect(rec.store.get().profile).toMatchObject({ favIds: [3, 2, 10], ib: [10] });
+  });
+
+  it("the same seeds again change nothing and start nothing", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    rec.setSeeds([seed(10)]);
+    await settle();
+    const calls = api.getFavorites.mock.calls.length;
+    const p = rec.store.get().profile;
+    rec.setSeeds([seed(10)]);
+    await settle();
+    expect(api.getFavorites).toHaveBeenCalledTimes(calls);
+    expect(rec.store.get().profile).toBe(p);
+  });
+
+  it("with no account, seeds are held for the one that signs in and the profile stays empty", async () => {
+    const { rec } = await make();
+    rec.setSeeds([seed(10)]);
+    expect(rec.store.get().profile).toBeNull();
+  });
+
+  it("signing out drops the profile, seeds and all", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    rec.setSeeds([seed(10)]);
+    rec.setAccount(null, null);
+    expect(rec.store.get().profile).toBeNull();
+  });
+});
+
+describe("O-S3b.5 · a sync under way takes seeds that come before its profile, and one more follows those that come after", () => {
+  it("before the favorites are read: one sync, with the seeds", async () => {
+    let open!: () => void;
+    api.gate = new Promise<void>((r) => (open = r));
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(rec.store.get().syncing).toBe(true);
+    rec.setSeeds([seed(10)]);
+    api.gate = null;
+    open();
+    await settle();
+    expect(rec.store.get().profile).toMatchObject({ favIds: [3, 2, 10] });
+    expect(api.getFavorites).toHaveBeenCalledTimes(1);
+  });
+
+  it("after: the sync that follows has them, and a profile is never left without them", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    api.getFavorites.mockClear();
+    // a rebuild is under way (its favorites are slow) when the seeds come
+    let open!: () => void;
+    api.gate = new Promise<void>((r) => (open = r));
+    rec.rebuild();
+    await new Promise((r) => setTimeout(r, 5));
+    rec.setSeeds([seed(10)]);
+    expect(rec.store.get().profile).toMatchObject({ ib: [10] });
+    api.gate = null;
+    open();
+    await settle();
+    expect(rec.store.get().profile).toMatchObject({ favIds: [3, 2, 10], ib: [10] });
+  });
+});

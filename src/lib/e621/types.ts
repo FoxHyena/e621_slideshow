@@ -192,7 +192,7 @@ export const TAG_CATEGORY_COLORS: Record<TagCategoryName, string> = {
   lore: "#5fdb5f",
 };
 
-export function allTags(post: Post): string[] {
+export function allTags(post: Pick<Post, "tags">): string[] {
   return Object.values(post.tags).flatMap((t) => t ?? []);
 }
 

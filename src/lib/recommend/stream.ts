@@ -143,9 +143,11 @@ export class RecommendedQueue implements SlideQueue {
     private qualityWeight = QUALITY_WEIGHT,
     /** what each tag implies on e621: a tag the post has because of a narrower one adds nothing to its tag match */
     private implied?: Implied,
+    /** posts to leave out as already seen: the e621 posts of the Inkbunny favorites that seed the profile (S3b) */
+    skip?: Iterable<PostId>,
   ) {
     // For You is e621-only (O6.9): a post of another site never passes
-    this.filter = { ...filter, only: "e6", seen: new Set(), stats: this.stats };
+    this.filter = { ...filter, only: "e6", seen: new Set(skip), stats: this.stats };
     void this.run();
   }
 
