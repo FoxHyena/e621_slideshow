@@ -54,6 +54,7 @@ export const SettingsAll = lazy(() => settingsPages().then((m) => ({ default: m.
 export const SignInSheet = lazy(() => signIn().then((m) => ({ default: m.SignInSheet })));
 export const SettingsHome = lazy(() => settingsHome().then((m) => ({ default: m.SettingsHome })));
 export const NotFoundScreen = lazy(() => shellScreens().then((m) => ({ default: m.NotFoundScreen })));
+export const IbUnavailableScreen = lazy(() => shellScreens().then((m) => ({ default: m.IbUnavailableScreen })));
 export const Player = lazy(() => player().then((m) => ({ default: m.Player })));
 /** A post's ⋯ sheet rides in the filter sheets' chunk (src/feed/PostMenu.tsx). */
 export const PostMenuSheet = lazy(() => filterSheets().then((m) => ({ default: m.PostMenu })));

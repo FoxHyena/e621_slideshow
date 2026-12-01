@@ -31,15 +31,16 @@ import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { sharePost } from "@/screens/actions";
 import { openPaused } from "./intent";
-import { savePost } from "./save";
+import { fullUrl, savePost } from "./save";
 import { actionLook } from "@/shell/toastLook";
 import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } from "./sheets";
 import { TimeLeft } from "./timeLeft";
 import { ComicBar, PagesSheet, setPlace, useComic, usePages, usePool } from "@/feed/comics";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
-import { e6Id, e6Number, idFrom, siteOf } from "@/lib/ib/ids";
+import { e6Id, e6Number, idFrom, pageOf, siteOf, submissionOf } from "@/lib/ib/ids";
 import { artistScreen, postLabel, postScreen } from "@/nav/postLinks";
+import { ibCore } from "@/shell/lazy";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
@@ -86,18 +87,21 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   const cached = hasKnownPost(user, id) ? { id, post: knownPost(user, id) ?? null } : null;
   const [fetched, setFetched] = useState<{ id: string; post: Post | null } | null>(null);
   const got = cached ?? (fetched?.id === id ? fetched : null);
-  // an Inkbunny post isn't e621's to look up (its own lookup comes with its chunk, S1c)
+  // an Inkbunny post is asked of Inkbunny by its submission (its chunk, which a cold link loads; one call a visit, shared with its page)
   const onE621 = viewedId !== null && siteOf(viewedId) === "e6";
   useEffect(() => {
-    if (inFeed || got || !onE621) return;
+    if (inFeed || got || viewedId === null) return;
     let live = true;
-    askPost(user, id, () => searchPosts(`id:${id}`, 1, 1, creds))
-      .then((p) => live && setFetched({ id, post: p }))
-      .catch(() => live && setFetched({ id, post: null }));
+    const ask = onE621
+      ? askPost(user, id, () => searchPosts(`id:${id}`, 1, 1, creds))
+      : ibCore()
+          .then((m) => m.loadIbPost(submissionOf(viewedId), pageOf(viewedId)))
+          .then((r) => (r.status === "ready" ? r.post : null));
+    ask.then((p) => live && setFetched({ id, post: p })).catch(() => live && setFetched({ id, post: null }));
     return () => {
       live = false;
     };
-  }, [id, inFeed, got, creds, user, onE621]);
+  }, [id, viewedId, inFeed, got, creds, user, onE621]);
   const post = inFeed ?? got?.post ?? null;
   // Whether "not in the feed" means anything yet: a reload asks for the post and the feed's first page
   // together, and the post can come first.
@@ -112,7 +116,7 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   }, [waiting]);
   const q = feed?.queue;
   const feedAnswered = ready && ((!!q && (q.posts.length > 0 || q.exhausted || q.error !== null)) || late);
-  return { post, missing: !inFeed && (got !== null ? got.post === null : !onE621), inFeed: inFeed !== null, feedAnswered };
+  return { post, missing: !inFeed && (got !== null ? got.post === null : viewedId === null), inFeed: inFeed !== null, feedAnswered };
 }
 
 /** The viewer, or the comic reader when the route names one (it shares the viewer's place in the shell). */
@@ -628,7 +632,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     // DESIGN.md, the viewer's Save: two-line toasts; the failed one offers "Open" (6 s, with the ring)
     if (r === "again") toast("The picture is ready", { description: "Tap Save again", icon: <Download /> });
     else if (r === "failed") {
-      const url = post.files.original.url;
+      const url = fullUrl(post);
       toast("Couldn't save it here", {
         description: "Open the full picture instead",
         icon: <CircleAlert data-tone="danger" />,
@@ -696,7 +700,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   }, []);
 
   const src = post ? displayUrl(post, "sample") : null;
-  const full = post?.files.original.url ?? null;
+  // the full file (an Inkbunny post's `ib.full`, not its screen file): only a zoomed picture loads it
+  const full = post ? fullUrl(post) : null;
   // paused, the reader keeps its buttons, as the player does
   const showControls = (controls || !!reading?.paused) && !zoomed;
 
@@ -769,7 +774,13 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       )}
       {!post && (
         <div className="player-center">
-          {missing ? <p className="player-note">No post #{id} on e621</p> : <Loader step={null} label="Finding the post" detail={`#${id}`} />}
+          {missing ? (
+            <p className="player-note" data-testid="viewer-missing">
+              {id.startsWith("ib") ? "This post isn't on Inkbunny" : `No post #${id} on e621`}
+            </p>
+          ) : (
+            <Loader step={null} label="Finding the post" detail={`#${id.replace(/^ib(\d+).*/, "$1")}`} />
+          )}
         </div>
       )}
       {burst > 0 && <Heart key={burst} className="heart-burst player-burst" aria-hidden />}

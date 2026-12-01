@@ -14,3 +14,7 @@ export { IB_CAP, IbQueue, resetIbCap } from "./queue";
 // The guest screens ride in the core's chunk: a chunk of their own would cost the first load its name (S1f).
 export { IbArtistScreen, IbResultsScreen, IbSearchPane } from "@/screens/ib";
 export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN } from "./suggest";
+
+// S1h: one post by its submission (the post page, the viewer), and a held tag on an Inkbunny post's page
+export { knownIbPost, loadIbPost, resetIbPosts, type IbPostFound } from "./post";
+export { onIbTag } from "@/screens/ib/tags";

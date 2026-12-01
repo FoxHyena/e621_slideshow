@@ -17,6 +17,8 @@ import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
 import { THEME_COLOR, themeFor } from "@/nav/theme";
+import { ibArtistUrl, ibPageUrl } from "@/lib/ib/ids";
+import { IB_WORKER } from "@/lib/ib/worker";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { sourcesMode } from "@/state/sources";
@@ -25,7 +27,7 @@ import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
-import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbResultsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbResultsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { SIGN_IN_SHEET } from "@/nav/routes";
 
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
@@ -354,6 +356,9 @@ function useSite(top: Entry): "e6" | "ib" {
 function PushedScreen({ e }: { e: Entry }) {
   const nav = getNav();
   const screen = e.route.screen;
+  // a build without Inkbunny: its three links say so, with the way out to Inkbunny itself (UX §13)
+  if (!IB_WORKER && (screen.kind === "ibPost" || screen.kind === "ibComic" || screen.kind === "ibArtist"))
+    return <IbUnavailableScreen href={screen.kind === "ibArtist" ? ibArtistUrl(screen.name) : ibPageUrl(screen.sub)} onBack={() => void nav.back()} />;
   switch (screen.kind) {
     case "notFound":
       return <NotFoundScreen path={screen.path} onHome={() => void nav.goTab("following")} />;
@@ -377,8 +382,10 @@ function PushedScreen({ e }: { e: Entry }) {
     case "ibArtist":
       return <IbArtistScreen name={screen.name} params={screen.params ?? ""} />;
     case "ibPost":
+      // S1h: the post page, in the post page's own lazy slot
+      return <PostScreen ib={{ sub: screen.sub, page: screen.page }} />;
     case "ibComic":
-      // the post page and the reader arrive with S1g; until then, not found
+      // the reader arrives with S1g; until then, not found
       return <NotFoundScreen path={screenPath(screen)} onHome={() => void nav.goTab("following")} />;
     case "settings":
       // (the Settings root is a tab)

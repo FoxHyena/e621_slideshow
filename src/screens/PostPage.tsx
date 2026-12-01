@@ -22,7 +22,7 @@ import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions"
 import TagActionsOverlay from "@/components/TagTargets";
 import { PostCard } from "@/feed/PostCard";
 import { searchPosts } from "@/lib/e621/client";
-import { TAG_CATEGORY_COLORS, type Post } from "@/lib/e621/types";
+import { TAG_CATEGORY_COLORS, type Post, type TagCategoryName } from "@/lib/e621/types";
 import { ago, artists, compact } from "@/lib/feed/format";
 import { mediaHeight, tallCap } from "@/lib/feed/layout";
 import { blacklistedBy, parseBlacklist } from "@/lib/query/blacklist";
@@ -37,8 +37,10 @@ import { useStore } from "@/state/store";
 import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from "./actions";
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
-import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
+import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
+import { ibCore } from "@/shell/lazy";
+import { ShowInkbunny } from "./ShowInkbunny";
 
 const MORE_SHOWN = 6;
 const label = (t: string) => t.replaceAll("_", " ");
@@ -80,6 +82,34 @@ function usePost(id: number): [Found, () => void] {
   ];
 }
 
+/**
+ * An Inkbunny post by its submission (src/lib/ib/post.ts, in the Inkbunny chunk, which a cold link loads
+ * here): one `api_submissions` call a visit, shared with the viewer. A submission Inkbunny doesn't have
+ * is "missing"; a call that fails says why in Inkbunny's own words (`IbError.message`).
+ */
+function useIbPost(sub: number, page: number): [Found, () => void] {
+  const key = `${sub}.${page}`;
+  const [found, setFound] = useState<{ key: string; f: Found } | null>(null);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let live = true;
+    ibCore()
+      .then((m) => m.loadIbPost(sub, page))
+      .then((r) => live && setFound({ key, f: r }))
+      .catch((e: unknown) => live && setFound({ key, f: { status: "error", message: e instanceof Error && e.message ? e.message : "Inkbunny didn't answer." } }));
+    return () => {
+      live = false;
+    };
+  }, [key, sub, page, tries]);
+  return [
+    found?.key === key ? found.f : { status: "loading" },
+    () => {
+      setFound(null);
+      setTries((t) => t + 1);
+    },
+  ];
+}
+
 /** A source's site, for the Source row ("bsky.app"); only web links count. */
 function sourceOf(post: Post): { url: string; site: string } | null {
   for (const s of post.sources ?? []) {
@@ -108,32 +138,16 @@ function useColumn(ref: React.RefObject<HTMLElement | null>): { width: number; c
   return col;
 }
 
+/** `/post/<number>`: an e621 post, asked of e621. */
 export function PostScreen({ id }: { id: number }) {
-  const { sheet } = useScreen();
   const [found, retry] = usePost(id);
-  const post = found.status === "ready" ? found.post : null;
-  const menu = sheet === `post:${id}`;
-
   return (
-    <div className="screen-frame post-page" data-testid="post-page" data-post-id={id}>
-      <Toolbar>
-        {post && (
-          <button type="button" className="toolbar-circle" aria-label="Share post" onClick={() => void sharePost(post)} data-testid="post-share">
-            <Share aria-hidden />
-          </button>
-        )}
-        {post && (
-          <button data-pop-end type="button" className="toolbar-circle" aria-label="More" aria-haspopup="dialog" onClick={() => getNav().openSheet(`post:${id}`)} data-testid="post-more">
-            <MoreHorizontal aria-hidden />
-          </button>
-        )}
-      </Toolbar>
-      {found.status === "loading" && (
-        <div className="post-page-wait">
-          <InlineLoader label={`Finding post #${id}`} />
-        </div>
-      )}
-      {found.status === "missing" && (
+    <PostFrame
+      id={e6Id(id)}
+      found={found}
+      retry={retry}
+      waiting={`Finding post #${id}`}
+      missing={
         <StateBlock
           mood="look"
           screen
@@ -147,7 +161,76 @@ export function PostScreen({ id }: { id: number }) {
             </button>
           }
         />
+      }
+    />
+  );
+}
+
+/**
+ * `/ib-post/<submission>[/<page>]` (docs/inkbunny/UX.md §6, §11): the same page for an Inkbunny post, asked
+ * of Inkbunny by its submission. "Open on Inkbunny" stands where "Open on e621" does, the description is
+ * plain text and the keywords are its tags. A submission Inkbunny doesn't have says so; a guest-blocked
+ * or friends-only one says why, in the picture's place. Opened cold with Inkbunny off, it carries the
+ * "Show Inkbunny in the app" row (§13).
+ */
+export function IbPostScreen({ sub, page }: { sub: number; page: number }) {
+  const [found, retry] = useIbPost(sub, page);
+  return (
+    <PostFrame
+      id={ibKey(sub, page)}
+      found={found}
+      retry={retry}
+      waiting={`Finding post #${sub}`}
+      missing={
+        <StateBlock
+          mood="look"
+          screen
+          head="This post isn't on Inkbunny"
+          text="It was deleted, or the link is wrong."
+          testId="post-missing"
+          actions={<OpenOnInkbunny sub={sub} />}
+        />
+      }
+    />
+  );
+}
+
+/** "Open on Inkbunny" as the state block's way out (a link, so the new tab opens straight from the tap). */
+function OpenOnInkbunny({ sub }: { sub: number }) {
+  return (
+    <a className="btn-tonal" href={sitePostUrl(ibKey(sub, 0))} target="_blank" rel="noopener" data-testid="post-open-ib">
+      <ExternalLink aria-hidden className="state-icon" />
+      Open on Inkbunny
+    </a>
+  );
+}
+
+/** The page's frame, whichever site the post is on: the tools, then the answer to the ask. */
+function PostFrame({ id, found, retry, waiting, missing }: { id: PostId; found: Found; retry: () => void; waiting: string; missing: React.ReactNode }) {
+  const { sheet } = useScreen();
+  const post = found.status === "ready" ? found.post : null;
+  const menu = !!post && sheet === `post:${post.id}`;
+
+  return (
+    <div className="screen-frame post-page" data-testid="post-page" data-post-id={String(id)}>
+      <Toolbar>
+        {post && (
+          <button type="button" className="toolbar-circle" aria-label="Share post" onClick={() => void sharePost(post)} data-testid="post-share">
+            <Share aria-hidden />
+          </button>
+        )}
+        {post && (
+          <button data-pop-end type="button" className="toolbar-circle" aria-label="More" aria-haspopup="dialog" onClick={() => getNav().openSheet(`post:${post.id}`)} data-testid="post-more">
+            <MoreHorizontal aria-hidden />
+          </button>
+        )}
+      </Toolbar>
+      {found.status === "loading" && (
+        <div className="post-page-wait">
+          <InlineLoader label={waiting} />
+        </div>
       )}
+      {found.status === "missing" && missing}
       {found.status === "error" && (
         <StateBlock
           mood="oops"
@@ -168,19 +251,22 @@ export function PostScreen({ id }: { id: number }) {
   );
 }
 
-function PostBody({ post }: { post: Post }) {
+export function PostBody({ post }: { post: Post }) {
   const signedIn = useStore(getSession().store, (s) => !!s.creds);
   const username = useStore(getSession().store, (s) => s.user?.name);
   const blacklist = useStore(getPrefs().store, blacklistOf);
   const matched = useMemo(() => blacklistedBy(parseBlacklist(blacklist), post, { username }), [blacklist, post, username]);
   const [shown, setShown] = useState(() => revealed.has(post.id));
   const hiddenByE621 = !post.files.original.url;
+  const ib = siteOf(post.id) === "ib";
   const col = useRef<HTMLDivElement>(null);
   const { width, cap } = useColumn(col);
   const [now] = useState(() => Date.now());
   const reduced = useMemo(() => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches, []);
 
-  const act = (tag: string, action: TagAction) => {
+  const act = (tag: string, action: TagAction, category?: TagCategoryName) => {
+    // an Inkbunny keyword or artist: Inkbunny's own targets (its chunk is loaded: the post came from it)
+    if (ib) return void ibCore().then((m) => m.onIbTag(tag, action, category));
     if (action === "blacklist") return blacklistLine(tag);
     if (action === "pin") {
       getRec().togglePin(tag);
@@ -191,8 +277,9 @@ function PostBody({ post }: { post: Post }) {
   };
   const hold = useTagHold(act);
 
-  const gate =
-    hiddenByE621 ? (
+  const gate = ib && hiddenByE621 ? (
+      <IbGate post={post} now={now} />
+    ) : hiddenByE621 ? (
       <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Sign in to see this post" text={signedIn ? "e621 didn't send this post's picture." : "e621 hides it from signed-out visitors."}>
         {!signedIn && (
           <button type="button" className="btn-tonal" onClick={openSignIn} data-testid="post-gate-sign-in">
@@ -231,13 +318,41 @@ function PostBody({ post }: { post: Post }) {
           ))}
       </div>
       <div className="post-page-side">
-        <ComicGroup post={post} />
+        {!ib && <ComicGroup post={post} />}
         <TagsPanel post={post} hold={hold} />
         <Links post={post} />
-        <MoreFrom post={post} />
+        {ib ? <ShowInkbunny /> : <MoreFrom post={post} />}
       </div>
       <TagActionsOverlay hold={hold} onAction={act} targets={tagTargets(false, true)} />
     </div>
+  );
+}
+
+/**
+ * An Inkbunny post that has no picture to show, and why (UX §11): a guest-blocked one wants a sign-in; a
+ * friends-only one is for the artist's friends; any other says Inkbunny sent none. Each has the way out
+ * to Inkbunny itself.
+ */
+function IbGate({ post, now }: { post: Post; now: number }) {
+  const why = post.ib?.blocked;
+  const open = <OpenOnInkbunny sub={post.ib?.sub ?? submissionOf(post.id)} />;
+  if (why === "guest")
+    return (
+      <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Sign in to Inkbunny to see this post" text="Inkbunny hides it from guests.">
+        {/* TODO(S2): the compact Sign in; the sign-in sheet arrives with S2 */}
+        {open}
+      </Gate>
+    );
+  if (why === "friends")
+    return (
+      <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Only the artist's friends can see this" text="Inkbunny shows it to their friends only.">
+        {open}
+      </Gate>
+    );
+  return (
+    <Gate post={post} now={now} icon={<Ban aria-hidden />} head="This post can't be shown here" text="Inkbunny didn't send a picture for it.">
+      {open}
+    </Gate>
   );
 }
 
@@ -269,13 +384,35 @@ function Gate({ post, now, icon, head, text, children }: { post: Post; now: numb
   );
 }
 
+/**
+ * An Inkbunny description as plain text (UX §6): its BBCode tags are dropped and what they wrapped stays,
+ * so `[b]hi[/b] [url=https://x]there[/url]` reads "hi there". Nothing becomes a link or markup.
+ */
+export function plainDescription(raw: string | null | undefined): string {
+  return (raw ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\[\/?[a-z*][a-z0-9_]*(?:[= ][^\]\n]*)?\]/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /** "Description" and every tag by kind, under the Post info sheet's labels; then the file line. */
 function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagHold> }) {
-  const text = post.description?.trim() ?? "";
+  const ib = post.ib;
+  const text = ib ? plainDescription(ib.description) : (post.description?.trim() ?? "");
   const f = post.files;
   return (
     <section className="post-info-panel" aria-label="About this post" data-testid="post-info">
-      {text && (
+      {text && ib && (
+        <>
+          <h3 className="info-label">Description</h3>
+          {/* plain text, never Inkbunny's parsed HTML, and no link made from BBCode (UX §6) */}
+          <p className="post-desc post-desc-plain" data-testid="post-desc">
+            {text}
+          </p>
+        </>
+      )}
+      {text && !ib && (
         <>
           <h3 className="info-label">Description</h3>
           {/* e621's DText with its formatting (src/lib/e621/dtext.tsx) */}
@@ -291,9 +428,11 @@ function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagH
           </div>
         </>
       )}
-      {KINDS.map(([c, name]) => {
+      {KINDS.map(([c, kind]) => {
         const tags = c === "artist" ? artists(post) : (post.tags[c] ?? []);
         if (!tags.length) return null;
+        // Inkbunny has no tag categories: its keywords are one group, in the muted colour of "general"
+        const name = ib && c === "general" ? "Keywords" : kind;
         return (
           <section key={c} className="info-kind" aria-label={name}>
             <h3 className="info-label">
@@ -322,11 +461,16 @@ function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagH
           </section>
         );
       })}
-      {f.original.width > 0 && (
-        <p className="post-file">
-          {f.original.width} × {f.original.height} · {f.meta.ext.toUpperCase()} · {fileSize(f.meta.size)}
-        </p>
-      )}
+      {f.original.width > 0 &&
+        (ib ? (
+          <p className="post-file">
+            {ib.full.width} × {ib.full.height} · {f.meta.ext.toUpperCase()}
+          </p>
+        ) : (
+          <p className="post-file">
+            {f.original.width} × {f.original.height} · {f.meta.ext.toUpperCase()} · {fileSize(f.meta.size)}
+          </p>
+        ))}
     </section>
   );
 }

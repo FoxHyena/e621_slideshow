@@ -25,9 +25,10 @@ describe("Inkbunny routes (ENGINEERING §5, O6.4)", () => {
       expect(ib(p).screen.kind, p).toBe("notFound");
   });
 
-  it("a build without Inkbunny has none of it", () => {
-    expect(off("/ib-post/123").screen.kind).toBe("notFound");
-    expect(off("/ib-artist/x").screen.kind).toBe("notFound");
+  it("a build without Inkbunny keeps only its three links (the shell says it is not there yet, UX §13) and none of the rest", () => {
+    expect(off("/ib-post/123").screen).toEqual({ kind: "ibPost", sub: 123, page: 0 });
+    expect(off("/ib-comic/123").screen).toEqual({ kind: "ibComic", sub: 123 });
+    expect(off("/ib-artist/x").screen).toEqual({ kind: "ibArtist", name: "x" });
     expect(off("/search", "?site=ib&text=fox").screen).toEqual({ kind: "search" });
     expect(off("/following", "?view=ib1.0")).toEqual({ screen: { kind: "tab", tab: "following" }, play: null });
   });

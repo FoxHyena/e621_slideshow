@@ -1,9 +1,6 @@
-import { notFound } from "next/navigation";
-import { IB_WORKER } from "@/lib/ib/worker";
-
 // The shell in the root layout renders every screen (src/nav/routes.ts parses this URL); this file only
-// gives it a real response, and a 404 in a build without Inkbunny (docs/inkbunny/ENGINEERING.md §5).
+// gives it a real response, so a reload doesn't 404. A build without Inkbunny answers it too: the shell
+// shows "Inkbunny isn't available on this site yet" (docs/inkbunny/UX.md §13).
 export default function Page() {
-  if (!IB_WORKER) notFound();
   return null;
 }

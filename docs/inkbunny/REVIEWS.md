@@ -774,3 +774,16 @@ Accepted: with the Web Lock unavailable past 5 s, two tabs can race on the index
 ### `getArtistsByUrl` review (3f3c1ce, 0dae98f)
 
 2 important findings (a blank or all-`*` pattern matched every artist; an `http(s)://` pattern takes e621's directory walk) and 5 nits; fixed in 0dae98f. Follow-up, pre-existing and not done: `request()` in `src/lib/e621/client.ts` throws a raw SyntaxError on a non-JSON 200, such as a Cloudflare page.
+
+## Phase 4, S1h build log
+
+Slice: the Inkbunny post page and fetch by site (page and viewer), the missing / guest-blocked / friends-only states, cold links
+with the "Show Inkbunny in the app" switch, "Inkbunny isn't available on this site yet", Zoom and Save through the Worker.
+Unit: 821 (S1f: 800 at the base; +9 `ib-post.test.ts`, +4 `ib-cold.test.ts`, +8 in `ib-post-modules.test.ts`). `tsc` and `eslint` clean.
+New e2e: `e2e/ib-post.spec.ts`, 14 tests. Full e2e (`E6_PORT=3641`, 4 workers): 324 passed, 6 skipped, 5 failed: comics :143 and :264,
+desktop :130 and viewer :212 (environment-only), and `following.spec.ts:283` (a timeout under load; the file passes alone, 21/21).
+Mutation checks: the adapter taking the full file for the picture fails 3 e2e and 10 unit tests; `fullUrl` returning the screen file
+fails its unit test and the zoom e2e; the "isn't on Inkbunny" head changed fails the missing e2e; dropping the hidden-is-missing line fails its
+unit test. All restored.
+Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, port 3642): first load 195.3 KB (S1f 195.1; +0.2 KB: the three
+`/ib-*` links parse in every build, the shell's unavailable guard, one lazy door); with idle prefetch 396.2 KB. Review rounds not run.

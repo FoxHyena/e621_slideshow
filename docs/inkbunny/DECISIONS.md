@@ -326,3 +326,52 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **The artist search is anonymous and in the bg lane**: `getArtistsByUrl` with no key, `lane: "bg"`, so a bridge lookup never queues ahead of what the user is looking at.
 - **The cache index is under a Web Lock, with a fallback in the tab**: two tabs share one index; if the lock can't be had in 5 s the write runs in this tab (accepted: a race can orphan an entry past the 500 cap).
 - **Disk calls have timeouts** (`DISK_WAIT_MS` 2 s): a blocked IndexedDB counts as a miss or a failed write rather than leaving a lookup in flight. `bigStorage.open` itself still has none (STATE follow-up).
+
+## 2026-11-30 — S1h: the post page, fetch by site, cold links, Zoom and Save
+
+- **One ask per submission, kept for the visit** (`src/lib/ib/post.ts`, in the core chunk): `loadIbPost(sub, page)` makes one
+  `api_submissions` call with `show_description=yes` (feeds ask for none) in the user's lane, keeps the answer (every page
+  came with it), and shares an ask that is out. The page and the viewer ask the same function, so a viewer opened from the
+  page asks nothing. An answer is forgotten when the account epoch changes (a sign-in or sign-out), and a failed ask isn't
+  kept. A page the submission doesn't have is its first.
+- **"Not there" is an empty list, or a hidden submission**: an `api_submissions` answer without the id is "This post isn't on
+  Inkbunny" (the same as a never-existing one); `hidden` reads the same, since Inkbunny keeps it from everyone. A
+  guest-blocked or friends-only submission is a post whose `ib.blocked` says why, so its page shows the well. Not
+  verified live: what Inkbunny answers for an id that never existed (an empty list, as the queue already assumes, or an
+  error code, which would read "Something went wrong" with Try again). Owner check when S2 brings the real Inkbunny.
+- **The post page is one page for both sites**, in the existing post page's chunk: `PostFrame` (tools, loading, missing,
+  error, body) with `PostScreen` (e621, asked of e621) and `IbPostScreen` (asked of the Inkbunny core by dynamic import).
+  The shell's `ibPost` case uses the existing lazy `PostScreen` slot (`PostOrComic`'s new `ib` prop), so no new lazy slot
+  costs the first load a name. Inkbunny's page has no comic row and no "More from <artist>" (that is e621's search; an
+  Inkbunny version would need its own search call and wasn't in the brief): the artist chip opens the artist's page.
+- **The description is plain text**: `plainDescription` drops BBCode tags (`[b]`, `[url=…]`, `[name]`…) and keeps what they
+  wrapped; nothing becomes a link or markup, and the e621 DText renderer isn't used. Keywords are one group, "Keywords",
+  in `--color-tag-general`, which the Inkbunny theme already makes the muted colour. The file line shows the full file's
+  size (`ib.full`), without a byte count (Inkbunny's API gave none).
+- **The held tag on an Inkbunny post's page** goes to `onIbTag` (S1f's rules: artist chip opens their page, a keyword
+  searches Inkbunny, Blacklist adds `ib:<name>`), loaded from the core, which the page already has.
+- **The can't-be-shown wells** are `IbGate`: guest-blocked "Sign in to Inkbunny to see this post" with the lock (the compact
+  Sign in stays `TODO(S2)`), friends-only "Only the artist's friends can see this", and any other missing picture "This
+  post can't be shown here". Each has "Open on Inkbunny" as a link.
+- **Cold links**: `/ib-post`, `/ib-comic` and `/ib-artist` already open with Inkbunny off (their screens load the core);
+  S1h adds the §13 row, `ShowInkbunny` (`src/screens/ShowInkbunny.tsx`, for S1g's reader too): shown only where the screen
+  opened with Inkbunny off, it loads the core, turns Inkbunny on in place and toasts "Inkbunny turned on · Undo"; if the
+  core won't load, the switch slides back and the footnote is §1's. The logic is `turnInkbunnyOn` (tested with a loader that
+  rejects). Back from a cold link already went to Following (`parentOf`); an e2e now says so.
+- **No in-app kill switch beyond `IB_OFF`**: ENGINEERING §7/§8 and PLAN specify only the server's `IB_OFF` (the app already
+  reads `off` as "turned off for now", S1f) and the per-visit cap. "The kill switch" in S1g's brief is UX §13's switch.
+- **A build without Inkbunny** (`NEXT_PUBLIC_IB_WORKER` unset) now parses the three `/ib-*` links (they were "Not found"
+  and a 404) and the shell shows `IbUnavailableScreen`: "Inkbunny isn't available on this site yet", Open on Inkbunny; no
+  Inkbunny code loads. The page files return a page instead of calling `notFound()`. `play=`, `view=` and search results
+  stay e621's in such a build (S1b's rule). ib-routes.test.ts's "a build without Inkbunny" test changed to say it.
+- **Zoom and Save read `fullUrl(post)`** (`src/player/save.ts`): `ib.full.url` for Inkbunny, `files.original.url` for e621.
+  The slide, the preloader and the post page read `files.original` (the screen file). Save fetches an Inkbunny file only
+  from `${IB_WORKER}/img/…` and only a picture (a video, a URL off the Worker and a missing file give nothing, so the
+  toast offers Open); it is named `<artist>_inkbunny_<sub>_<page>.<ext>` (page 1-based, as the share link). A full file
+  that fails gets e621's toast, and Open opens the full file's Worker URL.
+- **The viewer asks Inkbunny for a post that isn't in its feed** (a reload of `?view=ib<sub>.<page>`), through the same
+  `loadIbPost`; one missing there reads "This post isn't on Inkbunny" (e621's "No post #n on e621" unchanged). A
+  guest-blocked one hands over to its page, as an e621 post that is hidden does. The page stepping is S1g's.
+- **For S1g**: `/ib-comic/<sub>` of a single-page submission should show or replace to `{ kind: "ibPost", sub, page: 0 }`
+  (`<PostScreen ib={{ sub, page: 0 }} />` in `PushedScreen`); `loadIbPost` gives the submission with `ib.pages`, so the
+  reader needn't ask again; `ShowInkbunny` is exported for the reader's cold link.

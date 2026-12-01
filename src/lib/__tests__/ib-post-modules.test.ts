@@ -237,3 +237,99 @@ describe("scroll restore's nearest older post, per site (O6.9)", () => {
     expect(nearestOlder([e(10), e(30)], ids.e6Id(25))).toBe(-1);
   });
 });
+
+describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => {
+  const withText = async (over: Parameters<typeof submission>[1]) => {
+    const adapt = await import("@/lib/ib/adapt");
+    return adapt.adaptSubmission(submission(3812345, over))!;
+  };
+  const page = async (p: Post) => {
+    browserish();
+    const { PostBody } = await import("@/screens/PostPage");
+    return renderToStaticMarkup(createElement(PostBody, { post: p }));
+  };
+
+  it("plainDescription drops BBCode and keeps what it wrapped; nothing becomes a link", async () => {
+    const { plainDescription } = await import("@/screens/PostPage");
+    expect(plainDescription("[b]Bold[/b] and [i]slanted[/i], see [url=https://example.test/x]my page[/url]\r\n\r\n\r\n\r\nBye")).toBe("Bold and slanted, see my page\n\nBye");
+    expect(plainDescription("[name]some_artist[/name] [iconname]x[/iconname] <b>not html</b>")).toBe("some_artist x <b>not html</b>");
+    expect(plainDescription("a [ not a tag ] and 3 < 4 [1]")).toBe("a [ not a tag ] and 3 < 4 [1]");
+    expect(plainDescription(undefined)).toBe("");
+  });
+
+  it("an Inkbunny post's page: Open on Inkbunny, the description as plain text, keywords as tags", async () => {
+    const html = await page(await withText({ description: "[b]Hi[/b] [url=https://example.test/x]there[/url]", files: [file(0), file(1)] }));
+    expect(html).toContain("Open on Inkbunny");
+    expect(html).not.toContain("Open on e621");
+    expect(html).toContain('href="https://inkbunny.net/s/3812345"');
+    expect(html).toContain(">Hi there</p>");
+    // no link made from the BBCode, no DText block
+    expect(html).not.toContain("example.test");
+    // keywords are one group, with spaces for the underscores
+    expect(html).toContain('aria-label="Keywords"');
+    expect(html).toContain('data-tag="red_fox"');
+    expect(html).toContain("red fox");
+    expect(html).not.toContain('aria-label="General"');
+    // no e621 comic row, no "More from" (e621's search), and never the full file
+    expect(html).not.toContain("post-comic");
+    expect(html).not.toContain("post-more-from");
+    expect(html).not.toContain("/files/full/");
+    // the file line names the full size, not the screen file's
+    expect(html).toContain("2400 × 1800 · PNG");
+    // opened cold with Inkbunny off: the §13 row
+    expect(html).toContain("Show Inkbunny in the app");
+  });
+
+  it("e621's page is as it was: Open on e621, no Inkbunny row", async () => {
+    const html = await page(makePost({ id: ids.e6Id(4512345), tags: { artist: ["some_artist"], general: ["wolf"] } }));
+    expect(html).toContain("Open on e621");
+    expect(html).toContain('aria-label="General"');
+    expect(html).not.toContain("Show Inkbunny in the app");
+    expect(html).not.toContain("Keywords");
+  });
+
+  it("a guest-blocked post: the lock, the sign-in line and the way out (TODO(S2): the compact Sign in)", async () => {
+    const html = await page(await withText({ guest_block: "t" }));
+    expect(html).toContain("Sign in to Inkbunny to see this post");
+    expect(html).toContain('data-testid="post-gate"');
+    expect(html).toContain('href="https://inkbunny.net/s/3812345"');
+    expect(html).not.toContain("post-gate-sign-in");
+  });
+
+  it("a friends-only post: its own words, and the way out", async () => {
+    const html = await page(await withText({ friends_only: "t" }));
+    expect(html).toContain("Only the artist&#x27;s friends can see this");
+    expect(html).toContain("Open on Inkbunny");
+    expect(html).not.toContain("Sign in to Inkbunny");
+  });
+});
+
+describe("Zoom and Save use the full file, through the Worker (S1h; ENGINEERING §8; O12.2)", () => {
+  it("fullUrl is the full file for Inkbunny, the original for e621; the slide's own url is the screen file", async () => {
+    const { fullUrl } = await import("@/player/save");
+    expect(fullUrl(ib3)).toBe(`${W}/img/files/full/1/2_x_page2.png`);
+    expect(fullUrl(e6)).toBe(e6.files.original.url);
+    expect(ib3.files.original.url).toBe(`${W}/img/files/screen/1/2_x_page2.jpg`);
+    expect(fullUrl(ib3)).not.toBe(ib3.files.original.url);
+    expect(fullUrl({ ...ib3, ib: { ...ib3.ib!, full: { width: 1, height: 1, url: null } } })).toBeNull();
+  });
+
+  it("Save fetches an Inkbunny picture from the Worker's /img/ route, e621's from /media, nothing else", async () => {
+    const { mediaPath } = await import("@/player/save");
+    expect(mediaPath(ib3)).toBe(`${W}/img/files/full/1/2_x_page2.png`);
+    const e621File = makePost({ id: ids.e6Id(1), original: { url: "https://static1.e621.net/data/ab/cd/abcdef0123456789abcdef0123456789.png" } });
+    expect(mediaPath(e621File)).toBe("/media/ab/cd/abcdef0123456789abcdef0123456789.png");
+    // an Inkbunny file not through the Worker, a video and a missing file give nothing
+    const other = { ...ib3, ib: { ...ib3.ib!, full: { width: 1, height: 1, url: "https://sf.ib.metapix.net/files/full/1/x.png" } } };
+    expect(mediaPath(other)).toBeNull();
+    expect(mediaPath({ ...ib3, files: { ...ib3.files, meta: { ...ib3.files.meta, ext: "mp4" } } })).toBeNull();
+    expect(mediaPath({ ...ib3, ib: { ...ib3.ib!, full: { width: 1, height: 1, url: null } } })).toBeNull();
+  });
+
+  it("the saved file is named for the submission and its page", async () => {
+    const { fileName } = await import("@/player/save");
+    expect(fileName(ib3, "some_artist")).toBe("some_artist_inkbunny_3812345_3.png");
+    expect(fileName(ib, null)).toBe("inkbunny_3812345_1.png");
+    expect(fileName(e6, "some_artist")).toBe(`some_artist_e621_${e6.id}.png`);
+  });
+});
