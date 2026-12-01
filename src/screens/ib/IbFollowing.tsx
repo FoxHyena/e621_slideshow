@@ -256,6 +256,7 @@ function InboxFeed({
     if (!feed) return;
     setCounted(null);
     lastCheck.current = 0;
+    failedAt.current = null;
     getFeeds().drop(feed.key);
     toTop(visible);
     // the next feed reads the same threshold: it is the session's

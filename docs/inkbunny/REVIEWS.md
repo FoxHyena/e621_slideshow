@@ -1105,3 +1105,14 @@ Fresh code and security reviewers again. No material findings. Minor and nit fin
 | 14 | Device-wide `comicPlaces` and the artist-bridge cache | noted for S2b/S2c: nothing S2a stores names an account |
 
 Final tree: unit 902; `tsc` and `eslint` clean; the Inkbunny e2e specs (ib-signin 14, ib-post, ib-chunk) pass.
+
+## S2b review round 1 (code, fresh reviewer)
+
+2 important, 6 nits. Fixed: (1) after an expired search the re-search appended posts that entered the inbox meanwhile below older ones and raised `inboxTop`: the queue now holds a `cutoff` (the inbox's newest time before the re-search), leaves later arrivals out and leaves `inboxTop` alone; the pill brings them in (test: ib-inbox.test.ts › posts that entered the inbox during an expired search); (2) a share link's borrowed e621 sign-in chose the site: Following now decides by `creds !== null && !link`; nits: `<InboxFeed key={user}>`, `mark(top, user)` ignores an account that left, a forced mark with nothing to move says so, the e621 title count ignores an Inkbunny badge, `countNewer`'s `more` needs a full page. Accepted: countNewer counts rows the ratings would hide; a stale sidebar badge after signing out and back in as the same account; the site chip isn't arrow-key navigable (the `Seg` markup without its handler, to keep v6 out of the first load).
+
+## S2b review round 2 (code, fresh reviewer)
+
+0 important, 4 nits; verdict clean. Fixed: a refresh clears the failed-mark hold. Accepted: a second bg search when the mark's check finds newer posts; "All caught up" after a mark even if the pill later brings newer ones (the same rule as e621's); an unreadable inbox time can end the New run early (malformed data only).
+
+Results on the final tree: unit 933; typecheck and lint clean; full e2e 431 passed, 23 skipped, 9 failed: the 7 known environment-only ones (comics 143, 264, desktop 130, screens-v6 Dropdowns and Top bar, viewer 185, 212), the known flake states-v6:61, and the sign-out test of ib-following.spec.ts, which failed only while source was edited under the running dev server (passes alone and in three later runs, 22/22).
+
