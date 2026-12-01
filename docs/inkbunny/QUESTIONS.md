@@ -160,3 +160,7 @@ of the watch. No token or id values are recorded here.
 **Owner's wish (2026-12-01):** "Would be fun to have the recommended artist thing work as well whn we watch an
 artist": after a watch from the app, show Inkbunny's suggested members (from `suggestedmembers_process.php`) as
 a row of artists to watch or open, as the website does. Part of the build plan, after the answer's shape is known.
+
+**Owner's decision (2026-12-01):** asked "Build Watch and suggested artists now?": "Design it first". The design
+session draws the Watch / Watching pill, Unwatch's confirm and the "Inkbunny suggests" row before any code; the
+server and client steps (1, 2, 4, 5 above) wait with it.
