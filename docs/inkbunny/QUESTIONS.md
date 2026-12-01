@@ -121,10 +121,41 @@ of the watch. No token or id values are recorded here.
   members" box (artists like the one just watched).
 - The form token has the same value on every page and call of the session (artist page, `background.php`, both
   scripts): it is the session's, as for the heart, so one GET of any member page gives it.
-- **Still unknown:** the JSON answers (keys of `watchuser_process.php` on success and on refusal, and the shape of
-  `suggestedmembers_process.php`'s list) and the status codes. The cURL copy has no answers, and Inkbunny's own
-  scripts (`/js82/widgets/watch.js`, `/js82/suggestedmembers.js`) answer 403 to a cookie-less fetch. Next: the
-  owner copies the Response tab of each (shape only; names in the list are public artists).
+- Inkbunny's own scripts (`/js82/widgets/watch.js`, `/js82/suggestedmembers.js`) answer 403 to a cookie-less
+  fetch, so the answers came from the owner's Response tab (below).
+
+**Measured (2026-12-01, the owner's Response tab).**
+- Both answers are JSON wrapped in a comment, the old guard against JSON hijacking: the body is
+  `/*-secure-\n<json>\n*/`. The server strips exactly that wrapper and parses; anything else is `changed`.
+- `watchuser_process.php` (Watch): `{"success":"yes"}`. Nothing else. The refusal shape is not seen yet;
+  anything but `"success":"yes"` is treated as not done, and the watch list is read back to show the truth.
+- `suggestedmembers_process.php`: `{"success":"yes","results":"<html>"}`. `results` is a ready-made HTML
+  fragment, six members in the owner's sample, each a `<div>` holding
+  `<a href='https://inkbunny.net/<name>'><img src='https://sf.ib.metapix.net/usericons/large/<n>/<file>' alt='<name>' …></a>`
+  and the name again as text. No user ids, no other fields. The app never shows this HTML: the server pulls out
+  each member's name (`[A-Za-z0-9_]`, the `IB_NAME` rule) and icon URL (only `*.ib.metapix.net/usericons/…`,
+  the hosts `adapt.ts` already proxies) and drops the rest; a fragment with no such pairs is an empty list.
+
+**Build plan (for the owner's yes).** One slice, "W", built like the heart (S2c), two review rounds (code, attacker).
+1. **Server** (`src/server/ib/web.ts`, `handler.ts`): `POST /ib/web/watch` with `{ session, userId, mode: "add" | "remove" }`
+   (no `change`: Inkbunny's notice defaults stand) and `POST /ib/web/suggested` with `{ session, userId }`. Each
+   GETs the artist's page once for the token (or reuses the heart's token read), then POSTs with the measured
+   headers. Answers: `ok`, `refused` (signed out: the `/s/1` check, as the heart), `robot`, `changed`, `busy`;
+   suggested answers `{ members: [{ name, icon }] }`, at most 12. Allowlisted like `/web/fav`; Origin rules unchanged.
+2. **Client** (`src/lib/ib/web.ts`, `webQueue`): `watch(userId, mode)` and `suggested(userId)` on the same serial
+   queue as hearts (one website write at a time); the session rotation and "Reading only" paths as the heart's.
+   `ibWatches` adds or drops the artist at once and re-reads `api_watchlist` after each write.
+3. **UI, needs the design session** (the owner picks): the artist page's "Watch on Inkbunny ↗" becomes **Watch**
+   / **Watching** (Undo in the toast; Unwatch from Watching asks first); after a watch, a row "Inkbunny suggests"
+   under the artist head: up to six round icons with names, each opening that artist's page in the app, each
+   with its own small Watch. Reading only or signed out: the pill stays "Watch on Inkbunny ↗".
+4. **Rules**: Sources says once that a watch is public on Inkbunny; no bulk watch; one write at a time; the
+   suggestion call only right after a watch made in the app (as the website does), never on page open.
+5. **Tests**: unit tests on the wrapper strip, the fragment parse (the owner's sample turned into a fixture with
+   made-up names and icons: no real account names in commits), a fragment with a `<script>` or an off-host icon;
+   route tests; `e2e/ib-mock.ts` gets both scripts; e2e for watch, Undo, unwatch's confirm, the suggested row,
+   Reading only. OBLIGATIONS rows for both routes.
+6. **Owner checks**: one real watch and unwatch on an artist the owner picks; the suggested row against the website's.
 
 **Owner's wish (2026-12-01):** "Would be fun to have the recommended artist thing work as well whn we watch an
 artist": after a watch from the app, show Inkbunny's suggested members (from `suggestedmembers_process.php`) as
