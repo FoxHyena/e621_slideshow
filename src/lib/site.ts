@@ -1,5 +1,5 @@
 /**
- * The site's own address and name, for what search engines read (docs/path-a/research/seo.md):
+ * The site's own address and name, for what search engines read (DECISIONS.md "Built: search engines may index"):
  * canonical links, the sitemap and robots.txt. Link previews use the address as asked for instead
  * (`src/lib/e621/preview.ts`), so a preview deploy's links stay on that deploy.
  */

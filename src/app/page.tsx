@@ -8,7 +8,7 @@ const DESCRIPTION =
   "An unofficial e621 client: new posts from the artists you follow, For You picks from your favorites, and any feed as a slideshow. Runs in your browser and installs as an app.";
 
 /**
- * `/` is one of the two pages search engines may index (docs/path-a/research/seo.md); the rest of
+ * `/` is one of the two pages search engines may index (DECISIONS.md "Built: search engines may index"); the rest of
  * the app stays `noindex`. The title stays in the tab until you move to another screen (Shell.tsx).
  */
 export const metadata: Metadata = {

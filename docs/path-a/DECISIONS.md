@@ -2922,3 +2922,43 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Tests:** `e2e/back-to-top.spec.ts` (including the keyboard); `e2e/toast.spec.ts` (place, the 28
   glyph button, a long name, the hug); `e2e/viewer.spec.ts` (54 with a second line);
   `e2e/desktop.spec.ts` (the line at 52).
+
+## 2026-11-30 — Built: search engines may index `/` and `/features` (builder)
+
+- **Owner:** asked for the site to show up for "e621", "e621 slideshow" and the like; shown the
+  analysis, "Yes, do #1–#4"; then "Merge" (#68). The analysis itself was not kept (owner: it would
+  not help once fixed); what was built and why is here.
+- **What was wrong:** every page said `noindex, nofollow` (the root layout, since the first commit,
+  with no recorded reason); every page answered with an empty body (the shell is `ssr: false`); no
+  `robots.txt`, no sitemap; one title, "eLicks21", everywhere.
+- **Indexed: `/` and `/features` only.** The root layout keeps `noindex` as the default, so a new
+  route stays hidden; the two pages opt in (`robots: index, follow`; a page's `robots` replaces the
+  layout's whole one). **Mine:** the app's screens, posts and artists stay hidden: they show e621's
+  posts (copies of e621, mostly explicit), not this site's own words.
+- **Titles:** `/` "eLicks21: an unofficial e621 slideshow and following feed"; `/features`
+  "What's inside eLicks21: an unofficial e621 client", sharing as the owner-locked "What's inside
+  eLicks21". Each has a description and its own canonical (on the page, not the layout: a layout
+  canonical would be every route's). `metadataBase` is the site's address (`src/lib/site.ts`). The
+  shell never reloads, so the tab keeps a page's title: `Shell.tsx` puts "eLicks21" back at the first
+  move to another screen, never during the boot (a crawler rendering `/` sees the long title).
+- **Plain HTML, without scripts only.** `/` writes the signed-out landing's words, `/features` its
+  head and eleven rows as links (one list, `src/screens/featuresData.ts`, shared with the app's
+  screen). A `<noscript>` style shows it; with scripts the shell draws the page as before. **Mine:**
+  not "until the shell mounts", which would flash a sign-in card at signed-in people opening `/`.
+  Google renders scripts, so it reads the app's own screens; this is for crawlers that read HTML only.
+- **`robots.txt`:** everything but `/media/` (the e621 file pass-through); the `noindex` routes stay
+  fetchable, or a crawler can't read their `noindex`. **Sitemap:** the two pages.
+- **Not the rating tag:** `rating: adult` makes SafeSearch drop a page whatever it shows, and these
+  two show no art. Expect the whole site to count as explicit anyway (the domain, the subject).
+- **Not realistic:** ranking for plain "e621" next to e621.net. **Realistic:** "e621 slideshow",
+  "e621 client / viewer / app", "e621 following feed".
+- **Owner's steps, not done:** verify `cumdump.dog` in Google Search Console (a DNS TXT record) and
+  Bing Webmaster Tools, and submit `https://e621.cumdump.dog/sitemap.xml`; then URL Inspection on `/`
+  and `/features`. Off the site: the GitHub repo's description and topics (`e621`, `e621-client`,
+  `slideshow`, `pwa`), the userscript on Sleazy Fork (Greasy Fork's adult side), an AlternativeTo
+  listing, r/e621 (check each place's rules first).
+- **Not built:** the `/features` share picture (designed and locked, not drawn in code) and a card for
+  `/` (not drawn).
+- **Tests:** `e2e/seo.spec.ts` (the crawler's HTML, `noindex` elsewhere, robots and the sitemap, the
+  plain page with and without scripts, the tab's title). Cold `/following` 192.1 KB of JS on the
+  production build, CLS 0.

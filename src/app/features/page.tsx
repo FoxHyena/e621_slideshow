@@ -5,7 +5,7 @@ import { SITE_NAME } from "@/lib/site";
 import { FEATURE_GROUPS, featureHref } from "@/screens/featuresData";
 
 // The share title and line are the owner-locked ones (DESIGN.md "The features page", "The link's
-// preview"); the tab's title adds what the app is, for search (docs/path-a/research/seo.md).
+// preview"); the tab's title adds what the app is, for search (DECISIONS.md "Built: search engines may index").
 const SHARE_TITLE = "What’s inside eLicks21";
 const LEDE = "An unofficial browser for e621. This is what it does.";
 const DESCRIPTION =
