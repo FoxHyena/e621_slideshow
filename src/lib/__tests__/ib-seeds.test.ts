@@ -184,7 +184,7 @@ describe("O-S3b.2 · how much it reads, and what a failure leaves", () => {
     const { spy } = e621(() => true);
     const call = fake(5);
     const r = await seedsLib.readSeeds({ name: "bad name!" }, { signal: new AbortController().signal, call: call as never });
-    expect(r).toEqual({ seeds: [], read: 0, complete: true });
+    expect(r).toEqual({ seeds: [], read: 0, complete: false });
     expect(call).not.toHaveBeenCalled();
     expect(spy).not.toHaveBeenCalled();
   });

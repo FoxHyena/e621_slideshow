@@ -124,7 +124,7 @@ export function createIbSeeds(deps: IbSeedsDeps): IbSeedsApi {
         if (ctl.signal.aborted) return;
         // a read that fell short (e621 or Inkbunny failed part way) doesn't replace a whole one that was kept
         if (r.complete || !old) rec.setSeeds(r.seeds);
-        if (r.complete && s.remember) await kept.set(ck, { v: 1, at: now(), seeds: r.seeds } satisfies Kept);
+        if (r.complete && session.get().remember) await kept.set(ck, { v: 1, at: now(), seeds: r.seeds } satisfies Kept);
       } catch {
         // Inkbunny or e621 didn't answer: what the device kept stays in use, and the next visit asks again
       } finally {

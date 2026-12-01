@@ -1229,3 +1229,18 @@ One fresh general reviewer on `6e4cce8..92da9de` (brief: the diff, PLAN P10, UX 
 | 8 | `keptSeeds` checked only that `tags` was an object | Fixed: lists of strings only, at most 2,000 seeds (tests) |
 
 After the fixes: unit 1079, `tsc` and `eslint` clean.
+
+## S3b review round 2 (2026-11-30)
+
+A second fresh reviewer on `6e4cce8..43ba0e6`, not shown round 1. 6 findings, 1 material; the hard rules held again.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **Material**: round 1's fix #1 did nothing for real users: with IndexedDB available and no Remember, `covers(storedFeats, …)` is false (no stored features), so `start` is null and the favorites were still read again; its test mocked IndexedDB away, so it passed vacuously | Fixed: without Remember the visit's own features are kept in memory too (`ownFeats`); the test now runs with IndexedDB on and was mutation-checked (removing `ownFeats` fails it) |
+| 2 | No integration test that seeds' features reach the learned fit (every `rec` test had IndexedDB off) | Fixed: a Map-backed IndexedDB; a test that the kept features hold the seeds' (id, tags, rating) and the stored fit's key is the seeded profile's |
+| 3 | A read that found nothing to search (a name that is no name, no user id) or no search id for a longer list was kept for a day as "no favorites" | Fixed: both are `complete: false` (used, not kept) |
+| 4 | `setSeeds` compares ids only: same ids with edited e621 tags are dropped for the tab | Declined: tags change rarely; the cache on disk updates and the next visit has them |
+| 5 | The cache write read `remember` from a snapshot taken before the awaits | Fixed: read when written |
+| 6 | `useIbSeedsWait` has only a source-scan unit test (its behaviour rests on e2e); `done` never resets | Declined: the e2e covers the off/signed-out/kept paths; a second wait being skipped is harmless |
+
+After the fixes: unit 1080, `tsc` and `eslint` clean.

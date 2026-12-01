@@ -11,7 +11,18 @@ import { makePost } from "@/lib/__tests__/fixtures";
 const remember = vi.hoisted(() => ({ on: true }));
 vi.mock("@/state/session", () => ({ getSession: () => ({ store: { get: () => ({ remember: remember.on }) } }) }));
 vi.mock("@/shell/toast", () => ({ toast: vi.fn() }));
-vi.mock("@/lib/bigStorage", () => ({ bigStorage: { available: async () => false, get: async () => undefined, set: async () => true, del: async () => {} } }));
+const big = vi.hoisted(() => ({ on: false, kv: new Map<string, unknown>() }));
+vi.mock("@/lib/bigStorage", () => ({
+  bigStorage: {
+    available: async () => big.on,
+    get: async (k: string) => (big.on ? big.kv.get(k) : undefined),
+    set: async (k: string, v: unknown) => {
+      big.kv.set(k, v);
+      return true;
+    },
+    del: async (k: string) => void big.kv.delete(k),
+  },
+}));
 const api = vi.hoisted(() => ({
   favorites: [] as Post[],
   getFavorites: vi.fn(),
@@ -46,6 +57,8 @@ beforeEach(() => {
   api.getFavorites.mockClear();
   api.gate = null;
   remember.on = true;
+  big.on = false;
+  big.kv.clear();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -222,6 +235,7 @@ describe("O-S3b.5 · a sync under way takes seeds that come before its profile, 
 describe("S3b review round 1, finding 1: without Remember a seeds-driven sync starts from this visit's profile, not every favorite again", () => {
   it("one more incremental page, not a second full read", async () => {
     remember.on = false;
+    big.on = true; // the learned ranking is on: it needs the favorites' features, which a re-read would have to rebuild
     api.favorites = Array.from({ length: 321 }, (_, i) => makePost({ id: e6Id(5000 - i), tagList: ["wolf"] }));
     const { rec, settle } = await make();
     rec.setAccount(CREDS, USER);
@@ -232,5 +246,22 @@ describe("S3b review round 1, finding 1: without Remember a seeds-driven sync st
     expect(api.getFavorites).toHaveBeenCalledTimes(3); // the anchor is on page 1
     expect(rec.store.get().profile).toMatchObject({ ib: [10] });
     expect(rec.store.get().profile!.favIds).toHaveLength(322);
+  });
+});
+
+describe("S3b review round 2, finding 2: each seed's features reach the learned fit", () => {
+  it("with Remember, the kept features and fit are those of the profile with the seeds", async () => {
+    big.on = true;
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    rec.setSeeds([seed(10, { general: ["fox", "red_fox"] }), seed(11)]);
+    await settle();
+    const feats = big.kv.get("favFeatures:me") as { feats: Record<string, string[]> };
+    expect(Object.keys(feats.feats).sort()).toEqual(["10", "11", "2", "3"]);
+    expect(feats.feats["10"]).toEqual(["fox", "red_fox", "rating:s"]);
+    const { favKey } = await import("@/lib/recommend/model");
+    expect((big.kv.get("learned:me") as { favKey: string }).favKey).toBe(favKey(rec.store.get().profile!));
+    expect(favKey(rec.store.get().profile!)).toContain(":2:");
   });
 });

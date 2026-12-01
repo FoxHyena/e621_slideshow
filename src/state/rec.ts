@@ -161,6 +161,8 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
   let base: Profile | null = null;
   // e621's profile as this visit's last sync made it: where a sync with nothing kept (no Remember) starts, instead of every favorite again
   let own: Profile | null = null;
+  // and its favorites' features, for the same reason (nothing is stored without Remember)
+  let ownFeats: FavFeatures | undefined;
   // a sync's place: seeds that arrive before `merged` are used by it, later ones need another sync after it
   let running = false;
   let merged = false;
@@ -192,7 +194,7 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         // only with Remember: otherwise they live in memory and go with the tab (ENGINEERING.md)
         const keep = getSession().store.get().remember;
         const canLearn = await bigStorage.available();
-        const storedFeats = canLearn && keep ? await bigStorage.get<FavFeatures>(featKey(name)) : undefined;
+        const storedFeats = canLearn ? (keep ? await bigStorage.get<FavFeatures>(featKey(name)) : own ? ownFeats : undefined) : undefined;
         const loaded = full ? null : keep ? storage.loadProfile(name) : own;
         const start = loaded && canLearn && !covers(storedFeats, loaded) ? null : loaded;
         const read: Post[] = [];
@@ -222,6 +224,7 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
           try {
             const feats = mergeFeatures(storedFeats, m, [...read, ...mine.map((x) => ({ ...x, id: e6Id(x.id) }))]);
             if (keep) await bigStorage.set(featKey(name), feats);
+            else ownFeats = feats;
             const search = (q: string, page: number, limit: number) => searchPosts(q, page, limit, creds, undefined, "bg");
             const neg = await refreshNegatives(await bigStorage.get<Negatives>(NEG_KEY), search, now(), onProgress);
             await bigStorage.set(NEG_KEY, neg);
@@ -267,12 +270,14 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         account = null;
         base = null;
         own = null;
+        ownFeats = undefined;
         running = false;
         patch({ name: null, profile: null, fit: null, overrides: NO_OVERRIDES, syncing: false, step: null, error: null, loaded: true });
         return;
       }
       account = { key, userId: user.id, name, creds };
       own = null;
+      ownFeats = undefined;
       base = storage.loadProfile(name);
       patch({ name, profile: base && withSeeds(base, seeds), fit: null, overrides: storage.loadOverrides(name), error: null, loaded: false });
       // Last session's fit, so ranking uses it before this session's sync is done.

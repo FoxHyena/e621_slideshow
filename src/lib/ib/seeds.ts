@@ -62,7 +62,8 @@ export async function readSeeds(who: { name: string; id?: string | null }, opts:
   const have = new Set<number>();
   let read = 0;
   let complete = true;
-  if (!fields) return { seeds: out, read, complete };
+  // nothing to search (a name that is no name, or no user id found): not "no favorites", so not kept as such
+  if (!fields) return { seeds: out, read, complete: false };
   let rid: string | null = null;
   for (let page = 1; read < max; page++) {
     try {
@@ -97,7 +98,12 @@ export async function readSeeds(who: { name: string; id?: string | null }, opts:
         }
         read += ids.length;
       }
-      if (ids.length === 0 || !rid || !Number.isFinite(pages) || page >= pages) break;
+      if (ids.length === 0 || !Number.isFinite(pages) || page >= pages) break;
+      // no search id to read on with: what there is of a longer list is not all of it
+      if (!rid) {
+        complete = false;
+        break;
+      }
     } catch (e) {
       if (isIbAbort(e) || signal.aborted) throw e;
       // nothing read: the caller says so; some read: what there is is used, and asked for again next time
