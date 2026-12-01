@@ -144,13 +144,22 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     const el = btn.current;
     if (!el) return;
     let h: { id: number; x: number; y: number; opened: boolean; was: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
-    const under = (e: PointerEvent): FeedSite | null => {
-      const b = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-to]");
+    // the pointer's last place while pressed: the bubbles rise (or the Menu opens) under a thumb that may not move again
+    let at: { x: number; y: number } | null = null;
+    const underAt = (x: number, y: number): FeedSite | null => {
+      const b = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-to]");
       return (b?.dataset.to as FeedSite | undefined) ?? null;
     };
+    const under = (e: PointerEvent): FeedSite | null => underAt(e.clientX, e.clientY);
+    // a bubble that finished rising under a still thumb lights up then, not only on the next move
+    const settle = () => {
+      if (h && (h.opened || h.was) && at) setHot(underAt(at.x, at.y));
+    };
+    document.addEventListener("animationend", settle);
     const down = (e: PointerEvent) => {
       if ((e.pointerType === "mouse" && e.button) || !e.isPrimary) return;
       e.stopPropagation();
+      at = { x: e.clientX, y: e.clientY };
       const was = now.current.open;
       const id = e.pointerId;
       h = { id, x: e.clientX, y: e.clientY, opened: false, was, timer: setTimeout(() => {
@@ -163,6 +172,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
       } catch {}
     };
     const move = (e: PointerEvent) => {
+      if (h && e.pointerId === h.id) at = { x: e.clientX, y: e.clientY };
       if (h && e.pointerId === h.id && !h.opened && Math.max(Math.abs(e.clientX - h.x), Math.abs(e.clientY - h.y)) > FLICK) clearTimeout(h.timer);
       if (!h || e.pointerId !== h.id || !(h.opened || h.was)) return;
       setHot(under(e));
@@ -171,6 +181,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
       if (!h || e.pointerId !== h.id) return;
       const s = h;
       h = null;
+      at = null;
       clearTimeout(s.timer);
       const [dx, dy] = [e.clientX - s.x, e.clientY - s.y];
       const hit = s.opened || s.was ? under(e) : null;
@@ -186,6 +197,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     const cancel = () => {
       if (h) clearTimeout(h.timer);
       h = null;
+      at = null;
     };
     // the click after a pointer is the pointer's (above); a keyboard's click has no pointer behind it
     const click = (e: MouseEvent) => {
@@ -201,6 +213,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     el.addEventListener("click", click);
     return () => {
       cancel();
+      document.removeEventListener("animationend", settle);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
