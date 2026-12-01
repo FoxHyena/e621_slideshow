@@ -40,6 +40,7 @@ export function IbChips({
   hideFaved,
   onHideFaved,
   fixedOrder,
+  orderLabels = ORDER_LABEL,
 }: {
   media?: Media;
   onMedia?: (m: Media) => void;
@@ -52,6 +53,8 @@ export function IbChips({
   onHideFaved?: (on: boolean) => void;
   /** An order that can't be changed (Both's favorites: "Newest uploads", UX §8): shown as a chip so the screen says how it is ordered */
   fixedOrder?: string;
+  /** the order chip's words: Both says "Most favorited" where Inkbunny says "Popular" (S6) */
+  orderLabels?: Record<IbOrder, string>;
 }) {
   const { sheet } = useScreen();
   const open = (name: string) => getNav().openSheet(name);
@@ -69,7 +72,7 @@ export function IbChips({
             <span>{fixedOrder}</span>
           </span>
         )}
-        {order && onOrder && <Chip label={ORDER_LABEL[order]} on={order !== "new"} name={ORDER} open={sheet === ORDER} onClick={() => open(ORDER)} testId="chip-ib-order" />}
+        {order && onOrder && <Chip label={orderLabels[order]} on={order !== "new"} name={ORDER} open={sheet === ORDER} onClick={() => open(ORDER)} testId="chip-ib-order" />}
         {days !== undefined && onDays && <Chip label={DAYS_LABEL[days] ?? "Week"} on={days !== 7} name={DAYS} open={sheet === DAYS} onClick={() => open(DAYS)} testId="chip-ib-days" />}
       </div>
       {media && onMedia && <FilterSheet sheet={sheet} filters={{ ...DEFAULT_FILTERS, media }} apply={(f) => onMedia(f.media)} />}
@@ -78,7 +81,7 @@ export function IbChips({
           <Menu label="Order">
             {(["new", "pop"] as const).map((o) => (
               <MenuRow key={o} on={order === o} onPick={() => onOrder(o)} testId={`order-${o}`}>
-                {ORDER_LABEL[o]}
+                {orderLabels[o]}
               </MenuRow>
             ))}
           </Menu>

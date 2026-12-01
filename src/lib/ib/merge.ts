@@ -2,7 +2,7 @@ import type { Post } from "@/lib/e621/types";
 import type { BlacklistRule } from "@/lib/query/blacklist";
 import { REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { e621User } from "./bridgeFeed";
-import { cleanMd5 } from "./hashes";
+import { cleanMd5, submissionHashes } from "./hashes";
 import { ibKey, siteOf, type E6Id, type PostId, type Site } from "./ids";
 import { e621Copies, isTwin, ShownMd5s } from "./twins";
 
@@ -107,6 +107,8 @@ export class MergedQueue implements SlideQueue {
   private run = 0;
   private first = true;
   private shown = new ShownMd5s();
+  /** file hashes of the single-page Inkbunny posts emitted: an e621 post that arrives later with the same bytes is their twin (turn-taking orders can bring it pages after) */
+  private readonly ibShown = new Set<string>();
   /** the e621 post that holds a dropped Inkbunny post's file → that Inkbunny post (the survivor's "Also on Inkbunny") */
   private readonly twinsOf = new Map<E6Id, PostId>();
   /** each emitted post's id → the child's own post it was made from (a child's change is seen by comparing with it) */
@@ -322,6 +324,11 @@ export class MergedQueue implements SlideQueue {
     l.taken.add(post.id);
     l.at++;
     if (l.child.site === "e6") {
+      const md5 = cleanMd5(post.files?.meta?.md5);
+      if (md5 && this.ibShown.has(md5)) {
+        this.dropped++;
+        return;
+      }
       // only what is emitted counts as shown: a post the blacklist hid must not make its Inkbunny copy vanish too
       this.shown.add(post);
       this.emit(post);
@@ -342,6 +349,7 @@ export class MergedQueue implements SlideQueue {
   }
 
   private emit(post: Post) {
+    if (siteOf(post.id) === "ib" && post.ib?.pageCount === 1) for (const h of submissionHashes(post)) this.ibShown.add(h.toLowerCase());
     this.origin.set(post.id, post);
     this.posts.push(this.decorate(post));
   }
@@ -444,12 +452,14 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) for (const p of l.child.queue.posts) latest.set(p.id, p);
     let changed = false;
     let lostE6 = false;
+    let lostIb = false;
     const next: Post[] = [];
     for (const p of this.posts) {
       const q = latest.get(p.id);
       if (!q) {
         changed = true;
         if (siteOf(p.id) === "e6") lostE6 = true;
+        else lostIb = true;
         this.origin.delete(p.id);
       } else if (q !== this.origin.get(p.id)) {
         changed = true;
@@ -466,6 +476,11 @@ export class MergedQueue implements SlideQueue {
     if (lostE6) {
       this.shown = new ShownMd5s();
       for (const p of next) if (siteOf(p.id) === "e6") this.shown.add(this.origin.get(p.id) ?? p);
+    }
+    // the same for an Inkbunny post that left: its bytes no longer stand for an e621 copy that comes later
+    if (lostIb) {
+      this.ibShown.clear();
+      for (const p of next) if (siteOf(p.id) === "ib" && p.ib?.pageCount === 1) for (const h of submissionHashes(p)) this.ibShown.add(h.toLowerCase());
     }
     if (changed) this.posts = next;
   }

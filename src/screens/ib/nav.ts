@@ -1,4 +1,4 @@
-import { resultsScreen } from "@/nav/siteLinks";
+import { bothResultsScreen, resultsScreen } from "@/nav/siteLinks";
 import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import type { Route } from "@/nav/routes";
@@ -37,13 +37,20 @@ export function openIbResults(text: string): void {
   getNav().push({ screen: resultsScreen("ib", t), play: null });
 }
 
+/** Search on Both, and remember it as a recent one (Both's own list: a Both query is not a tag search nor a keyword search). */
+export function openBothResults(text: string): void {
+  const t = text.trim().replace(/\s+/g, " ");
+  if (!t) return;
+  getPrefs().addBothHistory(t);
+  getNav().push({ screen: bothResultsScreen(t), play: null });
+}
+
 /**
- * Open Search on Inkbunny: stInkBunny's Search is Inkbunny's; on Both it is the Inkbunny half of the question it asks; from
+ * Open Search for an Inkbunny keyword: stInkBunny's Search is Inkbunny's; on Both it is the one box for both sites (S6); from
  * eLicks21 (a cold link, or a screen that only knows it is on Inkbunny) the switch goes to stInkBunny first.
  */
 export function openIbSearch(): void {
   const prefs = getPrefs();
   if (currentSite() === "e6") prefs.setSite("ib");
-  else prefs.setSearchSite("ib");
   getNav().push({ screen: { kind: "search" }, play: null });
 }

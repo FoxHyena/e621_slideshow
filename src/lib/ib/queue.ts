@@ -32,6 +32,8 @@ export interface IbQueueOpts {
   ratings: Record<Rating, boolean>;
   media: SearchSettings["media"];
   rules: BlacklistRule[];
+  /** Rules of this feed alone, kept when the blacklist changes (Search on Both: a `-word` hides Inkbunny posts by keyword, S6) */
+  extraRules?: BlacklistRule[];
   ctx?: MatchContext;
   onChange?: () => void;
   /** the lane call (tests pass a fake) */
@@ -99,7 +101,7 @@ export class IbQueue implements SlideQueue {
     private fields: IbSearchFields,
     private opts: IbQueueOpts,
   ) {
-    this.rules = opts.rules;
+    this.rules = opts.extraRules?.length ? [...opts.rules, ...opts.extraRules] : opts.rules;
     this.call = opts.call ?? ibCall;
     this.onChange = opts.onChange ?? (() => {});
   }
@@ -166,8 +168,8 @@ export class IbQueue implements SlideQueue {
   }
 
   setRules(rules: BlacklistRule[]) {
-    this.rules = rules;
-    const kept = this.posts.filter((p) => !blacklistedBy(rules, p, this.opts.ctx));
+    this.rules = this.opts.extraRules?.length ? [...rules, ...this.opts.extraRules] : rules;
+    const kept = this.posts.filter((p) => !blacklistedBy(this.rules, p, this.opts.ctx));
     this.stats.blacklisted += this.posts.length - kept.length;
     this.posts = kept;
     this.onChange();

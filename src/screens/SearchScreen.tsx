@@ -6,8 +6,9 @@
  */
 import { ChevronRight, ExternalLink, Heart, Star, Trash2 } from "lucide-react";
 import { Suspense } from "react";
-import { Seg } from "@/components/v6";
-import { IbSearchPane } from "@/shell/lazy";
+import { SiteMark } from "@/components/SiteMark";
+import { bothResultsScreen } from "@/nav/siteLinks";
+import { BothSearchForm, IbSearchPane } from "@/shell/lazy";
 import { bothFavLine, ibFavCount } from "@/state/favTotals";
 import { getIbFlags } from "@/state/ibFlags";
 import { useSwitch } from "@/state/site";
@@ -50,36 +51,26 @@ export function SearchScreen() {
   // known once your favorites have been read (Artists › Suggested, For You), as on Settings' account row
   const me = useStore(getSession().store, (x) => x.user?.name ?? null);
   const favCount = useStore(getArtists().store, (a) => (me && a.user === me ? a.favorites : 0));
-  // Search follows the app-wide switch (S5): eLicks21 and stInkBunny are that site's Search; on Both it asks which one, as it
-  // did before the switch (its own choice, kept apart). With Inkbunny off the switch is e621's alone (UX §1, §5).
-  const choice = useSwitch().choice;
-  const savedSite = useStore(getPrefs().store, (p) => p.ib.searchSite);
+  // Search follows the app-wide switch (S5): eLicks21 is e621's tags, stInkBunny Inkbunny's keywords, and Both (S6) one box for both sites.
+  // With Inkbunny off the switch is e621's alone (UX §1, §5), and the field has no mark.
+  const { choice, shown: ibOn } = useSwitch();
+  const bothHistory = useStore(getPrefs().store, (p) => p.ib.bothHistory);
+  const both = choice === "both";
+  const recent = both ? bothHistory : history;
   const ibUserNow = useStore(getIbFlags().store, (f) => f.user);
   // only the signed-in account's own count
   const ibFavs = useStore(ibFavCount, (c) => (c.user !== null && c.user === ibUserNow ? c.n : null));
-  // Mixed search (the locked design for Both: plain words to both sites, one suggestion list, one results feed) is not in S5.
-  // It slots in here: `choice === "both"` would render a mixed pane in place of the question, with `site` unused.
-  const site = choice === "ib" || (choice === "both" && savedSite === "ib") ? "ib" : "e6";
-  const switcher = choice === "both" && (
-    <Seg<"e6" | "ib">
-      label="Site"
-      testId="search-site"
-      className="search-site"
-      value={site}
-      options={[
-        { value: "e6", label: "e621" },
-        { value: "ib", label: "Inkbunny" },
-      ]}
-      onChange={(v) => getPrefs().setSearchSite(v)}
-    />
-  );
-  if (site === "ib")
+  // a recent Both search again: it moves to the top, as e621's does
+  const openBoth = (t: string) => {
+    getPrefs().addBothHistory(t);
+    nav.push({ screen: bothResultsScreen(t), play: null });
+  };
+  if (choice === "ib")
     return (
       <div className="screen-frame">
         <h1 tabIndex={-1} className="sr-only">
           Search
         </h1>
-        {switcher}
         <Suspense fallback={null}>
           <IbSearchPane />
         </Suspense>
@@ -90,20 +81,25 @@ export function SearchScreen() {
       <h1 tabIndex={-1} className="sr-only">
         Search
       </h1>
-      {switcher}
-      <SearchForm initial="" onSubmit={(t) => openResults(t)} onBack={() => void nav.back()} />
+      {both ? (
+        <Suspense fallback={null}>
+          <BothSearchForm />
+        </Suspense>
+      ) : (
+        <SearchForm initial="" onSubmit={(t) => openResults(t)} onBack={() => void nav.back()} icon={ibOn ? <SiteMark site="e6" className="field-mark" /> : undefined} />
+      )}
 
-      {history.length > 0 && (
+      {recent.length > 0 && (
         <section aria-labelledby="recent-h">
           <div className="list-label">
-            <h2 id="recent-h">Recent</h2>
-            <button type="button" onClick={() => getPrefs().clearHistory()}>
+            <h2 id="recent-h">{both ? "Recent on Both" : "Recent"}</h2>
+            <button type="button" onClick={() => (both ? getPrefs().clearBothHistory() : getPrefs().clearHistory())}>
               Clear
             </button>
           </div>
           <div className="chips search-recent">
-            {history.map((h) => (
-              <button key={h.tags} type="button" className="chip" onClick={() => openResults(h.tags)} data-testid="recent-search">
+            {recent.map((h) => (
+              <button key={h.tags} type="button" className="chip" onClick={() => (both ? openBoth(h.tags) : openResults(h.tags))} data-testid={both ? "both-recent-search" : "recent-search"}>
                 <TagText tags={h.tags} />
               </button>
             ))}
@@ -147,7 +143,7 @@ export function SearchScreen() {
         </section>
       )}
 
-      <ul className={`list-group${history.length || saved.length ? "" : " search-first"}`}>
+      <ul className={`list-group${recent.length || saved.length ? "" : " search-first"}`}>
         <li>
           <a
             href="/favorites"
@@ -175,7 +171,7 @@ export function SearchScreen() {
         </li>
       </ul>
       <a href="https://e621.net/help/cheatsheet" target="_blank" rel="noopener" className="link-row">
-        Search cheatsheet <ExternalLink aria-hidden />
+        {both ? "e621 search cheatsheet" : "Search cheatsheet"} <ExternalLink aria-hidden />
       </a>
     </div>
   );

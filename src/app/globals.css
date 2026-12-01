@@ -9207,10 +9207,6 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   letter-spacing: var(--ls-footnote);
   color: var(--color-muted);
 }
-.search-site {
-  margin-top: 12px;
-  margin-bottom: 12px;
-}
 /* The rows around Inkbunny's Following (UX §16): "Sign in to Inkbunny…" with Not now, and "Sign in with e621…" */
 .ib-nag {
   display: flex;
@@ -9296,6 +9292,36 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 .ib-nag span {
   flex: 1 1 0;
   text-wrap: pretty;
+}
+/* Search with Inkbunny on (S6, DESIGN.md "Search follows the switch"): the side's mark stands where the field's magnifier was */
+.field6 > .field-mark {
+  width: 20px;
+  height: 20px;
+}
+/* a word both sites have is one row with both counts: "e621 182k  Inkbunny 9.4k" (the counts in the link colour) */
+.suggest-counts {
+  display: inline-flex;
+  flex: none;
+  gap: 12px;
+  white-space: nowrap;
+}
+.suggest-counts b {
+  margin-left:  0;
+  font-weight: inherit;
+  color: var(--color-link);
+}
+/* the line under the chips that names the words only e621 understands: the info mark, then the words */
+.ib-note-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ib-note-info > svg {
+  color: var(--color-score);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
 }
 /* the setup step is a link: Inkbunny sheet underlines it (it read as a second heading) */
 [data-site="ib"] .signin-link {

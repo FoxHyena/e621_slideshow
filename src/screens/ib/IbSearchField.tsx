@@ -8,6 +8,7 @@
  * characters, once per term, and are cancelled the moment the text changes.
  */
 import { Heart, Search, X } from "lucide-react";
+import { SiteMark } from "@/components/SiteMark";
 import { useEffect, useId, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { formatCount } from "@/components/TagInput";
@@ -53,6 +54,7 @@ export function IbSearchField({
   onSubmit,
   onArtist,
   autoFocus,
+  mark,
   testId = "ib-search-text",
 }: {
   value: string;
@@ -62,6 +64,8 @@ export function IbSearchField({
   /** an artist picked: their page, or their Favorites */
   onArtist: (name: string, favorites: boolean) => void;
   autoFocus?: boolean;
+  /** stInkBunny's mark where the magnifier was: Search's own screen, not Results' edit sheet (S6) */
+  mark?: boolean;
   testId?: string;
 }) {
   const listId = useId();
@@ -158,7 +162,7 @@ export function IbSearchField({
 
   return (
     <div className="field6" data-has={value ? "" : undefined}>
-      <Search aria-hidden />
+      {mark ? <SiteMark site="ib" className="field-mark" /> : <Search aria-hidden />}
       <input
         ref={ref}
         type="search"

@@ -3,6 +3,7 @@
  */
 import { e6Id, ibKey, idFrom, idNumber, pageOf, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { IB_WORKER } from "@/lib/ib/worker";
+import { e6ParamsOfBoth } from "@/lib/query/mixed";
 
 /** This build has Inkbunny (docs/inkbunny/ENGINEERING.md §3): its routes parse only then. */
 const IB_BUILD = IB_WORKER !== null;
@@ -114,6 +115,12 @@ export function isIbResults(params: string): boolean {
   return q.get("site") === "ib" && !!q.get("text")?.trim() && q.get("tags") === null;
 }
 
+/** Search on Both's results (`site=both&text=…`, S6): one query, both sites. */
+export function isBothResults(params: string): boolean {
+  const q = new URLSearchParams(params);
+  return q.get("site") === "both" && !!q.get("text")?.trim() && q.get("tags") === null;
+}
+
 /** A post's `play=` / `view=` value: e621's number, or `ib<sub>.<page>`. The only writer of the form. */
 export function postParam(id: PostId): string {
   return siteOf(id) === "ib" ? `ib${submissionOf(id)}.${pageOf(id)}` : String(id);
@@ -154,6 +161,13 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
       if (parts.length !== 1) return notFound(path);
       const e6Results = new URLSearchParams(params).get("tags") !== null;
       if (e6Results || (ib && isIbResults(params))) return { kind: "results", params };
+      // a link to Search on Both: with Inkbunny it is its own Results; a build without it opens e621's half (S6)
+      if (isBothResults(params)) {
+        const e6 = ib ? params : e6ParamsOfBoth(params);
+        // no e621 word at all: not e621's whole feed
+        if (!ib && !new URLSearchParams(e6).get("tags")) return { kind: "search" };
+        return { kind: "results", params: e6 };
+      }
       return { kind: "search" };
     }
     case "favorites":

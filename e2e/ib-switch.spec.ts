@@ -271,7 +271,7 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
   });
 
-  test("Search follows the switch: eLicks21's tags, stInkBunny's keywords, and on Both it asks which site", async ({ page }) => {
+  test("Search follows the switch: eLicks21's tags, stInkBunny's keywords, and on Both one box for both sites (it no longer asks)", async ({ page }) => {
     await setup(page);
     await page.goto("/search");
     await expect(page.getByTestId("search-site")).toHaveCount(0);
@@ -283,11 +283,9 @@ test.describe("on a phone", () => {
     // Popular is no longer Search's empty state
     await expect(page.getByTestId("ib-popular")).toHaveCount(0);
     await pickSite(page, "both");
-    await expect(page.getByTestId("search-site")).toBeVisible();
-    await expect(page.getByTestId("search-site").getByRole("radio", { name: "e621" })).toHaveAttribute("aria-checked", "true");
-    await page.getByTestId("search-site").getByRole("radio", { name: "Inkbunny" }).click();
-    await expect(page.getByTestId("ib-search-note")).toBeVisible();
-    // Both's own question is kept apart from the switch
+    // Both is one box (S6, e2e/ib-mixed-search.spec.ts): the old question of which site is gone
+    await expect(page.getByTestId("both-search-text")).toBeVisible();
+    await expect(page.getByTestId("search-site")).toHaveCount(0);
     expect(await saved(page)).toBe('"both"');
     await pickSite(page, "e6");
     await expect(page.getByTestId("search-site")).toHaveCount(0);
