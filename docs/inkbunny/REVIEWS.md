@@ -1105,3 +1105,10 @@ Fresh code and security reviewers again. No material findings. Minor and nit fin
 | 14 | Device-wide `comicPlaces` and the artist-bridge cache | noted for S2b/S2c: nothing S2a stores names an account |
 
 Final tree: unit 902; `tsc` and `eslint` clean; the Inkbunny e2e specs (ib-signin 14, ib-post, ib-chunk) pass.
+
+## S2a merge review (0e24181)
+
+One fresh code reviewer: **clean** (0 important). Nits: (1) the sign-in sheet's `off` line kept the old "turned off
+for now" (S2a branched before DECISIONS 2026-11-30) → fixed; (2) a signed-in user whose post still comes back
+guest-blocked reads "Sign in to Inkbunny to see this post" with a tonal Open on Inkbunny — only on an odd answer,
+the way out is there → accepted.

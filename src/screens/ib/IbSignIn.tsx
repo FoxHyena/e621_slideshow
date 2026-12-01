@@ -28,7 +28,7 @@ export const FAILURE: Record<SignInFailure, string | null> = {
   error: "Something went wrong. Try again.",
   denied: "Inkbunny didn't accept that. Check the password, that Enable API Access is on, and that Allowed IP Range is off (this app's server can't use one).",
   busy: "Inkbunny asked us to slow down. Try again in a minute.",
-  off: "Inkbunny is turned off for now.",
+  off: "Inkbunny isn't available right now.",
   unreachable: "Can't reach Inkbunny right now.",
   cancelled: null,
 };
