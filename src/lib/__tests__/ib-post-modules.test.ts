@@ -348,6 +348,13 @@ describe("a hostile description stays fast (round 2, #2)", () => {
     expect(ibFound(three, { message: "Couldn't reach Inkbunny" }, 0)).toEqual({ status: "error", message: "Couldn't reach Inkbunny" });
   });
 
+  it("a hidden post or page is worded as one that isn't there (UX §11, merge review #3)", async () => {
+    const { ibBlockedWords } = await import("@/components/IbAskPanel");
+    expect(ibBlockedWords("hidden")).toBe("This post isn't on Inkbunny");
+    expect(ibBlockedWords("hidden", "page")).toBe("This page isn't on Inkbunny");
+    expect(ibBlockedWords("guest")).toBe("Sign in to Inkbunny to see this post");
+  });
+
   it("there is one fetcher: no screen asks `api_submissions` for a submission but through `ibSubmission` (feeds' details are the queue's)", async () => {
     const { readdirSync, readFileSync, statSync } = await import("node:fs");
     const { join } = await import("node:path");

@@ -947,3 +947,13 @@ viewer reading a failed ask as missing fails the viewer-ask e2e; a second `submi
 Results are in the commit's message and STATE.
 
 Merge results: unit 845 (S1g's side 856 at the merge commit, which still held both fetchers); `tsc` and `eslint` clean; full e2e 366 passed, 6 skipped, 5 failed: screens-v6 :164 and :464, viewer :185 and :212 (environment-only) and `foryou.spec.ts:54` (a flake; the file passes alone, 19/19). Budget: first load 195.9 KB, 406.9 KB with idle prefetch.
+
+## Phase 4, S1h merge review fixes (the final tree)
+
+Fixed after the merge review: O6.12's cited tests; the unreachable `NotFoundScreen` after `ibPost`; a hidden post, page or comic reads
+"isn't on Inkbunny" everywhere (`ibBlockedWords`); `keep()` is the one writer of the kept submissions (the cap of 800 and other accounts'
+entries, for an ask and a feed's hand-over; a hand-over no longer replaces a described owner, so a retry makes no extra call); the DECISIONS
+"S1h" header says it is superseded; `index.ts`'s comment.
+Results on the final tree: unit 849; `tsc` and `eslint` clean; full e2e 364 passed, 6 skipped, 7 failed, exactly the environment-only ones
+(comics :143 and :264, desktop :130, screens-v6 :164 and :464, viewer :185 and :212); budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`)
+first load 195.9 KB, 406.9 KB with idle prefetch. The earlier "845 / 366 / 195.9" results were the merge commit's.

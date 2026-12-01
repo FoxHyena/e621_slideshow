@@ -327,7 +327,7 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **The cache index is under a Web Lock, with a fallback in the tab**: two tabs share one index; if the lock can't be had in 5 s the write runs in this tab (accepted: a race can orphan an entry past the 500 cap).
 - **Disk calls have timeouts** (`DISK_WAIT_MS` 2 s): a blocked IndexedDB counts as a miss or a failed write rather than leaving a lookup in flight. `bigStorage.open` itself still has none (STATE follow-up).
 
-## 2026-11-30 — S1h: the post page, fetch by site, cold links, Zoom and Save
+## 2026-11-30 — S1h: the post page, fetch by site, cold links, Zoom and Save (superseded in part: see "S1h: merged with S1g", which replaced S1h's own fetcher, `loadIbPost`, its cache and the 200 cap)
 
 - **One ask per submission, kept for the visit** (`src/lib/ib/post.ts`, in the core chunk): `loadIbPost(sub, page)` makes one
   `api_submissions` call with `show_description=yes` (feeds ask for none) in the user's lane, keeps the answer (every page
@@ -523,9 +523,11 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   countdown with a capped self re-ask, Try now, no button for `off`, Open on Inkbunny always. S1h's own `failure` state,
   `ibFailure`, the viewer's role=alert block and its `pointer-events` on `.player-center` are gone (e621's missing note must
   stay click-through; an e2e of S1g's holds it).
-- **Hidden reads differently on the two screens, as each slice built it**: the post page says "This post isn't on Inkbunny" for a
-  hidden submission (UX §11's missing); S1g's comic page and the viewer say "This post is hidden on Inkbunny" (`ibBlockedWords`).
-  Left; worth one wording at the next UX pass.
+- **Hidden reads as missing everywhere** (UX §11 has words only for a deleted or never-existing post): the post page, the comic page
+  and the viewer all say "This post isn't on Inkbunny" for `blocked === "hidden"` (`ibBlockedWords`), with Open on Inkbunny.
+- **What is kept has one door, `keep()`** in `submission.ts`: another account's entries go, then the oldest past 800, for an ask and a
+  feed's hand-over alike. A hand-over never replaces a described answer or becomes the screen's owner over it, so a screen showing
+  the description isn't asked for it again when a feed re-hands the submission over.
 - **Shell**: `ibLinkOut`'s guard stays ahead of the switch; `ibComic` is S1g's `IbComicScreen`, `ibPost` the post page; S1g's
   single-page `/ib-comic` replaces itself with `/ib-post/<sub>`.
 

@@ -12,7 +12,7 @@ import { focusScreen, restoreFocus, trackOpeners } from "@/nav/focus";
 import { baseIndex, getNav, isOverlay, type Entry, type NavState } from "@/nav/history";
 import { lockScroll, restoreOffset, saveOffset, unlockScroll } from "@/nav/scroll";
 import { runTransition, type NavDirection } from "@/nav/transition";
-import { activeTab, isIbResults, screenKey, screenPath, tabRoot, TABS, type Tab } from "@/nav/routes";
+import { activeTab, isIbResults, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
@@ -386,7 +386,6 @@ function PushedScreen({ e }: { e: Entry }) {
     case "ibPost":
       // S1h: the post page, in the post page's own lazy slot
       return <PostScreen ib={{ sub: screen.sub, page: screen.page }} />;
-      return <NotFoundScreen path={screenPath(screen)} onHome={() => void nav.goTab("following")} />;
     case "settings":
       // (the Settings root is a tab)
       if (screen.section) return <SettingsPage section={screen.section} />;

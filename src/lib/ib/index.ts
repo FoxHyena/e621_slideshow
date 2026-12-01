@@ -16,5 +16,5 @@ export { cachedSubmission, ibSubmission, rememberSubmission } from "./submission
 export { IbArtistScreen, IbComicScreen, IbResultsScreen, IbSearchPane } from "@/screens/ib";
 export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN } from "./suggest";
 
-// S1h: one post by its submission (the post page, the viewer), and a held tag on an Inkbunny post's page
+// S1h: a held tag on an Inkbunny post's page (the post page asks for its submission through `ibSubmission`, above)
 export { onIbTag } from "@/screens/ib/tags";
