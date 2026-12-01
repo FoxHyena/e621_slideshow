@@ -321,7 +321,8 @@ export function watchedProblems(w: ReturnType<typeof watchHosts>, allowE621: boo
 /**
  * `test` with the host check on for every test (O1.1, P1): after each one, nothing was requested from
  * a host the mocks don't own (inkbunny.net and *.metapix.net included, localhost only on this run's own
- * port), and `hosts.e621` says whether e621 was asked: an Inkbunny screen never does, so a test that
+ * port), and `hosts.e621` says whether e621 was asked: an Inkbunny screen never does, apart from the
+ * bridge's own asks (`isBridgeRequest`: `md5:` lookups, `/artists.json`, `/tags.json`; S3a), so a test that
  * opens e621's side says so with `hosts.allowE621()`.
  */
 export const test = base.extend<{ hosts: { seen: Set<string>; allowE621: () => void } }>({

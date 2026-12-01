@@ -686,3 +686,10 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **The mock grew an inbox** (`e2e/ib-mock.ts`): `unread` (days ago, or an exact time string), `updated`, a real `rid` per search (pages come from what that search
   listed; `expireRids` answers error 4 to the next rid searches), `ibSignedIn()`; the rid is `rid<N>` (the client takes `\w` only).
 
+
+## 2026-11-30 — S2b and S3a merged together
+
+- **"An Inkbunny Following asks e621 for nothing" (S2b) now reads: nothing but the bridge's asks.** S3a looks up
+  every Inkbunny feed's posts on e621 by file hash (UX: e621 is always on, "the bridge needs it"), the inbox
+  included, so inbox posts gain e621's tags for the blacklist. `following.load()` (e621's anchor read) still runs
+  only for the e621 side, and the e2e host check still fails any other e621 request on an Inkbunny screen.

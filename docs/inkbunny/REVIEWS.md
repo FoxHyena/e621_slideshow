@@ -1160,3 +1160,14 @@ One fresh code reviewer, looking for semantic conflicts between S3a (bridge UI) 
 
 Results on the final tree: unit 933; typecheck and lint clean; full e2e 431 passed, 23 skipped, 9 failed: the 7 known environment-only ones (comics 143, 264, desktop 130, screens-v6 Dropdowns and Top bar, viewer 185, 212), the known flake states-v6:61, and the sign-out test of ib-following.spec.ts, which failed only while source was edited under the running dev server (passes alone and in three later runs, 22/22).
 
+
+## S2b merge review (e8bde87)
+
+One fresh code reviewer: **clean** (0 important). The bridge keeps the inbox's order, stamps (`ib.inbox`,
+`ib.again`), `inboxTop`/`countNewer` and M/T marking (they read the raw search page). Nits: (1) the "asks e621 for
+nothing" wording → fixed (DECISIONS 2026-11-30, the mock's comment); (2) a late twin that settles in the few ticks
+between the 4 s cap and the page push misses those posts until the next bridging (pre-existing in S3a) →
+follow-up in STATE; (3) the first inbox page can wait up to 4 s on a slow e621 (bounded; accepted); (4) a late
+twin's tags change a card's height (S3a behaviour; accepted).
+Full e2e: 446 passed + the 7 environment-only + settings:76 (passes alone). First load 198.0 KB e621-only;
+250.5 KB with Inkbunny on and signed in (QUESTIONS Q10, the owner's call).

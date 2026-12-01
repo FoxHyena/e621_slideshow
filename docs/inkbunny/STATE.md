@@ -98,3 +98,9 @@ footnote's order (69e1d3d). Final tree: unit 850, e2e 396 passed + the 7 environ
 Open follow-ups (S1 UX round 4; the `off` wording is done, DECISIONS 2026-11-30): artist-not-found Search could carry the name into the field; a chevron on the comic page's
 artist row and Open on Inkbunny in the comic ⋯ sheet; Popular-empty at Month has no action; the turn-on toast
 sits over the first card's fav pill; the reader chip's chevron direction (inherited).
+
+## S2a, S3a and S2b merged (scratch `merge-s3a`, then fast-forwarded here)
+Unit 984; e2e 446 passed + the 7 environment-only; first load 198.0 KB e621-only (2 KB room), 250.5 KB with
+Inkbunny on and signed in (Q10, waiting on the owner). Open follow-ups: `IbQueue.bridged()`/`adopt()` can miss a
+late twin that lands between the 4 s cap and the page push (push first, then adopt); the first inbox page waits
+up to 4 s on a slow e621.
