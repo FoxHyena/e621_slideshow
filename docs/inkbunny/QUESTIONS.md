@@ -45,6 +45,12 @@
   `/ib/web/*` (a project Firewall setting the owner adds); (3) a shared store from the Vercel
   Marketplace (e.g. Upstash Redis) behind the same interface. Recommendation: (2) for sign-ins, with
   the in-memory limiters kept as a second layer.
+  **Answered 2026-12-01 (owner: "Let's do it", then "can you set those?"): option (2).** A Vercel Firewall
+  custom rule, "Inkbunny sign-in" (`rule_inkbunny_sign_in_1h1cFs`, live, config version 1): `POST` to
+  `/ib/api/login.php` or `/ib/web/login`, at most 10 a minute per IP, fixed window, answered 429. Vercel counts
+  per region, so a client spread over regions can get a few times that. The in-memory limiters stay as the second
+  layer. Production env set the same day: `IB_ON=1`, `NEXT_PUBLIC_IB_WORKER` (the Worker's origin); `IB_JAR_KEY`
+  was already there. They apply from the next production deploy (the merge).
 
 - Q5 (follow-up, not blocking): move the Worker to a subdomain of the owner's domain. It would also allow
   a Cloudflare WAF rate rule in front of the Worker, which `workers.dev` can't have (REVIEWS round 1 #18).
