@@ -68,7 +68,7 @@ function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }
 
 /**
  * Where goo covers the switch it shows through in Goo Ink, as a tab's icon and name do (DESIGN.md "Goo beside the switch"): the mark as
- * one-colour hexagon with the Play cut out, and the name. Drawn in the tab bar's masked goo group, at the switch's place, and never
+ * one-colour hexagon (stInkBunny's with its two ears) with the Play cut out, and the name. Drawn in the tab bar's masked goo group, at the switch's place, and never
  * scrolled with the tabs. Here, not in the bar, so the first load does not carry it (the JS budget).
  */
 export function CapInk({ uid, x, transform, site }: { uid: string; x: number; transform: string; site: MarkSite }) {
@@ -81,6 +81,13 @@ export function CapInk({ uid, x, transform, site }: { uid: string; x: number; tr
         </mask>
       </defs>
       <g transform={`translate(${x} 23) scale(12)`}>
+        {/* stInkBunny's two ears, as its mark has them, in the one colour */}
+        {site === "ib" &&
+          [-1, 1].map((d) => (
+            <g key={d} transform={`translate(${d * 0.44} -.6) rotate(${d * 10})`}>
+              <rect x="-.21" y="-1.08" width=".42" height="1.25" rx=".21" />
+            </g>
+          ))}
         <path d={HEX} mask={`url(#goo-play-${uid})`} />
       </g>
       <text x={x} y={49} textAnchor="middle">

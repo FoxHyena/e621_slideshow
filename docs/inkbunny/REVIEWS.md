@@ -1678,3 +1678,6 @@ Nothing broken: `trackPath` geometry, every `tabAngle` consumer, the id scheme, 
 
 ## S5 press, slide, let go: the 1-in-6 failure
 Both: the test measured the bubble while it was still rising (420 ms), slid to where it was, and the bubble then settled elsewhere with no further pointer move to light it; and the code only set the lit bubble on a pointer move, so a thumb held still while a bubble (or the Menu) arrived under it lit nothing until it moved again, which a slow device could show too. Fixed in `SiteSwitch.tsx`: the pointer's last place is kept while pressed and the lit bubble is worked out again when an animation ends (`animationend`); the test waits for the bubbles to settle before it aims. 20 runs on each of the phone and computer variants (40) pass with 2 workers; the full ib-switch spec passes.
+
+## S5 goo ink on stInkBunny (owner: Grey)
+Checked by tests and four mutants (the old grey, the lit copy's colour, the ears missing, the ears on every side): `#555753` / `#2E3436` on stInkBunny, navy `#35527F` / `#0A1D3B` on eLicks21 and Both, two ears only on stInkBunny's copy, Popular's flame as the second tab's copy. No new review round (colours and one small SVG group); Inkbunny-on budget re-measured below in the report.

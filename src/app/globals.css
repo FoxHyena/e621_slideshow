@@ -1640,9 +1640,14 @@ html {
   overflow: visible;
   pointer-events: none;
 }
-/* what shows through goo on Inkbunny's grey bar: its dark grey, not e621's navy (S5, goo beside the switch) */
+/* what shows through goo: Goo Ink navy (the lit tab's copy is the well's); on stInkBunny's grey bar dark grey, #555753 and #2E3436 for the lit
+   tab (owner-picked "Grey", design `3dc3bd7`). The goo itself is the same on every side. */
+.tube-goo {
+  --color-goo-ink-on: var(--color-well);
+}
 [data-site="ib"] .tube-goo {
-  --color-goo-ink: #3b4245;
+  --color-goo-ink: #555753;
+  --color-goo-ink-on: #2e3436;
 }
 .goo-ink {
   transform: rotate(var(--sc, 0rad));
@@ -1659,7 +1664,8 @@ html {
   --ls-footnote: normal;
   letter-spacing: normal;
 }
-.goo-ink-cap path {
+.goo-ink-cap path,
+.goo-ink-cap rect {
   fill: var(--color-goo-ink);
 }
 .goo-ink-cap text {
@@ -1671,10 +1677,10 @@ html {
   letter-spacing: normal;
 }
 .goo-ink-tab[data-on] svg {
-  color: var(--color-well);
+  color: var(--color-goo-ink-on);
 }
 .goo-ink-tab[data-on] text {
-  fill: var(--color-well);
+  fill: var(--color-goo-ink-on);
 }
 .tube-blade {
   position: absolute;

@@ -126,10 +126,24 @@ test("goo that covers the switch shows it through in Goo Ink: a one-colour mark 
   const a = (await ink.locator("text").boundingBox())!;
   const b = (await sw(page).boundingBox())!;
   expect(Math.abs(a.x + a.width / 2 - (b.x + b.width / 2))).toBeLessThan(4);
-  // on stInkBunny's grey bar the ink is Inkbunny's dark grey, not navy
+  // the lit tab's copy is the deeper navy, and there are no ears on eLicks21's mark
+  const lit = () => bar(page).locator(".goo-ink-tab[data-on] text").evaluate((e) => getComputedStyle(e).fill);
+  expect(await lit()).toBe("rgb(10, 29, 59)");
+  await expect(ink.locator("g g > rect")).toHaveCount(0);
+  // on stInkBunny's grey bar the copies are dark grey (#555753; #2E3436 for the lit tab), the mark has its two ears, and the second tab is Popular's flame
   await pickSite(page, "ib");
   await expect(ink.locator("text")).toHaveText("stInkBunny");
-  expect(await fill("g > path")).toBe("rgb(59, 66, 69)");
+  expect(await fill("g > path")).toBe("rgb(85, 87, 83)");
+  expect(await fill("text")).toBe("rgb(85, 87, 83)");
+  await expect(ink.locator("g g > rect")).toHaveCount(2);
+  expect(await ink.locator("g g > rect").first().evaluate((e) => getComputedStyle(e).fill)).toBe("rgb(85, 87, 83)");
+  expect(await lit()).toBe("rgb(46, 52, 54)");
+  await expect(bar(page).locator(".goo-ink-tab").nth(1).locator("text")).toHaveText("Popular");
+  await expect(bar(page).locator(".goo-ink-tab").nth(1).locator("svg")).toHaveClass(/flame/);
+  // and Both wears eLicks21's navy
+  await pickSite(page, "both");
+  await expect(sw(page)).toHaveAttribute("data-site-is", "both");
+  await expect.poll(() => fill("g > path")).toBe("rgb(53, 82, 127)");
 });
 
 test("one goo for the whole app: changing side changes no goo; an Inkbunny favorite adds a drop like an e621 one", async ({ page }) => {
