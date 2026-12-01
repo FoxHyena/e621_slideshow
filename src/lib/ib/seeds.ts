@@ -84,6 +84,8 @@ export async function readSeeds(who: { name: string; id?: string | null }, opts:
           failed.add(posts[0]?.id);
           return new Map<PostId, Post>();
         });
+        // the e621 account changed meanwhile: its answer is for another, and the read is over
+        if (signal.aborted) throw new DOMException("The request was cancelled", "AbortError");
         if (failed.size > 0) complete = false;
         const byId = new Map([...matches.values()].map((m) => [e6Number(m.id), m]));
         for (const id of forYouIdsFromIbFavorites(posts, matches)) {

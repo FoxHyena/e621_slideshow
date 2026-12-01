@@ -34,7 +34,9 @@ const RATINGS = new Set(["s", "q", "e"]);
 export function keptSeeds(x: unknown): Kept | null {
   const k = x as Kept | null | undefined;
   if (!k || k.v !== 1 || typeof k.at !== "number" || !Array.isArray(k.seeds)) return null;
-  const ok = k.seeds.every((s) => s && Number.isSafeInteger(s.id) && s.id > 0 && RATINGS.has(s.rating) && s.tags && typeof s.tags === "object");
+  const ok =
+    k.seeds.length <= 2000 &&
+    k.seeds.every((s) => s && Number.isSafeInteger(s.id) && s.id > 0 && RATINGS.has(s.rating) && s.tags && typeof s.tags === "object" && Object.values(s.tags).every((t) => Array.isArray(t) && t.every((n) => typeof n === "string")));
   return ok ? k : null;
 }
 
@@ -78,7 +80,7 @@ export function createIbSeeds(deps: IbSeedsDeps): IbSeedsApi {
     const f = flags.get();
     const user = f.user?.toLowerCase() ?? null;
     // signing out of Inkbunny forgets what this device kept of it
-    if (who && !user) void kept.del(cacheKey(who));
+    if (who && who !== user) void kept.del(cacheKey(who));
     who = user;
     const name = rec.store.get().name;
     const key = f.on && user && name ? `${name}\n${user}` : null;
@@ -111,7 +113,14 @@ export function createIbSeeds(deps: IbSeedsDeps): IbSeedsApi {
         if (old) rec.setSeeds(old.seeds);
         done();
         if (old && now() - old.at < SEEDS_TTL_MS && now() >= old.at) return;
-        const r = await read({ name: s.user ?? user, id: s.userId }, ctl.signal);
+        // a sign-in as the same member bumps Inkbunny's epoch and drops a call in flight (an abort not ours): once more
+        let r: SeedRead;
+        try {
+          r = await read({ name: s.user ?? user, id: s.userId }, ctl.signal);
+        } catch (e) {
+          if (ctl.signal.aborted || !(e instanceof DOMException && e.name === "AbortError")) throw e;
+          r = await read({ name: s.user ?? user, id: s.userId }, ctl.signal);
+        }
         if (ctl.signal.aborted) return;
         // a read that fell short (e621 or Inkbunny failed part way) doesn't replace a whole one that was kept
         if (r.complete || !old) rec.setSeeds(r.seeds);

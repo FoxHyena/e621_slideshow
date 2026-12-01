@@ -90,3 +90,18 @@ describe("O-S3b.4 · an Inkbunny favorite's e621 post is not recommended back", 
     expect(q.stats).toMatchObject({ hidden: 0, blacklisted: 0 });
   });
 });
+
+describe("S3b review round 1, finding 2: two seed sets of one size are two profiles to the fit and the ranking", () => {
+  it("favKey and seedKey differ by the seeds' ids, and are as before without seeds", async () => {
+    const { favKey } = await import("../recommend/model");
+    const { seedKey } = await import("../recommend/profile");
+    const p = base();
+    const a = withSeeds(p, [seed(10, { general: ["a"] }), seed(11, { general: ["a"] })]);
+    const b = withSeeds(p, [seed(10, { general: ["a"] }), seed(12, { general: ["a"] })]);
+    expect(a.favIds.length).toBe(b.favIds.length);
+    expect(favKey(a)).not.toBe(favKey(b));
+    expect(seedKey(a.ib)).not.toBe(seedKey(b.ib));
+    expect(favKey(p)).toBe("me:2:3");
+    expect(seedKey(undefined)).toBe("");
+  });
+});

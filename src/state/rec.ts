@@ -20,7 +20,7 @@ import {
   type Learned,
   type Negatives,
 } from "@/lib/recommend/model";
-import { withSeeds, type Profile, type Seed } from "@/lib/recommend/profile";
+import { seedKey, withSeeds, type Profile, type Seed } from "@/lib/recommend/profile";
 import { e6Id } from "@/lib/ib/ids";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
 import { computeWeights, coveredTags, NO_OVERRIDES, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
@@ -111,6 +111,7 @@ export function signatureOf(s: RecState): string {
   const fit = s.profile && s.fit?.favKey === favKey(s.profile) ? s.fit : null;
   const sig: unknown[] = [s.profile?.favIds.length ?? 0, s.profile?.favIds[0] ?? null, s.overrides, fit?.negAt ?? null];
   // implications between this profile's tags change what's covered and searched; with none, the signature reads as it did
+  if (s.profile?.ib) sig.push(seedKey(s.profile.ib));
   const implied = impliedKey(s);
   if (implied) sig.push(implied);
   return JSON.stringify(sig);
@@ -158,6 +159,8 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
   // The Inkbunny favorites' e621 posts (S3b) and e621's own profile apart from them: only the latter is stored
   let seeds: readonly Seed[] = [];
   let base: Profile | null = null;
+  // e621's profile as this visit's last sync made it: where a sync with nothing kept (no Remember) starts, instead of every favorite again
+  let own: Profile | null = null;
   // a sync's place: seeds that arrive before `merged` are used by it, later ones need another sync after it
   let running = false;
   let merged = false;
@@ -190,12 +193,13 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         const keep = getSession().store.get().remember;
         const canLearn = await bigStorage.available();
         const storedFeats = canLearn && keep ? await bigStorage.get<FavFeatures>(featKey(name)) : undefined;
-        const loaded = full || !keep ? null : storage.loadProfile(name);
+        const loaded = full ? null : keep ? storage.loadProfile(name) : own;
         const start = loaded && canLearn && !covers(storedFeats, loaded) ? null : loaded;
         const read: Post[] = [];
         const p = await syncProfile(start, name, api, now(), onProgress, (posts) => read.push(...posts));
         if (cancelled) return;
         base = p;
+        own = p;
         const mine = seeds;
         // e621's own profile is what is stored; the Inkbunny favorites join it only here, in memory
         const m = withSeeds(p, mine);
@@ -262,11 +266,13 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
       if (!key || !name || !creds || user?.id == null) {
         account = null;
         base = null;
+        own = null;
         running = false;
         patch({ name: null, profile: null, fit: null, overrides: NO_OVERRIDES, syncing: false, step: null, error: null, loaded: true });
         return;
       }
       account = { key, userId: user.id, name, creds };
+      own = null;
       base = storage.loadProfile(name);
       patch({ name, profile: base && withSeeds(base, seeds), fit: null, overrides: storage.loadOverrides(name), error: null, loaded: false });
       // Last session's fit, so ranking uses it before this session's sync is done.

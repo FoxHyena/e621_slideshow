@@ -164,6 +164,8 @@ describe("O-S3b.7 · what the device kept", () => {
     ["a seed with no tags", { v: 1, at: NOW, seeds: [{ id: 5, rating: "s" }] }],
     ["a seed with a made-up rating", { v: 1, at: NOW, seeds: [{ id: 5, rating: "x", tags: {} }] }],
     ["no time", { v: 1, seeds: [] }],
+    ["tags that aren't lists of names", { v: 1, at: NOW, seeds: [{ id: 5, rating: "s", tags: { general: 5 } }] }],
+    ["more than anyone favorites", { v: 1, at: NOW, seeds: Array.from({ length: 2001 }, (_, i) => ({ id: i + 1, rating: "s", tags: {} })) }],
   ])("a kept thing that is %s is not trusted: it is read afresh", async (_n, junk) => {
     expect(keptSeeds(junk)).toBeNull();
     disk.set("ib-seeds:some_one", junk);
@@ -282,5 +284,30 @@ describe("O-S3b.8 · the seeds follow the sign-ins", () => {
     await flush();
     expect(setSeeds).not.toHaveBeenCalledWith([seed(1)]);
     expect(disk.size).toBe(0);
+  });
+});
+
+describe("S3b review round 1, findings 4 and 5", () => {
+  it("a sign-in as the same member that drops a call in flight (an abort that isn't ours) is read again once", async () => {
+    make();
+    ready();
+    await flush();
+    reads[0].reject(new DOMException("The request was cancelled", "AbortError"));
+    await flush();
+    expect(reads).toHaveLength(2);
+    reads[1].resolve({ seeds: [seed(3)], read: 1, complete: true });
+    await flush();
+    expect(setSeeds).toHaveBeenLastCalledWith([seed(3)]);
+  });
+
+  it("signing in as another member forgets what the device kept of the first", async () => {
+    disk.set("ib-seeds:some_one", { v: 1, at: NOW, seeds: [seed(9)] });
+    make();
+    ready();
+    await flush();
+    session.set({ user: "Another", userId: "43", remember: true });
+    flags.set({ on: true, user: "Another" });
+    await flush();
+    expect(disk.has("ib-seeds:some_one")).toBe(false);
   });
 });

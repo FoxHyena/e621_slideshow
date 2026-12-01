@@ -1212,3 +1212,20 @@ submission; the new tests fail under the old twin swap. Six leftovers, all fixed
 globals.css, types.ts, bridge.ts, queue.ts and submission.ts; a dead `.fav-pill-out[aria-pressed]` selector; a weak
 test in favs-bridged (covered with an e621 session by favs-heart-gates) dropped; DECISIONS' two-pill notes marked
 superseded. Checks: 1012 unit; Inkbunny, viewer and player e2e 196 passed + the 2 environment-only viewer failures.
+
+## S3b review round 1 (2026-11-30)
+
+One fresh general reviewer on `6e4cce8..92da9de` (brief: the diff, PLAN P10, UX §16–§17, OBLIGATIONS; prove or break each obligation). Hard rules held (no Inkbunny id reaches e621; off or signed out unchanged; lazy-chunk rule; lanes; stored profile e621-only). 8 findings, 1 material:
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **Material**: without Remember, every `setSeeds` change started a full e621 favorites re-read (`loaded` was null with no Remember) | Fixed: a sync with nothing kept starts from this visit's own last profile (`own`); test `rec-seeds.test.ts` (321 favorites: 3 requests, not 4) |
+| 2 | `favKey` and `signatureOf` can't tell two seed sets of one size apart (a stale fit or saved ranking treated as current) | Fixed: `seedKey(ib)` folded into both only when seeds exist; the e621-only key is unchanged (test pins `me:2:3`) |
+| 3 | A last page answered after the e621 account changed could be kept as "no matches" | Fixed: `readSeeds` throws an abort after `match` when the signal is aborted |
+| 4 | A sign-in as the same member bumps Inkbunny's epoch and silently kills a read in flight | Fixed: one more read after an abort that isn't ours (test) |
+| 5 | Kept seeds of member A stay on the device after a direct switch to member B | Fixed: the key is deleted whenever the member changes, not only on sign-out (test) |
+| 6 | Counts elsewhere (the Tune picture's "N read", loading steps, artists) and the picture's newest-favorites thumbnails include seeds when e621 favorites are few | Declined, recorded in DECISIONS "S3b": seeds are part of what the profile holds; the thumbnails are e621 posts the member did favor on Inkbunny |
+| 7 | 500 seeds enter the shared 1,500-entry bridge memo and can evict a third of what feeds had | Declined: the memo is per visit and a lookup costs one cheap request; a feed re-asks only what it lost |
+| 8 | `keptSeeds` checked only that `tags` was an object | Fixed: lists of strings only, at most 2,000 seeds (tests) |
+
+After the fixes: unit 1079, `tsc` and `eslint` clean.

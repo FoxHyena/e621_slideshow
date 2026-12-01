@@ -22,7 +22,8 @@ vi.mock("@/lib/e621/client", () => ({
   getFavorites: async (...a: unknown[]) => {
     api.getFavorites(...a);
     if (api.gate) await api.gate;
-    return api.favorites;
+    const [, page, limit] = a as [number, number, number];
+    return api.favorites.slice((page - 1) * limit, page * limit);
   },
   getTags: async () => [],
   getImplications: async () => [],
@@ -215,5 +216,21 @@ describe("O-S3b.5 · a sync under way takes seeds that come before its profile, 
     open();
     await settle();
     expect(rec.store.get().profile).toMatchObject({ favIds: [3, 2, 10], ib: [10] });
+  });
+});
+
+describe("S3b review round 1, finding 1: without Remember a seeds-driven sync starts from this visit's profile, not every favorite again", () => {
+  it("one more incremental page, not a second full read", async () => {
+    remember.on = false;
+    api.favorites = Array.from({ length: 321 }, (_, i) => makePost({ id: e6Id(5000 - i), tagList: ["wolf"] }));
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    expect(api.getFavorites).toHaveBeenCalledTimes(2); // a full read: 320 + 1
+    rec.setSeeds([seed(10)]);
+    await settle();
+    expect(api.getFavorites).toHaveBeenCalledTimes(3); // the anchor is on page 1
+    expect(rec.store.get().profile).toMatchObject({ ib: [10] });
+    expect(rec.store.get().profile!.favIds).toHaveLength(322);
   });
 });

@@ -29,6 +29,14 @@ export interface Profile {
   ib?: number[];
 }
 
+/** A short key of the seeds' ids, "" for none: what tells two seed sets of one size apart (the fit's key, the ranking's inputs). */
+export function seedKey(ib: readonly number[] | undefined): string {
+  if (!ib?.length) return "";
+  let h = 0;
+  for (const id of ib) h = (Math.imul(h, 31) + id) | 0;
+  return `${ib.length}:${(h >>> 0).toString(36)}`;
+}
+
 /** An e621 post that an Inkbunny favorite matched (S3b): what such a favorite adds to the profile. Plain JSON. */
 export interface Seed {
   id: number;

@@ -1,6 +1,6 @@
 import type { Post } from "../e621/types";
 import { features, learnWeightsAsync } from "./learn";
-import type { Profile } from "./profile";
+import { seedKey, type Profile } from "./profile";
 import type { Progress } from "./sync";
 import { notTaste, type Overrides } from "./weights";
 import { e6Number } from "@/lib/ib/ids";
@@ -55,7 +55,7 @@ export const NEG_TTL_MS = 30 * 24 * 3600_000;
 
 /** Identifies a profile's favorites: count and newest. */
 export function favKey(profile: Profile): string {
-  return `${profile.username}:${profile.favIds.length}:${profile.favIds[0] ?? ""}`;
+  return `${profile.username}:${profile.favIds.length}:${profile.favIds[0] ?? ""}${profile.ib ? `:${seedKey(profile.ib)}` : ""}`;
 }
 
 /** Whether `stored` has features for every favorite in `profile`. */
