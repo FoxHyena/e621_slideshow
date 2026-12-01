@@ -223,5 +223,6 @@ Use a submission you don't mind favoriting publicly (Inkbunny favorites are publ
 | # | Result |
 |---|---|
 | F1 | **fail**: five of the newest (3996334, 3996210, 3996203, 3996181, 3996054) were missing, so the first post was 3995992. Cause: they are guest-blocked, and the app blocked on Inkbunny's `guest_block` flag, which a member gets too (with the files). Fixed in aec1a22. One video (3995381) read "Can't show this one": Inkbunny's screen URL for a video is a 404; fixed in 3b2b426 (the full file plays). |
+| F1, after aec1a22 and 3b2b426 | **pass**: the five guest-blocked posts lead, in Inkbunny's order, and the video plays. |
 | F2, F4 | **pass**: the gold New dots, and scrolling past marks them seen. |
 | F3, F5–F10 | not yet |
