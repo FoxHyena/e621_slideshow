@@ -127,3 +127,51 @@ describe("one shared ask", () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a reply that can't be adapted (S1h round 1, #7)", () => {
+  it("rejects as an error and isn't kept as 'not there'; a bad id is simply none", async () => {
+    answer = async () => ({ submissions: [{ ...submission(60), files: 5 }] });
+    await expect(sub.ibSubmission(60)).rejects.toMatchObject({ kind: "bug" });
+    // asked again, since nothing was kept
+    answer = async (f) => reply(Number(f.submission_ids));
+    expect((await sub.ibSubmission(60))?.ib?.sub).toBe(60);
+    answer = async () => ({ submissions: [{ ...submission(61), username: "" }] });
+    expect(await sub.ibSubmission(61)).toBeNull();
+  });
+});
+
+describe("what is kept (S1h merge review, #4, #5)", () => {
+  it("keeps KEPT_MAX at most, whoever writes: the oldest go first, for an ask and a feed's hand-over alike", async () => {
+    const adapt = (await import("@/lib/ib/adapt")).adaptSubmission;
+    for (let i = 1; i <= sub.KEPT_MAX + 5; i++) sub.rememberSubmission(adapt(submission(10_000 + i))!);
+    expect(sub.cachedSubmission(10_001)).toBeUndefined();
+    expect(sub.cachedSubmission(10_000 + sub.KEPT_MAX + 5)).toBeDefined();
+    // an ask writes through the same door
+    for (let i = 1; i <= 3; i++) await sub.ibSubmission(20_000 + i);
+    expect(sub.cachedSubmission(10_006)).toBeUndefined();
+    expect(sub.cachedSubmission(10_009)).toBeDefined();
+    expect(sub.cachedSubmission(20_003)).toBeDefined();
+  });
+
+  it("another account's entries are dropped when an ask is kept", async () => {
+    await sub.ibSubmission(30_001);
+    expect(sub.cachedSubmission(30_001)).toBeDefined();
+    epoch++;
+    await sub.ibSubmission(30_002);
+    expect(sub.cachedSubmission(30_002)).toBeDefined();
+    epoch--;
+    expect(sub.cachedSubmission(30_001)).toBeUndefined();
+  });
+
+  it("a feed's hand-over never replaces a described answer, nor becomes the screen's owner over it", async () => {
+    const adapt = (await import("@/lib/ib/adapt")).adaptSubmission;
+    const described = (await sub.ibSubmission(40_001, { describe: true }))!;
+    expect(pages.ownerOf(40_001)).toBe(described);
+    sub.rememberSubmission(adapt(submission(40_001))!);
+    // so the screen showing the description doesn't see its owner change under it, and asks nothing more
+    expect(pages.ownerOf(40_001)).toBe(described);
+    expect(sub.cachedSubmission(40_001)?.post).toBe(described);
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+});
+

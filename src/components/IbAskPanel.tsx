@@ -86,7 +86,8 @@ export function IbMissing({ sub, testId = "ib-missing" }: { sub: number; testId?
 export function ibBlockedWords(kind: "guest" | "friends" | "hidden" | undefined, what: "post" | "page" = "post"): string {
   if (kind === "guest") return `Sign in to Inkbunny to see this ${what}`;
   if (kind === "friends") return "Only the artist's friends can see this";
-  return `This ${what} is hidden on Inkbunny`;
+  // hidden: Inkbunny keeps it from everyone, so to a visitor it isn't there (UX §11's words)
+  return `This ${what} isn't on Inkbunny`;
 }
 
 /** Where a blocked post stands, for the comic page: the words and Open on Inkbunny. The compact Sign in comes with S2's sign-in. */

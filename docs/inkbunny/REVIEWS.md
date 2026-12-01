@@ -775,6 +775,71 @@ Accepted: with the Web Lock unavailable past 5 s, two tabs can race on the index
 
 2 important findings (a blank or all-`*` pattern matched every artist; an `http(s)://` pattern takes e621's directory walk) and 5 nits; fixed in 0dae98f. Follow-up, pre-existing and not done: `request()` in `src/lib/e621/client.ts` throws a raw SyntaxError on a non-JSON 200, such as a Cloudflare page.
 
+## Phase 4, S1h build log
+
+Slice: the Inkbunny post page and fetch by site (page and viewer), the missing / guest-blocked / friends-only states, cold links
+with the "Show Inkbunny in the app" switch, "Inkbunny isn't available on this site yet", Zoom and Save through the Worker.
+Unit: 821 (S1f: 800 at the base; +9 `ib-post.test.ts`, +4 `ib-cold.test.ts`, +8 in `ib-post-modules.test.ts`). `tsc` and `eslint` clean.
+New e2e: `e2e/ib-post.spec.ts`, 14 tests. Full e2e (`E6_PORT=3641`, 4 workers): 324 passed, 6 skipped, 5 failed: comics :143 and :264,
+desktop :130 and viewer :212 (environment-only), and `following.spec.ts:283` (a timeout under load; the file passes alone, 21/21).
+Mutation checks: the adapter taking the full file for the picture fails 3 e2e and 10 unit tests; `fullUrl` returning the screen file
+fails its unit test and the zoom e2e; the "isn't on Inkbunny" head changed fails the missing e2e; dropping the hidden-is-missing line fails its
+unit test. All restored.
+Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, port 3642): first load 195.3 KB (S1f 195.1; +0.2 KB: the three
+`/ib-*` links parse in every build, the shell's unavailable guard, one lazy door); with idle prefetch 396.2 KB. Review rounds not run.
+
+## Phase 4, S1h review round 1
+
+Two reviewers. Fixed in the commit after ec6ad76.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **important** `plainDescription` deleted any bracketed word (`[WIP]`, `[Part 1 of 3]`) | fixed: Inkbunny's BBCode names only, `=value` without a space, `[img]…[/img]` whole. Tests; mutation (any tag name) fails the unit test |
+| 2 | **important** a failed Inkbunny ask in the viewer read "This post isn't on Inkbunny" | fixed: `failure` beside `missing`, the cause's words, Try again unless `off`. e2e for 502 and `off`; mutation (e621's catch for both) fails it |
+| 3 | **important** the post page's Inkbunny error well lacked Open on Inkbunny and had Try again for `off` | fixed: the well is a prop (`failed`), e621's unchanged. e2e |
+| 4 | **important** an ask could be joined across an account epoch | fixed: the epoch is stored with the ask; one more ask after an abort the caller didn't cause. Unit tests (epoch change in flight; own abort not retried) |
+| 5 | **important** UX §13: a keyword on a cold page didn't turn Inkbunny on first | fixed: `ensureInkbunnyOn` before `onIbTag`. e2e |
+| 6 | a page past the last kept its own key and address | fixed: replaced by the first page's address. e2e |
+| 7 | an `adaptSubmission` exception was cached as missing; `kept` unbounded | fixed: rejects; 200 cap, stale epochs dropped. Unit tests |
+| 8 | Shell guard untested; a fixed 1.5 s wait | fixed: `ibLinkOut` (first load, tested) and a source-order check that the guard precedes the switch; the wait is `expect.poll` on the screen files requested |
+| 9 | the failure footnote wasn't a live region; row after Undo and the busy dot undocumented | fixed: `aria-live` outside the label; DECISIONS says the row stays and the dot is deferred |
+| 10 | docs: O6.7 over-claimed, O6.12 said the viewer fetch was unit-tested, "kill switch" misread | fixed in OBLIGATIONS, DECISIONS, STATE; the 200 page files recorded as deliberate |
+
+Round 1 results: unit 826 (821 before); tsc and eslint clean; full e2e 328 passed, 6 skipped, 5 failed: comics :143 and :264, desktop :130, viewer :185 (environment-only), settings :76 (load flake; passes alone with viewer and settings, 24/24). Budget: first load 195.4 KB (S1h build 195.3), 396.7 KB with idle prefetch. Mutations: any bracketed word stripped fails the `plainDescription` test; the viewer reading every failure as missing fails its e2e.
+
+## Phase 4, S1h review round 2
+
+One important finding and nits; the reviewer confirmed round 1's five fixes (no loops, no double requests, no XSS path, nothing touching e621).
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **important** the viewer's Post info showed the BBCode raw | fixed: `plainDescription` moved to `src/nav/postLinks.ts` (first load, shared by the page and the sheet), the sheet calls it. Unit tests; e2e on the sheet; mutation (the sheet using the raw text) fails it |
+| 2 | the image-pair regex was quadratic on many unclosed `[img]` | fixed: an `indexOf` pass for closed pairs, the rest left to the tag pass; values bounded to 200 characters. Unit test (50 KB of `[img]`, of `[img=`, of `[b=`, of `[`); mutation (the old regex) fails it at 1.3 s |
+| 3 | a space inside a tag's `=value` | fixed for whitelisted names (`[color=rgb(1, 2, 3)]`). No tag added that can't be confirmed; STATE lists it for the owner |
+| 4 | the turn-on's `failed` never reset; a silent failure with no row; a tap during a turn-on did nothing | fixed: reset on mount; a toast when no row is on screen; a second tap joins the turn-on in flight |
+| 5 | blacklist turned Inkbunny on | fixed: only open and search do |
+| 6 | a failed chunk import or a surviving abort reached the user raw | fixed: `ibFailure` (page and viewer): "Couldn't reach Inkbunny" with Try again; an unreadable reply is an `IbError` "bug". Unit tests |
+| 7 | the viewer's failure and missing words weren't announced | fixed: `role="alert"` and `role="status"` |
+| 8 | the Shell guard's source-order check | kept, with a comment: a render test needs the DOM and the Next shell, which node-only vitest lacks |
+| 9 | a unit test of `useViewedPost`'s failure branch | not added: it needs effects and a renderer; the e2e covers it and OBLIGATIONS says e2e only |
+| 10 | the two hooks pass no signal | left; listed in STATE |
+
+Round 2 results: unit 828 (826 before); tsc and eslint clean; full e2e 333 passed, 6 skipped, 1 failed (this slice's own new Post info test, which looked for two dialogs; fixed, `ib-post.spec.ts` 19/19, and mutation-checked). No environment-only failure appeared on that run. Budget: first load 195.7 KB (round 1 195.4; the shared description code is now first load), 397.0 KB with idle prefetch.
+
+
+## Phase 4, S1h review round 3 (clean)
+
+Nothing important; four nits fixed in one commit.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | the image pass searched a lower-cased copy but cut the original: "İ" shifts offsets | fixed: it scans the text itself with case-insensitive regexes. Unit test ("İ[img]u[/img]x" gives "İx") |
+| 2 | `busy` stuck if `setOn` threw; a dangling rejected promise | fixed: `ensureInkbunnyOn` never rejects, `busy` clears in `finally`, a throw is "failed" |
+| 3 | Post info's keyword or artist tap didn't turn Inkbunny on | fixed: open and search ask `ensureInkbunnyOn` first (the logic is now `src/screens/ibTurnOn.ts`, with no UI, shared by the page, the sheet and the row). e2e |
+| 4 | no test for `ensureInkbunnyOn` | added `ib-turn-on.test.ts` (5 tests: on already, two calls join one, a failed load toasts with no row, the footnote with a row, storage refusing) |
+| 5 | the page's and the viewer's busy states | left: S1g's shared busy panel replaces them in the merge |
+
+Round 3 results: unit 833 (828 before); `tsc` and `eslint` clean; `e2e/ib-post.spec.ts` 20/20. Full e2e and the budget not re-run (the round-2 numbers stand; this adds one small UI-free module to the player's chunk).
 ## Phase 4, S1f review round 2
 
 | # | Finding | Outcome |
@@ -871,3 +936,24 @@ Budget (3652, test Worker, server stopped): first load 195.5 KB (unchanged), wit
 Nothing important. Four nits, all fixed: the busy-run count is per submission; `askError` stores `until || null`; the viewer's `ibPausedUntil` read can't
 strand the panel; `BUSY_AUTO_MAX`, the retry timer and the cap-once guard are tested (`ib-busy.test.ts`, 4; mutation-checked: the constant and `capOnce` broken
 fail it). Two concurrent `next()` calls in the player itself stay untested (DECISIONS). Unit 820; `tsc` and `eslint` clean; `ib-player.spec.ts` 28 passed.
+
+## Phase 4, S1h merge with S1g (3504413) and one fetcher
+
+Merge of `claude/pensive-williams-51e2d7` (S1g, 3b37eb5): conflicts in the docs (both kept), `e2e/ib-mock.ts` (both slices' fields),
+`Shell.tsx` (the `ibLinkOut` guard ahead of S1g's `ibComic` case and the `ibPost` case) and `Viewer.tsx` (S1g's cold-link path
+taken whole; Zoom/Save's `fullUrl` kept). The merge commit builds with both fetchers in place; the next commit removes S1h's.
+Unification: DECISIONS "S1h: merged with S1g". Mutation checks: the e621 missing note made clickable fails S1g's hit-test e2e; the
+viewer reading a failed ask as missing fails the viewer-ask e2e; a second `submission_ids` call site fails the one-fetcher scan.
+Results are in the commit's message and STATE.
+
+Merge results: unit 845 (S1g's side 856 at the merge commit, which still held both fetchers); `tsc` and `eslint` clean; full e2e 366 passed, 6 skipped, 5 failed: screens-v6 :164 and :464, viewer :185 and :212 (environment-only) and `foryou.spec.ts:54` (a flake; the file passes alone, 19/19). Budget: first load 195.9 KB, 406.9 KB with idle prefetch.
+
+## Phase 4, S1h merge review fixes (the final tree)
+
+Fixed after the merge review: O6.12's cited tests; the unreachable `NotFoundScreen` after `ibPost`; a hidden post, page or comic reads
+"isn't on Inkbunny" everywhere (`ibBlockedWords`); `keep()` is the one writer of the kept submissions (the cap of 800 and other accounts'
+entries, for an ask and a feed's hand-over; a hand-over no longer replaces a described owner, so a retry makes no extra call); the DECISIONS
+"S1h" header says it is superseded; `index.ts`'s comment.
+Results on the final tree: unit 849; `tsc` and `eslint` clean; full e2e 364 passed, 6 skipped, 7 failed, exactly the environment-only ones
+(comics :143 and :264, desktop :130, screens-v6 :164 and :464, viewer :185 and :212); budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`)
+first load 195.9 KB, 406.9 KB with idle prefetch. The earlier "845 / 366 / 195.9" results were the merge commit's.

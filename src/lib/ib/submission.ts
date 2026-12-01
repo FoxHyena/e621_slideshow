@@ -21,9 +21,17 @@ const kept = new Map<string, Entry>();
 const asking = new Map<string, Promise<Post | null>>();
 const keyOf = (sub: number, epoch = ibEpoch()) => `${epoch}:${sub}`;
 /** Submissions kept at most (a feed of 600 hands over 600). */
-const KEPT_MAX = 800;
+export const KEPT_MAX = 800;
 /** Times an ask is made again after the account changed under it. */
 const REASKS = 3;
+
+/** Keep an answer for the account that asked: other accounts' entries go, then the oldest past the cap. The one place that writes `kept`. */
+function keep(k: string, entry: Entry, epoch: number) {
+  for (const key of kept.keys()) if (!key.startsWith(`${epoch}:`)) kept.delete(key);
+  kept.delete(k);
+  kept.set(k, entry);
+  while (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value!);
+}
 
 /** What was seen as another account isn't kept: a fetch that finished after a sign-in changes nothing. */
 function owned(post: Post, epoch: number) {
@@ -36,12 +44,10 @@ export function rememberSubmission(post: Post, epoch = ibEpoch()) {
   // a feed of an account that has gone isn't remembered
   if (!sub || epoch !== ibEpoch()) return;
   const k = keyOf(sub, epoch);
-  owned(post, epoch);
-  // a described answer is better than a feed's
+  // a described answer is better than a feed's: neither kept nor the owner (a screen showing the description keeps it)
   if (kept.get(k)?.described) return;
-  kept.delete(k);
-  kept.set(k, { post, described: !!post.ib?.description });
-  if (kept.size > KEPT_MAX) kept.delete(kept.keys().next().value!);
+  owned(post, epoch);
+  keep(k, { post, described: !!post.ib?.description }, epoch);
 }
 
 /** What is kept for this submission: a post (null when Inkbunny has none), or undefined when not asked. */
@@ -89,16 +95,16 @@ function ask(sub: number, { describe = false, fresh = false, lane = "user" }: As
     )
       .then((r) => {
         const raw = (r.submissions ?? []).find((s) => String(s.submission_id) === String(sub));
+        // a reply that can't be adapted is an error to show (and not kept), not a submission that isn't there
         let post: Post | null = null;
         try {
           post = raw ? adaptSubmission(raw) : null;
         } catch {
-          post = null;
+          throw new IbError("Something went wrong", "bug");
         }
         if (epoch === ibEpoch()) {
           if (post) owned(post, epoch);
-          kept.delete(k);
-          kept.set(k, { post, described: describe });
+          keep(k, { post, described: describe }, epoch);
         }
         return post;
       })

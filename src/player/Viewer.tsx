@@ -31,7 +31,7 @@ import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { sharePost } from "@/screens/actions";
 import { openPaused } from "./intent";
-import { savePost } from "./save";
+import { fullUrl, savePost } from "./save";
 import { actionLook } from "@/shell/toastLook";
 import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } from "./sheets";
 import { TimeLeft } from "./timeLeft";
@@ -93,7 +93,8 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   const onE621 = viewedId !== null && siteOf(viewedId) === "e6";
   // one on no feed on screen (a link, a reload) is asked of Inkbunny by its submission (its own door)
   const isIb = viewedId !== null && siteOf(viewedId) === "ib";
-  const ibSub = useIbSubmission(isIb && !inFeed ? submissionOf(viewedId) : null);
+  // with the description (Post info shows it), as the post page asks: one call between them
+  const ibSub = useIbSubmission(isIb && !inFeed ? submissionOf(viewedId) : null, { describe: true });
   const ibPost = isIb && ibSub.post ? pageOfOwner(ibSub.post, viewedId) : ibSub.post;
   useEffect(() => {
     if (inFeed || got || !onE621) return;
@@ -643,7 +644,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     // DESIGN.md, the viewer's Save: two-line toasts; the failed one offers "Open" (6 s, with the ring)
     if (r === "again") toast("The picture is ready", { description: "Tap Save again", icon: <Download /> });
     else if (r === "failed") {
-      const url = post.files.original.url;
+      const url = fullUrl(post);
       toast("Couldn't save it here", {
         description: "Open the full picture instead",
         icon: <CircleAlert data-tone="danger" />,
@@ -711,7 +712,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   }, []);
 
   const src = post ? displayUrl(post, "sample") : null;
-  const full = post?.files.original.url ?? null;
+  // the full file (an Inkbunny post's `ib.full`, not its screen file): only a zoomed picture loads it
+  const full = post ? fullUrl(post) : null;
   // paused, the reader keeps its buttons, as the player does
   const showControls = (controls || !!reading?.paused) && !zoomed;
 

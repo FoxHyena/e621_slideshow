@@ -7,7 +7,7 @@
  * name and a Follow pill. A name e621 doesn't know is an empty state; a tag that isn't an artist
  * keeps the hero with a tag in the mark's place and "Follow tag". Its own chunk.
  */
-import { PostScreen } from "./PostPage";
+import { IbPostScreen, PostScreen } from "./PostPage";
 import { ComicScreen } from "./ComicPage";
 import { ChevronLeft, Clock, Heart, Image as ImageIcon, Link2, MoreHorizontal, Search, Share, Tag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -39,9 +39,13 @@ export { ComicWell } from "@/feed/comics";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useFeed } from "./feedParts";
 
 
-/** `/post/<number>` or `/comic/<number>`: one lazy slot in the shell for the two (src/shell/lazy.ts). */
-export function PostOrComic({ id, comic }: { id: number; comic: boolean }) {
-  return comic ? <ComicScreen id={id} /> : <PostScreen id={id} />;
+/**
+ * `/post/<number>` or `/comic/<number>`: one lazy slot in the shell for the two (src/shell/lazy.ts), and
+ * `/ib-post/<submission>[/<page>]` through the same slot (`ib`), since each lazy slot costs the first load its name.
+ */
+export function PostOrComic({ id, comic, ib }: { id?: number; comic?: boolean; ib?: { sub: number; page: number } }) {
+  if (ib) return <IbPostScreen sub={ib.sub} page={ib.page} />;
+  return comic ? <ComicScreen id={id!} /> : <PostScreen id={id!} />;
 }
 
 const CHIPS: ChipId[] = ["media", "hideFaved", "sort", "date", "score"];

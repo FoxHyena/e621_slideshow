@@ -130,10 +130,11 @@ export function paramId(param: string | null | undefined): PostId | null {
 export const matchesParam = (post: { id: PostId }, param: string | null | undefined) => paramId(param) === post.id;
 
 function parseScreen(path: string, parts: string[], params: string, ib: boolean): Screen {
-  if (ib) {
-    const s = parseIbScreen(path, parts, params);
-    if (s) return s;
-  }
+  // The three `/ib-*` links parse in every build: a build without Inkbunny shows "Inkbunny isn't available
+  // on this site yet" for them (UX §13, the shell), not a page that isn't there. `play=`, `view=` and search
+  // results stay e621's without it.
+  const s = parseIbScreen(path, parts, params);
+  if (s) return s;
   switch (parts[0]) {
     case undefined:
       return { kind: "root", params };

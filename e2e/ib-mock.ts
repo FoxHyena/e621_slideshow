@@ -24,9 +24,11 @@ export interface IbMockSub {
   keywords?: string[];
   /** no picture for a guest, or only for friends */
   blocked?: "guest" | "friends";
+  /** hidden by Inkbunny: to a visitor it isn't there (S1h) */
+  hidden?: boolean;
   /** Inkbunny types it a Comic (`type_name`) */
   comic?: boolean;
-  /** shown only when a call asks for descriptions (`show_description=yes`) */
+  /** BBCode, shown only when a call asks for descriptions (`show_description=yes`) */
   description?: string;
   /** a title (default `Made-up <id>`) */
   title?: string;
@@ -43,6 +45,10 @@ export interface IbMock {
   keywords: { value: string; count: number }[];
   /** what a user favorited: `favs_user_id` -> submission ids */
   favorites: Record<string, number[]>;
+  /** every picture the fake Worker was asked for (its URL), so a test can say which files a screen used (S1h) */
+  images: string[];
+  /** a picture path (substring) the fake Worker refuses with a 500, until cleared (S1h) */
+  failImage: string | null;
 }
 
 /** Inkbunny's time format, `ageDays` ago. */
@@ -74,7 +80,7 @@ function submission(s: IbMockSub, describe = false) {
     rating_id: String(s.rating ?? 0),
     favorite: "f",
     favorites_count: String(s.favs ?? 3),
-    hidden: "f",
+    hidden: s.hidden ? "t" : "f",
     friends_only: s.blocked === "friends" ? "t" : "f",
     guest_block: s.blocked === "guest" ? "t" : "f",
     pagecount: String(files.length),
@@ -87,7 +93,7 @@ function submission(s: IbMockSub, describe = false) {
 export const ibSubs = (n: number, from = 9000): IbMockSub[] => Array.from({ length: n }, (_, i) => ({ id: from - i }));
 
 export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): Promise<IbMock> {
-  const mock: IbMock = { calls: [], override: null, users: null, keywords: [], favorites: {} };
+  const mock: IbMock = { calls: [], override: null, users: null, keywords: [], favorites: {}, images: [], failImage: null };
   const png = readFileSync(join(__dirname, "fixtures/img.png"));
   const webm = readFileSync(join(__dirname, "fixtures/clip.webm"));
   const fields = (r: Request) => Object.fromEntries(new URLSearchParams(r.postData() ?? ""));
@@ -137,11 +143,16 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     }
     return route.fulfill({ status: 404, body: "" });
   });
-  await page.route(`${IB_WORKER}/img/**`, (route) =>
-    route.request().url().endsWith(".webm") || route.request().url().endsWith(".mp4")
-      ? route.fulfill({ status: 200, contentType: "video/webm", body: webm })
-      : route.fulfill({ status: 200, contentType: "image/png", body: png }),
-  );
+  await page.route(`${IB_WORKER}/img/**`, (route) => {
+    const url = route.request().url();
+    mock.images.push(url);
+    // the Worker answers a `fetch()` from this app's origin with its CORS header (ENGINEERING §8)
+    const headers = { "access-control-allow-origin": "*" };
+    if (mock.failImage && url.includes(mock.failImage)) return route.fulfill({ status: 500, headers, body: "" });
+    return url.endsWith(".webm") || url.endsWith(".mp4")
+      ? route.fulfill({ status: 200, headers, contentType: "video/webm", body: webm })
+      : route.fulfill({ status: 200, headers, contentType: "image/png", body: png });
+  });
   return mock;
 }
 

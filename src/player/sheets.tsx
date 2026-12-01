@@ -19,7 +19,8 @@ import { ago, artists, compact } from "@/lib/feed/format";
 import type { PlaybackSettings } from "@/lib/settings";
 import { getNav, type Entry } from "@/nav/history";
 import { blacklistLine } from "@/screens/actions";
-import { artistScreen, postLabel, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
+import { ensureInkbunnyOn } from "@/screens/ibTurnOn";
+import { artistScreen, plainDescription, postLabel, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
@@ -256,6 +257,8 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       getRec().togglePin(tag);
       return void toast(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`);
     }
+    // an Inkbunny feed opened with Inkbunny off turns it on first, with its toast (UX §13); if it can't, nothing more happens
+    if (site === "ib" && !(await ensureInkbunnyOn())) return;
     // Close the sheet and the player, then go.
     await getNav().back();
     await getNav().back();
@@ -359,10 +362,10 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
         </section>
       )}
       {/* an Inkbunny description is BBCode: shown as plain text, no links rendered from it (UX §6) */}
-      {post.ib?.description?.trim() && (
+      {plainDescription(post.ib?.description) && (
         <section className="info-kind" aria-label="Description">
           <h3 className="info-label">Description</h3>
-          <InfoDesc key={String(post.id)} text={post.ib.description} plain />
+          <InfoDesc key={String(post.id)} text={plainDescription(post.ib?.description)} plain />
         </section>
       )}
       {KINDS.map(([c, label]) => {

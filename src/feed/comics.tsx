@@ -342,19 +342,21 @@ function useThumbs(list: Page[] | null) {
  * again and `retryNow` to lift the lane's back-off first. The Inkbunny code comes in by its door (`ibCore`),
  * so an e621 visit never loads it.
  */
-export function useIbSubmission(sub: number | null): { post: Post | null | undefined; error: IbAskError | null; auto: boolean; retry: () => void; retryNow: () => void } {
+export function useIbSubmission(sub: number | null, { describe = false }: { describe?: boolean } = {}): { post: Post | null | undefined; error: IbAskError | null; auto: boolean; retry: () => void; retryNow: () => void } {
   const [got, setGot] = useState<{ sub: number; post: Post | null; error: IbAskError | null } | null>(null);
   const [tries, setTries] = useState(0);
   // busy answers in a row: the panel asks again by itself for BUSY_AUTO_MAX of them, then leaves Try now
   const [busy, setBusy] = useState<{ sub: number | null; n: number }>({ sub, n: 0 });
   const busyRuns = busy.sub === sub ? busy.n : 0;
-  const known = sub === null ? undefined : ownerOf(sub);
+  // a feed's post has no description (feeds ask for none): a screen that shows it asks, and `ibSubmission` keeps the answer
+  const owned = sub === null ? undefined : ownerOf(sub);
+  const known = owned && (!describe || owned.ib?.description) ? owned : undefined;
   useEffect(() => {
     if (sub === null || known) return;
     // not cancelled on leaving: an aborted call takes a guest sign-in being made with it, and the answer is kept
     let live = true;
     ibCore()
-      .then((m) => m.ibSubmission(sub, { fresh: tries > 0 }))
+      .then((m) => m.ibSubmission(sub, { fresh: tries > 0, describe }))
       .then((post) => {
         if (!live) return;
         setBusy({ sub, n: 0 });
@@ -372,7 +374,7 @@ export function useIbSubmission(sub: number | null): { post: Post | null | undef
     return () => {
       live = false;
     };
-  }, [sub, known, tries]);
+  }, [sub, known, tries, describe]);
   const retry = () => {
     setGot(null);
     setTries((t) => t + 1);
