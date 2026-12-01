@@ -85,7 +85,7 @@ export const TWIN_WAIT_MS = 2500;
 
 /**
  * The submission with its e621 post found, every page asked at once (one `md5:` request): the post page
- * and the viewer then have e621's tags, the e621 heart and the "Also on e621" row. e621 failing or being
+ * and the viewer then have e621's tags and the "Also on e621" row. e621 failing or being
  * slow never fails the ask: the post goes on without, and a twin that comes late replaces what is kept.
  */
 async function joinTwin(post: Post, k: string, describe: boolean, epoch: number): Promise<Post> {

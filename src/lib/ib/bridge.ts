@@ -106,7 +106,7 @@ export async function lookupOnE621(posts: Post[], opts: LookupOptions): Promise<
 /**
  * An Inkbunny post that knows its e621 twin (PLAN P9/P10, S3): the post keeps its own id and shape, and
  * gains the e621 post's tags (so the blacklist hides it by them), the stricter rating, and `ib.e6Id`, the
- * e621 post the e621 heart acts on (kept on the post, so it survives caching and a restore).
+ * e621 post (kept on the post, so it survives caching and a restore; S4's mixed heart favorites it too).
  */
 export interface BridgedPost {
   post: Post;

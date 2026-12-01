@@ -90,7 +90,7 @@ export interface IbPostExtra {
   description?: string;
   /** this page's file hashes (lowercase hex), for the e621 lookup and twin check (PLAN P9, P10); absent when Inkbunny sent none */
   md5?: IbHashes;
-  /** the e621 post this page's file matched, once bridged (PLAN P10, S3): what the e621 heart acts on */
+  /** the e621 post this page's file matched, once bridged (PLAN P10, S3): kept for S4's mixed feed, whose heart favorites both sites */
   e6Id?: E6Id;
   /** what e621 says of that post, so the heart (which does e621 on a bridged post) shows its state and count (S3a) */
   e6Stats?: { faved: boolean; favs: number; /** the e621 account that read `faved` (its username, or null signed out) */ reader?: string | null };

@@ -1204,3 +1204,11 @@ is still the only sid check (S2c parses no sids); a heart's "Sign in again" goes
 `failureLine` covers it; the e2e mock's `startsWith("member-sid-")` still matches a comma sid; nothing in S2c reads a
 video's URL for its bytes. **No findings.** Checks on the merge: typecheck, lint, 1016 unit, e2e 469 passed + the 7
 environment-only failures, first load 199.2 KB (e621 only) / 254.2 KB (Inkbunny on, signed in).
+
+## One heart per post (4a72cbd; fresh reviewer)
+
+No bugs: every heart caller (card, menu, player, viewer, F key, goo) now keys an Inkbunny post's heart by its
+submission; the new tests fail under the old twin swap. Six leftovers, all fixed: stale comments in favs-heart-gates,
+globals.css, types.ts, bridge.ts, queue.ts and submission.ts; a dead `.fav-pill-out[aria-pressed]` selector; a weak
+test in favs-bridged (covered with an e621 session by favs-heart-gates) dropped; DECISIONS' two-pill notes marked
+superseded. Checks: 1012 unit; Inkbunny, viewer and player e2e 196 passed + the 2 environment-only viewer failures.

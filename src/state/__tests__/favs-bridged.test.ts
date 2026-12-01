@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { makePost } from "@/lib/__tests__/fixtures";
 import { e6Id, ibKey, submissionOf } from "@/lib/ib/ids";
-import { createFavs, favCountOf, favedOf, heartOf, heartPops, opensInstead, type IbHeartDeps } from "../favs";
+import { createFavs, favCountOf, favedOf, heartOf, type IbHeartDeps } from "../favs";
 
 /**
  * The heart on an Inkbunny post that is also on e621 (UX §9; owner, 2026-11-30: "in Inkbunny mode it should
@@ -61,11 +61,5 @@ describe("one heart on an Inkbunny post also on e621: Inkbunny's", () => {
     expect(log).toEqual(["sign-in"]);
     expect(sent).toEqual([]);
     expect(e6.add).not.toHaveBeenCalled();
-  });
-
-  it("its celebration and Reading only follow Inkbunny's account, not e621's sign-in", () => {
-    // no Inkbunny account in this process: the heart doesn't land, so it doesn't pop, and isn't Reading only
-    expect(heartPops(bridged())).toBe(false);
-    expect(opensInstead(bridged())).toBe(false);
   });
 });

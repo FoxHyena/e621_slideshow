@@ -2127,8 +2127,8 @@ html {
 .fav-pill[aria-pressed="true"] svg {
   fill: currentColor;
 }
-/* The outlined Inkbunny pills (UX §9): a matched post's second heart, "Inkbunny ♡", and Reading only's
-   "Open on Inkbunny ↗" link, which keeps the count and a filled glyph when already favorited. */
+/* The outlined Inkbunny pill (UX §9): Reading only's "Open on Inkbunny ↗" link, which keeps the count and a
+   filled glyph when already favorited. */
 .fav-pill.fav-pill-out {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--color-outline);
@@ -2138,7 +2138,6 @@ html {
 .fav-pill.fav-pill-out:active {
   transform: none;
 }
-.fav-pill.fav-pill-out[aria-pressed="true"],
 .fav-pill.fav-pill-out[data-faved] {
   background: transparent;
 }

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePost } from "@/lib/__tests__/fixtures";
 import { e6Id, ibKey, submissionOf } from "@/lib/ib/ids";
 
-/** When a heart's celebration plays (S3a): only where the heart lands, which for an Inkbunny post is its e621 twin's, with e621 signed in. */
+/** When a heart's celebration plays: only where the heart lands, which for an Inkbunny post (matched or not) is its own, signed in to Inkbunny and not Reading only. */
 const session = vi.hoisted(() => ({ creds: null as { username: string; apiKey: string } | null }));
 vi.mock("@/state/session", () => ({ getSession: () => ({ store: { get: () => ({ creds: session.creds }) } }) }));
 const { heartLands, heartOf, heartPops } = await import("../favs");

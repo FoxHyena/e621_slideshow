@@ -38,7 +38,7 @@ export interface IbQueueOpts {
   call?: IbCall;
   /**
    * Finds the e621 post of each Inkbunny post (S3a): matched posts gain e621's tags, so the blacklist
-   * sees them, and the e621 heart. Left out, nothing is looked up. It may throw; the feed goes on without.
+   * sees them, and "Also on e621". Left out, nothing is looked up. It may throw; the feed goes on without.
    */
   bridge?: (posts: Post[], signal: AbortSignal) => Promise<ReadonlyMap<PostId, Post>>;
   /** the signed-in inbox: each post is stamped with its inbox time (`unread_datetime`, from the search page), PLAN P7 */
