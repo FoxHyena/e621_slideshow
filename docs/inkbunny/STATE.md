@@ -92,7 +92,6 @@ Round 3 results: unit 850; `tsc` and `eslint` clean; full e2e (3633) 395 passed,
 The last round (GOAL §4: four at most). Code and UX clean; design's one important (the guests-hidden artist's
 Open on Inkbunny had no glyph) fixed with the shared component, and Post info's Inkbunny line put in the
 footnote's order (69e1d3d). Final tree: unit 850, e2e 396 passed + the 7 environment-only, first load 196.3 KB.
-Open follow-ups (S1 UX round 4): artist-not-found Search could carry the name into the field; the server-side
-`off` wording reads like the user's own switch (UX §7/§12 edit, the owner's call); a chevron on the comic page's
+Open follow-ups (S1 UX round 4; the `off` wording is done, DECISIONS 2026-11-30): artist-not-found Search could carry the name into the field; a chevron on the comic page's
 artist row and Open on Inkbunny in the comic ⋯ sheet; Popular-empty at Month has no action; the turn-on toast
 sits over the first card's fav pill; the reader chip's chevron direction (inherited).

@@ -48,7 +48,7 @@ import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
 const MORE_SHOWN = 6;
 const label = (t: string) => t.replaceAll("_", " ");
 
-type Found = { status: "loading" } | { status: "ready"; post: Post } | { status: "missing" } | { status: "error"; message: string; /** Inkbunny is turned off for now: no Try again (UX §12) */ off?: boolean };
+type Found = { status: "loading" } | { status: "ready"; post: Post } | { status: "missing" } | { status: "error"; message: string; /** Inkbunny isn't available right now: no Try again (UX §12) */ off?: boolean };
 
 /** One answer per post a visit (src/feed/postCache.ts): Back and forward don't ask again. */
 function usePost(id: number): [Found, () => void] {

@@ -190,7 +190,7 @@ How a reply is read: the server's own replies are either empty (a status only) o
 | 1 / 2, member, current epoch | any | "Inkbunny signed you out" + Sign in again (O3.2) |
 | 4 (rid expired) | paging | nothing: re-search, skip shown (O7.4) |
 | 41 (too many ids) | `api_submissions` | a bug: never sent (batches ≤ 100) |
-| `503 {result:"off"}` on `/ib/api/*` | server (`IB_OFF`, or production before `IB_ON`) | UX §12 "turned off for now"; no retry, no back-off |
+| `503 {result:"off"}` on `/ib/api/*` | server (`IB_OFF`, or production before `IB_ON`) | UX §12 "isn't available right now"; no retry, no back-off |
 | `503 {result:"off"}` on `/ib/web/*` only | server without a usable `IB_JAR_KEY` | hearts only: "Reading only" (UX §9); reading goes on |
 | `429` / `503 {result:"busy"}`; **`200 {result:"busy"}` from `/ib/web/*`** (website results are all HTTP 200); Inkbunny's own 429 / 5xx passed through | server, Inkbunny | UX §12 "asked us to slow down"; feeds back off 30 s; the heart rolls back |
 | `502 {result:"upstream"}`; network error; Inkbunny's other statuses passed through (an HTML 403 or 404) | server, browser | UX §12 "Couldn't reach Inkbunny" + Try again |

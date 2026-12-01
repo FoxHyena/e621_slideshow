@@ -565,3 +565,10 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 
 - **A quiet button never stands alone** (DESIGN "Buttons"): Open on Inkbunny is tonal where it is a state's only action, quiet under Try now / Try again; `SitePanel.extra` can be a function of whether the panel has a main action.
 - **The blocked post's way out is in its well** (the comic page's is too), so the links row isn't drawn there; UX §11's guest words stay until S2 adds the Sign in beside it.
+
+## 2026-11-30 — The server-side `off` wording (owner)
+
+- **"Inkbunny isn't available right now"** replaces "Inkbunny is turned off for now" for the server's
+  `503 {result:"off"}` (`IB_OFF`, or production before `IB_ON`). Why: "turned off" read like the user's own
+  "Show Inkbunny in the app" switch, which can sit on the same screen (S1 UX round 4, nit 2). The user's own
+  switch keeps its words. UX §7 and §12 and ENGINEERING's error table are updated to match.

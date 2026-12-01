@@ -15,7 +15,7 @@ describe("the words by cause", () => {
     expect(ibStateWords("busy")).toMatchObject({ head: "Inkbunny asked us to slow down", text: null, action: "now" });
     expect(ibStateWords("unreachable")).toMatchObject({ head: "Couldn't reach Inkbunny", action: "again" });
     // UX §12: just the headline, no button
-    expect(ibStateWords("off")).toMatchObject({ head: "Inkbunny is turned off for now", text: "", action: null });
+    expect(ibStateWords("off")).toMatchObject({ head: "Inkbunny isn't available right now", text: "", action: null });
     expect(ibStateWords("cap")).toMatchObject({ head: "You've seen a lot from Inkbunny this visit", text: "More next time.", action: null });
     expect(ibStateWords("bug")).toMatchObject({ head: "Something went wrong", action: "again" });
     // a guest is never signed out; S2's own words come with sign-in
@@ -69,7 +69,7 @@ describe("the words by cause", () => {
     const busy = await panel("busy", true);
     expect(busy.replace(/<[^>]+>/g, "")).toContain("Inkbunny asked us to slow down. Trying again in 30 s.");
     expect(busy).toContain("Try now");
-    expect((await panel("off", true)).replace(/<[^>]+>/g, "")).toBe("Inkbunny is turned off for now.");
+    expect((await panel("off", true)).replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'")).toBe("Inkbunny isn't available right now.");
   });
 });
 

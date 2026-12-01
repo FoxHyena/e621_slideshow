@@ -43,7 +43,7 @@ export class IbError extends Error {
 
 const MESSAGES: Record<IbErrorKind, string> = {
   busy: "Inkbunny asked us to slow down",
-  off: "Inkbunny is turned off for now",
+  off: "Inkbunny isn't available right now",
   unreachable: "Couldn't reach Inkbunny",
   "signed-out": "Inkbunny signed you out",
   bug: "Something went wrong",

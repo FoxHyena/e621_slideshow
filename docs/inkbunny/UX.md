@@ -66,7 +66,7 @@ value "e621" / "e621, Inkbunny". The page:
 | Off | the e621 row and the Inkbunny switch; no account group, except when still signed in: one row "Signed in as someone · Sign out" under the switch |
 | On, guest | account group signed out; Inkbunny feeds browse as guest |
 | On, signed in | avatar, name, "Signed in"; Sign out (asks: "Sign out of Inkbunny? Your e621 sign-in stays.") |
-| Inkbunny slow or off (429, busy, off) | after a turn-on, sign-in or feed got that answer this visit (the page itself asks nothing): footnote under the switch, "Inkbunny asked us to slow down" or "Inkbunny is turned off for now". Switch still works |
+| Inkbunny slow or off (429, busy, off) | after a turn-on, sign-in or feed got that answer this visit (the page itself asks nothing): footnote under the switch, "Inkbunny asked us to slow down" or "Inkbunny isn't available right now". Switch still works |
 
 ## 2. Inkbunny sign-in sheet
 
@@ -207,7 +207,7 @@ it follow §16.
 | Watching no one | "You don't watch anyone on Inkbunny yet" · "Watch artists on Inkbunny ↗" |
 | Inkbunny signed you out (error 2, member) | panel error: "Inkbunny signed you out" · Sign in again (gold) |
 | Resting | Snooze · "Inkbunny asked us to slow down" · "Trying again in 30 s." · Try now |
-| Switched off (`off`) | "Inkbunny is turned off for now" · no button; the e621 side works |
+| Switched off (`off`) | "Inkbunny isn't available right now" · no button; the e621 side works |
 
 ## 8. Your favorites (Inkbunny) and stars
 
@@ -273,7 +273,7 @@ Each cause says what happened; e621 is never affected by any of them.
 | Offline | the app's offline banner (as e621) | same | rolls back, "You're offline" |
 | Our server or Inkbunny unreachable (502, network error, a timeout) | "Couldn't reach Inkbunny" · Try again | e621 + row "Inkbunny posts are missing · Retry" | rolls back, "Couldn't reach Inkbunny" |
 | Inkbunny asked us to slow down (429, busy) | Snooze · "Inkbunny asked us to slow down" · "Trying again in 30 s." · Try now | e621 + the missing row, which retries itself after 30 s | rolls back, "Inkbunny asked us to slow down. Try again in a minute." |
-| Switched off (`off`) | "Inkbunny is turned off for now" · no button | e621 + row "Inkbunny is turned off for now" (no Retry) | the API off: rolls back, same words; `off` on hearts alone is Reading only (§9) |
+| Switched off (`off`) | "Inkbunny isn't available right now" · no button | e621 + row "Inkbunny isn't available right now" (no Retry) | the API off: rolls back, same words; `off` on hearts alone is Reading only (§9) |
 | The per-visit cap (600 posts; a 40-page post counts once) | "You've seen a lot from Inkbunny this visit" · "More next time." · no button | e621 + row "Inkbunny limit reached for this visit" (no Retry) | unaffected |
 
 **The player at the cap**: it finishes the current slide, then plays on with e621 posts if the feed is

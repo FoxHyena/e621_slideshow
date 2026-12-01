@@ -310,12 +310,12 @@ test.describe("the comic page when the ask fails (UX §12)", () => {
     await expect(page.getByTestId("comic-name")).toHaveText("Five Pages");
   });
 
-  test("off: Inkbunny is turned off for now, no button, Open on Inkbunny", async ({ page }) => {
+  test("off: Inkbunny isn't available right now, no button, Open on Inkbunny", async ({ page }) => {
     const mock = await setup(page);
     mock.override = (s) => (s === "submissions" ? { status: 503, body: { result: "off" } } : null);
     await page.goto("/ib-comic/8997");
     const panel = page.getByTestId("ib-state-off");
-    await expect(panel).toContainText("Inkbunny is turned off for now");
+    await expect(panel).toContainText("Inkbunny isn't available right now");
     await expect(panel.getByRole("button")).toHaveCount(0);
     await expect(page.getByTestId("open-on-inkbunny")).toBeVisible();
   });

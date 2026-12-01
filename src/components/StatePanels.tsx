@@ -106,7 +106,7 @@ export function ibStateWords(cause: QueueCause): SiteWords {
     case "unreachable":
       return { head: "Couldn't reach Inkbunny", text: "Inkbunny didn't answer.", mood: "oops", action: "again" };
     case "off":
-      return { head: "Inkbunny is turned off for now", text: "", mood: "snooze", action: null };
+      return { head: "Inkbunny isn't available right now", text: "", mood: "snooze", action: null };
     case "cap":
       return { head: "You've seen a lot from Inkbunny this visit", text: "More next time.", mood: "look", action: null };
     case "signed-out":

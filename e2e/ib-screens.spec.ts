@@ -346,12 +346,12 @@ test.describe("every cause, by its words (UX §12)", () => {
     await expect(cards(page).first()).toBeVisible();
   });
 
-  test("off: Inkbunny is turned off for now, no button", async ({ page }) => {
+  test("off: Inkbunny isn't available right now, no button", async ({ page }) => {
     const mock = await setup(page);
     mock.override = () => ({ status: 503, body: { result: "off" } });
     await page.goto(`/ib-artist/${ARTIST}`);
     const panel = page.getByTestId("ib-state-off");
-    await expect(panel).toContainText("Inkbunny is turned off for now");
+    await expect(panel).toContainText("Inkbunny isn't available right now");
     await expect(panel.getByRole("button")).toHaveCount(0);
   });
 

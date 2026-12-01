@@ -137,12 +137,12 @@ test("the page past a submission's last is its first, at its own address (round 
   await expect(page).toHaveURL(/\/ib-post\/9000\/3$/);
 });
 
-test("a failed ask on the page: Open on Inkbunny always, Try again unless Inkbunny is turned off (UX §0.5, §12; round 1, #3)", async ({ page }) => {
+test("a failed ask on the page: Open on Inkbunny always, Try again unless Inkbunny is off (UX §0.5, §12; round 1, #3)", async ({ page }) => {
   const mock = await setup(page);
   mock.override = (script) => (script === "submissions" ? { status: 503, body: { result: "off" } } : null);
   await page.goto("/ib-post/9001");
   const err = page.getByTestId("ib-ask-failed");
-  await expect(err).toContainText("Inkbunny is turned off for now");
+  await expect(err).toContainText("Inkbunny isn't available right now");
   await expect(err.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/9001");
   await expect(err.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
@@ -267,7 +267,7 @@ test.describe("the viewer: fetch by site, Zoom and Save through the Worker (ENGI
 
     mock.override = (script) => (script === "submissions" ? { status: 503, body: { result: "off" } } : null);
     await page.goto("/search?site=ib&text=zzz&view=ib9000.1");
-    await expect(page.getByTestId("ib-ask-failed")).toContainText("Inkbunny is turned off for now");
+    await expect(page.getByTestId("ib-ask-failed")).toContainText("Inkbunny isn't available right now");
     await expect(page.getByTestId("state-retry")).toHaveCount(0);
   });
 
