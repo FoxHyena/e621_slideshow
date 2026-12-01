@@ -128,6 +128,10 @@ export interface E621Mock {
   implicationLookups: string[][];
   /** tags e621 doesn't have: /tags.json leaves them out */
   missingTags: string[];
+  /** active aliases for /tag_aliases.json: old name → the tag it points to (none by default) */
+  tagAliases: Record<string, string>;
+  /** whether each /tag_aliases.json request carried an Authorization header */
+  aliasAuth: boolean[];
   /** e621's biggest artist tags (/tags.json by category and count), most posts first */
   popularArtists: { name: string; post_count: number }[];
   /** page numbers of each GET /favorites.json request */
@@ -203,6 +207,8 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     implications: {},
     implicationLookups: [],
     missingTags: [],
+    tagAliases: {},
+    aliasAuth: [],
     favoritePages: [],
     filterPositive: false,
     searchDelay: () => 0,
@@ -437,6 +443,13 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
           .filter((name) => !state.missingTags.includes(name))
           .map((name, i) => ({ id: i + 1, name, post_count: state.tagCounts[name] ?? 100_000, category: state.tagCategories[name] ?? (state.posts.some((p) => p.tags.artist?.includes(name)) ? 1 : 0) })),
       );
+    }
+
+    if (url.pathname === "/tag_aliases.json") {
+      state.aliasAuth.push(!!req.headers()["authorization"]);
+      const from = url.searchParams.get("search[antecedent_name]") ?? "";
+      const to = state.tagAliases[from];
+      return json(route, to ? [{ id: 1, antecedent_name: from, consequent_name: to, status: "active" }] : []);
     }
 
     if (url.pathname === "/tag_implications.json") {

@@ -17,7 +17,7 @@ import { noMatchSentence, StateBlock } from "@/components/State";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { FollowButton, FollowPill } from "@/feed/FollowPill";
 import { turnMark } from "@/feed/motion";
-import { artistPageUrl, getTags, searchPosts, type Credentials } from "@/lib/e621/client";
+import { artistPageUrl, getAlias, getTags, searchPosts, type Credentials } from "@/lib/e621/client";
 import { TAG_CATEGORIES, type TagInfo } from "@/lib/e621/types";
 import { decodeFilters, encodeFilters, filtersOn, isDefaultFilters, type Filters } from "@/lib/feed/filters";
 import { ago, compact } from "@/lib/feed/format";
@@ -67,8 +67,21 @@ const known = new Map<string, TagInfo | null>();
 function lookUp(key: string, creds: Credentials | null): Promise<TagInfo | null> {
   let p = asked.get(key);
   if (!p) {
-    p = getTags([key], creds, "page", true).then((r) => {
-      const tag = r.find((t) => t.name === key) ?? null;
+    p = getTags([key], creds, "page", true).then(async (r) => {
+      let tag = r.find((t) => t.name === key) ?? null;
+      // an aliased-away name keeps its tag at 0 posts (`cobaltsnow` → `cobalt_snow`): the count and kind are
+      // the tag it points to; the name stays the one typed (e621's search and follows resolve the alias)
+      if (tag && tag.post_count === 0) {
+        try {
+          const to = await getAlias(key, creds, "page");
+          const real = to ? (await getTags([to], creds, "page", true)).find((t) => t.name === to) : undefined;
+          if (real) tag = { ...real, name: key };
+        } catch {
+          // not sure it isn't an alias: show the 0 this once, ask again next time
+          asked.delete(key);
+          return tag;
+        }
+      }
       known.set(key, tag);
       return tag;
     });
