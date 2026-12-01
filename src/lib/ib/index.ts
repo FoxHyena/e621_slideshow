@@ -13,7 +13,7 @@ export { IB_CAP, IbQueue, resetIbCap } from "./queue";
 export { cachedSubmission, ibSubmission, rememberSubmission } from "./submission";
 
 // The guest screens ride in the core's chunk: a chunk of their own would cost the first load its name (S1f).
-export { IbArtistScreen, IbComicScreen, IbResultsScreen, IbSearchPane, IbSignInSheet } from "@/screens/ib";
+export { IbArtistScreen, IbComicScreen, IbFollowingScreen, IbResultsScreen, IbSearchPane, IbSignInSheet } from "@/screens/ib";
 export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN } from "./suggest";
 
 // S1h: a held tag on an Inkbunny post's page (the post page asks for its submission through `ibSubmission`, above)

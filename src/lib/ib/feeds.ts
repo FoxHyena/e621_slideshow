@@ -13,7 +13,9 @@ export type IbFeedSpec =
   | { kind: "artist"; name: string; scraps?: boolean; order?: IbOrder }
   | { kind: "favs"; name: string }
   | { kind: "popular"; days: number }
-  | { kind: "search"; text: string; order?: IbOrder };
+  | { kind: "search"; text: string; order?: IbOrder }
+  /** the signed-in inbox: the "New Submissions" of the artists you watch, newest added first (S2b, PLAN P7) */
+  | { kind: "inbox" };
 
 /** The order chip (UX §3, §5): Inkbunny's own newest (`create_datetime`, its default), or by favorites. */
 export type IbOrder = "new" | "pop";
@@ -42,6 +44,8 @@ function canon(spec: IbFeedSpec): IbFeedSpec {
       return { kind: "popular", days: dayslimit(spec.days) };
     case "search":
       return { kind: "search", text: spec.text.trim().slice(0, 256), ...(spec.order === "pop" ? { order: "pop" } : {}) };
+    case "inbox":
+      return spec;
   }
 }
 
@@ -62,6 +66,8 @@ function describe(spec: IbFeedSpec): string {
       return `popular:${dayslimit(spec.days)}`;
     case "search":
       return spec.text;
+    case "inbox":
+      return "inbox";
   }
 }
 
@@ -74,9 +80,14 @@ async function userId(name: string, call: IbCall, opts: IbCallOpts): Promise<str
 }
 
 /** `api_search`'s fields for a spec (null: nothing to search, the feed is empty). */
+/** The inbox's search: what the signed-in account hasn't marked read, in the order it was added (PLAN P7). */
+export const INBOX_FIELDS = { unread_submissions: "yes", orderby: "unread_datetime" } as const;
+
 export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchFields {
   return async (opts): Promise<Record<string, string> | null> => {
     switch (spec.kind) {
+      case "inbox":
+        return { ...INBOX_FIELDS };
       case "artist":
         return NAME.test(spec.name)
           ? { username: spec.name, scraps: spec.scraps ? "only" : "no", ...(spec.order === "pop" ? { orderby: "favs" } : {}) }
@@ -100,6 +111,6 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
 /** The live feed for a spec, made on first ask (it doesn't fetch). */
 export function ibFeed(registry: Registry, spec: IbFeedSpec, env: IbFeedEnv, call: IbCall = ibCall): Feed {
   return registry.custom(ibFeedKey(spec, env), (onChange, rules) =>
-    new IbQueue(describe(spec), searchFields(spec, call), { ratings: env.ratings, media: env.media, rules, onChange, call }),
+    new IbQueue(describe(spec), searchFields(spec, call), { ratings: env.ratings, media: env.media, rules, onChange, call, inbox: spec.kind === "inbox" }),
   );
 }

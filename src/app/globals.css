@@ -8234,6 +8234,35 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   margin-top: 12px;
   margin-bottom: 12px;
 }
+/* The rows around Inkbunny's Following (UX §16): "Sign in to Inkbunny…" with Not now, and "Sign in with e621…" */
+.ib-nag {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin: 8px 0 12px;
+  padding: 0 16px;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  letter-spacing: var(--ls-footnote);
+  color: var(--color-muted);
+}
+.ib-nag span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ib-nag button {
+  min-height: 44px;
+  padding: 0 4px;
+  font-weight: 600;
+  color: var(--color-link);
+}
+.ib-nag button.ib-nag-go {
+  color: var(--color-gold);
+}
+.ib-site-chip {
+  margin-top: 8px;
+}
 .suggest-heart {
   flex: none;
   width: 20px;

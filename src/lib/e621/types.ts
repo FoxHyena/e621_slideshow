@@ -92,6 +92,10 @@ export interface IbPostExtra {
   md5?: IbHashes;
   /** the e621 post this page's file matched, once bridged (PLAN P10, S3): what the e621 heart acts on */
   e6Id?: E6Id;
+  /** the time the submission entered the signed-in inbox (`unread_datetime`, microseconds, UTC): what Following's New is measured by (PLAN P7) */
+  inbox?: string;
+  /** an inbox post whose file changed after it was posted: New again, labelled "Updated" (UX §7) */
+  again?: boolean;
   /** Inkbunny types the submission as a Comic (`type_name`): its card's well says "Comic · 12 pages" */
   comic?: boolean;
   /** every page, the first post of a submission only (page 0 included, without its own `pages`) */

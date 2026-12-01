@@ -237,7 +237,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
     <article
       className="post"
       style={{ height: CARD_CHROME - (tagless ? 36 : 0) + mediaHeight }}
-      aria-label={`${fresh ? "New post" : "Post"} ${postRef(post)}${name ? ` by ${name}` : ""}`}
+      aria-label={`${fresh ? (post.ib?.again ? "Updated post" : "New post") : "Post"} ${postRef(post)}${name ? ` by ${name}` : ""}`}
       data-testid="post-card"
       data-post-id={String(post.id)}
       data-index={index}
@@ -279,7 +279,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
               <span className="post-when-lead">
                 {fresh && (
                   <b className="post-new" data-testid="card-new">
-                    New
+                    {post.ib?.again ? "Updated" : "New"}
                   </b>
                 )}
                 {fresh && " · "}

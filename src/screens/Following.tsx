@@ -28,8 +28,12 @@ import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
+import { Seg } from "@/components/v6";
+import { getIbFlags } from "@/state/ibFlags";
+import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
+import { IbFollowingScreen } from "@/shell/lazy";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
-import { onFeedTag, openSignIn } from "./actions";
+import { onFeedTag, openIbSignIn, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
 import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 
@@ -111,10 +115,13 @@ export function FollowingScreen() {
   // the top bar's gold count: what the feed found new
   const fresh = useStore(newOnFollowing, (n) => n);
   const [grid, setGrid] = useState(false);
+  // Inkbunny's inbox, when Inkbunny is on and signed in and the chip (or the lone sign-in) says so (UX §16)
+  const { mode, site } = useFollowingSite(session.creds !== null);
 
   useEffect(() => {
-    if (signedIn && fs.user && fs.status === "idle") void following.load();
-  }, [signedIn, fs.user, fs.status, following]);
+    // an Inkbunny screen asks e621 for nothing (the marker is read when e621's own feed shows)
+    if (signedIn && fs.user && fs.status === "idle" && site === "e6") void following.load();
+  }, [signedIn, fs.user, fs.status, following, site]);
 
   const follows = fs.anchor !== null && (fs.anchor.tag_count ?? 1) > 0;
   const feedReady = signedIn && fs.status === "ready" && follows;
@@ -150,6 +157,13 @@ export function FollowingScreen() {
   const browsing = signedIn && browsingAs !== null && browsingAs === session.user?.name;
   const first = noOne || browsing;
 
+  if (site === "ib")
+    return (
+      <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
+        <IbFollowingScreen siteChip={mode === 6 ? <SiteChip site="ib" /> : undefined} below={mode === 3 ? <SignInE621Row /> : undefined} />
+      </Suspense>
+    );
+
   return (
     <GridSet value={setGrid}>
     <div className="screen-frame" data-grid={grid || undefined}>
@@ -167,6 +181,8 @@ export function FollowingScreen() {
       ) : (
         <>
           {head()}
+          {mode === 2 && <IbNag text="Or sign in to Inkbunny" />}
+          {mode === 5 && <IbNag text="Sign in to Inkbunny to see its new posts" />}
           {!session.ready || (signedIn && (fs.status === "idle" || fs.status === "loading")) ? (
             <div className="feed-list" data-testid="feed-waiting" />
           ) : !signedIn ? (
@@ -174,7 +190,7 @@ export function FollowingScreen() {
           ) : fs.status === "error" ? (
             <ErrorPanel error={fs.error ?? "e621 didn't answer"} onRetry={() => void following.load()} testId="following-error" />
           ) : (
-            <FollowingFeed fs={fs} grid={grid} sheet={sheet} />
+            <FollowingFeed fs={fs} grid={grid} sheet={sheet} siteChip={mode === 6 ? <SiteChip site="e6" /> : undefined} />
           )}
         </>
       )}
@@ -183,7 +199,7 @@ export function FollowingScreen() {
   );
 }
 
-function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean; sheet: string | null }) {
+function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid: boolean; sheet: string | null; siteChip?: ReactNode }) {
   const { entry, visible, play } = useScreen();
   const following = getFollowing();
   const filters = useStore(getPrefs().store, (p) => p.following);
@@ -382,6 +398,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
           label
         )}
       </p>
+      {siteChip}
       <ChipsRow filters={filters} chips={CHIPS} onChange={change} />
       {(fs.newer || fs.stale || newer) && (
         <div className="top-pill-row">
@@ -460,6 +477,78 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
       )}
       {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}
     </>
+  );
+}
+
+/**
+ * Which site Following shows (UX §16): UX's table decides by sign-in and the saved chip. "Both" is S4's; until it
+ * is built, Both is shown as e621's feed (the theme says the same, `nav/theme.ts`).
+ */
+function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib" } {
+  const flags = useStore(getIbFlags().store, (f) => f);
+  const saved = useStore(getPrefs().store, (p) => p.ib.chips.following);
+  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
+  return { mode, site: feedSite("following", mode, saved) === "ib" ? "ib" : "e6" };
+}
+
+/** e621 · Inkbunny, when both are signed in (UX §16). TODO(S4): Both joins it. */
+const SITES: { value: FeedSite; label: string }[] = [
+  { value: "e6", label: "e621" },
+  { value: "ib", label: "Inkbunny" },
+];
+function SiteChip({ site }: { site: FeedSite }) {
+  return (
+    <div className="ib-segs ib-site-chip">
+      <Seg<FeedSite> label="Site" testId="following-site" hug={16} value={site} options={SITES} onChange={(v) => getPrefs().setFeedChip("following", v)} />
+    </div>
+  );
+}
+
+/** "Not now" on a "Sign in to Inkbunny" row hides it for 30 days (UX §10, §16): `ib-nag-until`, kept on this device. */
+const NAG_KEY = "e6ss:v1:ib-nag-until";
+const NAG_MS = 30 * 86_400_000;
+function IbNag({ text }: { text: string }) {
+  const [gone, setGone] = useState(() => {
+    try {
+      return Number(localStorage.getItem(NAG_KEY)) > Date.now();
+    } catch {
+      return false;
+    }
+  });
+  if (gone) return null;
+  return (
+    <div className="ib-nag" data-testid="ib-nag">
+      <span>{text}</span>
+      <button type="button" className="ib-nag-go" onClick={openIbSignIn} data-testid="ib-nag-sign-in">
+        Sign in
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          try {
+            localStorage.setItem(NAG_KEY, String(Date.now() + NAG_MS));
+          } catch {
+            // off: hidden for this visit only
+          }
+          setGone(true);
+        }}
+        data-testid="ib-nag-not-now"
+      >
+        Not now
+      </button>
+    </div>
+  );
+}
+
+/** Only Inkbunny signed in: e621's posts are one sign-in away (UX §16). */
+function SignInE621Row() {
+  return (
+    <div className="ib-nag" data-testid="following-e621-row">
+      <span>Sign in with e621 to add e621 posts</span>
+      <button type="button" className="ib-nag-go" onClick={openSignIn} data-testid="following-e621-sign-in">
+        Sign in
+      </button>
+    </div>
   );
 }
 
