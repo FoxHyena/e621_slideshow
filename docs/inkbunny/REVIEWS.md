@@ -1316,3 +1316,24 @@ The owner also answered the two copy questions left by round 1 (rows 12, 13).
 | 13 | owner (2026-11-30): the 1280 sidebar footer | done: "e621: Not signed in" only while Inkbunny is on; unchanged with it off; e2e both |
 
 Round 2 results: not clean (2 important, both fixed); a round 3 needs to find nothing important. See STATE. Unit 1012; typecheck and lint clean; full e2e (3691) 488 passed + the known flakes (following:283, ib-following:243/333 passed alone); first load 198.9 KB e621-only, 254.1 KB with Inkbunny on and signed in.
+
+## S4a review round 1 (2026-11-30, e7416da)
+
+Two fresh reviewers in parallel: the `code-review` skill at `high`, and a general agent briefed to prove or break each obligation (ENGINEERING, P8/P9, OBLIGATIONS). Budget at the build: 199.1 KB e621-only, 258.3 KB Inkbunny on and signed in.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** (both): `BothRow`'s busy timer restarts on every render (a new `retry` closure each time), so the 30 s auto-retry never fires; it also read `window.scrollY` on a hidden screen | fixed: a stable ref, an interval, gated on the screen being visible, position from `nav/scroll`'s `scrollY()` |
+| 2 | **material** (both): one site failed and the other has no posts: `exhausted` with 0 posts reads "No favorites yet" under the row | fixed: `error` is now "a failed side with nothing from the other, which is done too"; while the other is still loading it is not an error; test |
+| 3 | **material**: a child whose `ensure` throws rejects the whole fill | fixed: it becomes a dead child (`bug`), the other's posts go on; test |
+| 4 | **material**: a twin whose e621 side isn't loaded yet shows twice (P9's "wherever it lands" is not literally true) | declined as a bug, recorded as the known limit (DECISIONS "S4 split": a later e621 page); O9.1's wording is "within what is loaded" |
+| 5 | nit: the buffer-twin map cached by list identity and length could go stale after an in-place removal | fixed: read afresh at each Inkbunny take (no cache) |
+| 6 | nit: a buffered e621 twin that is later hidden takes both copies | declined: inherent to the buffer rule (same as an emitted one hidden by a new blacklist line); recorded |
+| 7 | nit: `twinOf`/`dropped` have no UI reader | S4b builds "Also on Inkbunny" and the heart on them |
+| 8 | nit: Favorites offered Both to a share-link e621 session | fixed: `!s.link`, as Sources and Following |
+| 9 | nit: a Both feed survives an e621 key change | fixed: `dropWhere("both:")` with `dropKept` on an e621 account change |
+| 10 | nit: Following shows the Both chip on e621's feed until S4b | accepted as the interim (S4b is next) |
+| 11 | nit: `NO_KEY` ("") for a post with no time sorts last and can block its lane | accepted: malformed data only |
+| 12 | note: the bridge's e621 lookups run per Inkbunny page in Both | accepted: the lane bounds them; they feed the blacklist and hearts |
+
+Unit 1105; typecheck and lint clean. Round 2 below.

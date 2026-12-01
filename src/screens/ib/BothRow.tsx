@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { scrollY } from "@/nav/scroll";
+import { useScreen } from "@/shell/context";
 import { ibStateWords } from "@/components/StatePanels";
 import type { SiteFailure } from "@/lib/ib/merge";
 import { openIbSignIn } from "@/screens/actions";
@@ -25,14 +27,21 @@ export function bothRowWords(f: SiteFailure): { text: string; action: "retry" | 
  * starts the Both feed over; it never slots posts in under what is being read (principle 2).
  */
 export function BothRow({ failures, retry }: { failures: SiteFailure[]; retry: () => void }) {
+  const { visible } = useScreen();
   const busy = failures.some((f) => f.cause === "busy");
+  // the screen's render hands a new closure each time: the timer must not restart with it
+  const go = useRef(retry);
+  useLayoutEffect(() => {
+    go.current = retry;
+  });
   useEffect(() => {
-    if (!busy) return;
-    const t = setTimeout(() => {
-      if (window.scrollY < 80) retry();
+    if (!busy || !visible) return;
+    // every 30 s while it is busy and this screen is in front and at the top (a hidden screen or a scrolled list is left alone)
+    const t = setInterval(() => {
+      if (scrollY() < 80) go.current();
     }, BUSY_MS);
-    return () => clearTimeout(t);
-  }, [busy, retry]);
+    return () => clearInterval(t);
+  }, [busy, visible]);
   if (failures.length === 0) return null;
   return (
     <div className="feed-more-row both-row" role="status" data-testid="both-row">

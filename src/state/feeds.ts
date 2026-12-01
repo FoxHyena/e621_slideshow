@@ -256,6 +256,8 @@ export function getFeeds(): Registry {
       const had = account;
       account = next;
       if (had !== null) reg.dropKept();
+      // Both holds this account too (its e621 child was made with the old key)
+      reg.dropWhere("both:");
     });
     instance = reg;
   }

@@ -68,6 +68,11 @@ export interface Post {
   flags?: { deleted?: boolean; pending?: boolean; flagged?: boolean };
   /** an Inkbunny post's own fields (src/lib/ib/adapt.ts, PLAN P5); e621 posts have none */
   ib?: IbPostExtra;
+  /**
+   * A post in a Both feed that is on both sites: the other site's post, so one heart favorites both (S4b, owner 2026-11-30).
+   * Set only by the merged feed; `id` is the other site's id, `faved`/`favs` its state there.
+   */
+  both?: { id: PostId; faved: boolean; favs: number };
 }
 
 /** What an Inkbunny post carries beyond the e621 shape (PLAN P5, ENGINEERING §5). */

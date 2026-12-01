@@ -161,6 +161,25 @@ describe("a failing site is a row, not an empty feed (O8.2)", () => {
     expect(q.posts.some((p) => p.ib?.sub === 4)).toBe(false);
   });
 
+  it("one side failed and the other has nothing: an error, never an empty feed that reads 'no favorites' (round 1)", async () => {
+    const q = merged(new Fake([], 1, 0), new Fake([]));
+    await drain(q);
+    expect(q.posts).toEqual([]);
+    expect(q.error).toBe("down");
+    const r = merged(new Fake([]), new Fake([], 1, 0));
+    await drain(r);
+    expect(r.error).toBe("down");
+  });
+
+  it("a child whose ensure throws is a failed child, and the other's posts still come (round 1)", async () => {
+    const bad = new Fake([e6At(1, 1)]);
+    bad.ensure = () => Promise.reject(new Error("boom"));
+    const q = merged(bad, new Fake([ibAt(9, 8)]));
+    await drain(q);
+    expect(q.posts.map((p) => p.ib?.sub)).toEqual([9]);
+    expect(q.failures).toEqual([{ site: "e6", cause: "bug", message: "Something went wrong" }]);
+  });
+
   it("Inkbunny's cap is a row too, with no error", async () => {
     const i = new Fake([ibAt(9, 8)], 1);
     i.cause = "cap";

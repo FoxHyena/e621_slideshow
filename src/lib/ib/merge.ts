@@ -1,8 +1,9 @@
 import type { Post } from "@/lib/e621/types";
 import type { BlacklistRule } from "@/lib/query/blacklist";
 import { REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
+import { e621User } from "./bridgeFeed";
 import { cleanMd5 } from "./hashes";
-import { siteOf, type E6Id, type PostId, type Site } from "./ids";
+import { ibKey, siteOf, type E6Id, type PostId, type Site } from "./ids";
 import { e621Copies, isTwin, ShownMd5s } from "./twins";
 
 /**
@@ -19,6 +20,11 @@ export interface MergeChild {
   site: Site;
   queue: SlideQueue;
   key(post: Post): string;
+  /**
+   * How long the feed's first paint waits for this child (ms). Past it the child is **late**: left out of this
+   * merge (its posts would belong above ones already shown), and offered behind the new-posts pill when it arrives (UX §10).
+   */
+  firstWaitMs?: number;
 }
 
 /** Why a site stopped giving posts (UX §10's row): its own cause and words. */
@@ -28,8 +34,32 @@ export interface SiteFailure {
   message: string;
 }
 
+/** A child left out of this merge for being slow: `ready` once its first page has come in. */
+export interface LateSite {
+  site: Site;
+  ready: boolean;
+}
+
 /** Larger sorts first. A post with no usable time sorts last. */
 export const NO_KEY = "";
+
+/** A side that could not even start (e621's marker never came): a child that is failed from the first moment. */
+export function failedQueue(message: string, cause: QueueCause = "unreachable"): SlideQueue {
+  return {
+    posts: [],
+    exhausted: false,
+    loading: false,
+    error: message,
+    cause,
+    stats: { hidden: 0, blacklisted: 0 },
+    query: "failed",
+    ensure: () => Promise.resolve(),
+    remove() {},
+    patch() {},
+    retry() {},
+    setRules() {},
+  };
+}
 
 interface Lane {
   child: MergeChild;
@@ -38,6 +68,7 @@ interface Lane {
   /** the first index in the child's list that may be untaken: realigned on every read */
   at: number;
   dead: SiteFailure | null;
+  late: boolean;
 }
 
 export interface MergedOpts {
@@ -45,6 +76,14 @@ export interface MergedOpts {
   onChange?: () => void;
   /** Retry: start the Both feed over (the registry drops this feed so the screen asks again) */
   restart?: () => void;
+}
+
+/** Waits for `p`, or `ms`, whichever is first; the timer never outlives it. */
+async function within(p: Promise<void>, ms: number | undefined): Promise<void> {
+  if (ms === undefined) return p;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([p, new Promise<void>((r) => (timer = setTimeout(r, ms)))]);
+  clearTimeout(timer);
 }
 
 export class MergedQueue implements SlideQueue {
@@ -58,10 +97,12 @@ export class MergedQueue implements SlideQueue {
   private inflight: Promise<void> | null = null;
   /** bumps on cancel/dispose: a fill that started before it leaves the queue alone */
   private run = 0;
+  private first = true;
   private readonly shown = new ShownMd5s();
   /** the e621 post that holds a dropped Inkbunny post's file → that Inkbunny post (the survivor's "Also on Inkbunny") */
   private readonly twinsOf = new Map<E6Id, Post>();
-  private pending: { list: Post[]; length: number; at: number; byMd5: Map<string, E6Id> } | null = null;
+  /** each emitted post's id → the child's own post it was made from (a child's change is seen by comparing with it) */
+  private readonly origin = new Map<PostId, Post>();
   private readonly onChange: () => void;
   private readonly restart: () => void;
 
@@ -75,7 +116,7 @@ export class MergedQueue implements SlideQueue {
     this.lanes = children(() => {
       this.sync();
       this.onChange();
-    }).map((child) => ({ child, taken: new Set(), at: 0, dead: null }));
+    }).map((child) => ({ child, taken: new Set(), at: 0, dead: null, late: false }));
   }
 
   /** The children, for the screens that read one side (the e621 child's `rawMax` and mark query, Following) */
@@ -85,16 +126,27 @@ export class MergedQueue implements SlideQueue {
 
   get exhausted(): boolean {
     this.note();
-    return this.lanes.every((l) => this.head(l) === null && (l.dead !== null || l.child.queue.exhausted));
+    return this.lanes.every((l) => l.late || (this.head(l) === null && (l.dead !== null || l.child.queue.exhausted)));
   }
 
   /** the whole feed failed: every child did (one failing is a `failure`, shown as a row, not an error) */
   get error(): string | null {
-    this.note();
-    return this.lanes.length > 0 && this.lanes.every((l) => l.dead !== null) && this.posts.length === 0 ? this.lanes[0].dead!.message : null;
+    return this.deadWithNothing()?.message ?? null;
   }
   get cause(): QueueCause | null {
-    return this.error === null ? null : (this.lanes[0].dead?.cause ?? null);
+    return this.deadWithNothing()?.cause ?? null;
+  }
+  /**
+   * A failed side with nothing to show from the other either (it is done too, or failed too): the feed is an error, never an empty
+   * feed that reads "no favorites" (a failed side hides what it holds). While the other side is still loading it is not an error yet.
+   */
+  private deadWithNothing(): SiteFailure | null {
+    this.note();
+    if (this.posts.length > 0) return null;
+    const dead = this.lanes.find((l) => l.dead !== null);
+    if (!dead) return null;
+    const rest = this.lanes.every((l) => l.dead !== null || (!l.late && this.head(l) === null && l.child.queue.exhausted));
+    return rest ? dead.dead : null;
   }
 
   /** What stopped giving posts, in child order: a failed child, or Inkbunny's per-visit cap */
@@ -104,9 +156,29 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) {
       const q = l.child.queue;
       if (l.dead) out.push(l.dead);
-      else if (q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "" });
+      else if (!l.late && q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "" });
     }
     return out;
+  }
+
+  /** Children left out for being slow on the first paint; `ready` when theirs came in (the screen offers them behind the pill) */
+  get late(): LateSite[] {
+    this.note();
+    return this.lanes.filter((l) => l.late && l.dead === null).map((l) => ({ site: l.child.site, ready: l.child.queue.posts.length > 0 || l.child.queue.exhausted }));
+  }
+
+  /** the e621 child's highest id before filtering: Following's "everything is loaded" and its mark query (P8) */
+  get rawMax(): number {
+    return this.child("e6")?.rawMax ?? 0;
+  }
+
+  /** Posts newer than the feed's top, on either side (the new-posts pill): the children's own counts, added. A side that can't be asked counts none. */
+  async countNewer(limit?: number): Promise<{ count: number; more: boolean }> {
+    const asked = await Promise.all(
+      this.lanes.map((l) => (l.dead === null && l.child.queue.countNewer ? l.child.queue.countNewer(limit).catch(() => null) : null)),
+    );
+    const got = asked.filter((r) => r !== null);
+    return { count: got.reduce((n, r) => n + r.count, 0), more: got.some((r) => r.more) };
   }
 
   get stats(): QueueStats {
@@ -198,7 +270,7 @@ export class MergedQueue implements SlideQueue {
   }
 
   private live(l: Lane): boolean {
-    return l.dead === null && !l.child.queue.exhausted;
+    return l.dead === null && !l.late && !l.child.queue.exhausted;
   }
 
   /** Emit while every live child has a head. Returns the lanes that must load before the next post can go. */
@@ -208,6 +280,8 @@ export class MergedQueue implements SlideQueue {
       let best: { lane: Lane; post: Post; key: string } | null = null;
       const need: Lane[] = [];
       for (const l of this.lanes) {
+        // a late child is not part of this merge: its posts would sort above ones already shown
+        if (l.late) continue;
         const h = this.head(l);
         if (h === null) {
           if (this.live(l)) need.push(l);
@@ -229,16 +303,42 @@ export class MergedQueue implements SlideQueue {
     if (l.child.site === "e6") {
       // only what is emitted counts as shown: a post the blacklist hid must not make its Inkbunny copy vanish too
       this.shown.add(post);
-      this.posts.push(post);
+      this.emit(post);
       return;
     }
     const seen = this.seenWith();
     if (isTwin(post, seen)) {
       this.dropped++;
-      for (const e of e621Copies(post, seen)) this.twinsOf.set(e, post);
+      for (const e of e621Copies(post, seen)) {
+        this.twinsOf.set(e, post);
+        // the e621 post may have been shown already: it learns of its twin now
+        const i = this.posts.findIndex((p) => p.id === e);
+        if (i >= 0) this.posts[i] = this.decorate(this.origin.get(e) ?? this.posts[i]);
+      }
       return;
     }
-    this.posts.push(post);
+    this.emit(post);
+  }
+
+  private emit(post: Post) {
+    this.origin.set(post.id, post);
+    this.posts.push(this.decorate(post));
+  }
+
+  /**
+   * A post in Both that is on both sites carries its other site's heart (`both`): one heart favorites both
+   * (owner, 2026-11-30). An Inkbunny post whose file e621 holds (S3's bridge), or an e621 post whose Inkbunny copy was dropped here.
+   */
+  private decorate(post: Post): Post {
+    if (siteOf(post.id) === "ib") {
+      const e = post.ib?.e6Id;
+      const st = post.ib?.e6Stats;
+      if (!e) return post;
+      return { ...post, both: { id: e, faved: !!st && st.faved && st.reader === e621User(), favs: st?.favs ?? 0 } };
+    }
+    const twin = this.twinsOf.get(post.id as E6Id);
+    if (!twin?.ib) return post;
+    return { ...post, both: { id: ibKey(twin.ib.sub, 0), faved: twin.stats.is_favorited, favs: twin.stats.fav_count } };
   }
 
   /**
@@ -248,17 +348,14 @@ export class MergedQueue implements SlideQueue {
    */
   private seenWith(): { has(md5: string): boolean; get(md5: string): E6Id | undefined } {
     const l = this.lanes.find((x) => x.child.site === "e6");
-    let by = new Map<string, E6Id>();
+    const by = new Map<string, E6Id>();
     if (l) {
+      // read afresh each time: the child's list is changed in place (a removal, a page), and a stale map would drop a post for a twin that is gone
       const list = l.child.queue.posts;
-      const p = this.pending;
-      if (p && p.list === list && p.length === list.length && p.at === l.at) by = p.byMd5;
-      else {
-        for (let i = l.at; i < list.length; i++) {
-          const md5 = cleanMd5(list[i].files?.meta?.md5);
-          if (md5 && !by.has(md5)) by.set(md5, list[i].id as E6Id);
-        }
-        this.pending = { list, length: list.length, at: l.at, byMd5: by };
+      this.head(l);
+      for (let i = l.at; i < list.length; i++) {
+        const md5 = cleanMd5(list[i].files?.meta?.md5);
+        if (md5 && !by.has(md5)) by.set(md5, list[i].id as E6Id);
       }
     }
     return {
@@ -278,10 +375,24 @@ export class MergedQueue implements SlideQueue {
         // enough ahead of the reader, or nothing left to wait for
         if (need.length === 0 || this.posts.length - 1 - want > REFILL_THRESHOLD) break;
         const before = need.map((l) => ({ n: l.child.queue.posts.length, done: l.child.queue.exhausted, err: l.child.queue.error }));
-        await Promise.all(need.map((l) => l.child.queue.ensure(l.child.queue.posts.length)));
+        // the first paint waits only so long for a child that has a patience (Inkbunny's, 1.5 s)
+        const patience = this.first;
+        this.first = false;
+        await Promise.all(
+          need.map(async (l) => {
+            try {
+              await within(l.child.queue.ensure(l.child.queue.posts.length), patience ? l.child.firstWaitMs : undefined);
+            } catch {
+              // a child that throws outside its own error handling is a failed child, not a failed feed
+              l.dead ??= { site: l.child.site, cause: "bug", message: "Something went wrong" };
+              return;
+            }
+            if (run === this.run && patience && l.child.firstWaitMs !== undefined && this.head(l) === null && this.live(l) && l.child.queue.error === null) l.late = true;
+          }),
+        );
         if (run !== this.run) return;
         // no progress (a child cancelled, or its account changed): the next `ensure` asks again
-        const moved = need.some((l, i) => l.child.queue.posts.length !== before[i].n || l.child.queue.exhausted !== before[i].done || l.child.queue.error !== before[i].err);
+        const moved = need.some((l, i) => l.late || l.dead !== null || l.child.queue.posts.length !== before[i].n || l.child.queue.exhausted !== before[i].done || l.child.queue.error !== before[i].err);
         if (!moved) break;
       }
       // read ahead: a child close to running out asks for its next page now, so the merge doesn't wait for it later
@@ -306,8 +417,14 @@ export class MergedQueue implements SlideQueue {
     const next: Post[] = [];
     for (const p of this.posts) {
       const q = latest.get(p.id);
-      if (q !== p) changed = true;
-      if (q) next.push(q);
+      if (!q) {
+        changed = true;
+        this.origin.delete(p.id);
+      } else if (q !== this.origin.get(p.id)) {
+        changed = true;
+        this.origin.set(p.id, q);
+        next.push(this.decorate(q));
+      } else next.push(p);
     }
     if (changed) this.posts = next;
   }
