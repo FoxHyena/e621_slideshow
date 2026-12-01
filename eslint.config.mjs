@@ -10,7 +10,7 @@ const eslintConfig = defineConfig([
   // `@/` aliases, which is how this codebase imports across folders.
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/lib/ib/**", "src/screens/ib/**", "src/state/ib*.ts", "src/shell/lazy.ts", "src/server/ib/**", "src/app/ib/**", "src/app/dev/ib-check/**", "src/**/__tests__/**"],
+    ignores: ["src/lib/ib/**", "src/screens/ib/**", "src/state/ib*.ts", "src/shell/lazy.ts", "src/server/ib/**", "src/app/ib/**", "src/**/__tests__/**"],
     rules: {
       "no-restricted-imports": [
         "error",
