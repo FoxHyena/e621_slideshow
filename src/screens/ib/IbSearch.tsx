@@ -5,12 +5,13 @@
  * autocomplete, the footnote, "Recent on Inkbunny", and Popular as the empty state (by favorites, with
  * the span chip Today · Week · Month). Lazily loaded with Inkbunny's other screens.
  */
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import { useState } from "react";
 import { StateBlock } from "@/components/State";
 import { getNav } from "@/nav/history";
 import { useScreen } from "@/shell/context";
 import { getFeeds } from "@/state/feeds";
+import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
 import { FeedBody, PlayFab, PostMenu, postSheet } from "@/screens/feedParts";
@@ -25,6 +26,7 @@ const ALL_MEDIA: Media = { image: true, gif: true, video: true };
 
 export function IbSearchPane() {
   const history = useStore(getPrefs().store, (p) => p.ib.history);
+  const signedIn = useStore(getIbFlags().store, (f) => f.user !== null);
   const [text, setText] = useState("");
   const typing = text.trim() !== "";
   const search = (t: string) => openIbResults(t);
@@ -73,6 +75,33 @@ export function IbSearchPane() {
             ))}
           </div>
         </section>
+      )}
+
+      {/* as on e621's side: the way to your favorites, here Inkbunny's (the Favorites screen's chip set to it) */}
+      {signedIn && !typing && (
+        <ul className="list-group">
+          <li>
+            <a
+              href="/favorites"
+              className="list-row"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                getPrefs().setFeedChip("favorites", "ib");
+                getNav().push({ screen: { kind: "favorites", params: "" }, play: null });
+              }}
+              data-testid="ib-open-favorites"
+            >
+              <span className="row-well" data-tone="pink" aria-hidden>
+                <Heart />
+              </span>
+              <span className="row-text">
+                <b>Your Inkbunny favorites</b>
+              </span>
+              <ChevronRight aria-hidden className="row-chev" />
+            </a>
+          </li>
+        </ul>
       )}
 
       {!typing && <Popular />}

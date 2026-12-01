@@ -245,6 +245,27 @@ test("Favorites has Inkbunny's chip: your favorites, newest favorited first; emp
   expect(mock.calls.some((c) => c.script === "username_autosuggest")).toBe(false);
 });
 
+test("Inkbunny's search has 'Your Inkbunny favorites', which opens Favorites on Inkbunny's chip; signed out, no row (owner, 2026-11-30)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const mock = await setup(page, { signedIn: true, e621: true });
+  mock.favorites["4242"] = [9002, 9000];
+  await page.goto("/search");
+  await page.getByTestId("search-site").getByRole("radio", { name: "Inkbunny" }).click();
+  await page.getByTestId("ib-open-favorites").click();
+  await expect(page).toHaveURL(/\/favorites$/);
+  await expect(page.getByTestId("favorites-site").getByRole("radio", { name: "Inkbunny" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("post-card")).toHaveCount(2);
+});
+
+test("signed out of Inkbunny, its search has no favorites row", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await setup(page);
+  await page.goto("/search");
+  await page.getByTestId("search-site").getByRole("radio", { name: "Inkbunny" }).click();
+  await expect(page.getByTestId("ib-search-note")).toBeVisible();
+  await expect(page.getByTestId("ib-open-favorites")).toHaveCount(0);
+});
+
 test("Favorites on Inkbunny: empty says so; a heart given on another screen is there when you go to Favorites in the same visit (UX §8)", async ({ page, hosts }) => {
   hosts.allowE621();
   await setup(page, { signedIn: true });
