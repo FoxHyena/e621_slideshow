@@ -1457,3 +1457,23 @@ Round 4 (the last allowed) checks these.
 ## S4b review round 4 (2026-12-01, 2b5ea0d): clean
 
 One fresh reviewer on the round-3 fixes: no material findings (three accepted-class nits). Final tree: unit 1124; typecheck and lint clean; full e2e (3701) 504 passed + the 7 known environment-only failures (comics:143, comics:264, desktop:130, screens-v6 Dropdowns and Top bar, viewer:185, viewer:212); first load 199.3 KB e621-only, 262.5 KB Inkbunny on and signed in (ceiling 265). S4a's rounds: 1 (4 material, fixed), 2 (material, fixed), and its code was re-read in S4b rounds 1 to 4 (clean at round 4).
+
+## S4 merge review (`f6c5085`, 2026-12-01)
+
+S4 (`s4-both` at `613402d`) onto `77871d5`. S4a's round-2 fixes had no round of their own, so the whole slice (`e0254b4..613402d`) got one more round: the `code-review` skill at `high` and a fresh obligations reviewer, neither shown earlier findings. 1 important, 10 minor; fixed in `6fea3e7`.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important**: the "You don't follow anyone on e621 yet · Find artists" row in Both could never show (gated on `live("e6")`, but no follows makes e621 an empty, exhausted child) | fixed: gated on `!e6Follows && e6Failed === null`; e2e |
+| 2 | the mark-all sheet always said "on e621 and on this device", also when only one side is live | fixed: the words follow the live sides; e2e (e621 follows no one: "on this device") |
+| 3 | Retry when e621's marker was only slow rebuilt the same Inkbunny-only feed | fixed: Retry clears `late`, so the feed waits for the marker again (its 10 s start over) |
+| 4 | a child whose `ensure` throws after `cancel`/`dispose` was marked a failed side ("posts are missing") | fixed: the catch ignores a stale run; unit test, mutation-checked |
+| 5 | Favorites excluded share-link sessions from e621 (`!s.link`) while the theme didn't: a link user lost e621's default with Inkbunny signed in | fixed: `sourcesMode({ link })`: a share link's e621 is never half of Both (mode 5: e621 by default, Inkbunny a choice), in Favorites and the theme alike; unit |
+| 6 | the Inkbunny-on ceiling was raised 260 → 265 with the growth, so it guarded nothing | fixed: 263, just above the 262.5 measured; Q10 stays the owner's |
+| 7 | a dropped twin whose buffered e621 copy is then removed (a new rule, a media failure) is gone from Both | declined: the recorded limit (DECISIONS "S4a"); rare, and the post is still on Inkbunny's chip |
+| 8 | read-ahead fetches a page per fill for a lane near its end even when the reader is far away | declined: one page, through the lane; no lane breach |
+| 9 | the sign-in retry closure captures `want` | declined: not a regression (S2c's rule) |
+| 10 | `fresh` and thresholds are frozen at mount | declined: by design (a marker must not swap the feed under the reader) |
+| 11 | obligations O8.2 (marking with a failed side), O9.2/O9.3 (`twins.ts`) unread by the reviewer | noted: covered by `ib-both.spec.ts` and `ib-merge.test.ts` |
+
+After the fixes: unit 1126; `tsc`, `eslint` clean. Full e2e (port 3633) ran under a machine load of 46–58 (system daemons), 51 min: 489 passed; besides the 7 environment-only failures, 16 timed out; those 16 plus all of `ib-both.spec.ts` rerun with 2 workers: 60 of 60 passed. Budget (fresh production build, port 3634): first load **199.3 KB** e621-only, 417.0 KB with idle prefetch, **262.5 KB** Inkbunny on and signed in (ceiling 263).
