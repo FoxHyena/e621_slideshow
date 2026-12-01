@@ -23,11 +23,11 @@ export type WebLogin =
 
 const CAUSES = new Set(["robot", "refused", "changed"]);
 
-async function postWeb(path: string, fields: Record<string, string>, signal?: AbortSignal): Promise<{ status: number; body: Record<string, unknown> | null }> {
+async function postWeb(path: string, fields: Record<string, string>, signal?: AbortSignal, timeoutMs = WEB_TIMEOUT_MS): Promise<{ status: number; body: Record<string, unknown> | null }> {
   const ac = new AbortController();
   const onAbort = () => ac.abort();
   signal?.addEventListener("abort", onAbort, { once: true });
-  const timer = setTimeout(() => ac.abort(), WEB_TIMEOUT_MS);
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
     const res = await fetch(`${IB_API}/web/${path}`, {
       method: "POST",
@@ -101,6 +101,9 @@ export async function webLogout(session: string, signal?: AbortSignal): Promise<
 }
 
 /** What the website said to a heart (`/ib/web/fav`), or `off`: this server can't keep a website session (the heart is Reading only). */
+/** A heart waits this long (the server's own limit is longer): hearts go one at a time, so a stalled one holds the rest. */
+export const FAV_TIMEOUT_MS = 30_000;
+
 export type WebFavResult = "ok" | "friends-only" | "signed-out" | "robot" | "refused" | "changed" | "off";
 export interface WebFav {
   result: WebFavResult;
@@ -116,7 +119,7 @@ const FAV_RESULTS = new Set<string>(["ok", "friends-only", "signed-out", "robot"
  * Not in the API lane (the website's pace is its own: `webQueue`, one heart at a time).
  */
 export async function webFav(session: string, submission: number, add: boolean, signal?: AbortSignal): Promise<WebFav> {
-  const { status, body } = await postWeb("fav", { session, submission_id: String(submission), action: add ? "add" : "remove" }, signal);
+  const { status, body } = await postWeb("fav", { session, submission_id: String(submission), action: add ? "add" : "remove" }, signal, FAV_TIMEOUT_MS);
   const result = typeof body?.result === "string" ? body.result : null;
   if (status === 200 && result !== null && FAV_RESULTS.has(result)) {
     const next = body?.session;

@@ -100,7 +100,7 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
           : null;
       case "favs": {
         if (!NAME.test(spec.name)) return null;
-        const id = spec.id ?? (await userId(spec.name, call, opts));
+        const id = spec.id && /^[1-9]\d{0,11}$/.test(spec.id) ? spec.id : await userId(spec.name, call, opts);
         // in the order they were favorited (UX §4)
         return id ? { favs_user_id: id, orderby: "fav_datetime" } : null;
       }

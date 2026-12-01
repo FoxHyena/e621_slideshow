@@ -218,6 +218,16 @@ describe("the Inkbunny heart in favs (UX §9)", () => {
     expect(favedOf(f.store.get(), post(5))).toBe(true);
   });
 
+  it("a heart whose website session changed under it ('stale', the account the same) is rolled back, not left lit (review round 1)", async () => {
+    const { f } = make({ outcome: "stale" });
+    f.toggle(post(5));
+    f.toggle(post(6));
+    await tick();
+    expect(favedOf(f.store.get(), post(5))).toBe(false);
+    expect(favedOf(f.store.get(), post(6))).toBe(false);
+    expect(f.store.get().changed).toBe(0);
+  });
+
   it("signed out of Inkbunny nothing is sent or changed; the sign-in is offered, with the heart held for it", () => {
     const { f, log, sent, retried } = make({ user: null });
     f.toggle(post(5));

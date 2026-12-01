@@ -211,7 +211,8 @@ export function createIbSession(): IbSessionApi {
       webQueue.bump();
       store.set(next);
       persist(next, s.sid);
-      flags.setHearts("open");
+      // an expired session (no cause) leaves hearts as they are: the next one asks for the sign-in again (UX §9)
+      if (cause) flags.setHearts("open");
     },
   };
 }

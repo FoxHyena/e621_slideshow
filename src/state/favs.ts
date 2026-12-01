@@ -119,7 +119,7 @@ export function createFavs(
     state: ibNow,
     send: (sub, add) => ibCore().then((m) => m.ibHeart(sub, add)),
     signIn: () => onError("Sign in to Inkbunny to favorite"),
-    open: (sub) => void window.open(ibPageUrl(sub), "_blank", "noopener"),
+    open: (sub) => void window.open(ibPageUrl(sub), "_blank", "noopener,noreferrer"),
   },
 ): FavsApi {
   const store = createStore<FavState>({ overlay: new Map(), changed: 0 });
@@ -145,7 +145,10 @@ export function createFavs(
     const want = store.get().overlay.get(id);
     if (want === undefined || want === server.get(id)) return;
     const out = await ib.send(submissionOf(id), want);
-    if (at !== epoch.ib || out === "stale") return;
+    // the account changed: its overlay was wiped with it
+    if (at !== epoch.ib) return;
+    // the website session changed under this heart (another heart's answer, a re-sign-in): nothing was sent
+    if (out === "stale") return rollBack(id, want);
     if (out === "ok") return landed(id, want);
     rollBack(id, want);
     // the website session expired: the sign-in gets another, and then the heart goes through
@@ -231,8 +234,8 @@ export function heartLands(post: Hearted, own = false): boolean {
 /** Whether a tap on this post's heart pops it: an e621 post's always (it is undone if the sign-in is missing), a twin's or an Inkbunny post's only when it lands. */
 export const heartPops = (post: Hearted, own = false): boolean => (siteOf(post.id) === "e6" ? true : heartLands(post, own));
 
-/** The pending heart: what a "Sign in" toast was shown for, done once that sign-in gets a website session. It lapses (a sheet closed without signing in). */
-const PENDING_MS = 5 * 60_000;
+/** The pending heart: what a "Sign in" toast was shown for, done once that sign-in gets a website session. It lapses after a minute (a sheet closed without signing in). */
+const PENDING_MS = 60_000;
 
 let instance: FavsApi | null = null;
 export function getFavs(): FavsApi {
@@ -271,7 +274,7 @@ export function getFavs(): FavsApi {
         signIn: offer,
         open(sub) {
           // from the tap itself, so no browser blocks the tab; the cause line (once a visit) comes with the chunk
-          window.open(ibPageUrl(sub), "_blank", "noopener");
+          window.open(ibPageUrl(sub), "_blank", "noopener,noreferrer");
           void ibCore().then((m) => m.readingOnlyTap());
         },
       },
@@ -289,9 +292,10 @@ export function getFavs(): FavsApi {
     flags.store.subscribe(() => {
       const now = flags.store.get().user;
       if (now === ibWho) return;
+      const was = ibWho;
       ibWho = now;
       // (a sign-in that began from a heart's toast keeps its pending heart: `onSignIn` below decides)
-      if (now === null) pending = null;
+      if (now === null || was !== null) pending = null;
       favs.reset("ib");
     });
     // a sign-in that got a website session does the heart that asked for it, under its own toast; one that

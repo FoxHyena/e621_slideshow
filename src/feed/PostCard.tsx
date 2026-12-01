@@ -97,7 +97,7 @@ function FavPill({ post, btnRef, onFaved, own = false }: { post: Post; btnRef?: 
         rel="noopener noreferrer"
         data-faved={faved || undefined}
         data-open
-        aria-label={`Open on Inkbunny, ${compact(count)} favorites`}
+        aria-label={`Open on Inkbunny (opens in a new tab), ${compact(count)} favorites${faved ? ", favorited" : ""}`}
         data-testid={testId}
         onClick={() => void ibCore().then((m) => m.readingOnlyTap())}
       >

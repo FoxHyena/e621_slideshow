@@ -115,9 +115,9 @@ test("an expired website session: rolled back, 'Sign in again', and the sign-in 
   const t = toasts(page).first();
   await expect(t).toContainText("Sign in to Inkbunny again to favorite");
   await expect(card(page, 9001).getByTestId("card-fav")).toContainText("7");
-  // the dead session is dropped from the device; the account still reads, so hearts open Inkbunny until a sign-in
+  // the dead session is dropped from the device; the account still reads, and the next heart asks for the sign-in again
   expect(JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEPT))!).session).toBeNull();
-  await expect(card(page, 9001).getByTestId("card-fav")).toHaveAttribute("data-open", "true");
+  await expect(card(page, 9001).getByTestId("card-fav")).not.toHaveAttribute("data-open");
   mock.fav = "ok";
   await t.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByTestId("sheet-ib-sign-in")).toBeVisible();

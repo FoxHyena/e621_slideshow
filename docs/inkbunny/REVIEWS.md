@@ -1171,3 +1171,17 @@ follow-up in STATE; (3) the first inbox page can wait up to 4 s on a slow e621 (
 twin's tags change a card's height (S3a behaviour; accepted).
 Full e2e: 446 passed + the 7 environment-only + settings:76 (passes alone). First load 198.0 KB e621-only;
 250.5 KB with Inkbunny on and signed in (QUESTIONS Q10, the owner's call).
+
+## S2c review round 1 (2026-11-30; fresh code reviewer and fresh security reviewer, on 6f95bd8..f8c4daa)
+
+Security: no leak of the sealed session or sid (URLs, logs, toasts), no cross-account write through the epochs, no injection or open redirect, no new Inkbunny call but read-only `api_watchlist`. Code: e621's heart, reset and celebrate unchanged; the chunk rule holds.
+
+Fixed:
+1. **A heart left lit when another heart's answer changed the website session** (both reviewers, medium-high): hearts for different posts run together; one answering robot/changed/off/expired bumps the queue's epoch, the others come back `stale` and were left lit with nothing sent. `runIb` now rolls a `stale` heart back (the account's own change still returns, its overlay having been wiped). Test: ib-heart.test.ts › a heart whose website session changed under it.
+2. **An expired website session turned every heart into "Open on Inkbunny" with no explanation** (code, medium; UX §9 lists only four causes for Reading only): an expired session now drops the blob and leaves `hearts: "ok"`, so the next heart asks for the sign-in again; the causes robot, changed and off still make Reading only. (After a reload, which knows only that there is no session, it is Reading only, as UX §1 says.) e2e and ibSession test changed to say so.
+3. **A pending heart could fire later** (both, medium-low): the window is 60 s (was 5 minutes) and an account switch drops it.
+4. **The empty inbox said "None of the artists you watch…" before the list was known, or when it failed** (code, low-medium): now "Nothing new since you looked." until the list is ready.
+5. **A stalled heart held every heart and the website logout for 120 s** (code): hearts have their own 30 s limit (`FAV_TIMEOUT_MS`).
+6. `window.open` for Reading only gets `noreferrer` too; the Open on Inkbunny link's label says it opens a new tab and whether it is favorited; your favorites' id is re-checked in `searchFields`.
+
+Not changed, and why: the player's and viewer's heart keep `aria-pressed` in Reading only (a separate, larger change to those bars; noted for the owner walk); `readingOnly` doesn't end the dropped session on Inkbunny (a robot check would stop the logout too; it expires); a client cooldown after busy (the server's limits bound it); `changed` stays one counter (a Favorites reload after any heart is correct, just early); the Sort chip on Artists with only Inkbunny signed in does nothing to Inkbunny's rows (they are A to Z, listed in DECISIONS).

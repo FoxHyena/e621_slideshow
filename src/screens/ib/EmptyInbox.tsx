@@ -33,7 +33,8 @@ export function EmptyInbox() {
       />
     );
   const n = s.status === "ready" ? s.watches.length : 0;
-  const text = n === 0 ? "None of the artists you watch posted since you looked." : n === 1 ? "The artist you watch hasn't posted since you looked." : `None of the ${n} artists you watch posted since you looked.`;
+  // until the list is known (or if it can't be read) nothing is said about who you watch
+  const text = s.status !== "ready" ? "Nothing new since you looked." : n === 1 ? "The artist you watch hasn't posted since you looked." : `None of the ${n} artists you watch posted since you looked.`;
   return (
     <StateBlock
       mood="snooze"

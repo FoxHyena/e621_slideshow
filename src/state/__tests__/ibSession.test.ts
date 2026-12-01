@@ -478,7 +478,8 @@ describe("the heart through the session (S2c: OD.4, ENGINEERING §4, §7)", () =
     favReplies.push({ result: "signed-out" });
     expect(await run(heart.ibHeart(1, true))).toBe("sign-in");
     expect(ib.store.get()).toMatchObject({ session: null, reading: null, user: "some_one" });
-    expect(flagsMod.getIbFlags().store.get().hearts).toBe("open");
+    // hearts are as they were: the next one asks for the sign-in again (a reload, which knows only that there is no session, is Reading only)
+    expect(flagsMod.getIbFlags().store.get().hearts).toBe("ok");
     heart.readingOnlyTap();
     expect(toast).not.toHaveBeenCalled();
   });
