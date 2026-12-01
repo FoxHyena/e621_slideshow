@@ -14,8 +14,8 @@ describe("the footnote says a matched post is also on e621 (UX §0.3)", () => {
     const twin = { ...plain, ib: { ...plain.ib!, e6Id: 9000 as never } };
     expect(renderToStaticMarkup(createElement(PostIdWords, { post: twin }))).toContain("Also on e621");
     expect(renderToStaticMarkup(createElement(PostIdWords, { post: plain }))).not.toContain("Also on e621");
-    // the bars that leave the page words to a pill leave this too
-    expect(renderToStaticMarkup(createElement(PostIdWords, { post: twin, pageWords: false }))).not.toContain("Also on e621");
+    // the bars that leave the page words to a pill still say it
+    expect(renderToStaticMarkup(createElement(PostIdWords, { post: twin, pageWords: false }))).toContain("Also on e621");
     expect(renderToStaticMarkup(createElement(PostIdWords, { post: e6Post(5, hex(5)) }))).not.toContain("Also on e621");
   });
 });

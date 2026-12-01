@@ -34,6 +34,16 @@ export interface MockPostSpec {
   created_at?: string;
   /** the pools it's in (a comic's pages: `mock.pools`) */
   pools?: number[];
+  /** its file's MD5 (32 hex digits), for `md5:` lookups: the bridge finds an Inkbunny post's twin by it (default: made from the id, never a hash) */
+  md5?: string;
+}
+
+/** An e621 artist row for `/artists.json?search[url_matches]=…` (the bridge reads the links). */
+export interface MockArtist {
+  id: number;
+  name: string;
+  /** the links the artist lists, as e621 normalizes them */
+  urls: string[];
 }
 
 /** An e621 pool: a "series" is a comic, its pages in `post_ids` order. */
@@ -59,7 +69,7 @@ export function mockPost(spec: MockPostSpec) {
     id: spec.id,
     created_at: spec.created_at ?? "2024-05-01T12:00:00.000-04:00",
     files: {
-      meta: { md5: `md5${spec.id}`, ext, size: 1000, duration: spec.duration ?? null, has_sample: true },
+      meta: { md5: spec.md5 ?? `md5${spec.id}`, ext, size: 1000, duration: spec.duration ?? null, has_sample: true },
       original: { width: 64, height: 48, url },
       preview: { width: 64, height: 48, jpg: url, webp: null },
       sample: { width: 64, height: 48, jpg: sample, webp: null },
@@ -145,6 +155,10 @@ export interface E621Mock {
   pools: MockPool[];
   /** ids asked for in each /pools.json request */
   poolLookups: number[][];
+  /** e621's artists with their links (`/artists.json`), for the Inkbunny artist bridge */
+  artists: MockArtist[];
+  /** the `url_matches` patterns asked in each /artists.json request */
+  artistLookups: string[];
 }
 
 /** Default dataset: 150 safe PNG posts, ids 1150 down to 1001. */
@@ -191,6 +205,8 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     subscriptionReads: 0,
     pools: [],
     poolLookups: [],
+    artists: [],
+    artistLookups: [],
   };
   /** stable subscription ids per tag, like e621's rows */
   const subIds = new Map<string, number>();
@@ -231,6 +247,12 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
         const subs = auth ? state.subscriptions : null;
         list = subs ? list.filter((p) => tagsOf(p).some((t) => subs.includes(t))) : [];
       }
+      // `md5:a,b`: the posts holding those files (the bridge's lookup)
+      const md5s = tags.match(/(?:^| )md5:([0-9a-f,]+)/);
+      if (md5s) {
+        const want = new Set(md5s[1].split(","));
+        list = list.filter((p) => want.has(p.files.meta.md5));
+      }
       const above = tags.match(/(?:^| )id:>(\d+)/);
       if (above) list = list.filter((p) => p.id > Number(above[1]));
       // `id:1,2,3`: those posts (newest first, like e621)
@@ -261,6 +283,15 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
       }
       const n = Number(pageParam ?? 1);
       return postList(list.slice((n - 1) * limit, n * limit));
+    }
+
+    if (url.pathname === "/artists.json") {
+      // `*inkbunny.net/<name>*`: any listed link containing the middle (case-blind, like e621)
+      const pattern = url.searchParams.get("search[url_matches]") ?? "";
+      state.artistLookups.push(pattern);
+      const middle = pattern.replace(/^\*|\*$/g, "").toLowerCase();
+      const found = state.artists.filter((a) => a.urls.some((u) => u.toLowerCase().includes(middle)));
+      return json(route, found.map((a) => ({ id: a.id, name: a.name, is_active: true, urls: a.urls.map((u) => ({ url: u, normalized_url: u, is_active: true })) })));
     }
 
     if (url.pathname === "/pools.json") {

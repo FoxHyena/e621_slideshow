@@ -141,10 +141,13 @@ export function getFavs(): FavsApi {
       (m) => toast.error(m),
       undefined,
       () =>
-        toast.error("Sign in to e621 to favorite it there", {
-          // e621's own sheet, in e621's colours over an Inkbunny screen (UX §14); loaded when asked for: first load stays as it was
-          action: { label: "Sign in", onClick: () => void import("@/screens/actions").then((m) => m.openSignIn()) },
-        }),
+        // e621's own sheet, in e621's colours over an Inkbunny screen (UX §14); both load when asked for: first load stays as it was
+        void import("@/shell/toastLook").then(({ actionLook }) =>
+          toast.error("Sign in to e621 to favorite it there", {
+            ...actionLook(),
+            action: { label: "Sign in", onClick: () => void import("@/screens/actions").then((m) => m.openSignIn()) },
+          }),
+        ),
     );
     let who = session.get().creds?.username ?? null;
     session.subscribe(() => {

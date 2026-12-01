@@ -32,6 +32,8 @@ export interface IbMockSub {
   description?: string;
   /** a title (default `Made-up <id>`) */
   title?: string;
+  /** the file hashes of each page (32 hex digits; default: not hashes, so the bridge has nothing to look up) */
+  md5?: string[];
 }
 
 export interface IbMock {
@@ -64,7 +66,7 @@ function submission(s: IbMockSub, describe = false) {
     full_size_y: "1200",
     mimetype: s.mime ?? "image/png",
     submission_file_order: String(n),
-    full_file_md5: `md5${s.id}${n}`,
+    full_file_md5: s.md5?.[n] ?? `md5${s.id}${n}`,
     thumbnail_url_huge_noncustom: `${M}/thumbnails/huge/1/${s.id}_${n}.png`,
     thumb_huge_noncustom_x: "300",
     thumb_huge_noncustom_y: "225",
