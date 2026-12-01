@@ -300,6 +300,9 @@ test("Player: count at the right edge, a 62 Play, time left; ⓘ has stats, tags
   await page.getByTestId("tag-action-search").click();
   await expect(page).toHaveURL(/\/search\?tags=solo/);
   await expect(page.getByTestId("player")).toHaveCount(0);
+  // and, as on a feed, Recent searches remember it
+  await page.goto("/search");
+  await expect(page.getByTestId("recent-search").filter({ hasText: /^solo$/ })).toBeVisible();
 });
 
 test("Quick settings: stepper, fit for Classic only, mute, and Quality as a menu over it", async ({ page }) => {

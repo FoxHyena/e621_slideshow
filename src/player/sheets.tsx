@@ -20,7 +20,7 @@ import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import type { PlaybackSettings } from "@/lib/settings";
 import { getNav, type Entry } from "@/nav/history";
-import { blacklistLine } from "@/screens/actions";
+import { blacklistLine, openResults } from "@/screens/actions";
 import { ensureInkbunnyOn } from "@/screens/ibTurnOn";
 import { artistScreen, plainDescription, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { Dropdown } from "@/shell/Dropdown";
@@ -289,7 +289,9 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
     await getNav().back();
     // on the post's own site: an Inkbunny keyword searches Inkbunny (UX §5), its artist is Inkbunny's
     if (action === "open") getNav().push({ screen: artistScreen(site, tag), play: null });
-    else getNav().push({ screen: resultsScreen(site, site === "ib" ? tag.replaceAll("_", " ") : tag), play: null });
+    // e621's search keeps its Recent searches entry and the saved search defaults, as on a feed
+    else if (site === "e6") openResults(tag);
+    else getNav().push({ screen: resultsScreen(site, tag.replaceAll("_", " ")), play: null });
   };
   const hold = useTagHold((t, a) => void act(t, a));
   /** "post #123" in the description: close the sheet and the player or viewer, then its page */
