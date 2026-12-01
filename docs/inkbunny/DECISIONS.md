@@ -693,3 +693,9 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   every Inkbunny feed's posts on e621 by file hash (UX: e621 is always on, "the bridge needs it"), the inbox
   included, so inbox posts gain e621's tags for the blacklist. `following.load()` (e621's anchor read) still runs
   only for the e621 side, and the e2e host check still fails any other e621 request on an Inkbunny screen.
+
+## 2026-11-30 — An Inkbunny sid is up to 256 word characters
+
+- **`IB_SID = /^[\w-]{1,256}$/`** (src/lib/storage.ts) for every sid the app takes or keeps; account names stay
+  `IB_NAME` (1–64). Why: the owner's first live sign-in failed as "Something went wrong" — Inkbunny's member sids
+  are longer than 64 (its API docs' example is 86). Inkbunny documents no sid format; 256 keeps a sanity cap.

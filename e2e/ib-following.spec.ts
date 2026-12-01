@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, ibSignedIn, mockInkbunny, test, unreadTime, type IbMock, type IbMockSub } from "./ib-mock";
+import { expect, ibSignedIn, mockInkbunny, test, unreadTime, type IbMock, type IbMockSub, memberSid } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -54,7 +54,7 @@ test("signed in to Inkbunny only, Following is the inbox: unread submissions, ne
   await expect(page.getByTestId("post-card").first()).toBeVisible();
   expect(searches(mock)[0].fields).toMatchObject({ unread_submissions: "yes", orderby: "unread_datetime", get_rid: "yes" });
   // the sid is the member's, so the account's own inbox is what is read
-  expect(searches(mock)[0].fields.sid).toBe("member-sid-1");
+  expect(searches(mock)[0].fields.sid).toBe(memberSid(1));
   // in the inbox's order, and the submission that isn't unread isn't there
   const shown = await subsOnShow(page);
   expect(shown.slice(0, 3)).toEqual([9100, 9101, 9102]);
