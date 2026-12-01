@@ -1195,3 +1195,12 @@ Fixed (tests that did not prove their claim, code reviewer, medium):
 2. The e2e "a heart given elsewhere shows up in Favorites" was vacuous: it now hearts a post, goes to Favorites in the same page session and expects the card. That found a real gap: `IbFavorites` kept its last-seen heart count in a ref, lost when the screen remounted, so a remounted screen showed its cached list; the count is now module-level.
 
 Declined, with reasons: a pending heart after the sheet was closed (two reviewers, low): it needs the user's own tap on that heart and on the toast's Sign in, and lapses after 60 s and on an account switch; there is no clean close signal for a sheet (DECISIONS). A heart that timed out at 30 s may have gone through on Inkbunny (low): noted in DECISIONS; the next load shows the truth. A retry after a sign-in sends `add` from a stale post (low; the form with `stars=1` is an add, not a toggle). Heart B lost silently when heart A found the session dead (low; rolled back, A's toast says what to do).
+
+## S2c merge review (0b7586a; fresh reviewer, on 3b2b426..0b7586a)
+
+Merged onto the owner-walk fixes (commas in `IB_SID`, Inkbunny's code on a sign-in error, videos play their full file).
+Conflicts: DECISIONS and TESTING only (both sides kept). The reviewer checked where S2c meets those fixes: `IB_SID`
+is still the only sid check (S2c parses no sids); a heart's "Sign in again" goes through the same sheet, so
+`failureLine` covers it; the e2e mock's `startsWith("member-sid-")` still matches a comma sid; nothing in S2c reads a
+video's URL for its bytes. **No findings.** Checks on the merge: typecheck, lint, 1016 unit, e2e 469 passed + the 7
+environment-only failures, first load 199.2 KB (e621 only) / 254.2 KB (Inkbunny on, signed in).
