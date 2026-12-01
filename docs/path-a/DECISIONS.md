@@ -2987,3 +2987,44 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - Not checked, and said so before the lock: a real video, a real finger, the running app. Two
   things are the builder's to answer: whether Save's pass-through can carry a video file, and
   whether a video keeps looping while the slideshow is paused (the slideshow rule assumes it does).
+
+## 2026-11-30 — Built: a video plays in the viewer, with a bar you can drag (builder)
+- **The owner:** asked to plan a fix for "no built in video player support", picked "Send to
+  designer", and after the designer's lock ("Lock my picks"), "Build, with Save".
+- **What was built** (DESIGN.md "A video: the viewer, the bar, the slideshow"):
+  - A tap on a video card opens the viewer (`?view=`), playing from the card's moment and muted as
+    the card was (`handVideo` in `src/player/intent.ts`). A link or a reload plays it from the start,
+    muted as Settings' "Mute videos" says. Videos no longer go to a paused slideshow, nor to their
+    post's page when no feed is behind them.
+  - The viewer: the feed's glass disc as Play and Pause, the video bar under the four buttons
+    (`src/player/VideoBar.tsx`), the spinner in the disc after 400 ms without data, and for a video
+    that won't load, its sample picture at 50%, the refresh glyph and the toast with Open. Space,
+    M, Shift with an arrow (5 s), the arrows on the focused track (5 s). A click on the video plays
+    or pauses it on a computer. The pointer over the track shows its time.
+  - The slideshow, paused on a video: the bar in the progress bar's place; Shift with an arrow
+    seeks there too. Playing, the timer is as before.
+  - "Save video": the `/media/…` pass-through (`next.config.ts`) and `mediaPath` take `webm` and
+    `mp4` too.
+- **Builder's calls, inside the design:**
+  - Mute in the viewer and the slideshow is the app's setting (Settings › Slideshow, "Mute videos").
+    The card's mute stays the card's own (each card starts muted, as UX.md has it); the viewer
+    starts from it when a card opens it. DESIGN.md calls the card's mute "one setting for the app";
+    making every card share it would change the feed (unmute one, and every video after it plays
+    aloud), so it is left for the designer and the owner.
+  - The bar pauses the video under the finger (so the frame shown is the one under the thumb) and
+    plays it again on release if it was playing.
+  - In the slideshow the timer's bar stays under the video bar, hidden and held, so it carries on
+    from where it was when Play comes back (a CSS animation restarts if its element goes away).
+  - The buttons leave 2.5 s after `play`, not `playing`: a looping video's seek back to its start
+    fires `playing` again and kept them up for ever.
+  - A drag on the track is its own in the slideshow too: its pointer handler skips `[role=slider]`,
+    as it skips buttons.
+  - The viewer zooms a video as it zooms a picture (its fit box reads the video's own size).
+- **Not checked:** a real phone and finger, a long real e621 video (seeking far, buffering), and
+  "Save video" on a phone's share sheet with a large file. The e2e clip is 1.93 s; the mock now
+  answers byte ranges, without which a browser can't seek in it.
+- **Tests:** `e2e/video.spec.ts` (the tap and its hand-off, the bar's place at a phone's and a
+  computer's size, a drag that seeks and never closes, the failed video, the keys, Save video, the
+  slideshow paused on a video). Rewritten for the new rule: `e2e/viewer.spec.ts` (a video plays in
+  the viewer; a video's link before its feed answers), `e2e/post-page.spec.ts` (a video with no
+  feed behind it).

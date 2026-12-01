@@ -610,6 +610,10 @@ html {
 .shell:has(.viewer) {
   --toast-bottom: calc(max(34px, env(safe-area-inset-bottom)) + 108px);
 }
+/* with the video bar the stack's top is 190 from the end, so the toast is 202 up */
+.shell:has(.viewer[data-video]) {
+  --toast-bottom: calc(max(34px, env(safe-area-inset-bottom)) + 168px);
+}
 
 ::selection {
   background: var(--color-raised-hi);
@@ -1373,6 +1377,10 @@ html {
   .shell:has(.viewer) {
     --toast-bottom: 76px;
   }
+  /* the video bar's 44 and its 12 over the row */
+  .shell:has(.viewer[data-video]) {
+    --toast-bottom: 132px;
+  }
   .shell:not([data-immersive]) [data-sonner-toaster][data-x-position="center"] {
     /* (% of the window less any scrollbar gutter, unlike vw) */
     left: calc(var(--spacing-rail) + (100% - var(--spacing-rail)) / 2);
@@ -1715,6 +1723,7 @@ html {
    the end slide's buttons, the not-signed-in banner over the player. The play discs are .5. */
 .post-play,
 .post-mute,
+.video-disc,
 .art-circle,
 .count-pill,
 .tile-video,
@@ -1728,6 +1737,7 @@ html {
   color: #fff;
 }
 .post-play,
+.video-disc,
 .tile-video {
   background: var(--color-glass-art-disc);
 }
@@ -3481,6 +3491,210 @@ html {
   height: 100%;
   background: #fff;
 }
+
+/* ---- the video bar (src/player/VideoBar.tsx; DESIGN.md "A video: the viewer, the bar, the slideshow") ---- */
+/* One 44 row: the time now (white), the track, the length (74%), mute; 12 apart. */
+.vbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--spacing-control);
+  font-family: var(--font-rounded);
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.08em;
+  --ls-footnote: normal;
+  letter-spacing: normal;
+  color: #fff;
+}
+.vbar-t {
+  flex: none;
+  min-width: 28px;
+}
+.vbar-len {
+  color: rgba(255, 255, 255, 0.74);
+  text-align: right;
+}
+/* the track's touch area is the row's 44; the thumb's centre stays 7 inside either end */
+.vbar-scrub {
+  --x: calc(7px + var(--p, 0) * (100% - 14px));
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
+}
+.player[data-controls] .player-chrome .vbar-scrub {
+  pointer-events: auto;
+}
+.vbar-scrub:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+/* the slideshow timer's track: 4 tall, white on 18% white; what has loaded is 38% white */
+.vbar-trk {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 4px;
+  margin-top: -2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.vbar-trk i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+}
+.vbar-ld {
+  width: calc(var(--l, 0) * 100%);
+  background: rgba(255, 255, 255, 0.38);
+}
+.vbar-pl {
+  width: var(--x);
+  background: #fff;
+}
+.vbar-th {
+  position: absolute;
+  top: 50%;
+  left: var(--x);
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 999px;
+  background: #fff;
+  transition: scale 120ms ease-out;
+}
+/* under a finger the thumb is 20 */
+.vbar-scrub[data-drag] .vbar-th {
+  scale: 1.4286;
+}
+/* a computer: where the pointer is, a 2 by 12 mark */
+.vbar-hv {
+  position: absolute;
+  top: 50%;
+  left: calc(7px + var(--hp, 0) * (100% - 14px));
+  width: 2px;
+  height: 12px;
+  margin: -6px 0 0 -1px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.74);
+}
+/* the player's count pill with the time: 34 over the track's line while dragged, 14 under the pointer */
+.vbar-pill {
+  position: absolute;
+  left: var(--x);
+  bottom: calc(50% + 34px);
+  margin: 0;
+  translate: -50% 0;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.vbar-scrub[data-hover] .vbar-pill {
+  left: calc(7px + var(--hp, 0) * (100% - 14px));
+  bottom: calc(50% + 14px);
+}
+.vbar-pill[data-on] {
+  opacity: 1;
+}
+/* the slideshow, paused on a video: the bar stands in the progress bar's place (the timer stays
+   under it, held, so it carries on where it was when Play comes back) */
+.player-bar {
+  position: relative;
+}
+.player-bar[data-video] > :not(.vbar) {
+  visibility: hidden;
+}
+.player-bar > .vbar {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+}
+/* the viewer: the feed's 56 glass disc, centred on the video, is Play and Pause */
+.video-disc {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease-out,
+    transform 100ms ease-out;
+}
+.video-disc[data-shown] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.video-disc:active {
+  transform: scale(0.94);
+}
+.video-disc svg {
+  width: 26px;
+  height: 26px;
+}
+.video-disc svg.solid {
+  fill: currentColor;
+}
+.video-disc svg.solid[data-play] {
+  translate: 2px 0;
+}
+.video-disc[data-failed] svg {
+  width: 24px;
+  height: 24px;
+}
+.video-disc:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+/* waiting: the checklist's spinner at 26 */
+.video-spin {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 2.5px solid var(--color-raised);
+  border-top-color: var(--color-link);
+  animation: spin 800ms linear infinite;
+}
+.viewer-pic video,
+.viewer-pic .video-failed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* a video that won't load: its sample picture, dimmed */
+.viewer-pic .video-failed {
+  opacity: 0.5;
+}
+/* while the bar is dragged, everything but the bar leaves (the video shows the frame under the thumb) */
+.viewer[data-video] :is(.player-top, .player-bottom > *) {
+  transition: opacity 200ms ease-out;
+}
+.viewer[data-scrub] :is(.player-top, .player-bottom > :not(.vbar), .viewer-turn) {
+  opacity: 0;
+  pointer-events: none;
+}
+.viewer[data-scrub] .player-bottom {
+  background: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vbar-th,
+  .vbar-pill {
+    transition: none;
+  }
+  .video-spin {
+    animation: none;
+  }
+}
 .art-circle:focus-visible,
 .player-play:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -3511,7 +3725,8 @@ html {
     row-gap: 12px;
     padding: 104px 24px 20px;
   }
-  .player-bar {
+  .player-bar,
+  .player-bottom > .vbar {
     grid-area: bar;
   }
   .player-who {
@@ -8084,13 +8299,6 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 .reader .player-note svg {
   width: 20px;
   height: 20px;
-}
-.reader .viewer-pic video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 
 /* The Pages sheet: four thumbs to a row, the number under each, the current one ringed gold */

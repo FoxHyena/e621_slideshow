@@ -30,7 +30,8 @@ import { useStore } from "@/state/store";
 import { copyText, sharePost } from "@/screens/actions";
 import { NotSignedIn } from "@/components/NotSignedIn";
 import { takePaused } from "./intent";
-import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } from "./sheets";
+import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet, usePlaybackSetter } from "./sheets";
+import { SEEK_STEP_SEC, VideoBar, seekBy } from "./VideoBar";
 import { ComicBar, useComic } from "@/feed/comics";
 import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
@@ -220,6 +221,11 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
 
   // Opening a sheet pauses; closing it resumes.
   const running = isReady && !paused && sheet === null && !reading;
+  // Paused on a video: its bar, to drag (the timer is stopped while paused, so a scrub never moves the slide's end)
+  const scrubbable = paused && !reading && isReady && !!current && mediaKind(current) === "video";
+  const { set: setPlayback } = usePlaybackSetter(base);
+  /** The showing slide's <video> (Stage's, src/components/Media.tsx). */
+  const slideVideo = () => (current ? (document.querySelector<HTMLVideoElement>(`.player-stage video[data-post-id="${current.id}"]`) ?? null) : null);
   const timer = useRef<{ key: string; remaining: number }>({ key: "", remaining: 0 });
   const timerKey = `${current?.id}:${durationMs}`;
   const onTimerDone = useEffectEvent(() => void next());
@@ -301,7 +307,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const onPointerDown = (e: React.PointerEvent) => {
     drag.current = null;
     // (a control, or a sheet open over the picture; the player is a dialog itself, so not that one)
-    const hit = (e.target as Element).closest("button, a, input, [role=dialog]");
+    // (the video bar's track too: a drag on it seeks and never changes the slide)
+    const hit = (e.target as Element).closest("button, a, input, [role=dialog], [role=slider]");
     if (hit && hit !== e.currentTarget) return;
     if (e.pointerType === "touch" && e.clientX < EDGE_PX) return;
     drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: null };
@@ -357,6 +364,12 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   // ---- keys (desktop, UX §8) ------------------------------------------------
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || isTyping(e.target) || sheet || reading) return;
+    // paused on a video, Shift with an arrow moves it 5 s (the arrows alone still change the slide)
+    if (scrubbable && e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      seekBy(slideVideo(), e.key === "ArrowLeft" ? -SEEK_STEP_SEC : SEEK_STEP_SEC);
+      return poke();
+    }
     switch (e.key) {
       case "ArrowRight":
         void next();
@@ -576,7 +589,17 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
               <SkipForward aria-hidden className="solid" />
             </button>
           </div>
-          <div className="player-bar">
+          {/* paused on a video, the video bar stands in the progress bar's place (DESIGN.md "A video") */}
+          <div className="player-bar" data-video={scrubbable || undefined}>
+            {scrubbable && current && (
+              <VideoBar
+                key={current.id}
+                find={slideVideo}
+                muted={playback.videoMuted}
+                onMute={() => setPlayback({ videoMuted: !playback.videoMuted })}
+                length={current.files.meta.duration}
+              />
+            )}
             <div className="player-progress">
               {current && isReady && (
                 <div
