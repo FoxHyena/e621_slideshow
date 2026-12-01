@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test as base, type Page, type Request } from "@playwright/test";
 
@@ -78,6 +78,8 @@ export interface IbMock {
   faved: Set<number>;
   /** who the member watches, as `api_watchlist` lists them (S2c) */
   watches: { id: string; name: string }[];
+  /** change each submission as Inkbunny sends it (drop a field, break one) before the reply goes out: the worst-case runs of Phase 5 */
+  mutate: ((sub: Record<string, unknown>) => void) | null;
 }
 
 /** The made-up member the mock signs in, and its made-up password (S2a). Never a real one. */
@@ -159,6 +161,7 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     favDelay: 0,
     faved: new Set(),
     watches: [],
+    mutate: null,
   };
   let members = 0;
   /** the searches made with `get_rid=yes`: what each one lists, for the pages asked of it later (S2b) */
@@ -241,7 +244,9 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     }
     if (script === "submissions") {
       const want = new Set((f.submission_ids ?? "").split(","));
-      return reply({ sid: f.sid, submissions: subs.filter((s) => want.has(String(s.id))).map((s) => submission(s, f.show_description === "yes", !!f.sid?.startsWith("member-sid-"), !!f.sid?.startsWith("member-sid-") && mock.faved.has(s.id))) });
+      const made = subs.filter((s) => want.has(String(s.id))).map((s) => submission(s, f.show_description === "yes", !!f.sid?.startsWith("member-sid-"), !!f.sid?.startsWith("member-sid-") && mock.faved.has(s.id)));
+      if (mock.mutate) made.forEach((m) => mock.mutate!(m as unknown as Record<string, unknown>));
+      return reply({ sid: f.sid, submissions: made });
     }
     if (script === "watchlist") {
       return reply({ sid: f.sid, watches: mock.watches.map((w) => ({ user_id: w.id, username: w.name })) });
@@ -368,9 +373,23 @@ export function watchedProblems(w: ReturnType<typeof watchHosts>, allowE621: boo
  * bridge's own asks (`isBridgeRequest`: `md5:` lookups, `/artists.json`, `/tags.json`; S3a), so a test that
  * opens e621's side says so with `hosts.allowE621()`.
  */
+/**
+ * Phase 5 (docs/inkbunny/TESTING.md): with `E6_ERRORS=<file>` set, every console error and page error of every
+ * test is appended to that file as a JSON line with the test's title, so a run of the shot specs doubles as a
+ * "no console errors on any screen" sweep. Off by default; never fails a test.
+ */
+function logErrors(page: Page, title: string) {
+  const file = process.env.E6_ERRORS;
+  if (!file) return;
+  const add = (kind: string, text: string, url: string) => appendFileSync(file, `${JSON.stringify({ title, kind, text: text.slice(0, 400), url })}\n`);
+  page.on("console", (m) => m.type() === "error" && add("console", m.text(), m.location().url));
+  page.on("pageerror", (e) => add("pageerror", String(e), ""));
+}
+
 export const test = base.extend<{ hosts: { seen: Set<string>; allowE621: () => void } }>({
   hosts: [
-    async ({ page }, use) => {
+    async ({ page }, use, info) => {
+      logErrors(page, info.title);
       const w = watchHosts(page);
       let e621 = false;
       await use({ seen: w.hosts, allowE621: () => void (e621 = true) });

@@ -274,3 +274,70 @@ Everything below is proven against the mocks (OBLIGATIONS O8.1, O9.1-3, O-S4a.1-
 - [ ] **B6 First paint.** Reload Following on Both: e621's posts show at once; Inkbunny's follow within about a second and a half, or (slow) as a "New posts" pill, never into the list you are reading.
 - [ ] **B7 Mark seen.** Scroll past the divider and rest, or ⋯ › Mark all as seen: one toast, "Marked as seen on e621 and on this device". e621.net's own marker moved; Inkbunny's inbox is not changed (it still shows them unread).
 - [ ] **B8 The one heart.** Tap the heart on a post that is on both sites (an e621 post with "Also on Inkbunny" in its footnote, or an Inkbunny post with "Also on e621"): it lights, and shows as a favorite on e621 AND on Inkbunny (you press this on a post you choose; it is public on Inkbunny). Tap again: removed from both. Tell me what you see if one site refuses (a toast names it).
+
+## Phase 5: manual pass (mocked)
+
+Everything that doesn't need the owner's accounts, walked 2026-12-01 against the e2e mocks (a dev server on its own port, `IB_OFF=1`,
+the fake Worker `ib-worker.test`; placeholder art only; nothing reached inkbunny.net or e621.net: the host check of `e2e/ib-mock.ts` ran
+under every test). Sizes 375×812 and 1280. The screenshots were looked at by eye (220 from the shot spec, about 110 more from
+`e2e/phase5.spec.ts`; kept outside the repo in the session's scratchpad `shots-phase5/`, not committed). The owner's half (real accounts)
+is the L, F, H, W, FY and B tables above and stays pending.
+
+**How the console was watched.** `e2e/ib-mock.ts` can log every console error and page error of every test to a file
+(`E6_ERRORS=<file>`; off by default, never fails a test). The whole shot spec (`E6_SHOTS=<dir> E6_ERRORS=<file> E6_PORT=… pnpm e2e e2e/ib-shots.spec.ts`)
+was run that way: 110 tests (55 screens in each size), all passed, **no page errors, no React or hydration warnings**. The 31 console errors
+are all the browser's own "Failed to load resource: 4xx/5xx" for the requests the screen was built to fail (a 502 from `search`, `login` or
+`submissions`, a 429, a 503 from the off Worker, an e621 422 or 500 in the "one site failing in Both" screens): the busy, off, unreachable,
+sign-in-failure, resting-inbox and Both-with-a-failed-side shots. `e2e/phase5.spec.ts` asserts none at all (`watch()`), with a failing screen
+declaring it.
+
+| Flow | 375 | 1280 | Where |
+|---|---|---|---|
+| Inkbunny off: no Inkbunny word on any e621 screen, no Inkbunny script fetched, nothing asked of `/ib`, no console error | pass | pass | phase5 "Inkbunny off" (Following, For You, Tune, Artists, an artist, Results, Favorites, a post, a comic, the viewer, Features, Settings and Content); Settings › Sources names Inkbunny, as its switch, by design |
+| e621 flows of GOAL §2 (Following and marker, For You, Artists, Search, artist pages, comics, the player in all five styles, hearts, Follow, blacklist, share and launch links, PWA, the viewer's Save and zoom) | pass | pass | the walk above, and the existing e621 specs touching what the CSS fix reaches (post page, post panel, post more, comics, viewer, text and menu spacing, screens-v6, states-v6, features, nav, artist page: 129 passed, the 3 timeouts under load pass alone); the five styles on an e621 post |
+| Guest browsing, an artist page (Gallery, Scraps, Favorites), favorites by name, Popular, search with autocomplete, results, empty results | pass | pass | shot spec 01-08, 25-33 |
+| Post page, its pages, blocked and friends-only, missing, the menu | pass | pass | 09-12, 27, 130-132 |
+| Comic of 51 pages, the reader, the viewer, Post info | pass | pass | 13-17 and phase5 |
+| The player in every style on a multi-page Inkbunny post | pass | pass | phase5 "player in every style" (page by page, the style's own stage, no error) |
+| A video: the card plays muted, the post page plays it, the player plays it; the viewer is not used for a video (DESIGN.md), so a `?view=` link lands on the post page | pass | pass | phase5 "a video" (made-up clip, the fixture) |
+| Sign-in sheet: empty, typed, Remember, busy, slow, wrong password, busy, unreachable, error code, Worker off, success toast | pass | pass | 50-61 |
+| Robot-check fallback (mocked): "Signed in. Inkbunny asked for a robot check…", Reading only row, "Sign in again", the heart's robot toast | pass | pass | 44, 61, 92, 95 |
+| Following inbox: top, ⋯ menu, divider, Marked as seen toast, the New posts pill, Mark all sheet, empty, watching no one, resting; its marker across a reload | pass | pass | 70-78; ib-following specs (marker kept over a reload) |
+| The heart and un-heart (mocked): filled, refused, signed out, Reading only; Hide favorited | pass | pass | 90-95, 113-114; ib-heart specs |
+| Sign-out and "Inkbunny signed you out" (Both Favorites, Both Following) | pass | pass | 43, 212, 213 |
+| Worker off (`IB_OFF` / a 503): feed, post, comic, sheet | pass | pass | 19-22, 59 |
+| Bridge matches, Both on Following and Favorites, one site failing in Both, the one heart | pass | pass | 200-251; ib-bridge, ib-both specs |
+
+Spec run: `e2e/ib-*.spec.ts` 227 passed, 3 failed; the three pass alone (ib-post:291 and ib-screens:153 are load flakes of this machine
+at load 20 to 40; ib-screens:402, "Favorites whose posts all need sign-in", fails about 3 times in 8 on the unchanged base too: the page was
+still on "Loading posts" at its 5 s, the lane's pacing under load; new known flake).
+
+### break-ui on the Inkbunny screens (driven through the mocks)
+
+The skill's "Demo data / Worst case" toggle is the mock here: `e2e/phase5.spec.ts` serves a worst-case Inkbunny (a 50-character username
+without a space, an 80-character keyword, a 170-character title with and without spaces, emoji, Japanese and Arabic titles and keywords,
+56 keywords, 0 / 1 / 12,345,678 / 2,000,000,000 favorites, a 51-page comic with a long BBCode description holding an unbroken word and
+a long URL, an empty title, a submission with no icon, thumbnails, sizes, count, keywords or page count, 1,911 unread, an
+empty inbox, a name typed into the sheet that is 100 characters) and a layout audit after each screen: the page never scrolls sideways, no
+box reaches past the viewport, no text spills out of its box. Screens: artist (Gallery, Scraps, Favorites, one-letter name, an
+unbreakable name), post (long, no-space title, emoji, empty title, missing fields, its menu), comic, reader, viewer and its Post info,
+player, Popular, autocomplete with emoji, results with spaces, Sources with a long name (and its sign-out ask), the sign-in sheet, Artists ›
+Following, the inbox at 1,911 unread, its menu and a heart pressed, the empty inbox.
+
+| # | Break | Fix | Outcome |
+|---|---|---|---|
+| 1 | A keyword (or an artist name) longer than the screen made its chip run off the right edge, on the post page and in Post info (the page scrolled sideways by up to 223 px; a 50-character name overflowed by 19 px) | `.info-tags .post-tag` wraps inside its chip (`max-width: 100%`, `white-space: normal`, `overflow-wrap: anywhere`, taller to fit, same height for one line); the e621 tag chips in the same panels are unchanged unless a tag is as long as the screen | fixed; the audit is the regression |
+| 2 | "No Inkbunny artist called “<a name with no space>”" ran off both sides of the screen (the page scrolled by 165 px) | `.state-head` takes `overflow-wrap: anywhere` | fixed; same audit |
+| 3 | The comic page showed a description's BBCode raw (`[b]Bold[/b]`), where the post page and Post info drop the tags (DECISIONS: `plainDescription`) | `IbComic` passes the description through `plainDescription`; `e2e/ib-player.spec.ts` now expects "Bold words" and no `[b]` | fixed |
+| 4 | none: the heart count 2,000,000,000 reads "2B"; 1,911 unread reads "100+ new" (the inbox counts at most 100); a long name is cut with an ellipsis in a card header, the Sources row and the Artists list; titles of any length wrap (a 170-character title takes the comic page's large title to eight lines on a phone, as e621's comic page does) | | no change needed |
+| 5 | none: a submission with no icon, thumbnails, sizes, count, keywords or page count renders (the avatar falls back to the Bends mark, the card keeps its place, "0" favorites) and plays | | no change needed |
+| 6 | none: a 79-character name is refused as an Inkbunny user (an Artists › Following entry is left out, "You watch 2 artists", and its artist page says it isn't there): Inkbunny names are not that long | | by design; noted |
+
+Two things the audit's first run flagged that were not breaks: the tab bar's hidden Goo tab waits off the right edge on purpose, and a
+button's touch area (a pseudo-element past its box) counts in its scroll width ("Show", "Show all").
+
+### Left for the owner
+
+The whole owner's half: the L, F, H, W, FY and B tables above (real sign-in, the real inbox, hearts on real posts, the real
+`api_watchlist`, For You's seeds, Both on real accounts). Not walked here, by the rules: any real request, any real password, session or
+robot check.

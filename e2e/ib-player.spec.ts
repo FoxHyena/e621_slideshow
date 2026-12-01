@@ -166,9 +166,10 @@ test.describe("the card's well and the comic page (UX §6)", () => {
     expect(Math.round(a.y)).toBe(Math.round(c.y));
     expect(d.y).toBeGreaterThan(a.y + a.height - 1);
     await expect(page.getByTestId("comic-ib")).toHaveAttribute("href", "https://inkbunny.net/s/8997");
-    // the description is text: BBCode isn't rendered
+    // the description is text, as on the post page and in Post info (DECISIONS: plainDescription): BBCode isn't rendered, and its tags aren't shown
     await page.goto("/ib-comic/9000");
-    await expect(page.getByTestId("comic-desc")).toContainText("[b]Bold[/b] words");
+    await expect(page.getByTestId("comic-desc")).toContainText("Bold words");
+    await expect(page.getByTestId("comic-desc")).not.toContainText("[b]");
     await expect(page.getByTestId("comic-desc").locator("b, a")).toHaveCount(0);
   });
 

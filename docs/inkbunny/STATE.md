@@ -51,7 +51,7 @@ Worker; the deferred minors in REVIEWS.
   - [x] S4b (Following on Both with both markers, the 1.5 s first paint, the combined mark, the one heart that favorites both sites): `BothFollowing.tsx`, `bothFollowing` in `bothFeeds.ts`, `favs.ts` `both`, `PostFoot` "Also on Inkbunny", `markSeen(…, quiet)`; OBLIGATIONS O8.2, O-S4b.1 passing; unit 1124, e2e 504 passed + the 7 known (full run), first load 199.3 KB (e621-only), 262.5 KB Inkbunny on and signed in (ceiling 265, QUESTIONS Q10 update); review rounds: REVIEWS "S4a round 1-2", "S4b round 1-2"
   - [x] S4 UX and design rounds (REVIEWS "S4 UX and design round 1-4"): four rounds; round 4 still had 3 UX "important" items (the heart not saying it favorites two sites; no shots of some rare states; sites told apart by the footnote word only), all left for the owner; design's round 4 was clean. First load 199.5 KB (e621-only), 262.7 KB (Inkbunny on, signed in)
   - Owner checks pending: TESTING "S4" B1-B8
-- [ ] Phase 5: manual pass
+- [ ] Phase 5: manual pass. [x] the mocked half (2026-12-01, branch `phase5`; TESTING "Phase 5: manual pass (mocked)"): every screen at 375 and 1280 against the mocks with the console watched (no page errors; only the deliberate failures log), Inkbunny off clean, break-ui worst cases through the mocks (3 breaks fixed: long keyword and name chips on the post page and Post info, a long name in the not-found state, BBCode raw on the comic page; the rest held), `e2e/phase5.spec.ts` kept as the regression. [ ] the owner's half: the real-account tables (L, F, H, W, FY, B) in TESTING
 - [ ] Phase 6: draft PR, local URL handed over
 
 ## Blocked on

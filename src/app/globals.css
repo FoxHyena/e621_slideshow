@@ -5561,6 +5561,16 @@ button.field6:focus-visible {
 .info-tags .post-tag::before {
   inset: -6px 0;
 }
+/* A long tag or keyword (Inkbunny's can be a sentence, or one unbroken word) wraps inside its chip instead of running off the page. */
+.info-tags .post-tag {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--spacing-control-well);
+  padding-block: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
 .info-foot {
   display: flex;
   align-items: center;
@@ -5727,6 +5737,8 @@ button.field6:focus-visible {
   margin-bottom: 12px;
 }
 .state-head {
+  /* a name the user typed, or Inkbunny sent, may be one long word */
+  overflow-wrap: anywhere;
   font-family: var(--font-rounded);
   font-size: var(--text-headline);
   line-height: var(--text-headline--line-height);

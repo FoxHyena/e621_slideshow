@@ -20,7 +20,7 @@ import { parseBlacklist } from "@/lib/query/blacklist";
 import { ibPausedUntil, isIbAbort, skipIbBackOff } from "@/lib/ib/client";
 import { idNumber } from "@/lib/ib/ids";
 import { ownerOf } from "@/lib/slideshow/pages";
-import { artistScreen, sitePostUrl } from "@/nav/postLinks";
+import { artistScreen, plainDescription, sitePostUrl } from "@/nav/postLinks";
 import { getNav } from "@/nav/history";
 import { postParam, readOfIb } from "@/nav/routes";
 import { InfoDesc } from "@/player/sheets";
@@ -183,10 +183,10 @@ export function IbComicScreen({ sub }: { sub: number }) {
                   </div>
                 </div>
               )}
-              {post.ib?.description?.trim() && (
+              {plainDescription(post.ib?.description) && (
                 <section className="post-info-panel comic-desc" aria-label="Description">
                   <h3 className="info-label">Description</h3>
-                  <InfoDesc text={post.ib.description.trim()} plain testId="comic-desc" />
+                  <InfoDesc text={plainDescription(post.ib?.description)} plain testId="comic-desc" />
                 </section>
               )}
             </div>
