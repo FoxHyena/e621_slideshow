@@ -402,4 +402,4 @@ budget is the owner's call, asked in QUESTIONS.md, never assumed. Measure after 
 | S1 Guest | Lazy chunk, client, adapter, ids; Inkbunny artist pages, public favorites by name, Popular, keyword search; all playable; multi-page as comics. | 2–3 sessions |
 | S2 Signed in | Sign-in (decision 3), Following inbox with marker and divider, watches with avatars, your favorites with stars, the heart (decision 4), sign-out and signed-out flows, PRODUCT.md. | 2–3 sessions |
 | S3 Bridge | "Also on e621" by hash, e621 tags for the blacklist, e621 heart on cross-posts, Inkbunny favorites into For You, artist bridge. | 2 sessions |
-| S4 Both | Sources in Settings, the three-way chip on Following and Favorites, MergedQueue, twins dropped, Following with both markers. | 2–3 sessions |
+| S4 Both | Sources in Settings, the three-way chip on Following and Favorites, MergedQueue, twins dropped, Following with both markers; a matched post's one heart favorites both sites (owner, 2026-11-30). | 2–3 sessions |

@@ -209,7 +209,7 @@ Use a submission you don't mind favoriting publicly (Inkbunny favorites are publ
 - [ ] **H5 Friends-only.** A friends-only submission you can see: the heart rolls back with "Only the artist's friends can favorite this" (only if you have one; else skip).
 - [ ] **H6 Expired session.** (Hard to do by hand; the mock covers it.) If a heart ever says "Sign in to Inkbunny again to favorite", its Sign in does that heart after you sign in again, with one toast.
 - [ ] **H7 Reading only.** Sign in with a wrong website path if you can; or in dev set `NEXT_PUBLIC_IB_WORKER` to a server with no `IB_JAR_KEY`: the pill becomes an outlined "Open on Inkbunny ↗" link keeping the count, and a tap opens the post in a new tab.
-- [ ] **H8 Matched post.** A post that is also on e621 has e621's heart and a second outlined "Inkbunny" pill; each favorites on its own site only (check both sites).
+- [ ] **H8 Matched post.** A post that is also on e621 has one heart, Inkbunny's (Inkbunny's count); it favorites on Inkbunny only, and the e621 post stays as it was. (First try, 2026-11-30: two hearts, e621's and an outlined "Inkbunny" pill; the owner chose one, Inkbunny's: 4a72cbd.)
 - [ ] **H9 Signed out.** Sign out of Inkbunny: hearts on Inkbunny posts offer "Sign in to Inkbunny to favorite"; the pills are back to what Inkbunny says for a guest.
 - [ ] **W1 Watched artists.** Artists › Following lists the artists you watch on Inkbunny, each with an "Inkbunny" footnote, and "You watch N artists on Inkbunny" at the end; one opens its artist page. (Their avatars are the Bends mark until you've seen a post of theirs this visit.)
 - [ ] **W2 Artist page.** An artist you watch says "· You watch them"; one you don't has "Watch on Inkbunny ↗", which opens their Inkbunny page.

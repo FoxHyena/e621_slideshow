@@ -753,3 +753,14 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   out of the app as on the site; the count reads it as unavailable (follow-up: word it as a rating, not
   "isn't on Inkbunny").
 - **A video's `file_url_screen` and `file_url_preview` are 404s**; only `file_url_full` plays (3995381).
+
+## 2026-11-30 — One heart per post, its own site's (owner, at the live heart walk)
+
+- **On an Inkbunny feed or page, a post also on e621 has one heart: Inkbunny's.** Owner: "If we're in inkbunny
+  mode it should be just in inkbunny and there should only be one heart. Later maybe we'll have a mixed mode and
+  I'd expect heart to fav both." Replaces S3a's "the heart does e621" and S2c's second outlined "Inkbunny ♡" pill
+  (UX §9 decision 4 as first written). `heartOf` no longer swaps in the twin; the `own` switch, the second pill and
+  the "Sign in to e621 to favorite it there" toast are gone. The player, viewer and tile menu follow `heartOf`, so
+  they are Inkbunny's too. `ib.e6Id` and `ib.e6Stats` stay (tags, "Also on e621", and S4).
+- **S4 (Both): one heart that favorites both sites** on a matched post. Not built; S4's brief carries it.
+
