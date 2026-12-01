@@ -93,7 +93,8 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   const onE621 = viewedId !== null && siteOf(viewedId) === "e6";
   // one on no feed on screen (a link, a reload) is asked of Inkbunny by its submission (its own door)
   const isIb = viewedId !== null && siteOf(viewedId) === "ib";
-  const ibSub = useIbSubmission(isIb && !inFeed ? submissionOf(viewedId) : null);
+  // with the description (Post info shows it), as the post page asks: one call between them
+  const ibSub = useIbSubmission(isIb && !inFeed ? submissionOf(viewedId) : null, { describe: true });
   const ibPost = isIb && ibSub.post ? pageOfOwner(ibSub.post, viewedId) : ibSub.post;
   useEffect(() => {
     if (inFeed || got || !onE621) return;

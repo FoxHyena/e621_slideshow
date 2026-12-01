@@ -119,13 +119,3 @@ export function plainDescription(raw: string | null | undefined): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
-
-/**
- * An Inkbunny ask's failure in the words a screen shows (UX §12): an `IbError` carries its own (`kind`, `message`); anything
- * else (the code not loading, an abort that outlived its retry) is "Couldn't reach Inkbunny". `off` has no Try again.
- */
-export function ibFailure(e: unknown): { message: string; off: boolean } {
-  const kind = (e as { kind?: unknown } | null)?.kind;
-  if (typeof kind === "string" && e instanceof Error && e.message) return { message: e.message, off: kind === "off" };
-  return { message: "Couldn't reach Inkbunny", off: false };
-}

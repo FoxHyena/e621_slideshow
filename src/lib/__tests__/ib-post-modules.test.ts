@@ -330,14 +330,38 @@ describe("a hostile description stays fast (round 2, #2)", () => {
     expect(plainDescription("a[img]https://example.test/p.png[/img]b[img]c")).toBe("abc");
   });
 
-  it("ibFailure: an IbError's own words, `off` marked; anything else is unreachable", async () => {
-    const { ibFailure } = await import("@/nav/postLinks");
-    const err = (kind: string, m: string) => Object.assign(new Error(m), { kind });
-    expect(ibFailure(err("busy", "Inkbunny asked us to slow down"))).toEqual({ message: "Inkbunny asked us to slow down", off: false });
-    expect(ibFailure(err("off", "Inkbunny is turned off for now"))).toEqual({ message: "Inkbunny is turned off for now", off: true });
-    expect(ibFailure(new TypeError("Failed to fetch dynamically imported module"))).toEqual({ message: "Couldn't reach Inkbunny", off: false });
-    expect(ibFailure(new DOMException("The request was cancelled", "AbortError"))).toEqual({ message: "Couldn't reach Inkbunny", off: false });
-    expect(ibFailure(null)).toEqual({ message: "Couldn't reach Inkbunny", off: false });
+  it("the post page's state from the one fetcher's answer: loading, missing (none, or hidden), a page, an error (round 3 merge)", async () => {
+    const { ibFound } = await import("@/screens/PostPage");
+    const adapt = await import("@/lib/ib/adapt");
+    const three = adapt.adaptSubmission(submission(3812345, { files: [file(0), file(1), file(2)] }))!;
+    expect(ibFound(undefined, null, 0)).toEqual({ status: "loading" });
+    expect(ibFound(null, null, 0)).toEqual({ status: "missing" });
+    expect(ibFound(adapt.adaptSubmission(submission(5, { hidden: "t" })), null, 0)).toEqual({ status: "missing" });
+    const second = ibFound(three, null, 1);
+    expect(second.status === "ready" && second.post.ib?.page).toBe(1);
+    // a page it doesn't have is the first
+    const past = ibFound(three, null, 9);
+    expect(past.status === "ready" && past.post.ib?.page).toBe(0);
+    // a guest-blocked one is a post, with its reason
+    const guest = ibFound(adapt.adaptSubmission(submission(6, { guest_block: "t" })), null, 0);
+    expect(guest.status === "ready" && guest.post.ib?.blocked).toBe("guest");
+    expect(ibFound(three, { message: "Couldn't reach Inkbunny" }, 0)).toEqual({ status: "error", message: "Couldn't reach Inkbunny" });
+  });
+
+  it("there is one fetcher: no screen asks `api_submissions` for a submission but through `ibSubmission` (feeds' details are the queue's)", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) {
+          if (name !== "__tests__" && name !== "server" && name !== "dev") walk(path);
+        } else if (/\.tsx?$/.test(name) && /submission_ids/.test(readFileSync(path, "utf8"))) hits.push(path.replace(/^src\//, ""));
+      }
+    };
+    walk("src");
+    expect(hits.sort()).toEqual(["lib/ib/queue.ts", "lib/ib/submission.ts"]);
   });
 });
 

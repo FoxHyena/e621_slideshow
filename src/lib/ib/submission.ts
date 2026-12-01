@@ -89,11 +89,12 @@ function ask(sub: number, { describe = false, fresh = false, lane = "user" }: As
     )
       .then((r) => {
         const raw = (r.submissions ?? []).find((s) => String(s.submission_id) === String(sub));
+        // a reply that can't be adapted is an error to show (and not kept), not a submission that isn't there
         let post: Post | null = null;
         try {
           post = raw ? adaptSubmission(raw) : null;
         } catch {
-          post = null;
+          throw new IbError("Something went wrong", "bug");
         }
         if (epoch === ibEpoch()) {
           if (post) owned(post, epoch);

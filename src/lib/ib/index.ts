@@ -18,4 +18,3 @@ export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_D
 
 // S1h: one post by its submission (the post page, the viewer), and a held tag on an Inkbunny post's page
 export { onIbTag } from "@/screens/ib/tags";
-export { knownIbPost, loadIbPost, resetIbPosts, type IbPostFound } from "./post";

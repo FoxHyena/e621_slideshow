@@ -936,3 +936,14 @@ Budget (3652, test Worker, server stopped): first load 195.5 KB (unchanged), wit
 Nothing important. Four nits, all fixed: the busy-run count is per submission; `askError` stores `until || null`; the viewer's `ibPausedUntil` read can't
 strand the panel; `BUSY_AUTO_MAX`, the retry timer and the cap-once guard are tested (`ib-busy.test.ts`, 4; mutation-checked: the constant and `capOnce` broken
 fail it). Two concurrent `next()` calls in the player itself stay untested (DECISIONS). Unit 820; `tsc` and `eslint` clean; `ib-player.spec.ts` 28 passed.
+
+## Phase 4, S1h merge with S1g (3504413) and one fetcher
+
+Merge of `claude/pensive-williams-51e2d7` (S1g, 3b37eb5): conflicts in the docs (both kept), `e2e/ib-mock.ts` (both slices' fields),
+`Shell.tsx` (the `ibLinkOut` guard ahead of S1g's `ibComic` case and the `ibPost` case) and `Viewer.tsx` (S1g's cold-link path
+taken whole; Zoom/Save's `fullUrl` kept). The merge commit builds with both fetchers in place; the next commit removes S1h's.
+Unification: DECISIONS "S1h: merged with S1g". Mutation checks: the e621 missing note made clickable fails S1g's hit-test e2e; the
+viewer reading a failed ask as missing fails the viewer-ask e2e; a second `submission_ids` call site fails the one-fetcher scan.
+Results are in the commit's message and STATE.
+
+Merge results: unit 845 (S1g's side 856 at the merge commit, which still held both fetchers); `tsc` and `eslint` clean; full e2e 366 passed, 6 skipped, 5 failed: screens-v6 :164 and :464, viewer :185 and :212 (environment-only) and `foryou.spec.ts:54` (a flake; the file passes alone, 19/19). Budget: first load 195.9 KB, 406.9 KB with idle prefetch.

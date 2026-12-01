@@ -116,7 +116,7 @@ test("a failed ask says why and Try again asks anew (UX §12)", async ({ page })
   const mock = await setup(page);
   mock.override = (script) => (script === "submissions" ? { status: 502, body: { result: "upstream" } } : null);
   await page.goto("/ib-post/9001");
-  const err = page.getByTestId("post-error");
+  const err = page.getByTestId("ib-ask-failed");
   await expect(err).toContainText("Couldn't reach Inkbunny");
   mock.override = null;
   await err.getByRole("button", { name: "Try again" }).click();
@@ -138,10 +138,22 @@ test("a failed ask on the page: Open on Inkbunny always, Try again unless Inkbun
   const mock = await setup(page);
   mock.override = (script) => (script === "submissions" ? { status: 503, body: { result: "off" } } : null);
   await page.goto("/ib-post/9001");
-  const err = page.getByTestId("post-error");
+  const err = page.getByTestId("ib-ask-failed");
   await expect(err).toContainText("Inkbunny is turned off for now");
   await expect(err.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/9001");
   await expect(err.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
+test("a slow-down on the page is the feed's busy panel: Try now asks again, and Open on Inkbunny stays (merge, round-3 nit 5)", async ({ page }) => {
+  const mock = await setup(page);
+  mock.override = (script) => (script === "submissions" ? { status: 429, body: undefined } : null);
+  await page.goto("/ib-post/9001");
+  const err = page.getByTestId("ib-ask-failed");
+  await expect(err).toContainText("slow down");
+  await expect(err.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/9001");
+  mock.override = null;
+  await err.getByTestId("state-retry").click();
+  await expect(page.getByTestId("post-card")).toBeVisible();
 });
 
 test.describe("cold links with Inkbunny off (UX §13)", () => {
@@ -243,17 +255,17 @@ test.describe("the viewer: fetch by site, Zoom and Save through the Worker (ENGI
     // the page behind it doesn't ask: the viewer's own ask is the one that fails
     mock.override = (script) => (script === "submissions" ? { status: 502, body: { result: "upstream" } } : null);
     await page.goto("/search?site=ib&text=zzz&view=ib9001.0");
-    const err = page.getByTestId("viewer-error");
+    const err = page.getByTestId("ib-ask-failed");
     await expect(err).toContainText("Couldn't reach Inkbunny");
-    await expect(page.getByTestId("viewer-missing")).toHaveCount(0);
+    await expect(page.getByTestId("ib-missing")).toHaveCount(0);
     mock.override = null;
     await err.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByTestId("viewer-pic").locator("img").first()).toHaveAttribute("src", "https://ib-worker.test/img/files/screen/1/9001_0.png");
 
     mock.override = (script) => (script === "submissions" ? { status: 503, body: { result: "off" } } : null);
     await page.goto("/search?site=ib&text=zzz&view=ib9000.1");
-    await expect(page.getByTestId("viewer-error")).toContainText("Inkbunny is turned off for now");
-    await expect(page.getByTestId("viewer-retry")).toHaveCount(0);
+    await expect(page.getByTestId("ib-ask-failed")).toContainText("Inkbunny is turned off for now");
+    await expect(page.getByTestId("state-retry")).toHaveCount(0);
   });
 
   test("Post info shows the description as plain text, as the page does (round 2, #1)", async ({ page }) => {
@@ -270,7 +282,7 @@ test.describe("the viewer: fetch by site, Zoom and Save through the Worker (ENGI
   test("a viewer link to a submission that isn't there says so, in Inkbunny's words", async ({ page }) => {
     await setup(page);
     await page.goto("/ib-post/424242?view=ib424242.0");
-    await expect(page.getByTestId("viewer-missing")).toHaveText("This post isn't on Inkbunny");
+    await expect(page.getByTestId("ib-missing")).toContainText("This post isn't on Inkbunny");
   });
 
   test("Save downloads the full file, fetched through the Worker, named for the submission and page", async ({ page }) => {

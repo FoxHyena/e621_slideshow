@@ -505,3 +505,27 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   its cleanup, 30 s unknown, 1 s past) and the cap said once (`capOnce`) are pure and in `ib-busy.test.ts`; breaking the constant or `hit()` fails it.
   **Not tested**: `Player.next()` itself with two calls in one tick (it needs the whole player and a 600-post feed; the one-toast cap e2e covers a
   single path). The rule lives in `capOnce` and `next()` only calls it.
+
+## 2026-11-30 — S1h: merged with S1g, one single-submission fetcher
+
+- **S1g's `ibSubmission` won; S1h's `post.ts` is gone** (`loadIbPost`, `knownIbPost`, `resetIbPosts`, its cache, in-flight map and
+  epoch logic). Why: it was the same job twice, and S1g's carried more (feeds hand over what they fetched, so a card's own
+  page asks nothing; the owners map the viewer and reader read pages from; a re-ask up to three times when the account changes
+  under it, then `IbError("unreachable")`; a caller's own abort isn't re-asked; `fresh`; `describe`). There is no second
+  cache: a source scan test says no file but the queue and `submission.ts` sends `submission_ids`.
+- **Two changes to `ibSubmission`**: a reply that can't be adapted now rejects (`IbError` kind `bug`, "Something went wrong") and
+  isn't kept, where it was kept as "not there" (S1h round 1, #7); the kept cap stays S1g's 800 (a feed of 600 hands over 600),
+  not S1h's 200.
+- **`useIbSubmission(sub, { describe })`**: the post page and the viewer ask with the description (Post info and the page show it),
+  so a reload asks once between them (the two share the in-flight ask). A post a feed handed over has none, so with `describe`
+  an owner without a description is asked for again (kept as described afterwards, so once).
+- **The page and the viewer use S1g's panels** (`IbAskFailed`, `IbMissing` in `IbAskPanel.tsx`): the feed's panel by cause, a busy
+  countdown with a capped self re-ask, Try now, no button for `off`, Open on Inkbunny always. S1h's own `failure` state,
+  `ibFailure`, the viewer's role=alert block and its `pointer-events` on `.player-center` are gone (e621's missing note must
+  stay click-through; an e2e of S1g's holds it).
+- **Hidden reads differently on the two screens, as each slice built it**: the post page says "This post isn't on Inkbunny" for a
+  hidden submission (UX §11's missing); S1g's comic page and the viewer say "This post is hidden on Inkbunny" (`ibBlockedWords`).
+  Left; worth one wording at the next UX pass.
+- **Shell**: `ibLinkOut`'s guard stays ahead of the switch; `ibComic` is S1g's `IbComicScreen`, `ibPost` the post page; S1g's
+  single-page `/ib-comic` replaces itself with `/ib-post/<sub>`.
+

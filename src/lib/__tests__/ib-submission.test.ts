@@ -127,3 +127,16 @@ describe("one shared ask", () => {
     expect(call).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a reply that can't be adapted (S1h round 1, #7)", () => {
+  it("rejects as an error and isn't kept as 'not there'; a bad id is simply none", async () => {
+    answer = async () => ({ submissions: [{ ...submission(60), files: 5 }] });
+    await expect(sub.ibSubmission(60)).rejects.toMatchObject({ kind: "bug" });
+    // asked again, since nothing was kept
+    answer = async (f) => reply(Number(f.submission_ids));
+    expect((await sub.ibSubmission(60))?.ib?.sub).toBe(60);
+    answer = async () => ({ submissions: [{ ...submission(61), username: "" }] });
+    expect(await sub.ibSubmission(61)).toBeNull();
+  });
+});
+

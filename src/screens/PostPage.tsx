@@ -38,8 +38,10 @@ import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from ".
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
 import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
-import { ibFailure, plainDescription, postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
+import { plainDescription, postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { ibCore } from "@/shell/lazy";
+import { IbAskFailed, IbMissing, OpenOnInkbunny } from "@/components/IbAskPanel";
+import { useIbSubmission } from "@/feed/comics";
 import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
 
 const MORE_SHOWN = 6;
@@ -83,31 +85,22 @@ function usePost(id: number): [Found, () => void] {
 }
 
 /**
- * An Inkbunny post by its submission (src/lib/ib/post.ts, in the Inkbunny chunk, which a cold link loads
- * here): one `api_submissions` call a visit, shared with the viewer. A submission Inkbunny doesn't have
- * is "missing"; a call that fails says why in Inkbunny's own words (`IbError.message`).
+ * An Inkbunny post by its submission, through the one fetcher (`ibSubmission`, src/lib/ib/submission.ts, by the
+ * `useIbSubmission` hook: one `api_submissions` call a visit with the description, shared with the viewer and the comic
+ * page). The page asked for out of the submission is its first when it has no such page; a submission Inkbunny doesn't
+ * have, or hides, is "missing"; a call that fails is `ask`, the lane's words and cause for the panel (UX §12).
  */
-function useIbPost(sub: number, page: number): [Found, () => void] {
-  const key = `${sub}.${page}`;
-  const [found, setFound] = useState<{ key: string; f: Found } | null>(null);
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    let live = true;
-    ibCore()
-      .then((m) => m.loadIbPost(sub, page))
-      .then((r) => live && setFound({ key, f: r }))
-      .catch((e: unknown) => live && setFound({ key, f: { status: "error", ...ibFailure(e) } }));
-    return () => {
-      live = false;
-    };
-  }, [key, sub, page, tries]);
-  return [
-    found?.key === key ? found.f : { status: "loading" },
-    () => {
-      setFound(null);
-      setTries((t) => t + 1);
-    },
-  ];
+function useIbPost(sub: number, page: number): { found: Found; ask: ReturnType<typeof useIbSubmission> } {
+  const ask = useIbSubmission(sub, { describe: true });
+  return { found: ibFound(ask.post, ask.error, page), ask };
+}
+
+/** The ask's answer as this page's state: a hidden submission reads as one that isn't there (UX §11). Pure, for the tests. */
+export function ibFound(post: Post | null | undefined, error: { message: string } | null, page: number): Found {
+  if (error) return { status: "error", message: error.message };
+  if (post === undefined) return { status: "loading" };
+  if (post === null || post.ib?.blocked === "hidden") return { status: "missing" };
+  return { status: "ready", post: post.ib?.pages?.[page] ?? post };
 }
 
 /** A source's site, for the Source row ("bsky.app"); only web links count. */
@@ -188,7 +181,7 @@ export function PostScreen({ id }: { id: number }) {
  * "Show Inkbunny in the app" row (§13).
  */
 export function IbPostScreen({ sub, page }: { sub: number; page: number }) {
-  const [found, retry] = useIbPost(sub, page);
+  const { found, ask } = useIbPost(sub, page);
   const { entry } = useScreen();
   // `/ib-post/<sub>/<n>` is canonical: a page past the last one is the submission's first, at its own address,
   // so the key, `data-post-id` and Share agree (round 1, #6)
@@ -200,48 +193,12 @@ export function IbPostScreen({ sub, page }: { sub: number; page: number }) {
     <PostFrame
       id={ibKey(sub, page)}
       found={found}
-      retry={retry}
+      retry={ask.retry}
       waiting={`Finding post #${sub}`}
-      failed={(f) => (
-        <StateBlock
-          mood="oops"
-          screen
-          head="Couldn't load the post"
-          text={f.message}
-          testId="post-error"
-          actions={
-            <>
-              {!f.off && (
-                <button type="button" className="btn-tonal" onClick={retry}>
-                  Try again
-                </button>
-              )}
-              <OpenOnInkbunny sub={sub} />
-            </>
-          }
-        />
-      )}
-      missing={
-        <StateBlock
-          mood="look"
-          screen
-          head="This post isn't on Inkbunny"
-          text="It was deleted, or the link is wrong."
-          testId="post-missing"
-          actions={<OpenOnInkbunny sub={sub} />}
-        />
-      }
+      // the feed's panel by cause (busy counts down and asks again by itself, a few times; off has no button), and Open on Inkbunny always
+      failed={() => (ask.error ? <IbAskFailed sub={sub} error={ask.error} auto={ask.auto} onRetry={ask.retry} onNow={ask.retryNow} /> : null)}
+      missing={<IbMissing sub={sub} testId="post-missing" />}
     />
-  );
-}
-
-/** "Open on Inkbunny" as the state block's way out (a link, so the new tab opens straight from the tap). */
-function OpenOnInkbunny({ sub }: { sub: number }) {
-  return (
-    <a className="btn-tonal" href={sitePostUrl(ibKey(sub, 0))} target="_blank" rel="noopener" data-testid="post-open-ib">
-      <ExternalLink aria-hidden className="state-icon" />
-      Open on Inkbunny
-    </a>
   );
 }
 
