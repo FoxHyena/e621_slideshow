@@ -22,7 +22,7 @@ import { getSession } from "@/state/session";
 import { liveGoo, livePool } from "@/shell/gooLive";
 import { useStore } from "@/state/store";
 import Avatar from "@/components/Avatar";
-import { PostIdWords, SiteWord } from "@/components/PostFoot";
+import { AlsoWords, hasAlso, PostIdWords, SiteWord } from "@/components/PostFoot";
 import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
@@ -303,7 +303,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
                 <span>unknown artist</span>
               </span>
             )}
-            <span className="post-when">
+            <span className="post-when" data-also={hasAlso(post) || undefined}>
               {/* where the site is named, the number stays whole and the lead ends in the ellipsis instead (globals.css) */}
               <span className="post-when-lead">
                 {fresh && (
@@ -316,10 +316,16 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
                 <time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>
                   {ago(post.created_at, now)}
                 </time>
-                {" · "}
+                {hasAlso(post) && (
+                  <>
+                    {" · "}
+                    <AlsoWords post={post} />
+                  </>
+                )}
+                {hasAlso(post) ? <span className="post-when-sep">{" · "}</span> : " · "}
               </span>
               {/* in a feed the "N pages" pill says the page; the post's own page keeps the words */}
-              <PostIdWords post={post} mono pageWords={!!tagless} />
+              <PostIdWords post={post} mono pageWords={!!tagless} also={false} />
             </span>
           </div>
         </div>

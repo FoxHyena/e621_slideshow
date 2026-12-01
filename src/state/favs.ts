@@ -259,7 +259,12 @@ export function getFavs(): FavsApi {
       );
     const favs = createFavs(
       () => session.get().creds,
-      (m) => toast.error(m),
+      (m) => {
+        // a long line is two (DESIGN "Toast": the message, then a footnote in Link Blue), so a phone doesn't cut the way back (S4 round 1)
+        const half = m.startsWith("Not favorited on Inkbunny: ") ? m.indexOf(": ") : -1;
+        if (half < 0) return toast.error(m);
+        toast.error(m.slice(0, half), { description: m.charAt(half + 2).toUpperCase() + m.slice(half + 3) });
+      },
       undefined,
       {
         state: ibNow,

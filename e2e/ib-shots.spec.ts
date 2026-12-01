@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { IB_TEST_PASSWORD, IB_TEST_USER, ibOn, ibSignedIn, mockInkbunny, test, type IbMock, type IbMockSub } from "./ib-mock";
-import { mockE621 } from "./mock";
+import { mockE621, mockPost, type MockPostSpec } from "./mock";
 
 /**
  * Screenshots of the built Inkbunny guest screens for the S1 UX and design review rounds
@@ -580,6 +580,267 @@ for (const { tag, viewport } of SIZES) {
       await ibSignedIn(page, mock);
       await page.goto("/ib-post/8000");
       await shot(page, tag, "132-post-member");
+    });
+
+    // ---------------------------------------------------------------------------------------------------
+    // S4: Both (Following and Favorites on e621 and Inkbunny together). Placeholder art only.
+    // ---------------------------------------------------------------------------------------------------
+    const DAY = 86_400_000;
+    const ago = (d: number) => new Date(Date.now() - d * DAY).toISOString();
+    const H = (n: number) => n.toString(16).padStart(32, "0");
+    const e6Favs = (): MockPostSpec[] => [
+      { id: 5001, created_at: ago(0.5), artist: "e6_artist" },
+      { id: 5002, created_at: ago(2), md5: H(9002), artist: "e6_artist" },
+      { id: 5003, created_at: ago(4), artist: "e6_artist" },
+    ];
+    const ibFavs = (): IbMockSub[] => [
+      { id: 9001, artist: A, ageDays: 1 },
+      { id: 9002, artist: A, ageDays: 2.1, md5: [H(9002)] },
+      { id: 9003, artist: A, ageDays: 3 },
+      { id: 9004, artist: A, ageDays: 5, pages: 2, md5: [H(9004), H(9005)] },
+    ];
+    async function favSetup(page: Page) {
+      const e6 = await mockE621(page, e6Favs());
+      e6.favSearch = e6Favs().map(mockPost);
+      const ib = await mockInkbunny(page, ibFavs());
+      ib.favorites["4242"] = ibFavs().map((s) => s.id);
+      await ibSignedIn(page, ib);
+      await e621In(page);
+      return { e6, ib };
+    }
+    async function folSetup(page: Page, o: { e6?: MockPostSpec[]; ib?: IbMockSub[] } = {}) {
+      const e6 = await mockE621(
+        page,
+        o.e6 ?? [
+          { id: 2003, created_at: ago(0.3), artist: "fox_artist", tags: ["solo"] },
+          { id: 2002, created_at: ago(2), artist: "fox_artist", tags: ["solo"] },
+          { id: 2001, created_at: ago(4), artist: "fox_artist", tags: ["solo"] },
+        ],
+      );
+      e6.subscriptions = ["fox_artist"];
+      e6.lastSeen = 2001;
+      const ib = await mockInkbunny(
+        page,
+        o.ib ?? [
+          { id: 9100, artist: A, unread: 0.1 },
+          { id: 9101, artist: "Otter_Inks", unread: 1 },
+          { id: 9102, artist: A, unread: 10, ageDays: 10 },
+        ],
+      );
+      await ibSignedIn(page, ib);
+      await e621In(page);
+      return { e6, ib };
+    }
+    const inkCard = (page: Page) => page.locator('[data-testid="post-card"][data-post-id^="-"]').first();
+    const inkIn = async (page: Page) => {
+      const pill = page.getByTestId("new-posts-pill");
+      await page.waitForFunction(() => document.querySelector('[data-testid="new-posts-pill"]') || [...document.querySelectorAll('[data-testid="post-card"]')].some((e) => Number(e.getAttribute("data-post-id")) < 0), null, { timeout: 15_000 });
+      if (await pill.count()) await pill.click();
+      await inkCard(page).waitFor();
+    };
+    const cardOf = (page: Page, id: number) => page.locator(`[data-testid="post-card"][data-post-id="${id}"]`);
+
+    test("S4 Favorites on Both", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await favSetup(page);
+      await page.goto("/favorites");
+      await inkCard(page).waitFor();
+      await shot(page, tag, "200-both-favorites-top");
+      await reveal(page, "post-also-ib");
+      await page.evaluate(() => document.querySelector("[data-testid=post-also-ib]")?.scrollIntoView({ block: "center" }));
+      await shot(page, tag, "201-both-favorites-also-on-inkbunny", 600);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByTestId("favorites-site").getByRole("radio", { name: "Inkbunny" }).click();
+      await page.getByTestId("post-card").first().waitFor();
+      await shot(page, tag, "202-favorites-chip-inkbunny");
+      await page.getByTestId("favorites-site").getByRole("radio", { name: "e621" }).click();
+      await page.getByTestId("post-card").first().waitFor();
+      await shot(page, tag, "203-favorites-chip-e621");
+    });
+    test("S4 Favorites on Both: Inkbunny missing, e621 missing", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const { e6, ib } = await favSetup(page);
+      ib.override = (s) => (s === "search" ? { status: 502, body: undefined } : null);
+      await page.goto("/favorites");
+      await page.getByTestId("both-row").waitFor({ timeout: 20_000 });
+      await shot(page, tag, "210-both-favorites-inkbunny-missing");
+      ib.override = null;
+      e6.searchFails = (t) => t.includes("fav:");
+      await page.getByTestId("both-retry").click();
+      await page.getByTestId("both-row-e6").waitFor({ timeout: 20_000 });
+      await shot(page, tag, "211-both-favorites-e621-missing");
+    });
+    test("S4 Favorites on Both: Inkbunny signed you out", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const { ib } = await favSetup(page);
+      ib.live.clear();
+      await page.goto("/favorites");
+      await page.getByText(/Inkbunny signed you out/).first().waitFor({ timeout: 20_000 });
+      await shot(page, tag, "212-both-favorites-signed-out");
+    });
+    test("S4 Following on Both: New of both sites, the divider", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await folSetup(page);
+      await page.goto("/following");
+      await inkIn(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await shot(page, tag, "220-both-following-top");
+      await page.getByTestId("following-more").click();
+      await shot(page, tag, "221-both-following-menu", 600);
+      await page.keyboard.press("Escape");
+      await reveal(page, "caught-up");
+      await page.evaluate(() => document.querySelector("[data-testid=caught-up]")?.scrollIntoView({ block: "center" }));
+      await shot(page, tag, "222-both-following-divider", 600);
+    });
+    test("S4 Following on Both: Loading Inkbunny and the pill", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await folSetup(page);
+      await page.route("**/ib/api/search.php", async (route) => {
+        await new Promise((r) => setTimeout(r, 12_000));
+        await route.fallback();
+      });
+      await page.goto("/following");
+      await page.getByText("Loading Inkbunny").first().waitFor({ timeout: 15_000 });
+      await page.screenshot({ path: `${SHOTS}/${tag}-223-both-following-loading-inkbunny.png`, animations: "disabled" });
+      await page.getByTestId("new-posts-pill").waitFor({ timeout: 30_000 });
+      await shot(page, tag, "224-both-following-pill", 300);
+    });
+    test("S4 Following on Both: e621 follows no one", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const { e6 } = await folSetup(page);
+      e6.subscriptions = null;
+      await page.goto("/following");
+      await page.getByTestId("both-e6-none").waitFor({ timeout: 20_000 });
+      await inkIn(page).catch(() => {});
+      await shot(page, tag, "226-both-following-e621-follows-no-one");
+    });
+    test("S4 Following on Both: Inkbunny missing", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const { ib } = await folSetup(page);
+      ib.override = (s) => (s === "search" ? { status: 502, body: undefined } : null);
+      await page.goto("/following");
+      await page.getByTestId("both-row-ib").waitFor({ timeout: 20_000 });
+      await shot(page, tag, "225-both-following-inkbunny-missing");
+    });
+    test("S4 Following on Both: Inkbunny signed you out", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const { ib } = await folSetup(page);
+      ib.live.clear();
+      await page.goto("/following");
+      await page.getByText(/Inkbunny signed you out/).first().waitFor({ timeout: 20_000 });
+      await shot(page, tag, "213-both-following-signed-out");
+    });
+    test("S4 Following on Both: e621 missing", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await folSetup(page);
+      const down = (r: import("@playwright/test").Route) => r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "{}" });
+      await page.route("https://e621.net/saved_searches**", down);
+      await page.route("https://e621.net/tag_subscriptions.json**", down);
+      await page.goto("/following");
+      await page.getByTestId("both-row-e6").waitFor({ timeout: 20_000 });
+      await shot(page, tag, "227-both-following-e621-missing");
+    });
+    test("S4 Following on Both: mark all as seen", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await folSetup(page);
+      await page.goto("/following");
+      await inkIn(page);
+      await page.getByTestId("following-more").click();
+      await page.getByTestId("following-mark-all").click();
+      await page.getByTestId("sheet-mark-all").waitFor();
+      await shot(page, tag, "228-both-mark-all-sheet", 600);
+      await page.getByTestId("mark-all-confirm").click();
+      await toastUp(page);
+      await shot(page, tag, "229-both-mark-all-toast", 300);
+    });
+    test("S4 the one heart on a matched post", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const { e6 } = await folSetup(page, {
+        e6: [
+          { id: 2003, created_at: ago(0.3), artist: "fox_artist", md5: H(5001) },
+          { id: 2001, created_at: ago(4), artist: "fox_artist" },
+        ],
+        ib: [
+          { id: 9101, artist: A, unread: 1, md5: [H(5001)] },
+          { id: 9100, artist: A, unread: 0.1, md5: [H(5002)] },
+        ],
+      });
+      e6.posts.push(mockPost({ id: 3001, md5: H(5002), artist: "someone_else", tags: ["solo"] }));
+      await page.goto("/following");
+      await inkIn(page);
+      await cardOf(page, 2003).waitFor();
+      await shot(page, tag, "230-both-matched-post-heart-off");
+      await cardOf(page, 2003).getByTestId("card-fav").click();
+      await page.waitForTimeout(600);
+      await shot(page, tag, "231-both-matched-post-heart-lit", 300);
+    });
+    test("S4 the one heart: partial success lines", async ({ page, hosts }) => {
+      hosts.allowE621();
+      const { ib } = await folSetup(page, {
+        e6: [
+          { id: 999, created_at: ago(0.3), artist: "fox_artist", md5: H(5001) },
+          { id: 2001, created_at: ago(4), artist: "fox_artist" },
+        ],
+        ib: [{ id: 9101, artist: A, unread: 1, md5: [H(5001)] }, { id: 9102, artist: "Otter_Inks", unread: 0.1 }],
+      });
+      await page.goto("/following");
+      await inkIn(page);
+      // e621 refuses (a server error), Inkbunny takes it
+      await page.route("https://e621.net/favorites.json**", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "{}" }) : r.fallback()));
+      await cardOf(page, 999).getByTestId("card-fav").click();
+      await page.locator("[data-sonner-toast]").filter({ hasText: /Favorite failed/ }).waitFor();
+      await shot(page, tag, "232-both-heart-e621-refused", 600);
+      // Inkbunny refuses
+      ib.fav = "refused";
+      await page.reload();
+      await inkIn(page);
+      await cardOf(page, 999).getByTestId("card-fav").click();
+      await toastUp(page);
+      await shot(page, tag, "233-both-heart-inkbunny-refused", 600);
+    });
+    test("S4 the one heart: Inkbunny half can't be sent", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await folSetup(page, {
+        e6: [
+          { id: 2003, created_at: ago(0.3), artist: "fox_artist", md5: H(5001) },
+          { id: 2001, created_at: ago(4), artist: "fox_artist" },
+        ],
+        ib: [{ id: 9101, artist: A, unread: 1, md5: [H(5001)] }, { id: 9102, artist: "Otter_Inks", unread: 0.1 }],
+      });
+      await page.goto("/following");
+      await inkIn(page);
+      await page.evaluate(() => {
+        const k = "e6ss:v1:ib-creds";
+        const c = JSON.parse(localStorage.getItem(k) ?? "{}");
+        localStorage.setItem(k, JSON.stringify({ ...c, session: null }));
+      });
+      await page.reload();
+      await inkIn(page).catch(() => {});
+      await cardOf(page, 2003).getByTestId("card-fav").click().catch(() => {});
+      await toastUp(page).catch(() => {});
+      await shot(page, tag, "234-both-heart-reading-only-line", 600);
+    });
+    test("S4 Sources with Both's footnote", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await favSetup(page);
+      await page.goto("/settings/sources");
+      await page.getByTestId("sources-ib-switch").waitFor();
+      await shot(page, tag, "240-sources-both-footnote", 600);
+    });
+    test("S4 a matched post opened from Both", async ({ page, hosts }) => {
+      hosts.allowE621();
+      await favSetup(page);
+      await page.goto("/favorites");
+      await inkCard(page).waitFor();
+      await cardOf(page, 5002).scrollIntoViewIfNeeded();
+      await cardOf(page, 5002).locator("img").first().click();
+      await page.waitForTimeout(1200);
+      await shot(page, tag, "250-both-matched-post-opened");
+      await page.goBack();
+      await inkCard(page).waitFor();
+      await inkCard(page).locator("img").first().click();
+      await page.waitForTimeout(1200);
+      await shot(page, tag, "251-both-inkbunny-post-opened");
     });
   });
 }

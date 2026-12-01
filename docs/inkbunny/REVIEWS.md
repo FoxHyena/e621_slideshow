@@ -1477,3 +1477,61 @@ S4 (`s4-both` at `613402d`) onto `77871d5`. S4a's round-2 fixes had no round of 
 | 11 | obligations O8.2 (marking with a failed side), O9.2/O9.3 (`twins.ts`) unread by the reviewer | noted: covered by `ib-both.spec.ts` and `ib-merge.test.ts` |
 
 After the fixes: unit 1126; `tsc`, `eslint` clean. Full e2e (port 3633) ran under a machine load of 46–58 (system daemons), 51 min: 489 passed; besides the 7 environment-only failures, 16 timed out; those 16 plus all of `ib-both.spec.ts` rerun with 2 workers: 60 of 60 passed. Budget (fresh production build, port 3634): first load **199.3 KB** e621-only, 417.0 KB with idle prefetch, **262.5 KB** Inkbunny on and signed in (ceiling 263).
+
+## S4 UX and design round 1
+
+Two fresh reviewers (UX: general agent; design: `impeccable-finish-reviewer`) read 50 screenshots at 375 and 1280 (`e2e/ib-shots.spec.ts`, the "S4" tests: Both's chip on Favorites and Following, Favorites on Both with a cross-post survivor, Following on Both with New of both sites, the divider, "Loading Inkbunny…" and the pill, each failed-side row, the e621-follows-no-one row, the mark-all sheet and toast, the one heart (lit, and both partial-success lines), Sources, a post opened from Both); folders `shots-s4-r1` (before) and `shots-s4-r2` (after). UX 7 important, design 6 important. Numbers are mine; the table groups what both said.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important** (both): "Also on Inkbunny / Also on e621" ran on after the number with no space, and at 375 the ellipsis ate the age | fixed: in a card the words sit in the footnote's lead after the age (`AlsoWords`, `PostIdWords also={false}`); the viewer and post page keep their order; e2e (words in the lead, the number whole at 700) |
+| 2 | **important** (design): the mark-all toast ("Marked as seen on e621 and on this de…") and "Not favorited on Inkbunny: sign in agai…" cut at 375 against DESIGN's two-line toast | fixed: the message, then a Link Blue footnote ("On e621 and on this device"; "Sign in again to favorite there"); e2e on both |
+| 3 | **important** (design): the divider's older-posts note named Inkbunny above an e621 post | fixed: Both's note is "Older unread posts are below." (round 3 made it "Older posts are below."); e2e |
+| 4 | **important** (both): the shot for "e621 refused" showed the 0.5 s auto-mark toast, not the refusal | shot bug: now forces e621's POST to fail and waits for "Favorite failed"; the code was right |
+| 5 | **important** (both): "Loading Inkbunny…" not in the shot | shot bug: the capture waited for network idle, past the row; it now takes the frame while the row is up |
+| 6 | **important** (design): "Find artists" is gold, 13 px text | declined: the same `.ib-nag-go` as Inkbunny's other nag rows (S2 accepted), 44 tall |
+| 7 | **important** (UX): a half-failed heart leaves the heart lit; no Retry on the toast; "e621 only" marker wanted | declined: decided (DECISIONS "How a partial success shows"): each site says what it did, the favorite that went through stands |
+| 8 | **important** (UX): no shot of "Inkbunny signed you out" on Following, no both-failed shot | shot added (213); both-failed is the stock error panel (O8.2), unchanged |
+| 9 | **important** (UX): failure-row wording is vague | declined: UX §10's words; the cause wording stays with the Inkbunny-only panels |
+| 10 | nit (design): failure rows sit 16 inside the cards' edge; Retry on Inkbunny's failure is grey | fixed: the row is on the cards' edge; no site theme on the row (`data-failed`); e2e |
+| 11 | nit (both): posts keep gold New dots after Mark all | declined: UX §7 (they clear on refresh) |
+| 12 | nit (UX): Sources wording; hard wrap | declined (wording stands; the heart's both-sites reach added in round 2) |
+| 13 | nit (UX): the shot named "Inkbunny post opened" shows an artist page | declined: a tap on the picture opens the artist; the post page is not reachable from a card in the mock |
+| 14 | nit (both): Both has no Sort/Score and no Follow pill | declined: decided in S4a (UX §8: "Newest uploads" is a static chip) |
+
+## S4 UX and design round 2
+
+Fresh reviewers on `shots-s4-r2`: UX 3 important, design 1 important.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important** (both): on a New card at 375 the ellipsis fell on "Also on Inkbu…" | fixed: the lead no longer shrinks; the number gives way and on a phone (≤ 480) is not drawn on a card that says "Also on …" (no "#" stub); e2e (the words whole; the number back at 700) |
+| 2 | **important** (UX): "Not favorited on Inkbunny" has no Sign in action | declined: S4b decided "no tab, no sign-in toast mid-heart"; the line now says what to do |
+| 3 | **important** (UX): nothing says a heart in Both favorites on both (public) | fixed: Sources' footnote says "There, a heart on a post found on both sites favorites it on both."; e2e |
+| 4 | nit (UX, design): signed-out nag and toast together; status rows' sizes; "Loading Inkbunny…" bare; the heart toast copy; Follow pill in Both | declined: shared row classes, settled S2 placement, e621's own toast wording, S4a decision |
+
+## S4 UX and design round 3
+
+Fresh reviewers on `shots-s4-r3`: UX 3 important, design 1 important.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important** (design): "Newest uploads" is drawn as a live capsule (it is a `span aria-disabled`) | fixed: `.chip[aria-disabled="true"]` is muted text with no fill and no press; e2e (no fill, pointer-events none); looked at 375-200 |
+| 2 | **important** (UX): the divider says "Older unread posts are below." above an e621 post | fixed: "Older posts are below." in Both; e2e |
+| 3 | **important** (UX): shot 230 shows two cards each saying "Also on …" | declined: they are two different posts (an Inkbunny post whose file e621 has under a post that is not followed, and a dropped twin's survivor), as the fixture says; not a bug |
+| 4 | **important** (UX): Favorites keeps no trace of Both after Inkbunny signs out | declined: UX §16 (the chip falls back to e621; Sources shows the signed-out account) |
+| 5 | nits (UX): partial count; Hide favorited's scope; sheet's single count; 14 px gap above the follows-no-one row; theme flip on an artist page; two sign-in prompts | declined: shared rows, §14, S2 placement; none a defect |
+
+## S4 UX and design round 4
+
+Fresh reviewers on `shots-s4-r4`: **UX 3 important, design 0.** The round is not clean, and 4 is the last allowed; what is left (all for the owner, none a defect against UX.md):
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important** (UX): the one heart does not say, on the card, that it favorites two sites (only Sources says so); a one-time "Favorited on e621 and Inkbunny" toast, or a label on the heart, would | left for the owner: a success toast is against UX §9 ("a heart that works shows nothing"); first-load bytes are at the budget. **Owner call** |
+| 2 | **important** (UX): shots for both sides failed, both empty, Inkbunny watching no one with e621 posts, a slow e621 | left: each is covered by e2e (ib-both, ib-following) and the stock panels; no shot yet |
+| 3 | **important** (UX): the site is told apart in Both only by the footnote's site word (cards share the surface) | left for the owner: UX §10 says the word, the Inkbunny avatar and the theme on Inkbunny pages; a glyph or tint on the word is a design change. **Owner call** |
+| 4 | nits (UX): the count ignores a missing side; the failure row scrolls away; the heart count after a half failure; no "Recently favorited" label on Inkbunny's Favorites; mixed tags on a cross-post | declined or left: each is a decided behaviour or a small next-slice item |
+| 5 | nits (design): a half-failed heart looks whole; two sign-in prompts; the Inkbunny-led twin shows no e621 score; Retry 32 px in a capture | declined (decided / settled); the hit area is 44 |
+
+**Results:** unit 1126 (86 files); e2e full run under a load average of 100 to 350: 429 passed, 90 failed, then 74 of 90 on a `--workers 2` rerun; the rest pass alone (nav:33, foryou:54, text-spacing, ib-bridge:184) or are known flakes (following:283, ib-following:243), or fail the same without this slice's source changes (ib-both:209, ib-heart:207, ib-screens:153, checked by reverting `src`); the new `ib-round-s4.spec.ts` and `ib-both` pass; first load 199.5 KB (e621-only, limit 200), 262.7 KB (Inkbunny on and signed in, ceiling 263); shots in `scratchpad/shots-s4-r1` to `r4`.

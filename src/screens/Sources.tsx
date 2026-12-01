@@ -142,7 +142,7 @@ export function Sources() {
           {/* S4, UX §16: both signed in is what turns Both on in Following and Favorites */}
           {on && (
             <p className="group-note" data-testid="sources-both-note">
-              <span>{e6SignedIn ? "Following and Favorites can show both sites together: pick Both at the top." : "Sign in to e621 too, and Following and Favorites can show both sites together."}</span>
+              <span>{e6SignedIn ? "Following and Favorites can show both sites together: pick Both at the top. There, a heart on a post found on both sites favorites it on both." : "Sign in to e621 too, and Following and Favorites can show both sites together."}</span>
             </p>
           )}
           {!on && <p className="group-note"><span>Turning Inkbunny off doesn&rsquo;t sign you out.</span></p>}

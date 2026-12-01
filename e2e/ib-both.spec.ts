@@ -169,7 +169,8 @@ test("marking seen moves both markers in one go, with one toast (UX §7)", async
   await page.getByTestId("following-mark-all").click();
   await page.getByTestId("mark-all-confirm").click();
   await expect(toasts(page)).toHaveCount(1);
-  await expect(toasts(page).first()).toContainText("Marked as seen on e621 and on this device");
+  await expect(toasts(page).first()).toContainText("Marked as seen");
+  await expect(toasts(page).first()).toContainText("On e621 and on this device");
   expect(e6.visits).toBe(1);
   const m = await page.evaluate(() => localStorage.getItem("e6ss:v1:ib-seen:some_one"));
   expect(JSON.parse(m!)).toMatch(/^\d{4}-\d\d-\d\d /);

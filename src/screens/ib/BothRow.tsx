@@ -48,7 +48,7 @@ export function BothRow({ failures, retry }: { failures: SiteFailure[]; retry: (
       {failures.map((f) => {
         const w = bothRowWords(f);
         return (
-          <div key={f.site} data-site={f.site} data-testid={`both-row-${f.site}`}>
+          <div key={f.site} data-failed={f.site} data-testid={`both-row-${f.site}`}>
             <span>{w.text}</span>
             {w.action && (
               <button type="button" className="btn-tonal" data-size="compact" onClick={w.action === "retry" ? retry : openIbSignIn} data-testid={w.action === "retry" ? "both-retry" : "both-sign-in"}>

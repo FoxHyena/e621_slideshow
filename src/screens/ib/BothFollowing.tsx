@@ -316,7 +316,9 @@ function BothFeed({
       const ibMarked = ibMoves && ibCheck !== null && top !== null;
       if (ibMarked) fol.mark(top, ibUser);
       const where = [e6r === "marked" ? "on e621" : null, e6r === "local" || ibMarked ? "on this device" : null].filter(Boolean);
-      if (where.length > 0) toast(`Marked as seen ${where.join(" and ")}`, { icon: createElement(Eye) });
+      // both sides: two lines, so a phone doesn't cut "on this device" (DESIGN "Toast"; S4 round 1)
+      if (where.length === 2) toast("Marked as seen", { description: "On e621 and on this device", icon: createElement(Eye) });
+      else if (where.length > 0) toast(`Marked as seen ${where.join(" and ")}`, { icon: createElement(Eye) });
     })()
       .catch((e: unknown) => {
         failedAt.current = Date.now();
@@ -385,7 +387,7 @@ function BothFeed({
     toTop(visible);
   };
 
-  const caughtNote = ibs.marked ? "Inkbunny still shows them as unread" : fs.marked === "e621" ? "Marked as seen on e621" : fs.marked === "local" ? "Marked as seen on this device" : ibs.olderNote ? "Older unread posts from Inkbunny are below." : undefined;
+  const caughtNote = ibs.marked ? "Inkbunny still shows them as unread" : fs.marked === "e621" ? "Marked as seen on e621" : fs.marked === "local" ? "Marked as seen on this device" : ibs.olderNote ? "Older posts are below." : undefined;
   const lateIb = q?.late.find((l) => l.site === "ib");
   const followCount = fs.anchor?.tag_count ?? null;
 
