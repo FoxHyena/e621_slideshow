@@ -9,7 +9,11 @@ import { IB_BLOB } from "@/lib/storage";
  * These calls are not in the API lane: they are one sign-in or sign-out, not paging.
  */
 
-/** Longer than the server keeps trying (it gives up on its own after 270 s at the latest, `HARD_MS`; a sign-in's follow-ups usually take a few seconds). */
+/**
+ * How long a sign-in waits for the website half: well past what one takes (live: about 18 s), short of the server's own
+ * 270 s limit (`HARD_MS`) so a locked sheet isn't held that long. A session the server seals after this gives up is
+ * left to expire on Inkbunny (S2a review round 2).
+ */
 export const WEB_TIMEOUT_MS = 120_000;
 
 export type WebLogin =

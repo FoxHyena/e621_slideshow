@@ -78,7 +78,7 @@ export function Sheet({
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const lock = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     lock.current = !!locked;
   }, [locked]);
   const dismiss = () => {

@@ -201,7 +201,7 @@ describe("a sign-in that doesn't go through leaves nothing behind (O3.3)", () =>
       [{ status: 429, body: { result: "busy" } }, "busy"],
       [{ status: 503, body: { result: "off" } }, "off"],
       [{ status: 502, body: { result: "upstream" } }, "unreachable"],
-      [{ status: 400, body: { result: "bad-request" } }, "check"],
+      [{ status: 400, body: { result: "bad-request" } }, "error"],
     ] as const) {
       sent.length = 0;
       api = () => reply;
@@ -281,8 +281,11 @@ describe("signing out (O7, ENGINEERING §2)", () => {
     expect(ls.has("e6ss:v1:ib-creds")).toBe(false);
     expect(flagsMod.getIbFlags().store.get()).toMatchObject({ user: null, hearts: "ok" });
     expect(dropWhere).toHaveBeenLastCalledWith("ib:");
-    expect(urls()).toEqual(["/ib/web/logout"]);
-    expect(sent[0].fields).toEqual({ session: "sealed-blob_1" });
+    expect(urls()).toContain("/ib/web/logout");
+    expect(sent.find((s) => s.url === "/ib/web/logout")?.fields).toEqual({ session: "sealed-blob_1" });
+    // and a website that never answers doesn't hold the API sid's logout
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(urls()).toContain("/ib/api/logout.php");
     void out;
   });
 

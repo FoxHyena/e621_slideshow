@@ -1041,3 +1041,26 @@ Reviewers (fresh general agents): code and obligations; security (attacker on th
 | S5 | `signOut` of a signed-out store doesn't cancel a sign-in | declined: unreachable from the UI (Sign out shows only with a sign-in held) |
 | S6 | "Show" stays on after a refusal | fixed: it turns off |
 | S1 + C8 | the Remember default, as above | one entry |
+
+## S2a review round 2 (clean: nothing material)
+
+Fresh code and security reviewers again. No material findings. Minor and nit findings, all checked against the code:
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | A sign-in without Remember in one tab removed another tab's remembered sign-in (the round 1 fix covered only sign-out) | fixed: `persist` removes only the sign-in this tab held (or none) |
+| 2 | Sign-out ended the website session, then the API sid: a hung website delayed `api_logout` | fixed: both at once (`Promise.allSettled`); the test proves the API logout goes out while the website never answers |
+| 3 | `WEB_TIMEOUT_MS` (120 s) contradicted its comment ("longer than the server's 270 s") | fixed: the comment says what it is; a session sealed after the client gave up is left to expire |
+| 4 | Every `bug` at sign-in read "Check the username and password" (a ban code, a reply without a sid) | fixed: a new `error` reason, "Something went wrong. Try again."; `check` is only the pre-send check |
+| 5 | A sheet closed with Back while Inkbunny answered: success toasted, failure was silent | fixed: the failure is toasted |
+| 6 | The password field lacked `autoCapitalize`/`autoCorrect` off (Show makes it text) | fixed |
+| 7 | Two "Sign out" buttons share a name on the computer's one-page Settings | fixed: `aria-label="Sign out of Inkbunny"` |
+| 8 | `Sheet`'s lock ref was set after paint | fixed: a layout effect |
+| 9 | Focus after a refusal, the Tab trap with a disabled submit, `role=status` that appears and goes | declined for S2a (the e621 sheet has the same pattern); on the list for the UX round |
+| 10 | The signed-out hook's `sid` guard is nearly unreachable (a second call is already epoch-gated); O3.2's "once" test proves it by the epoch | kept: the guard is cheap; the epoch gate has its own lane test |
+| 11 | "Sign in again" opens an empty username after a dead session | declined: the name is forgotten with the session on purpose; prefill is a UX-round question |
+| 12 | `readGuest` doesn't validate the stored guest sid; the Sources "Couldn't sign out" toast is unreachable | declined (S1 code, same-origin storage; harmless) |
+| 13 | A busy answer after the website form posted can leave a session no one holds; two-tab and closed-tab orphans | declined: not fixable in the client (the server could end it; a Worker/route change is outside S2a) |
+| 14 | Device-wide `comicPlaces` and the artist-bridge cache | noted for S2b/S2c: nothing S2a stores names an account |
+
+Final tree: unit 902; `tsc` and `eslint` clean; the Inkbunny e2e specs (ib-signin 14, ib-post, ib-chunk) pass.

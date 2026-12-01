@@ -109,7 +109,7 @@ export function Sources() {
                   </button>
                 </>
               ) : (
-                <button type="button" className="btn-tonal" data-size="compact" onClick={() => setAsking(true)} data-testid="sources-ib-signout">
+                <button type="button" className="btn-tonal" data-size="compact" aria-label="Sign out of Inkbunny" onClick={() => setAsking(true)} data-testid="sources-ib-signout">
                   Sign out
                 </button>
               )}

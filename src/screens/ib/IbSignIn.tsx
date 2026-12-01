@@ -25,6 +25,7 @@ export const SLOW_MS = 5000;
 /** What a failed sign-in says under the fields (UX §2); null says nothing (a sign-out cancelled it). */
 export const FAILURE: Record<SignInFailure, string | null> = {
   check: "Check the username and password.",
+  error: "Something went wrong. Try again.",
   denied: "Inkbunny didn't accept that. Check the password, that Enable API Access is on, and that Allowed IP Range is off (this app's server can't use one).",
   busy: "Inkbunny asked us to slow down. Try again in a minute.",
   off: "Inkbunny is turned off for now.",
@@ -84,7 +85,12 @@ export function IbSignInSheet() {
       else toast(`Signed in to Inkbunny as ${r.user}`);
       return;
     }
-    if (!mounted.current) return;
+    // the sheet was closed (Back) while Inkbunny answered: the answer still reaches you
+    if (!mounted.current) {
+      const why = FAILURE[r.reason];
+      if (why) toast(why, { classNames: { toast: "toast6-long" } });
+      return;
+    }
     // a refused password is typed again; a busy or unreachable Inkbunny is tried again as it was
     if (r.reason === "denied" || r.reason === "off") setPassword("");
     setShow(false);
@@ -139,6 +145,8 @@ export function IbSignInSheet() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
             maxLength={256}

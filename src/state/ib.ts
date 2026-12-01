@@ -39,7 +39,7 @@ export interface IbSession {
 
 const SIGNED_OUT: IbSession = { sid: null, user: null, userId: null, session: null, remember: false, reading: null };
 
-export type SignInFailure = "check" | "denied" | "busy" | "off" | "unreachable" | "cancelled";
+export type SignInFailure = "check" | "error" | "denied" | "busy" | "off" | "unreachable" | "cancelled";
 export type SignInResult = { ok: true; user: string; reading: ReadingOnly | null } | { ok: false; reason: SignInFailure };
 
 export interface IbSessionApi {
@@ -54,8 +54,6 @@ export interface IbSessionApi {
   signOut(): Promise<void>;
 }
 
-const noop = () => undefined;
-
 /** "guest" is no member: the website sign-in refuses it, and the guest has no password. */
 const isGuest = (name: string) => name.normalize("NFKC").toLowerCase() === "guest";
 
@@ -63,8 +61,8 @@ function failureOf(e: unknown): SignInFailure {
   if (e instanceof IbError) {
     if (e.kind === "busy") return "busy";
     if (e.kind === "off") return "off";
-    // the server refused the form it was sent: only a name or password it won't take does that
-    if (e.kind === "bug") return "check";
+    // the server refused the form, or answered with something that isn't a sign-in: not the password's fault
+    if (e.kind === "bug") return "error";
     return "unreachable";
   }
   if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
@@ -82,9 +80,13 @@ export function createIbSession(): IbSessionApi {
   /** bumps when a sign-in is started or the account is left: the one in flight is over */
   let attempts = 0;
 
-  const persist = (s: IbSession) => {
+  const persist = (s: IbSession, leaving: string | null = null) => {
     if (s.remember && s.sid && s.user) storage.saveIbCreds({ username: s.user, sid: s.sid, session: s.session, userId: s.userId });
-    else storage.saveIbCreds(null);
+    // not remembering: only the sign-in this tab held (or none) is taken off the device, never another tab's newer one
+    else {
+      const there = storage.loadIbCreds()?.sid;
+      if (!there || there === leaving) storage.saveIbCreds(null);
+    }
   };
   /** Leave the account: the lane, the feeds read as the guest again, nothing is kept. */
   const forget = (endsSignIn = true) => {
@@ -92,7 +94,7 @@ export function createIbSession(): IbSessionApi {
     const was = store.get();
     store.set(SIGNED_OUT);
     // another tab may have signed in again since: only the sign-in being left is removed from the device
-    if (storage.loadIbCreds()?.sid === was.sid) persist(SIGNED_OUT);
+    persist(SIGNED_OUT, was.sid);
     // where a feed was scrolled to names the account's queries (as e621's sign-out drops them)
     dropAnchors();
     flags.setUser(null);
@@ -102,8 +104,8 @@ export function createIbSession(): IbSessionApi {
   };
   /** End sessions on Inkbunny, best effort: the app has forgotten them already. */
   const end = async (sid: string | null, session: string | null) => {
-    if (session) await webLogout(session).catch(noop);
-    if (sid) await ibLogout(sid).catch(noop);
+    // together, so a website that never answers can't hold the API sid's logout (the lane and the web calls don't contend)
+    await Promise.allSettled([session ? webLogout(session) : null, sid ? ibLogout(sid) : null]);
   };
 
   onIbSignedOut((sid) => {
@@ -165,7 +167,7 @@ export function createIbSession(): IbSessionApi {
         reading: web.result === "ok" ? null : web.result,
       };
       store.set(next);
-      persist(next);
+      persist(next, before.sid);
       flags.setUser(username);
       flags.setHearts(next.session ? "ok" : "open");
       // feeds and the lane now read as this account; what the guest or the last account saw isn't served on
