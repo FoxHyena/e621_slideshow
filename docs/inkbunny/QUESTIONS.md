@@ -105,5 +105,27 @@ Sources saying that watching is public.
 `watchuser_process.php` with three fields: `token` (the page's own form token, the same `<input name="token">`
 the heart already reads), `mode` = `add`, and `user_id` (the artist's numeric id). The same page also sends
 `suggestedmembers_process.php` (`token`, `user_id`): the page refreshing its own "suggested members" box, not part
-of the watch. Still to read: the request's method and status (Headers tab), the answer's shape (Response tab),
-and Unwatch's `mode` value. No token or id values are recorded here.
+of the watch. No token or id values are recorded here.
+
+**Measured (2026-12-01, the owner's "Copy as cURL" of a whole session: watch, change options, unwatch).**
+- Every call is a `POST` to `https://inkbunny.net/<script>.php`, `content-type: application/x-www-form-urlencoded`,
+  `accept: application/json`, `X-Requested-With: XMLHttpRequest`, the artist's page as Referer, the website
+  session cookie. They are the page's own background calls (the page answers in JSON, not a redirect).
+- `watchuser_process.php`:
+  - **Watch**: `token`, `mode=add`, `user_id`.
+  - **Unwatch**: `token`, `mode=remove`, `user_id`.
+  - **Notice options** (after a watch, the page shows three toggles): `token`, `mode=change`, `submissions`,
+    `journals`, `streams`, `user_id`. Each option is `yes`, `no` or empty; one toggle sends one of them set and
+    the other two empty. A plain watch sends no options (Inkbunny's defaults apply), which is the app's default.
+- `suggestedmembers_process.php`: `token`, `user_id`, sent right after a watch; it fills the page's "suggested
+  members" box (artists like the one just watched).
+- The form token has the same value on every page and call of the session (artist page, `background.php`, both
+  scripts): it is the session's, as for the heart, so one GET of any member page gives it.
+- **Still unknown:** the JSON answers (keys of `watchuser_process.php` on success and on refusal, and the shape of
+  `suggestedmembers_process.php`'s list) and the status codes. The cURL copy has no answers, and Inkbunny's own
+  scripts (`/js82/widgets/watch.js`, `/js82/suggestedmembers.js`) answer 403 to a cookie-less fetch. Next: the
+  owner copies the Response tab of each (shape only; names in the list are public artists).
+
+**Owner's wish (2026-12-01):** "Would be fun to have the recommended artist thing work as well whn we watch an
+artist": after a watch from the app, show Inkbunny's suggested members (from `suggestedmembers_process.php`) as
+a row of artists to watch or open, as the website does. Part of the build plan, after the answer's shape is known.
