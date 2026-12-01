@@ -1393,3 +1393,15 @@ Two fresh reviewers again (`code-review` at `high` on the round-1 diff; a genera
 | 8 | nit: marking: e621's own failure toast plus our "on this device" toast; an abort rejecting the Inkbunny check; the near-duplicate long conditions in `fill`; a stale comment in Following | accepted (two toasts name different things), the abort is caught, the comment fixed |
 
 Unit 1124. A round 3 on the fixes follows.
+
+## S4b review round 3 (2026-12-01, 67c356e)
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material**: a side with nothing New (e621 at its marker, or an inbox older than T) is never "marked", so the counts, badge and Mark all stayed up after the other side was marked | fixed: a live side with nothing newer to move counts as seen; e2e |
+| 2 | minor (both): Retry with e621's marker failed and Inkbunny failing too only re-read the marker | fixed: both paths run |
+| 3 | minor: a cancel during the first paint disabled the 1.5 s patience | fixed: `first` is restored while nothing is shown |
+| 4 | minor: Inkbunny's newer-check failing set no back-off | fixed: `failedAt` |
+| 5 | nits: `live()` also skips a side that came in empty for another reason (a filter hiding the first page); `e6Follows` frozen per mount; a buffered e621 twin removed before being shown | accepted (bounded; recorded) |
+
+Round 4 (the last allowed) checks these.

@@ -198,8 +198,11 @@ function BothFeed({
     const c = q?.child(site);
     return !failures.some((f) => f.site === site) && !(q?.late ?? []).some((l) => l.site === site) && !(c && c.exhausted && c.posts.length === 0);
   };
-  // seen: every side that is giving posts has been marked (a failed side can't be)
-  const seen = (!live("e6") || fs.marked !== null || e6T === null) && (!live("ib") || ibs.marked) && (fs.marked !== null || ibs.marked);
+  // seen: every side that is giving posts has been marked, or has nothing newer to mark (a failed side can't be)
+  const ibTop = (q?.child("ib") as { inboxTop?: string | null } | undefined)?.inboxTop ?? null;
+  const e6Nothing = e6T === null || (q?.rawMax ?? 0) <= e6T;
+  const ibNothing = ibTop === null || ibTop <= (ibs.marker ?? ibT ?? "");
+  const seen = (!live("e6") || fs.marked !== null || e6Nothing) && (!live("ib") || ibs.marked || ibNothing) && (fs.marked !== null || ibs.marked);
   const unseen = seen ? 0 : newCount;
   const label = newCountLabel(unseen, more && !seen);
   useEffect(() => newOnFollowing.set({ user: e6User, count: unseen, more: more && !seen }), [e6User, unseen, more, seen]);
@@ -301,6 +304,7 @@ function BothFeed({
       if (ibMoves) {
         // Inkbunny's check failing leaves its marker alone; e621's still goes
         ibCheck = await q.child("ib")!.countNewer!().catch(() => null);
+        if (ibCheck === null) failedAt.current = Date.now();
         if (ibCheck && ibCheck.count > 0) {
           fol.setNewer(true);
           if (force) toast("New posts came in, so nothing was marked. Refresh to see them.");
@@ -415,7 +419,11 @@ function BothFeed({
       </p>
       {siteChip}
       <ChipsRow filters={filters} chips={[...CHIPS]} onChange={change} />
-      {q && <BothRow failures={failures} retry={() => (e6FailedAtStart && failures.some((f) => f.site === "e6") ? onStartRetry() : q.retry())} />}
+      {q && <BothRow failures={failures} retry={() => {
+        // e621's marker never came: read it again and start afresh; any other failed side (Inkbunny's) starts over too
+        if (e6FailedAtStart && failures.some((f) => f.site === "e6")) onStartRetry();
+        if (!e6FailedAtStart || failures.some((f) => f.site !== "e6")) q.retry();
+      }} />}
       {lateIb && !lateIb.ready && (
         <div className="feed-more-row both-row" role="status" data-testid="both-loading-ib">
           <span>Loading Inkbunny…</span>

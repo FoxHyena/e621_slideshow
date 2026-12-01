@@ -233,3 +233,16 @@ test("one heart favorites both sites on a matched post in Both (owner, 2026-11-3
   await expect.poll(() => e6.favorites.map((f) => f.postId)).toEqual([2003, 3001]);
   await expect.poll(() => ib.webCalls.filter((c) => c.path === "fav").map((c) => c.fields.submission_id)).toEqual(["9101", "9100"]);
 });
+
+test("one side has nothing New: marking the other clears the counts (round 3)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const { e6 } = await followingSetup(page, { ib: [{ id: 9102, artist: "Fox_Painter", unread: 10, ageDays: 10 }] });
+  await page.goto("/following");
+  await expect(page.getByTestId("following-status")).toContainText("2 new");
+  await page.getByTestId("following-more").click();
+  await page.getByTestId("following-mark-all").click();
+  await page.getByTestId("mark-all-confirm").click();
+  await expect(toasts(page).first()).toContainText("Marked as seen on e621");
+  expect(e6.visits).toBe(1);
+  await expect(page.getByTestId("following-status")).not.toContainText("since your last visit");
+});

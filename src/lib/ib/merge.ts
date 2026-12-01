@@ -232,6 +232,8 @@ export class MergedQueue implements SlideQueue {
   cancel() {
     this.run++;
     this.inflight = null;
+    // the first paint's patience belongs to the first fill that shows something
+    if (this.posts.length === 0) this.first = true;
     for (const l of this.lanes) l.child.queue.cancel?.();
     if (this.loading) {
       this.loading = false;
