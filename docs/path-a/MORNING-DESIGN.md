@@ -201,6 +201,10 @@ wheel.
 11. **Mine in it:** the disc as the play button, the bar's row and its measurements, what leaves
     while you drag, the spinner, the failed video's toast, Space and M, and keeping Save. Nobody
     has tried any of it with a real video.
+12. ~~**A video has no Save button (you: "save goes").**~~ **Save stays for a video (you: "save
+    stays").** You had told the builder "Build, with Save" and me "save goes"; asked which
+    stands, you said "save stays". The row is the picture's four buttons, with "Save video", and
+    mute sits under Save. A video is often 10 to 100 MB through the app's server.
 
 ## Picked (2026-11-28, the features page)
 

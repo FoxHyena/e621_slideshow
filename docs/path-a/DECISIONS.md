@@ -2988,6 +2988,36 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   things are the builder's to answer: whether Save's pass-through can carry a video file, and
   whether a video keeps looping while the slideshow is paused (the slideshow rule assumes it does).
 
+## 2026-11-30 — No Save for a video (owner: "save goes"). Withdrawn the same day: see the next entry
+- The video design kept Save for a video and left one question to the builder: can Save's
+  pass-through carry a video file? The builder: it takes pictures only today; widening it is a
+  one-line change, but it sends whole video files, often 10 to 100 MB, through Vercel, and handing
+  a large file to a phone's share sheet is untested. The builder asked the owner whether "Save
+  video" stays.
+- Told that either answer fits the drawing, and what each changes, the owner: "save goes".
+- So a video's row in the viewer is Favorite, Post info and Share, spread across the width. Mute,
+  at the bar's right end, is centred under Share. A picture keeps Save.
+- Mine: spreading the three across the width (the row's own rule, with one button fewer), and
+  leaving the place empty on a computer, where the three stand at the right as before.
+- Also answered by the builder: a video keeps looping while the slideshow is paused, so the
+  slideshow rule the owner locked holds as written.
+
+## 2026-11-30 — Save stays for a video (owner: "save stays"); it replaces "save goes"
+- The owner gave two answers. To the builder, asked whether "Save video" stays: "Build, with
+  Save". To the designer, told that either answer fits the drawing: "save goes". The designer
+  wrote "save goes" into the spec and sent it; the builder saw the two disagree and said so.
+- Asked by the designer which one stands for a video, "Save goes" or "Save stays", the owner:
+  "save stays".
+- So the entry above this one is withdrawn. A video's row in the viewer is the picture's four
+  buttons: Favorite, Post info, Share, Save, with Save labelled "Save video". Mute, at the bar's
+  right end, is centred under Save. This is the row as first drawn and locked.
+- The builder's part: Save's pass-through carried pictures only, and is widened to video files.
+- Known and said to the owner before the answer: a video is often 10 to 100 MB through the app's
+  server, and nobody has handed a file that large to a phone's share sheet.
+- What went wrong on the designer's side: a decision the builder had put to the owner was also
+  answered in the designer's session, and was written down and sent without checking the other
+  session's answer first. A question one session has asked the owner is answered there.
+
 ## 2026-11-30 — Built: a video plays in the viewer, with a bar you can drag (builder)
 - **The owner:** asked to plan a fix for "no built in video player support", picked "Send to
   designer", and after the designer's lock ("Lock my picks"), "Build, with Save".
@@ -3004,7 +3034,8 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   - The slideshow, paused on a video: the bar in the progress bar's place; Shift with an arrow
     seeks there too. Playing, the timer is as before.
   - "Save video": the `/media/…` pass-through (`next.config.ts`) and `mediaPath` take `webm` and
-    `mp4` too.
+    `mp4` too. Its two toasts swap "picture" for "video" ("The video is ready", "Open the full
+    video instead"): the builder's words, not drawn; the designer may redraw them.
 - **Builder's calls, inside the design:**
   - Mute in the viewer and the slideshow is the app's setting (Settings › Slideshow, "Mute videos").
     The card's mute stays the card's own (each card starts muted, as UX.md has it); the viewer
