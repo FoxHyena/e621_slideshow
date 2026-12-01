@@ -1699,3 +1699,6 @@ Checked by tests and four mutants (the old grey, the lit copy's colour, the ears
 ## S6 warm-up (code review high, one round)
 
 No important findings. Nits: fixed the e2e bound (1.9 s; the call lands at about 0.4 s with the warm-up, about 2.7 s without, measured in the mock with a 1.5 s login) and the docstring (no signal, on purpose). Left: a sign-in in flight can still cost one guest login (harmless, paced); a kept but expired guest sid skips the warm-up (the first call renews as before); no unit test of `warmIbGuest` beyond the e2e.
+
+## S5 the switch's name, brighter (CSS only; no review round)
+Tested by e2e on both sites (computed colours: main = text colour, soft = Link at opacity 1 in the bar, the bubbles, the sidebar row and every Menu row; the lit bubble's soft part at 0.85) and three mutants (soft part dimmed again, main in the label colour, lit soft at 72%). A fresh review was skipped as optional for a stylesheet change.

@@ -1261,10 +1261,14 @@ html {
   gap: 3px;
   pointer-events: none;
 }
+/* a side's name wears the wordmark's two tones wherever the switch says it (DESIGN.md "In the switch a side's name wears the wordmark's two
+   tones at every size", owner "A. Brighter name"): the main part in the text colour, the soft part ("e", "21", "st") in Link at full
+   strength, never dimmed; a lit bubble's name is one colour with its soft part at 85% */
 .sw-face .wm,
-.sw-bub .wm {
+.sw-bub .wm,
+.sw-opt .wm {
   font-weight: 500;
-  color: inherit;
+  color: var(--color-fg);
   letter-spacing: normal;
 }
 .sw-face .wm {
@@ -1272,9 +1276,10 @@ html {
   line-height: var(--text-tab--line-height);
 }
 .sw-face .wm i,
-.sw-bub .wm i {
-  opacity: 0.72;
-  color: inherit;
+.sw-bub .wm i,
+.sw-opt .wm i {
+  opacity: 1;
+  color: var(--color-link);
 }
 .sw-face[data-roll="1"] {
   animation: sw-in 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
@@ -1384,17 +1389,18 @@ html {
     inset 0 0 0 2px var(--color-gold),
     0 6px 18px rgba(0, 0, 0, 0.5);
 }
-.sw-bub[aria-checked="true"] > b {
+.sw-bub[aria-checked="true"] .wm {
   color: var(--color-gold);
+}
+.sw-bub[aria-checked="true"] .wm i {
+  color: inherit;
+  opacity: 0.85;
 }
 .sw-bub:active > i {
   transform: scale(0.94);
 }
 .sw-bub[data-hot] > i {
   transform: scale(1.14);
-}
-.sw-bub[data-hot] > b {
-  color: var(--color-fg);
 }
 .sw-bub:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -1450,10 +1456,6 @@ html {
   line-height: var(--text-section--line-height);
   font-weight: 500;
 }
-.side-switch .sw-face .wm i {
-  color: var(--color-link);
-  opacity: 1;
-}
 .sw-chev {
   position: absolute;
   right: 8px;
@@ -1478,14 +1480,6 @@ html {
 }
 .sw-opt .wm {
   font-weight: 600;
-  color: inherit;
-}
-.sw-opt .wm i {
-  opacity: 0.72;
-  color: inherit;
-}
-.menu-row:has(> .sw-opt[data-hot]) {
-  color: var(--color-fg);
 }
 @media (max-width: 1099px) {
   .side-switch {

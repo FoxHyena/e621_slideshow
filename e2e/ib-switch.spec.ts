@@ -69,6 +69,24 @@ async function running(page: Page) {
   return page.evaluate(() => (window as unknown as { __anims: { name: string; duration: number; delay: number; easing: string; target: string; pseudo: string }[] }).__anims);
 }
 
+
+/** A token as the page resolves it on the app's current site (a probe on .shell), as "rgb(...)". */
+const token = (page: Page, name: string) =>
+  page.evaluate((n) => {
+    const p = document.createElement("span");
+    p.style.color = `var(${n})`;
+    document.querySelector(".shell")!.append(p);
+    const c = getComputedStyle(p).color;
+    p.remove();
+    return c;
+  }, name);
+/** The two tones of a name inside `scope`: its main colour and its soft part's colour and opacity. */
+const tones = (scope: ReturnType<Page["locator"]>) =>
+  scope.locator(".wm").first().evaluate((w) => {
+    const i = w.querySelector("i");
+    return { main: getComputedStyle(w).color, soft: i ? getComputedStyle(i).color : "", opacity: i ? getComputedStyle(i).opacity : "" };
+  });
+
 async function setup(page: Page) {
   await mockE621(page);
   const mock = await mockInkbunny(page);
@@ -513,6 +531,34 @@ test.describe("on a phone", () => {
     expect(f[f.length - 1].pill).toBeGreaterThan(80);
   });
 
+  test("the name wears the wordmark's two tones at every size: main in the text colour, the soft part in Link at full strength (bar, bubbles); a lit bubble's soft part is 85%", async ({ page }) => {
+    await setup(page);
+    await page.goto("/following");
+    await expect(sw(page)).toBeVisible();
+    for (const side of ["e6", "ib"] as const) {
+      if (side === "ib") await pickSite(page, "ib");
+      await expect(sw(page)).toHaveAttribute("data-site-is", side);
+      await expect.poll(async () => (await tones(sw(page))).soft).toBe(await token(page, "--color-link"));
+      const bar = await tones(sw(page));
+      expect(bar.main).toBe(await token(page, "--color-fg"));
+      expect(bar.opacity).toBe("1");
+      // the bubbles: three names, white and Link; the lit one is one colour with its soft part at 85%
+      await sw(page).click();
+      await page.waitForTimeout(600);
+      const other = side === "e6" ? "site-ib" : "site-e6";
+      const rest = await tones(page.getByTestId(other));
+      expect(rest.main).toBe(await token(page, "--color-fg"));
+      expect(rest.soft).toBe(await token(page, "--color-link"));
+      expect(rest.opacity).toBe("1");
+      const lit = await tones(page.getByTestId(`site-${side}`));
+      expect(lit.main).toBe(await token(page, "--color-gold"));
+      expect(lit.soft).toBe(lit.main);
+      expect(lit.opacity).toBe("0.85");
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("site-menu")).toHaveCount(0);
+    }
+  });
+
   test("an older build's chip is the first pick: Following's, then Favorites'; picking wins from then on", async ({ page }) => {
     await setup(page);
     await page.addInitScript(() => {
@@ -588,6 +634,33 @@ test.describe("on a computer", () => {
     await expect(page.getByTestId("tab-for-you")).toContainText("Popular");
     await page.reload();
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
+  });
+
+  test("the name wears the wordmark's two tones in the sidebar row and in every row of the Menu; the capsule alone marks the chosen row", async ({ page }) => {
+    await setup(page);
+    await page.goto("/following");
+    await expect(sw(page)).toBeVisible();
+    for (const side of ["e6", "ib"] as const) {
+      if (side === "ib") await pickSite(page, "ib");
+      await expect(sw(page)).toHaveAttribute("data-site-is", side);
+      await expect.poll(async () => (await tones(sw(page))).soft).toBe(await token(page, "--color-link"));
+      const row = await tones(sw(page));
+      expect(row.main).toBe(await token(page, "--color-fg"));
+      expect(row.opacity).toBe("1");
+      await sw(page).click();
+      await expect(menu(page)).toBeVisible();
+      for (const t of ["site-e6", "site-ib", "site-both"]) {
+        const names = await tones(page.getByTestId(t).locator(".sw-opt"));
+        expect(names.main, t).toBe(await token(page, "--color-fg"));
+        // (Both has no soft part to speak of: its name is one word)
+        if (t !== "site-both") {
+          expect(names.soft, t).toBe(await token(page, "--color-link"));
+          expect(names.opacity, t).toBe("1");
+        }
+      }
+      await page.keyboard.press("Escape");
+      await expect(menu(page)).toHaveCount(0);
+    }
   });
 
   test("the Menu opens with Enter or Space, closes with Esc or a click outside, and the switch has the focus again", async ({ page }) => {
