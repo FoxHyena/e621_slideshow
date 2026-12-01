@@ -100,3 +100,10 @@ site, as the heart's was (TESTING); then watch only (no unwatch) in the first bu
 Sources saying that watching is public.
 
 **Owner's decision:** 2026-12-01, asked "Should I build a Watch button in the app?": "Yes, start measuring". First the measuring step: the owner reads the website's Watch (and Unwatch) request in their own browser's DevTools and reports its URL, method and field names (never token or session values); then a build plan per the recommendation above.
+
+**Measured (2026-12-01, the owner's DevTools, Payload tab).** Pressing Watch on an artist's page sends a form to
+`watchuser_process.php` with three fields: `token` (the page's own form token, the same `<input name="token">`
+the heart already reads), `mode` = `add`, and `user_id` (the artist's numeric id). The same page also sends
+`suggestedmembers_process.php` (`token`, `user_id`): the page refreshing its own "suggested members" box, not part
+of the watch. Still to read: the request's method and status (Headers tab), the answer's shape (Response tab),
+and Unwatch's `mode` value. No token or id values are recorded here.
