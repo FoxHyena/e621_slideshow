@@ -394,10 +394,12 @@ For You is e621-only in every row.
 
 ## 17. The bridge (S3), in one line each
 
-*Built in S3a (2026-11-30): the artist row sits under the artist's name on the Inkbunny artist page, and under the links on the post page of a matched post; a guess by name asks only when e621 has the name as an artist with posts, and a yes or a no is kept on the device. The Sources footnote below waits for S3b.*
+*Built in S3a (2026-11-30): the artist row sits under the artist's name on the Inkbunny artist page, and under the links on the post page of a matched post; a guess by name asks only when e621 has the name as an artist with posts, and a yes or a no is kept on the device. Built in S3b (2026-11-30): the footnote below, shown with Inkbunny on and a member signed in, and the seeds themselves (DECISIONS "S3b").*
 
 - A cross-post's Inkbunny artist links to their e621 artist ("Also on e621 as x") once matched; a guess by
   name asks first ("Same artist as x on e621?").
 - Sources › Inkbunny gains one footnote once S3 ships: "Your Inkbunny favorites that are also on e621
   help For You." For You itself shows only e621 posts.
+  Tune counts e621's favorites as read and adds "· N more from Inkbunny" to its sync line when there are seeds; a
+  first ranking made before the favorites were read is offered Update ranking when they land.
 
