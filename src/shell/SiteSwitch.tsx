@@ -19,7 +19,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
 import { Menu, MenuRow } from "@/components/Menu";
-import { SiteMark, SiteName, SITE_LABEL } from "@/components/SiteMark";
+import { HEX, TRI } from "@/components/Avatar";
+import { SiteMark, SiteName, SITE_LABEL, type MarkSite } from "@/components/SiteMark";
 import { runTransition } from "@/nav/transition";
 import { getPrefs } from "@/state/prefs";
 import { currentSite, useSwitch } from "@/state/site";
@@ -63,6 +64,37 @@ function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }
     getPrefs().setSite(next);
     done?.();
   });
+}
+
+/**
+ * Where goo covers the switch it shows through in Goo Ink, as a tab's icon and name do (DESIGN.md "Goo beside the switch"): the mark as
+ * one-colour hexagon (stInkBunny's with its two ears) with the Play cut out, and the name. Drawn in the tab bar's masked goo group, at the switch's place, and never
+ * scrolled with the tabs. Here, not in the bar, so the first load does not carry it (the JS budget).
+ */
+export function CapInk({ uid, x, transform, site }: { uid: string; x: number; transform: string; site: MarkSite }) {
+  return (
+    <g className="goo-ink-cap" transform={transform}>
+      <defs>
+        <mask id={`goo-play-${uid}`} maskUnits="userSpaceOnUse" x={-1.2} y={-1.2} width={2.4} height={2.4}>
+          <rect x={-1.2} y={-1.2} width={2.4} height={2.4} fill="#fff" />
+          <path d={TRI} transform="translate(.034 0)" fill="#000" />
+        </mask>
+      </defs>
+      <g transform={`translate(${x} 23) scale(12)`}>
+        {/* stInkBunny's two ears, as its mark has them, in the one colour */}
+        {site === "ib" &&
+          [-1, 1].map((d) => (
+            <g key={d} transform={`translate(${d * 0.44} -.6) rotate(${d * 10})`}>
+              <rect x="-.21" y="-1.08" width=".42" height="1.25" rx=".21" />
+            </g>
+          ))}
+        <path d={HEX} mask={`url(#goo-play-${uid})`} />
+      </g>
+      <text x={x} y={49} textAnchor="middle">
+        {SITE_LABEL[site]}
+      </text>
+    </g>
+  );
 }
 
 /** `geo`: the tab bar's geometry (the bar variant stands at its right end, after a divider); none in the sidebar. */
@@ -119,13 +151,22 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     const el = btn.current;
     if (!el) return;
     let h: { id: number; x: number; y: number; opened: boolean; was: boolean; timer: ReturnType<typeof setTimeout> } | null = null;
-    const under = (e: PointerEvent): FeedSite | null => {
-      const b = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-to]");
+    // the pointer's last place while pressed: the bubbles rise (or the Menu opens) under a thumb that may not move again
+    let at: { x: number; y: number } | null = null;
+    const underAt = (x: number, y: number): FeedSite | null => {
+      const b = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-to]");
       return (b?.dataset.to as FeedSite | undefined) ?? null;
     };
+    const under = (e: PointerEvent): FeedSite | null => underAt(e.clientX, e.clientY);
+    // a bubble that finished rising under a still thumb lights up then, not only on the next move
+    const settle = () => {
+      if (h && (h.opened || h.was) && at) setHot(underAt(at.x, at.y));
+    };
+    document.addEventListener("animationend", settle);
     const down = (e: PointerEvent) => {
       if ((e.pointerType === "mouse" && e.button) || !e.isPrimary) return;
       e.stopPropagation();
+      at = { x: e.clientX, y: e.clientY };
       const was = now.current.open;
       const id = e.pointerId;
       h = { id, x: e.clientX, y: e.clientY, opened: false, was, timer: setTimeout(() => {
@@ -138,6 +179,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
       } catch {}
     };
     const move = (e: PointerEvent) => {
+      if (h && e.pointerId === h.id) at = { x: e.clientX, y: e.clientY };
       if (h && e.pointerId === h.id && !h.opened && Math.max(Math.abs(e.clientX - h.x), Math.abs(e.clientY - h.y)) > FLICK) clearTimeout(h.timer);
       if (!h || e.pointerId !== h.id || !(h.opened || h.was)) return;
       setHot(under(e));
@@ -146,6 +188,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
       if (!h || e.pointerId !== h.id) return;
       const s = h;
       h = null;
+      at = null;
       clearTimeout(s.timer);
       const [dx, dy] = [e.clientX - s.x, e.clientY - s.y];
       const hit = s.opened || s.was ? under(e) : null;
@@ -161,6 +204,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     const cancel = () => {
       if (h) clearTimeout(h.timer);
       h = null;
+      at = null;
     };
     // the click after a pointer is the pointer's (above); a keyboard's click has no pointer behind it
     const click = (e: MouseEvent) => {
@@ -176,6 +220,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     el.addEventListener("click", click);
     return () => {
       cancel();
+      document.removeEventListener("animationend", settle);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);

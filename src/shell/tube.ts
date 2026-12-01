@@ -58,14 +58,29 @@ export function tubeGeo(W: number, s = BEND, cap = 0): TubeGeo {
 
 /** Where tab k sits: its angle about the bend's centre (radians). */
 export function tabAngle(g: TubeGeo, k: number): number {
-  // the secret tab stands one switch further on, past the end of the track, so the switch never covers it
-  return ((k - (TAB_COUNT - 1) / 2) * g.tw - g.cap / 2 + (k === TAB_COUNT ? g.cap : 0)) / g.R;
+  // the secret tab stands one tab past Settings, behind the divider (the track is cut short of it, `trackPath`); one tab's drag
+  // takes Following out at the left and brings Goo into Settings' place, the switch not moving
+  return ((k - (TAB_COUNT - 1) / 2) * g.tw - g.cap / 2) / g.R;
 }
 
 /** Where the switch sits (its centre) and the divider before it: along the bar, as `tabAngle` is, from the middle. */
 export function capAngle(g: TubeGeo, part: "cap" | "divider"): number {
   // g.cap is the switch's 66 and the 6 between the last tab and the divider; the switch is at the far end of that
   return (2 * g.tw + (g.cap - CAP) / 2 - (part === "divider" ? CAP / 2 : 0)) / g.R;
+}
+
+/**
+ * The track the tabs ride (`di`), for a bar that carries the switch: it ends 3 before the divider, cut straight along the bend's
+ * radius, so the secret tab comes out from behind the divider. Without the switch it is `di`, with its round end.
+ */
+export function trackPath(g: TubeGeo): string {
+  if (!g.cap) return g.di;
+  const k = TUBE / 2 - PAD;
+  const cy = g.R + TUBE / 2;
+  const P = (phi: number, r: number) => `${f(g.W / 2 + r * Math.sin(phi))} ${f(cy - r * Math.cos(phi))}`;
+  // the divider's left edge is 0.75 from its middle, then the 3
+  const end = capAngle(g, "divider") - 3.75 / g.R;
+  return `M${P(-g.th, g.R + k)}A${f(g.R + k)} ${f(g.R + k)} 0 0 1 ${P(end, g.R + k)}L${P(end, g.R - k)}A${f(g.R - k)} ${f(g.R - k)} 0 0 0 ${P(-g.th, g.R - k)}A${k} ${k} 0 0 1 ${P(-g.th, g.R + k)}Z`;
 }
 
 export function capTransform(g: TubeGeo, part: "cap" | "divider"): string {

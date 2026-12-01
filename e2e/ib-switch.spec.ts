@@ -208,6 +208,8 @@ test.describe("on a phone", () => {
     await page.mouse.move(x, y);
     await page.mouse.down();
     await expect(page.getByTestId("site-menu")).toBeVisible();
+    // (the bubbles are still rising when they appear: wait for them to settle, as a thumb sliding to one would)
+    await page.waitForTimeout(700);
     const both = (await page.getByTestId("site-both").boundingBox())!;
     await page.mouse.move(both.x + both.width - 20, both.y + both.height / 2, { steps: 6 });
     await expect(page.getByTestId("site-both")).toHaveAttribute("data-hot", /^(true)?$/);
