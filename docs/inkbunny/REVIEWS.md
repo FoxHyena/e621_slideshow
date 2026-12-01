@@ -1316,3 +1316,47 @@ The owner also answered the two copy questions left by round 1 (rows 12, 13).
 | 13 | owner (2026-11-30): the 1280 sidebar footer | done: "e621: Not signed in" only while Inkbunny is on; unchanged with it off; e2e both |
 
 Round 2 results: not clean (2 important, both fixed); a round 3 needs to find nothing important. See STATE. Unit 1012; typecheck and lint clean; full e2e (3691) 488 passed + the known flakes (following:283, ib-following:243/333 passed alone); first load 198.9 KB e621-only, 254.1 KB with Inkbunny on and signed in.
+
+
+## S2 UX and design round 3
+
+Two fresh reviewers (UX, design) read 104 screenshots at 375 and 1280 (`e2e/ib-shots.spec.ts` "S2"; session folder `shots-s2-r5`), given only the settled list (every item declined in rounds 1 and 2, and the owner's two answers). 20 findings (UX 11, design 8, one found by both); 1 important, found by both. U = UX, D = design.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important** (U1, D1): the 1280 sidebar footer "e621: Not signed in" is cut to "e621: Not signe..." (nowrap and ellipsis) | fixed: that one string wraps (`[data-wrap]`); e2e (not cut, at most two lines). Round 4 found the plain wrap left "in" alone, so `text-wrap: balance` was added |
+| 2 | nit (U2): the sign-in sheet's "off" failure empties the password and offers no Try again | declined: not a credentials error, but the sheet is e621's pattern; the failure is rare |
+| 3 | nit (U3): the empty inbox's "Find more artists" is not labelled by site | declined: round 1 #2 makes it open Inkbunny's Search |
+| 4 | nit (U4): Reading only pill says "Open ↗" at 375 | declined: round 2 #1 (the aria-label has the words; no room at 375) |
+| 5 | nit (U5): text-link rows look under 44 tall | declined: the hit area reaches 44 with `::before` (round 1 #6) |
+| 6 | nit (U6): "Or sign in to Inkbunny" small and muted | declined: owner placed it (round 2 #12); it uses the muted token |
+| 7 | nit (U7): an artist with no posts keeps the chips | declined: the chips are the screen's frame; hiding them would shift the layout when posts load |
+| 8 | nit (U8): Hide favorited's empty subtitle "All caught up" | declined: settled (round 1 #22) |
+| 9 | nit (U9, U10): the tab lit on direct-URL shots; the post-member bottom row under the tab bar | declined: shot flow only; the page pads for the tab bar |
+| 10 | nit (U11): Inkbunny-only Following has only colour and footnotes to say which site | declined: round 1 #4 |
+| 11 | nit (D2): Sources' For You footnote leaves "You." alone at 375 | fixed: `text-wrap: balance` |
+| 12 | nit (D3): the "Sign in with e621" row sits loose | declined: its 44 px buttons are the hit area; trimming would shrink them |
+| 13 | nit (D4): Popular's label and the Week chip repeat | declined: e621's Popular does the same |
+| 14 | nit (D5, D6): the robot toast's tone and its small action pill; a lighter Inkbunny row after the tap | declined: e621's toast; pressed state under `animations: "disabled"` (round 2 #10) |
+| 15 | nit (D7): the 1280 gate well is tall | declined: the post panel's height is e621's |
+| 16 | nit (D8): the watched list uses e621's chrome | declined: chrome follows the tab (no action asked) |
+
+Round 3 results: not clean (1 important, fixed). A round 4 follows.
+
+## S2 UX and design round 4
+
+Two new fresh reviewers on `shots-s2-r6` with the settled list grown by round 3's declines. UX: **no important** (9 nits). Design: 3 marked important, 6 findings.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important** (D1): round 3's fix wrapped "e621: Not signed in" leaving "in" alone and pushed "Sign in" to a third line | fixed: `text-wrap: balance` ("e621: Not / signed in"); e2e (two lines at most, balanced) |
+| 2 | **important** (D2): the robot-check and Reading only toasts are 4 to 5 lines at 375 | declined: the words are UX.md's and the toast is e621's component; a toast action pill is e621's too |
+| 3 | **important** (D3): no danger ring on the password field after a wrong password | declined: e621's sign-in sheet (the shared sheet) shows the message under the field without a ring; the message is the cue. Recorded for the owner |
+| 4 | nit (D4, D5, D6): the setup link's arrow floats; "Sign in" not "Try again" after an error code; the toast pill's hit area | declined: shared with e621's sheet / the pill's hit area is e621's |
+| 5 | nit (U1, U8): Inkbunny-only Following and Artists do not say Inkbunny in the title | declined: round 1 #4 |
+| 6 | nit (U2): Hide favorited does not say which site's favorites | declined: Inkbunny's screen hides Inkbunny's favorites (the heart is Inkbunny's, S2) |
+| 7 | nit (U3, U4, U6, U7, U9) | declined: toasts and gated wells are inherited; the For You footnote is now balanced (round 3 #11) |
+
+Round 4 was the last round allowed. Left: D2 and D3 (marked important by the design reviewer, declined as inherited from e621's toast and sign-in sheet; for the owner's eye). The UX reviewer found nothing important in rounds 3 (after the sidebar fix) or 4.
+
+Results (rounds 3 and 4): unit 1080; tsc and eslint clean; full e2e (3691) 499 passed, 89 skipped, 1 failed (following:283, a known flake; passes alone); first load 199.0 KB e621-only, 255.7 KB Inkbunny on and signed in, 416.6 KB with idle prefetch.

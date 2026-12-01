@@ -137,7 +137,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
             <span className="side-account side-pool-ink">
               <i className="side-avatar pool-ring" />
               <span className="side-who">
-                <b>{who}</b>
+                <b data-wrap={!user && ibOn ? "" : undefined}>{who}</b>
                 <small>{line}</small>
               </span>
             </span>
@@ -236,7 +236,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
       >
         {user ? <Avatar seed={user} className="side-avatar" /> : <CircleUser aria-hidden className="side-avatar side-nobody" />}
         <span className="side-who">
-          <b>{who}</b>
+          <b data-wrap={!user && ibOn ? "" : undefined}>{who}</b>
           <small>{line}</small>
         </span>
       </a>
