@@ -153,7 +153,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   const favsSettled = learned.has(key) || (missing?.name === key && missing.known === "yes");
   const guestsOnly = !!q && !!stats && q.exhausted && posts.length === 0 && !q.error && emptyKind(view.segment, stats, unavailable, mediaOn) === "guests";
   const emptyState = (stats: QueueStats) => {
-    const who = shown.replaceAll("_", " ");
+    const display = shown.replaceAll("_", " ");
     switch (emptyKind(view.segment, stats, unavailable, mediaOn)) {
       case "guests":
         // everything they have is for signed-in members: say so, and leave the way out (UX §3, §11)
@@ -166,11 +166,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
             testId="ib-artist-guests"
             actions={
               // TODO(S2): Sign in (gold) beside this, once Inkbunny sign-in exists
-              siteHref && (
-                <a className="btn-tonal" href={siteHref} target="_blank" rel="noopener noreferrer">
-                  Open on Inkbunny
-                </a>
-              )
+              siteHref && <OpenOnInkbunny href={siteHref} tonal />
             }
           />
         );
@@ -178,7 +174,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
         return <StateBlock mood="look" screen head="No posts match" text={ibNoMatch(mediaOn ? 1 : 0, stats)} testId="ib-artist-empty" />;
       case "friends":
         return (
-          <StateBlock mood="look" screen head="Nothing to show" text={`${who} has ${unavailable === 1 ? "a submission" : "submissions"} only friends can see.`} testId="ib-artist-empty" />
+          <StateBlock mood="look" screen head="Nothing to show" text={`${display} has ${unavailable === 1 ? "a submission" : "submissions"} only friends can see.`} testId="ib-artist-empty" />
         );
       default:
         return (
@@ -186,7 +182,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
             mood="snooze"
             screen
             head="Nothing here yet"
-            text={view.segment === "favs" ? (favsSettled ? `${who} hasn’t favorited anything.` : "Inkbunny showed no favorites for this name.") : `${who} hasn’t posted any ${view.segment === "scraps" ? "scraps" : "submissions"}.`}
+            text={view.segment === "favs" ? (favsSettled ? `${display} hasn’t favorited anything.` : "Inkbunny showed no favorites for this name.") : `${display} hasn’t posted any ${view.segment === "scraps" ? "scraps" : "submissions"}.`}
             testId="ib-artist-empty"
           />
         );

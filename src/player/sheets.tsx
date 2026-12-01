@@ -246,7 +246,16 @@ function InfoLine({ post, now }: { post: Post; now: number }) {
   return (
     <small data-site={ib ? "ib" : undefined} data-testid="info-line">
       <SiteWord post={post} />
-      <PostIdWords post={post} mono={ib} /> · {ago(post.created_at, now)}
+      {/* an Inkbunny post's in the footnote's order, site · when · number (UX §0.3); e621's as it was */}
+      {ib ? (
+        <>
+          {ago(post.created_at, now)} · <PostIdWords post={post} mono />
+        </>
+      ) : (
+        <>
+          <PostIdWords post={post} mono={false} /> · {ago(post.created_at, now)}
+        </>
+      )}
     </small>
   );
 }

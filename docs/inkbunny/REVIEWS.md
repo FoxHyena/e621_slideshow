@@ -1036,3 +1036,25 @@ Three fresh reviewers read 6df4899: UX, design, and a code review for e621 regre
 | 12 | code nits | fixed: (a) the note is `visibility: hidden` while suggestions are open, so nothing jumps; (b) an e621 ⋯ head test opens ⋯ and asserts exactly `#1149`, mono, no `data-plain`; (c) the player test asserts "page 2" in the pill after →; (d) a test for `pageWords = tagless` (feed card without, post page with) |
 | D1 | two ⋯ / Share paths on the post page; Post info opening on the artist row; the Play FAB over the first chip at 375; the 1280 single column for Artist, Popular and Search | declined: each is the same code as e621's (`PostFrame`, `Sheet`, `PlayFab`, the 600 column of e621's artist page); follow-ups in STATE |
 | D2 | Popular grid toggle; the switch row's position at 1280 vs 375 | declined: UX.md asks for neither; follow-ups |
+
+## S1 UX and design round 4 (the last; on c439637, shots-s1-r4)
+
+Three fresh reviewers: UX (mobile critique), design (DESIGN.md + UX §0, §14), code (13e3990..c439637).
+
+- **Code: clean** (0 important). Nits: a shadowed `who` in `emptyState` → renamed `display` (fixed); chips
+  hide only once the feed settles as "guests" (accepted: a one-time settle); a deferred Search push after
+  turning Inkbunny on if the user left meanwhile (accepted: load-time only); an unindented JSX block (fixed by
+  the edit below).
+- **UX: clean** (0 important), 8 nits. #3 = design #1, fixed. Follow-ups (STATE): artist-not-found Search
+  could carry the name into the field; server-side `off` wording vs the user's own switch (needs a UX §7/§12
+  edit — owner's call); a chevron on the comic page's artist row and Open on Inkbunny in the comic ⋯ sheet;
+  Popular-empty at Month has no action; the turn-on toast over the first card. Inherited: the reader chip's
+  chevron direction. S2: the guest heart's way out.
+- **Design: 1 important, fixed.** The guests-hidden artist's Open on Inkbunny was hand-rolled without the
+  external-link glyph → now the shared `OpenOnInkbunny` (tonal); e2e asserts tonal + glyph. Nit #2 fixed:
+  Post info's Inkbunny line in the footnote order ("Inkbunny · 1m · #9000 · page 2 of 3", UX §0.3; page words
+  kept per round 2); e621's unchanged. Nit #3 (toast over the fav pill) = the UX follow-up above.
+- Every round-3 claim checked by the design reviewer: 13 of 13 match.
+
+Round 4 ends with code and UX clean and the one design important fixed in place, so S1's review rounds are
+closed (GOAL §4: at most four).

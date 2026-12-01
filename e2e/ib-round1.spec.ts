@@ -57,7 +57,7 @@ test.describe("which site, quietly (UX §0.3)", () => {
     await expect(viewer.locator(".post-name").first()).toContainText("Fox Painter");
     await viewer.getByTestId("info-button").click();
     const info = page.getByTestId("sheet-info");
-    await expect(info.getByTestId("info-line")).toContainText(/^Inkbunny · #9000 · page 2 of 3 · /);
+    await expect(info.getByTestId("info-line")).toContainText(/^Inkbunny · \S+ · #9000 · page 2 of 3$/);
     await expect(info.getByTestId("info-line").locator(".post-id")).toHaveText("#9000");
     await expect(info.getByRole("region", { name: "Keywords" })).toBeVisible();
     await expect(info.getByRole("region", { name: "General" })).toHaveCount(0);
@@ -391,6 +391,10 @@ test.describe("round 3", () => {
     const guests = page.getByTestId("ib-artist-guests");
     await expect(guests).toContainText("signed\u2011in members");
     await expect(page.getByTestId("chip-media")).toHaveCount(0);
+    // its lone way out is the shared tonal Open on Inkbunny, with the leaving-the-app glyph (design round 4, #1)
+    const out = guests.getByTestId("open-on-inkbunny");
+    await expect(out).toHaveClass(/btn-tonal/);
+    await expect(out.locator("svg")).toHaveCount(1);
   });
 
   test("the keyword note keeps its space while suggestions are open", async ({ page }) => {
