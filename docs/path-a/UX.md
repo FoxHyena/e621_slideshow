@@ -283,7 +283,7 @@ Header: **Following** · search · grid · ⋯ (Refresh, Mark all as seen). Subt
   subtitle counts new posts loaded so far, "40+" while more pages of new posts remain.
 - **Marking seen (moves e621's marker, shared with e621.net):** e621 can only move the marker to its
   newest post, and can't move it back. So the app moves it only when all of these hold:
-  1. you've scrolled at least one screen past the divider and stayed 1.5 s while idle (or the player has
+  1. you've scrolled at least one screen past the divider and stayed 0.5 s while idle (owner, 2026-11-30: "shorten it"; it was 1.5 s) (or the player has
      played past the last new post);
   2. no filter is on (with Media or Hide favorited on, some new posts were never shown);
   3. a quick check (`search:subscriptions id:>newest_loaded`, 1 post) finds nothing newer than what's

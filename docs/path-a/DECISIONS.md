@@ -3124,3 +3124,15 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   The 375 geometry is: Play under Favorite, the track at 112 and 151 wide, mute under Save. Try
   again is on Play with the middle empty. The slideshow's bar has no Play.
 - **Not checked:** a real phone, or a real e621 video.
+
+## 2026-11-30 — Following marks seen after 0.5 s at rest, not 1.5 s (owner: "shorten it")
+- **The owner,** trying the computer: scrolling past the two new posts didn't clear them; then "Oh it
+  just took a very long time". Told what the wait is made of (a screen past the divider, 1.5 s at
+  rest, then e621's check and mark), and asked whether to shorten it: "shorten it".
+- **Built:** `SEEN_IDLE_MS` is 500 (`src/lib/following/marker.ts`); UX.md §5 says 0.5 s. The other
+  parts are unchanged: a screen past the divider (or the end of the list), no filter on, and e621's
+  check for anything newer before the mark. Those two calls to e621 still take what they take.
+- **Builder's call:** 0.5 s. It is long enough that a flick which passes the divider and keeps going
+  never stops on it, and short enough to feel like stopping.
+- **Not checked:** how long e621's two calls take on the owner's account (the browser didn't record
+  them).

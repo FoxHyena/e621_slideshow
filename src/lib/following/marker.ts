@@ -2,7 +2,7 @@
  * When Following moves e621's "seen" marker (UX §5 Following, owner Q8: automatically). e621 can
  * only move it to its newest post and never back, so all three rules must hold:
  *
- * 1. you've scrolled a screen past the divider and rested 1.5 s, or the player went past the last
+ * 1. you've scrolled a screen past the divider and rested 0.5 s, or the player went past the last
  *    new post (`seenPast`);
  * 2. no filter is on: with Media or Hide favorited on, some new posts were never shown;
  * 3. a quick check for anything newer than what's loaded found nothing (else the new-posts pill).
@@ -33,12 +33,13 @@ export function shouldMarkSeen(s: MarkState): MarkStep {
   return s.newer ? "newer" : "mark";
 }
 
+/** Rule 1's rest: this long with no scrolling, a screen past the divider. */
+export const SEEN_IDLE_MS = 500;
 /**
  * Rule 1 by scrolling: the divider has reached the top of the view, so the whole screen is older
  * posts (a screen past it). Near the end of the list that can't happen: there, reaching the bottom
  * with the divider on screen counts too.
  */
-export const SEEN_IDLE_MS = 1500;
 export function scrolledPast(dividerTop: number | null, view: { top: number; height: number }, total: number): boolean {
   if (dividerTop === null) return false;
   if (view.top >= dividerTop) return true;
