@@ -1426,12 +1426,6 @@ html {
     display: none;
   }
 }
-/* With the switch the four tabs are 65.5 wide and the last stops 6 short of the divider (DESIGN.md "One switch", corrected 2026-12-01). */
-.tube[data-cap] :is(.tube-ind, .tube-tab:not(.tube-cap)) {
-  width: calc(var(--tw) - 1.5px);
-  margin-left: calc((var(--tw) - 1.5px) / -2);
-  translate: -5px 0;
-}
 /* The first arrival (turning Inkbunny on in Settings; prefs.ts sets data-sw-arrive for a moment): the tabs and the lit pill move to
    their narrower places, the switch grows in at the bar's end, the divider fades in. No tour, no dimming. */
 :root[data-sw-arrive] .tube :is(.tube-ind, .tube-tab) {

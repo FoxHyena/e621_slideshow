@@ -427,6 +427,7 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
   Keyboard: the switch is a button (`aria-haspopup=menu`); Enter opens three `menuitemradio`s, arrows walk them, Esc closes.
 - **Marks.** eLicks21 the app's hexagon; stInkBunny the hexagon in Inkbunny's grey, a green Play and two ears; Both half and half
   (navy left, grey right, Play half gold half green, no ears). The name: "st" in the link colour (muted), "InkBunny" plain.
+- **First arrival** (owner 2026-12-01): turning Inkbunny on in Settings moves the tabs to their narrower places (65.5 wide, the last 6 short of the divider), grows the switch in at the bar's end and fades the divider in; the app stays on eLicks21. One toast once ever: "Inkbunny is on" / "Change sides at the end of the bar" (it replaces "Inkbunny turned on · Undo" that time). No tour. Turning it off removes the switch without a toast.
 - **Changing side.** The new colours are uncovered, never faded: a circle from the switch after a pick (560 ms), a rise from the bar
   after a flick (640 ms), by a View Transition; the tab bar's own colours change at once. Reduced motion: at once.
 - **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on

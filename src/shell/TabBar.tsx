@@ -97,7 +97,7 @@ function Tube({ current, onTab, hidden }: Props) {
   // the switch stands at the right end while Inkbunny is on (S5); the four tabs share what is left
   const { shown: sw, choice } = useSwitch();
   const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? { tab: t.tab, label: "Popular", Icon: Flame } : t)) : TABS;
-  const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? CAP : 0), [W, sw]);
+  const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? CAP + 6 : 0), [W, sw]);
   const uid = useId().replace(/:/g, "");
   const nav = useRef<HTMLElement>(null);
   const gg = useRef<SVGGElement>(null);
@@ -157,6 +157,8 @@ function Tube({ current, onTab, hidden }: Props) {
     if (!el) return;
     const o = sc.current;
     const max = g.tw + g.cap;
+    // the switch arrived or went while the bar was open: keep it open to the new end
+    o.s = o.to = o.to ? max : 0;
     const put = () => el.style.setProperty("--sc", `${(g.R ? -o.s / g.R : 0).toFixed(5)}rad`);
     const band = (s: number) => {
       const b = (x: number) => x / (1 + x / 46);
@@ -286,7 +288,7 @@ function Tube({ current, onTab, hidden }: Props) {
   const box = { width: W, height: g.H, viewBox: `0 0 ${W} ${g.H}`, "aria-hidden": true } as const;
   const cy = 32 + g.R;
   const rot = (k: number) => `rotate(${((tabAngle(g, k) * 180) / Math.PI).toFixed(3)} ${W / 2} ${cy.toFixed(2)})`;
-  const copies = [...tabs.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), ...(sw ? [] : [{ key: "goo", label: "Goo", Icon: Droplets }])];
+  const copies = [...tabs.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), { key: "goo", label: "Goo", Icon: Droplets }];
 
   return (
     <nav
@@ -294,7 +296,6 @@ function Tube({ current, onTab, hidden }: Props) {
       className="tube"
       aria-label="Tabs"
       data-hidden={hidden || undefined}
-      data-cap={sw || undefined}
       inert={hidden}
       style={{ width: W, height: g.H, marginLeft: -W / 2, ["--R" as string]: `${g.R.toFixed(2)}px`, ["--tw" as string]: `${g.tw.toFixed(2)}px` }}
     >

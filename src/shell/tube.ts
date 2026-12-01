@@ -64,8 +64,8 @@ export function tabAngle(g: TubeGeo, k: number): number {
 
 /** Where the switch sits (its centre) and the divider before it: along the bar, as `tabAngle` is, from the middle. */
 export function capAngle(g: TubeGeo, part: "cap" | "divider"): number {
-  const a = 2 * g.tw - (part === "divider" ? g.cap / 2 : 0);
-  return a / g.R;
+  // g.cap is the switch's 66 and the 6 between the last tab and the divider; the switch is at the far end of that
+  return (2 * g.tw + (g.cap - CAP) / 2 - (part === "divider" ? CAP / 2 : 0)) / g.R;
 }
 
 export function capTransform(g: TubeGeo, part: "cap" | "divider"): string {

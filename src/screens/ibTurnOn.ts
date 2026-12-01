@@ -24,7 +24,8 @@ export async function turnInkbunnyOn(
   welcome = false,
 ): Promise<"on" | "failed"> {
   try {
-    await load();
+    // the switch's own code too, so it arrives with the tabs
+    await Promise.all([load(), welcome ? import("@/shell/SiteSwitch") : null]);
   } catch {
     return "failed";
   }
@@ -41,7 +42,7 @@ export async function turnInkbunnyOn(
 function arrive() {
   const el = document.documentElement;
   el.dataset.swArrive = "";
-  setTimeout(() => delete el.dataset.swArrive, 1200);
+  setTimeout(() => delete el.dataset.swArrive, 2000);
 }
 
 /** Whether the switch's welcome toast was said already (`switch-told`, kept on this device); saying it records it. */

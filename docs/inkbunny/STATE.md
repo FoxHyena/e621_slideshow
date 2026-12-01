@@ -4,6 +4,9 @@ Branch: claude/pensive-williams-51e2d7 (holds the analysis commits 50eab61, c2fa
 PR: none
 Worker: https://elicks21-ib.oreothehyena.workers.dev (second deploy 2026-11-29, version 9bb4db01: the reviewed live fix)                    Owner checks O1–O7: all pass from a Vercel preview (2026-11-30)
 
+## S5 (the site switch), branch `s5-switch` from 26f591e (2026-12-01)
+Built: one app-wide switch (eLicks21 · stInkBunny · Both) at the tab bar's right end (tap, flick, press-slide; sidebar row on a computer), one saved key `site` with the old chips as the first pick, colours and the second tab (Popular on stInkBunny) follow it, Search follows it (asks on Both), Following, Favorites and Artists follow it, Both with one site signed in (two-line banner), Your favorites on Both with the count line, the first arrival and welcome toast. Mixed search is S6 (owner). DECISIONS "S5 built" and what follows it; UX §16, §18; REVIEWS "S5 round 1, 2". First load 200.0 KB (e621-only, limit 200), 227.0 KB (Inkbunny on, signed in, limit 228). Unit 1143; e2e (e2e/ib-switch.spec.ts and the affected specs) pass; the screenshot spec `ib-switch-shots.spec.ts` runs with E6_SHOTS=<folder>. Owner checks on a real phone: the three hands on the switch with a thumb, the circle and the rise, the tab bar at 320 and 375, the goo on the bar, the welcome toast.
+
 ## Next step
 Gate 0 is met for everything but production: from a Vercel preview, the guest checks (G1–G5) and the
 owner's sign-in, heart, un-heart and sign-out (O1–O7) all pass through the app's `/ib` routes
