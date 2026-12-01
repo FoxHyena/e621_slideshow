@@ -53,3 +53,49 @@
   website session, not the sid. Recommendation: a later, separate change; it touches Next's bootstrap
   (DECISIONS slice 8 chose `'unsafe-inline'` to keep pages static).
 - **Q10 update (S4b, for the owner)**: with both accounts signed in, Both is the default, so a cold /following now loads the Both screen too: 262.2 KB (was 258.3 KB for Inkbunny alone). The test's ceiling moved from 260 to 265 KB so it still catches growth; e621-only is 199.3 KB. The answer to Q10 (does 200 KB cover an Inkbunny-on user?) is still yours.
+
+## Q11: Tier 3, watch / unwatch artists from the app (proposal; not blocking; outside the goal)
+
+PLAN §4 left this for the end: "Tier 3, not in this goal: watch/unwatch from the app. Propose it in QUESTIONS.md."
+
+**What it would do.** On an Inkbunny artist page, the quiet **Watch on Inkbunny ↗** pill (UX §3, which today
+only opens their Inkbunny page) becomes a real **Watch** pill, like e621's Follow, with Undo. An artist you
+watch shows **Watching** and can be unwatched there, from Artists › Following, and from a post's ⋯ menu. The
+watched list (`ibWatches`) updates at once, and Following's inbox picks the artist's new posts up the next time
+it is asked. Cards would get the same pill e621's cards have for artists you don't follow.
+
+**What it needs from Inkbunny.**
+- *Known*: reading the list. `api_watchlist` is read-only and the app already uses it (`src/state/ibWatches.ts`).
+  The API has no call that adds or removes a watch (PLAN §1: "Read-only API"), so this is a website write, like
+  the heart: through `/ib/web/*`, with the sealed website session (ENGINEERING §1; PLAN §3, §7.4), on the same
+  serial `webQueue`.
+- *Unknown, to measure on a real account before any code*: the website form behind the Watch and Unwatch
+  buttons: its URL, method, fields, and any token the page embeds; what it answers on success, for a user who
+  can't be watched, and when already watched; whether the `/s/1` "still signed in" check that decides `refused`
+  for the heart applies here too; and whether a watch needs the user's number (the app has it from
+  `api_login` and from `api_username_autosuggest`) or the name. Also unknown: whether a watch carries options
+  (such as which kinds of post to be told of), which would need a choice (default: the plain watch).
+- A new route in the server's allowlist (`src/server/ib/`), its fixtures and mock (`e2e/ib-mock.ts`), and
+  OBLIGATIONS rows; the same review rounds as the heart's (code, attacker, security).
+
+**Risks.**
+- **It writes to the user's account.** A watch changes whose work lands in the inbox they read every day, so a
+  wrong tap or a bug changes their feed. An unwatch drops an artist from the inbox with no copy kept here, and
+  an unwatch then watch might not restore options the app can't see. Mitigation: Undo, a confirm on Unwatch, and
+  reading the list back after every write to show the true state.
+- **Website scraping.** The form is not an API: Inkbunny can change it (the app's `changed` result, "Reading
+  only"). Hearts already live with that.
+- **The rate lane.** Writes would go through `webQueue` (apart from the 1 request a second read lane), but
+  Inkbunny sees one account and one IP: a burst of watches, for instance "watch everyone" from a list, would
+  look like abuse. Cap it: one write at a time, a pause between them, no bulk action in a first version.
+- **Public and notifying.** Watching may tell the artist. The heart's rule applies (UX §9: no extra toast, since
+  Inkbunny users know), but Sources should say so once.
+- **Sessions.** An expired website session mid-write needs the same signed-out and Reading only paths as hearts.
+
+**Recommendation.** Not now. The inbox already follows everyone the user watches, and watching is one tap away
+on Inkbunny itself ("Watch on Inkbunny ↗" is a working path). The write path has a real cost (a new scraped form,
+a new review round, account risk) for a small gain. If the owner wants it: first a measuring session on the real
+site, as the heart's was (TESTING); then watch only (no unwatch) in the first build, one at a time, with Undo, and
+Sources saying that watching is public.
+
+**Owner's decision:**
