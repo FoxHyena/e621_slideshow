@@ -26,6 +26,7 @@ import type { Route } from "@/nav/routes";
 import { useShownFeed } from "@/screens/feedParts";
 import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getFeeds, type Feed } from "@/state/feeds";
+import { getIbFlags } from "@/state/ibFlags";
 import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
 import { e6Number, idFrom, idNumber, siteOf } from "@/lib/ib/ids";
@@ -349,6 +350,8 @@ export function useIbSubmission(sub: number | null, { describe = false }: { desc
   const [busy, setBusy] = useState<{ sub: number | null; n: number }>({ sub, n: 0 });
   const busyRuns = busy.sub === sub ? busy.n : 0;
   // a feed's post has no description (feeds ask for none): a screen that shows it asks, and `ibSubmission` keeps the answer
+  // who Inkbunny is asked as: a sign-in or sign-out changes what a submission is (a guest-blocked one shows), so it is asked again
+  const account = useStore(getIbFlags().store, (f) => f.user);
   const owned = sub === null ? undefined : ownerOf(sub);
   const known = owned && (!describe || owned.ib?.description) ? owned : undefined;
   useEffect(() => {
@@ -374,7 +377,7 @@ export function useIbSubmission(sub: number | null, { describe = false }: { desc
     return () => {
       live = false;
     };
-  }, [sub, known, tries, describe]);
+  }, [sub, known, tries, describe, account]);
   const retry = () => {
     setGot(null);
     setTries((t) => t + 1);

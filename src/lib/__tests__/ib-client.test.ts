@@ -299,3 +299,91 @@ describe("the error map (ENGINEERING §7, O12.3)", () => {
     expect(sent).toHaveLength(4);
   });
 });
+
+describe("a member's sign-in on the lane (S2a: O3.2, O3.3, OD.3)", () => {
+  const member: Handler = (script, f) => {
+    if (script === "login" && f.username === "some_one") return f.password === "right" ? json({ sid: "member-sid", user_id: "4242", ratingsmask: "11111" }) : json({ error_code: 0, error_message: "Incorrect username or password" });
+    if (script === "logout") return json({ sid: f.sid, logout: "success" });
+    return inkbunny(script, f);
+  };
+  const run = <T,>(p: Promise<T>) => Promise.all([p, settle()]).then(([x]) => x);
+
+  it("sends the password in the POST body of the app's own route, never in the URL (OD.3)", async () => {
+    handler = member;
+    const r = await run(lane.ibLogin("some_one", "right"));
+    expect(r).toEqual({ sid: "member-sid", userId: "4242" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].url).toBe("/ib/api/login.php");
+    expect(sent[0].fields).toEqual({ username: "some_one", password: "right" });
+  });
+
+  it("error 0 is 'not accepted' (null), not a failure; the other errors are", async () => {
+    handler = member;
+    expect(await run(lane.ibLogin("some_one", "wrong"))).toBeNull();
+    handler = () => json({ error_code: 9, error_message: "x" });
+    const r = await run(outcome(lane.ibLogin("some_one", "right")));
+    expect("err" in r && (r.err as InstanceType<typeof lane.IbError>).kind).toBe("bug");
+    // no sid in a reply that says no error
+    handler = () => json({ user_id: "1" });
+    expect("err" in (await run(outcome(lane.ibLogin("some_one", "right"))))).toBe(true);
+  });
+
+  it("a sid that isn't an Inkbunny sid isn't taken; an id that isn't a number is dropped", async () => {
+    handler = () => json({ sid: "a b<script>", user_id: "1" });
+    expect("err" in (await run(outcome(lane.ibLogin("some_one", "right"))))).toBe(true);
+    handler = () => json({ sid: "okay-sid", user_id: "not a number" });
+    expect(await run(lane.ibLogin("some_one", "right"))).toEqual({ sid: "okay-sid", userId: null });
+  });
+
+  it("busy, off and unreachable read as every call's do, and the password is in none of their messages", async () => {
+    for (const [status, body, kind] of [
+      [429, { result: "busy" }, "busy"],
+      [503, { result: "off" }, "off"],
+      [502, { result: "upstream" }, "unreachable"],
+    ] as const) {
+      handler = () => json(body, status);
+      const r = await run(outcome(lane.ibLogin("some_one", "hunter2-secret")));
+      const e = "err" in r ? (r.err as InstanceType<typeof lane.IbError>) : null;
+      expect(e?.kind).toBe(kind);
+      expect(JSON.stringify([e?.message, e?.kind, e?.code])).not.toContain("hunter2");
+      lane.skipIbBackOff();
+    }
+  });
+
+  it("an account change doesn't drop a sign-in's own call, and does drop a feed's", async () => {
+    handler = member;
+    const feed = outcome(lane.ibCall("search", {}));
+    const login = lane.ibLogin("some_one", "right");
+    lane.setIbAccount("other");
+    expect("err" in (await run(feed))).toBe(true);
+    expect(await run(login)).toEqual({ sid: "member-sid", userId: "4242" });
+  });
+
+  it("the sign-out sends the sid it is given, and an error answer is still only an answer", async () => {
+    handler = member;
+    lane.setIbAccount(null);
+    await run(lane.ibLogout("member-sid"));
+    expect(sent.map((s) => [s.script, s.fields])).toEqual([["logout", { sid: "member-sid" }]]);
+    handler = () => json({ error_code: 2, error_message: "Invalid Session ID" });
+    await expect(run(lane.ibLogout("gone"))).resolves.toBeUndefined();
+  });
+
+  it("a member's dead sid tells the hook the sid that died (O3.2)", async () => {
+    const told: string[] = [];
+    lane.onIbSignedOut((sid) => told.push(sid));
+    lane.setIbAccount("dead-sid");
+    await run(Promise.all([lane.ibCall("search", { n: "1" }), lane.ibCall("search", { n: "2" })].map(outcome)));
+    expect(told.length).toBeGreaterThanOrEqual(1);
+    expect(new Set(told)).toEqual(new Set(["dead-sid"]));
+    lane.onIbSignedOut(null);
+  });
+
+  it("a guest's stale sid never tells the hook: it renews", async () => {
+    const told: string[] = [];
+    lane.onIbSignedOut((sid) => told.push(sid));
+    ss.set("e6ss:v1:ib-guest", "old");
+    await run(lane.ibCall("search", {}));
+    expect(told).toEqual([]);
+    lane.onIbSignedOut(null);
+  });
+});

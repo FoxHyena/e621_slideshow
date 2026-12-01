@@ -22,9 +22,9 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,t
 const close = () => void getNav().back();
 
 /** The ✕: a 36 round well with a link-blue cross. */
-export function SheetClose() {
+export function SheetClose({ disabled }: { disabled?: boolean } = {}) {
   return (
-    <button type="button" className="sheet-x" aria-label="Close" onClick={close} data-testid="sheet-close">
+    <button type="button" className="sheet-x" aria-label="Close" onClick={close} disabled={disabled} data-testid="sheet-close">
       <X aria-hidden strokeWidth={2.6} />
     </button>
   );
@@ -54,6 +54,7 @@ export function Sheet({
   side,
   pop,
   site,
+  locked,
 }: {
   /** the sheet's name; shown as its title unless `head` takes the title row's place */
   title: string;
@@ -71,9 +72,18 @@ export function Sheet({
   pop?: boolean;
   /** a sign-in sheet wears its own site's colours over any screen (docs/inkbunny/UX.md §14) */
   site?: "e6" | "ib";
+  /** a sign-in is under way: the dim, Esc, the ✕ and a swipe down leave it be (Back still closes it, and the sign-in finishes behind) */
+  locked?: boolean;
 }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const lock = useRef(false);
+  useEffect(() => {
+    lock.current = !!locked;
+  }, [locked]);
+  const dismiss = () => {
+    if (!lock.current) close();
+  };
   const rail = useRail();
   // a side panel on a computer sits beside what it describes: not modal, no Tab trap
   const panel = rail && !!side;
@@ -108,7 +118,7 @@ export function Sheet({
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
-      close();
+      dismiss();
     };
     window.addEventListener("keydown", onEsc);
     const onKey = (e: KeyboardEvent) => {
@@ -155,7 +165,7 @@ export function Sheet({
     if (!d || !el) return;
     el.style.transition = "";
     // Dismissed: stay down while Back lands, instead of springing up first.
-    if (d.dy > 96) {
+    if (d.dy > 96 && !lock.current) {
       el.style.transform = "translateY(100%)";
       close();
     } else el.style.transform = "";
@@ -163,7 +173,7 @@ export function Sheet({
 
   return (
     <div className="sheet-layer" data-side={side || undefined} data-pop={popover || undefined} data-site={site} data-testid={testId}>
-      <div className="sheet-dim" onClick={close} aria-hidden />
+      <div className="sheet-dim" onClick={dismiss} aria-hidden />
       <div
         ref={box}
         className="sheet"
@@ -181,7 +191,7 @@ export function Sheet({
             <h2 id={id} className="sheet-title">
               {title}
             </h2>
-            <SheetClose />
+            <SheetClose disabled={locked} />
           </div>
         )}
         <div className="sheet-body">{children}</div>

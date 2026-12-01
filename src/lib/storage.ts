@@ -53,6 +53,21 @@ export interface SavedSearch {
   order: SearchSettings["order"];
 }
 
+/** What an Inkbunny sign-in leaves (docs/inkbunny/ENGINEERING.md §2, §6): never the password. */
+export interface IbCreds {
+  username: string;
+  /** the API session id */
+  sid: string;
+  /** the website session as the server sealed it; null: none (Reading only), so hearts open Inkbunny */
+  session: string | null;
+  /** Inkbunny's number for the account, when its sign-in said it */
+  userId: string | null;
+}
+/** An Inkbunny account name or session id: word characters and dashes (the same rule the guest sid is held to). */
+export const IB_NAME = /^[\w-]{1,64}$/;
+/** A sealed website session: base64url, no longer than the server takes back (src/server/ib/seal.ts `SEAL_MAX`). */
+export const IB_BLOB = /^[\w-]{1,4096}$/;
+
 export interface HistoryEntry {
   tags: string;
   at: number;
@@ -217,14 +232,26 @@ export const storage = {
   loadSearchSite: (): "e6" | "ib" => (read<unknown>("search-site", null) === "ib" ? "ib" : "e6"),
   saveSearchSite: (site: "e6" | "ib") => write("search-site", site === "ib" ? "ib" : null),
   /**
-   * The Inkbunny account's name if a sign-in is kept (`ib-creds`, Remember: on disk, else this tab), so
-   * the first paint knows "signed in" (ENGINEERING §2 `ibFlags`). Reads the name only.
+   * The Inkbunny sign-in kept on this device (`ib-creds`, only with Remember: docs/inkbunny/ENGINEERING.md
+   * §6), or null: the first paint knows "signed in" from it (§2 `ibFlags`). It holds the API sid and the
+   * website session the server sealed; the password never is kept. A value of another shape reads as none.
    */
-  loadIbUser: (): string | null => {
-    const c = readAccount<{ username?: unknown }>("ib-creds");
-    const u = c && typeof c === "object" ? c.username : null;
-    return typeof u === "string" && /^[\w-]{1,64}$/.test(u) ? u : null;
+  loadIbCreds: (): IbCreds | null => {
+    const c = read<Record<string, unknown> | null>("ib-creds", null);
+    if (!c || typeof c !== "object") return null;
+    const { username, sid, session, userId } = c;
+    if (typeof username !== "string" || !IB_NAME.test(username) || typeof sid !== "string" || !IB_NAME.test(sid)) return null;
+    return {
+      username,
+      sid,
+      session: typeof session === "string" && IB_BLOB.test(session) ? session : null,
+      userId: typeof userId === "string" && /^\d{1,12}$/.test(userId) ? userId : null,
+    };
   },
+  /** With Remember the sign-in is written to this device; null removes it (without Remember it lives in memory only). */
+  saveIbCreds: (c: IbCreds | null) => write("ib-creds", c),
+  /** The signed-in Inkbunny account's name, from the kept sign-in. */
+  loadIbUser: (): string | null => storage.loadIbCreds()?.username ?? null,
   /** Following's chips (media, hide favorited). Validated by the caller. */
   loadFollowing: (): unknown => read<unknown>("following", null),
   saveFollowing: (f: unknown) => write("following", f),

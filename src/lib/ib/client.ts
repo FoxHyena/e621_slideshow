@@ -58,6 +58,8 @@ interface Task {
   at: number;
   seq: number;
   epoch: number;
+  /** a sign-in or sign-out's own call: an account change doesn't drop it (it is the change) */
+  own?: boolean;
   start: () => Promise<void>;
 }
 const waiting: Task[] = [];
@@ -80,7 +82,20 @@ export function setIbAccount(sid: string | null) {
   epoch++;
   // submissions seen as the other account aren't served to the next
   clearOwners();
-  for (const t of waiting.splice(0)) void t.start();
+  for (const t of waiting.filter((x) => !x.own)) {
+    waiting.splice(waiting.indexOf(t), 1);
+    void t.start();
+  }
+}
+
+/**
+ * Told when the member's own session is gone (error 1 or 2 on a call made as them, in the current
+ * account): the session store forgets it and says "Inkbunny signed you out" (O3.2). Given the sid that
+ * died, so the many calls that meet it at once are one event.
+ */
+let signedOutHook: ((sid: string) => void) | null = null;
+export function onIbSignedOut(fn: ((sid: string) => void) | null) {
+  signedOutHook = fn;
 }
 
 const effectiveRank = (t: Task, now: number) => t.rank - Math.floor((now - t.at) / IB_AGE_MS);
@@ -298,7 +313,10 @@ export function ibCall<T extends Reply = Reply>(script: IbScript, fields: Record
             code = errorCode(r);
           }
           if (task.epoch !== epoch) return reject(abortError());
-          if (code === 1 || code === 2) return reject(who.member ? fail("signed-out", code) : fail("unreachable", code));
+          if (code === 1 || code === 2) {
+            if (who.member) signedOutHook?.(who.sid);
+            return reject(who.member ? fail("signed-out", code) : fail("unreachable", code));
+          }
           if (code === 4) return reject(fail("rid", code));
           if (code !== null) return reject(fail("bug", code));
           resolve(r as T);
@@ -317,4 +335,72 @@ export function ibCall<T extends Reply = Reply>(script: IbScript, fields: Record
     waiting.push(task);
     void pump();
   });
+}
+
+/**
+ * One call of a sign-in or sign-out's own, through the lane (so it keeps the second between calls and
+ * its place after the feeds' calls) and not dropped by the account change it makes. It gets no epoch
+ * check: it is the thing that changes the epoch.
+ */
+function ibOwn<T>(run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) return Promise.reject(abortError());
+  return new Promise<T>((resolve, reject) => {
+    const task: Task = {
+      rank: RANK.user,
+      at: Date.now(),
+      seq: seq++,
+      epoch,
+      own: true,
+      start: async () => {
+        signal?.removeEventListener("abort", drop);
+        if (signal?.aborted) return reject(abortError());
+        try {
+          resolve(await run());
+        } catch (e) {
+          reject(e);
+        }
+      },
+    };
+    function drop() {
+      const i = waiting.indexOf(task);
+      if (i < 0) return;
+      waiting.splice(i, 1);
+      reject(abortError());
+    }
+    signal?.addEventListener("abort", drop, { once: true });
+    waiting.push(task);
+    void pump();
+  });
+}
+
+export type IbLogin = { sid: string; userId: string | null };
+
+/**
+ * The API half of a member's sign-in (decision 3): `api_login` with the username and password in the
+ * POST body of the app's own route, and nowhere else. Resolves with the new sid, or null when Inkbunny
+ * didn't accept it (error 0: the password, "Enable API Access" or an Allowed IP Range). Rejects with an
+ * `IbError` as every call does (busy, off, unreachable; a form the server refused is `bug`). The password
+ * is never put in an error, a log or a URL.
+ */
+export function ibLogin(username: string, password: string, signal?: AbortSignal): Promise<IbLogin | null> {
+  return ibOwn(async () => {
+    const r = await post("login", { username, password }, signal);
+    const code = errorCode(r);
+    if (code === 0) return null;
+    const sid = typeof r.sid === "string" && /^[\w-]{1,64}$/.test(r.sid) ? r.sid : null;
+    if (code !== null || !sid) throw fail("bug", code ?? undefined);
+    const id = typeof r.user_id === "string" || typeof r.user_id === "number" ? String(r.user_id) : "";
+    return { sid, userId: /^[1-9]\d{0,11}$/.test(id) ? id : null };
+  }, signal);
+}
+
+/**
+ * `api_logout` for a member's sid, given explicitly: the account was forgotten first, so the lane has
+ * no sid of theirs by now. Whatever Inkbunny answers (the session may be gone already), the caller has
+ * forgotten it.
+ */
+export function ibLogout(sid: string, signal?: AbortSignal): Promise<void> {
+  return ibOwn(async () => {
+    await post("logout", { sid }, signal);
+  }, signal);
 }

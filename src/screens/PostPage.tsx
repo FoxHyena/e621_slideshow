@@ -34,7 +34,8 @@ import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getRec } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
-import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from "./actions";
+import { blacklistLine, openArtist, openIbSignIn, openResults, openSignIn, sharePost } from "./actions";
+import { getIbFlags } from "@/state/ibFlags";
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
 import { e6Id, e6Number, ibKey, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
@@ -327,11 +328,16 @@ export function PostBody({ post }: { post: Post }) {
  */
 function IbGate({ post, now }: { post: Post; now: number }) {
   const why = post.ib?.blocked;
+  const signedOut = useStore(getIbFlags().store, (f) => f.user === null);
   // the page's own "Open on Inkbunny" row is under it: one way out, not two (round 2, #10)
   if (why === "guest")
     return (
       <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Sign in to Inkbunny to see this post" text="Inkbunny hides it from guests.">
-        {/* TODO(S2): the compact Sign in; the sign-in sheet arrives with S2 */}
+        {signedOut && (
+          <button type="button" className="btn-tonal" data-size="compact" onClick={openIbSignIn} data-testid="post-gate-ib-sign-in">
+            Sign in
+          </button>
+        )}
       </Gate>
     );
   if (why === "friends")

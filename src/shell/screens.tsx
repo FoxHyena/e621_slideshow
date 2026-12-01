@@ -12,6 +12,7 @@ import type { SettingsSection } from "@/nav/routes";
 export const SECTION_LABEL: Record<SettingsSection, string> = {
   account: "Account",
   content: "Content",
+  sources: "Sources",
   slideshow: "Slideshow",
   "for-you": "For You",
   app: "App",

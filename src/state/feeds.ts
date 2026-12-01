@@ -91,6 +91,11 @@ export interface Registry {
    * Done here, not by the screen, since a hidden screen's effects don't run.
    */
   dropKept(): void;
+  /**
+   * Stop and drop every feed whose key starts so (Inkbunny's `ib:` feeds when the Inkbunny account
+   * changes: what one account saw is not served to the next). Screens ask again.
+   */
+  dropWhere(prefix: string): void;
   peek(key: string): Feed | undefined;
   size(): number;
   /** Apply a new blacklist to every live feed. */
@@ -179,6 +184,16 @@ export function createRegistry(
       let any = false;
       for (const f of [...feeds.values()]) {
         if (!f.keep) continue;
+        f.queue.dispose?.();
+        drop(f);
+        any = true;
+      }
+      if (any) generation.set((g) => g + 1);
+    },
+    dropWhere(prefix) {
+      let any = false;
+      for (const f of [...feeds.values()]) {
+        if (!f.key.startsWith(prefix)) continue;
         f.queue.dispose?.();
         drop(f);
         any = true;

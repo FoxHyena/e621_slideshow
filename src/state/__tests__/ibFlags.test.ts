@@ -35,15 +35,20 @@ describe("ibFlags: what the first load knows about Inkbunny (ENGINEERING §2)", 
     expect([...ls.keys(), ...ss.keys()]).toEqual([]);
   });
 
-  it("a cold load knows on and signed in before the chunk (kept sign-in, on disk or this tab)", async () => {
+  it("a cold load knows on and signed in before the chunk (a sign-in kept on this device)", async () => {
     ls.set("e6ss:v1:sources", JSON.stringify({ e6: true, ib: true }));
     ls.set("e6ss:v1:ib-creds", JSON.stringify({ username: "some_one", sid: "x", session: "y" }));
     expect((await load("https://ib-worker.test")).flags.store.get()).toEqual({ on: true, user: "some_one", hearts: "ok" });
+  });
 
-    ls.delete("e6ss:v1:ib-creds");
-    ss.set("e6ss:v1:ib-creds", JSON.stringify({ username: "tab-only" }));
-    vi.resetModules();
-    expect((await load("https://ib-worker.test")).flags.store.get().user).toBe("tab-only");
+  it("a kept sign-in with no website session is Reading only: hearts open Inkbunny (UX §1)", async () => {
+    ls.set("e6ss:v1:ib-creds", JSON.stringify({ username: "some_one", sid: "x", session: null }));
+    expect((await load("https://ib-worker.test")).flags.store.get()).toMatchObject({ user: "some_one", hearts: "open" });
+  });
+
+  it("without Remember a sign-in is in memory only: nothing in either storage is read as one (UX §2)", async () => {
+    ss.set("e6ss:v1:ib-creds", JSON.stringify({ username: "tab-only", sid: "x", session: "y" }));
+    expect((await load("https://ib-worker.test")).flags.store.get().user).toBeNull();
   });
 
   it("a build without Inkbunny is never on", async () => {
@@ -66,7 +71,11 @@ describe("ibFlags: what the first load knows about Inkbunny (ENGINEERING §2)", 
   });
 
   it("refuses a kept name that isn't an Inkbunny name", async () => {
-    ls.set("e6ss:v1:ib-creds", JSON.stringify({ username: "<b>x</b>" }));
+    ls.set("e6ss:v1:ib-creds", JSON.stringify({ username: "<b>x</b>", sid: "x", session: "y" }));
+    expect((await load("https://ib-worker.test")).flags.store.get().user).toBeNull();
+    vi.resetModules();
+    // a name alone, with no session id, is no sign-in
+    ls.set("e6ss:v1:ib-creds", JSON.stringify({ username: "some_one" }));
     expect((await load("https://ib-worker.test")).flags.store.get().user).toBeNull();
     vi.resetModules();
     ls.set("e6ss:v1:ib-creds", "not json");

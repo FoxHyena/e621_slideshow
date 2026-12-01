@@ -119,3 +119,24 @@ paced over 1 s, from home: one guest `api_search` (1 result) for real paths, not
 | Full file, 1 byte, `Referer` = production (goes through the storage redirect) | **pass**: 206 `bytes 0-0/2169941`, Inkbunny's `max-age` kept |
 | Hotlink (`Referer` elsewhere) | **pass**: 403 |
 | Old `POST /api/search.php`, `POST /web/login` | **pass**: 404 both |
+
+## S2a: sign-in, sessions and sign-out (owner's live walk, after the merge)
+
+Against the e2e mock everything below passes (OBLIGATIONS OS2a.*, O3.2, O3.3, OD.3). What only the real Inkbunny can answer is the owner's to walk on a
+Vercel preview (the owner types; nobody reads the sign-in form, the network or the console on that tab; GOAL §2). Results go in this table.
+
+| # | Check | Expect | Result |
+|---|---|---|---|
+| L1 | Settings › Sources (phone: the row after Content; computer: its group); turn Inkbunny on | the account group shows "Sign in to Inkbunny" | |
+| L2 | Sign in with the real name and password, Remember on | the sheet closes; one toast "Signed in to Inkbunny as <name>"; the row reads "<name> · Signed in" (a "Reading only" toast instead means the website step failed: say which words) | |
+| L3 | The sheet's link "First turn on Enable API Access…" | opens Inkbunny's account page where that setting is (the URL `https://inkbunny.net/account.php` is a guess: if it isn't the right page, tell me which is) | |
+| L4 | A name with other characters than letters, digits and underscore (if yours has one) | signs in; if "Check the username and password" shows without a request, say the name | |
+| L5 | Reload the page | still signed in (Remember) | |
+| L6 | Open an artist that hides their work from guests (`/ib-artist/<name>`) and a guest-blocked post | before: the compact Sign in opens the sheet; after signing in: the work shows | |
+| L7 | Sign out (Settings › Sources › Sign out › Sign out) | the row returns to "Sign in to Inkbunny"; on inkbunny.net the sessions are gone (P3's logout check again) | |
+| L8 | Sign in with Remember off, reload | signed out after the reload | |
+| L9 | A wrong password | the three-cause line (password, Enable API Access, Allowed IP Range) | |
+| L10 | Leave it signed in a day, then open any Inkbunny screen (P3's day-long half, O3.4) | still signed in, or "Inkbunny signed you out" with Sign in again (say which, and after how long) | |
+| L11 | Sign in, then on inkbunny.net log out everywhere, then open an Inkbunny feed in the app | "Inkbunny signed you out" once, with Sign in again | |
+
+Not in S2a (so not to check): the inbox, watched artists, your favorites, the heart.

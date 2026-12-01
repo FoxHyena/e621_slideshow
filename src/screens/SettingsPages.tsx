@@ -31,6 +31,8 @@ import { promptInstall, pwa, reloadToUpdate, type InstallWay } from "@/shell/pwa
 import { shallow, useStore } from "@/state/store";
 import { copyText, openArtist, openSignIn } from "./actions";
 import { GooRow } from "./GooRow";
+import { Sources } from "./Sources";
+import { IB_WORKER } from "@/lib/ib/worker";
 
 export { FeaturesScreen } from "./Features";
 
@@ -50,12 +52,12 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
       <h1 tabIndex={-1} className="screen-title">
         {SECTION_LABEL[section]}
       </h1>
-      {section === "account" ? <Account /> : section === "content" ? <Content /> : section === "slideshow" ? <Slideshow /> : section === "for-you" ? <ForYouPage /> : <AppPage />}
+      {section === "account" ? <Account /> : section === "content" ? <Content /> : section === "sources" ? <Sources /> : section === "slideshow" ? <Slideshow /> : section === "for-you" ? <ForYouPage /> : <AppPage />}
     </div>
   );
 }
 
-const ONE_PAGE: SettingsSection[] = ["account", "content", "slideshow", "for-you", "app"];
+const ONE_PAGE: SettingsSection[] = ["account", "content", ...(IB_WORKER !== null ? (["sources"] as const) : []), "slideshow", "for-you", "app"];
 
 /** Settings on a computer (DESIGN.md "On a computer", proposed): every sub-page's groups on one page. */
 export function SettingsAll() {
@@ -67,7 +69,7 @@ export function SettingsAll() {
           <h2 id={`settings-h-${s}`} className="settings-section-title">
             {SECTION_LABEL[s]}
           </h2>
-          {s === "account" ? <Account onePage /> : s === "content" ? <Content /> : s === "slideshow" ? <Slideshow /> : s === "for-you" ? <ForYouPage /> : <AppPage />}
+          {s === "account" ? <Account onePage /> : s === "content" ? <Content /> : s === "sources" ? <Sources /> : s === "slideshow" ? <Slideshow /> : s === "for-you" ? <ForYouPage /> : <AppPage />}
         </section>
       ))}
       {/* the last group, under App, with no heading (owner: "Approve"); a plain row: the sidebar's pool is the jar */}
