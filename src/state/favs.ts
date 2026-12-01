@@ -175,6 +175,8 @@ export function createFavs(
    */
   const side = (target: Pick<Post, "id" | "stats">, want: boolean, post: Hearted, primary: boolean): void => {
     const id = target.id;
+    // the other site already has it: nothing to send, nothing to say
+    if (!primary && (store.get().overlay.get(id) ?? target.stats.is_favorited) === want) return;
     if (siteOf(id) === "ib") {
       const now = ib.state();
       if (!now.user || now.hearts === "open") {

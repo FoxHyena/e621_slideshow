@@ -43,6 +43,11 @@ export interface LateSite {
 /** Larger sorts first. A post with no usable time sorts last. */
 export const NO_KEY = "";
 
+/** A side with nothing to give from the start (e621 when you follow no one): done, no error. */
+export function emptyQueue(): SlideQueue {
+  return { ...failedQueue("", "unreachable"), exhausted: true, error: null, cause: null, query: "empty" };
+}
+
 /** A side that could not even start (e621's marker never came): a child that is failed from the first moment. */
 export function failedQueue(message: string, cause: QueueCause = "unreachable"): SlideQueue {
   return {
@@ -161,7 +166,7 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) {
       const q = l.child.queue;
       if (l.dead) out.push(l.dead);
-      else if (!l.late && q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "" });
+      else if (q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "" });
     }
     return out;
   }

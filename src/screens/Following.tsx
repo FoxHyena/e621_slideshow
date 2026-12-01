@@ -486,8 +486,8 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
 }
 
 /**
- * Which site Following shows (UX §16): UX's table decides by sign-in and the saved chip. "Both" is S4's; until it
- * is built, Both is shown as e621's feed (the theme says the same, `nav/theme.ts`).
+ * Which site Following shows (UX §16): UX's table decides by sign-in and the saved chip. Both is its own screen
+ * (`BothFollowingScreen`, in the Inkbunny chunk); `site` is what the other two screens need.
  */
 function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; chip: FeedSite; sites: readonly FeedSite[] | null } {
   const flags = useStore(getIbFlags().store, (f) => f);

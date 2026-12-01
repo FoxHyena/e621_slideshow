@@ -100,10 +100,13 @@ export function BothFollowingScreen({ siteChip }: { siteChip?: ReactNode }) {
     const t = setTimeout(() => setLate(fs.user), THRESHOLD_WAIT_MS);
     return () => clearTimeout(t);
   }, [waiting, fs.user, tries]);
+  // e621's marker never came (or came too late): read it again where it failed, and build the feed afresh with what is known now
   const startRetry = () => {
-    setLate(null);
     setTries((n) => n + 1);
-    void following.load();
+    if (fs.status === "error") {
+      setLate(null);
+      void following.load();
+    }
   };
   const e6Known = fs.status === "ready" || fs.status === "error" || (late !== null && late === fs.user);
   const [grid, setGrid] = useState(false);
@@ -117,7 +120,7 @@ export function BothFollowingScreen({ siteChip }: { siteChip?: ReactNode }) {
     <GridSet value={setGrid}>
       <div className="screen-frame" data-grid={grid || undefined}>
         {ibUser && ibOpen && e6Known && session.user ? (
-          <BothFeed key={`${session.user.name}|${ibUser}`} e6User={session.user.name} ibUser={ibUser} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} onStartRetry={startRetry} e6Failed={fs.status === "error" ? (fs.error ?? "e621 didn't answer") : fs.status !== "ready" ? "e621 didn't answer" : null} />
+          <BothFeed key={`${session.user.name}|${ibUser}|${tries}`} e6User={session.user.name} ibUser={ibUser} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} onStartRetry={startRetry} e6Failed={fs.status === "error" ? (fs.error ?? "e621 didn't answer") : fs.status !== "ready" ? "e621 didn't answer" : null} />
         ) : (
           <>
             {head(null, null)}
@@ -161,15 +164,18 @@ function BothFeed({
   const ratings = useStore(getPrefs().store, (p) => p.search.ratings);
   const route = entry.route;
   // the thresholds and e621's failure are the session's, as this feed began: a marker that arrives late must not swap the feed under the reader
-  const [{ e6T, ibT, e6Failed }] = useState(() => ({ e6T: following.store.get().threshold, ibT: fol.store.get().threshold, e6Failed: e6FailedAtStart }));
+  const [{ e6T, ibT, e6Failed, e6Follows }] = useState(() => {
+    const a = following.store.get().anchor;
+    return { e6T: following.store.get().threshold, ibT: fol.store.get().threshold, e6Failed: e6FailedAtStart, e6Follows: a !== null && (a.tag_count ?? 1) > 0 };
+  });
   const [patient, setPatient] = useState(false);
   const reg = getFeeds();
   const generation = useStore(reg.generation, (g) => g);
 
   const env = useMemo<BothFollowingEnv | null>(() => {
     if (ibT === null || !session.creds || !session.user) return null;
-    return bothFollowingEnv({ ratings, filters, e6: { creds: session.creds, user: session.user }, ib: { user: ibUser }, e6Threshold: e6T, ibThreshold: ibT, e6Failed, patient, remember: session.remember });
-  }, [ratings, filters, session.creds, session.user, session.remember, ibUser, e6T, ibT, e6Failed, patient]);
+    return bothFollowingEnv({ ratings, filters, e6: { creds: session.creds, user: session.user }, ib: { user: ibUser }, e6Threshold: e6T, ibThreshold: ibT, e6Follows, e6Failed, patient, remember: session.remember });
+  }, [ratings, filters, session.creds, session.user, session.remember, ibUser, e6T, ibT, e6Follows, e6Failed, patient]);
   const feed = useMemo(
     () => (env ? bothFollowing(reg, env) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `generation` re-asks after the registry dropped feeds; the env names the rest
@@ -188,7 +194,10 @@ function BothFeed({
   const more = !!q && !q.exhausted && (!last || fresh(last));
   const failures = q?.failures ?? [];
   // a failed side can't be marked; neither can one left out of the first paint (its posts were never shown)
-  const live = (site: "e6" | "ib") => !failures.some((f) => f.site === site) && !(q?.late ?? []).some((l) => l.site === site);
+  const live = (site: "e6" | "ib") => {
+    const c = q?.child(site);
+    return !failures.some((f) => f.site === site) && !(q?.late ?? []).some((l) => l.site === site) && !(c && c.exhausted && c.posts.length === 0);
+  };
   // seen: every side that is giving posts has been marked (a failed side can't be)
   const seen = (!live("e6") || fs.marked !== null || e6T === null) && (!live("ib") || ibs.marked) && (fs.marked !== null || ibs.marked);
   const unseen = seen ? 0 : newCount;
@@ -288,9 +297,11 @@ function BothFeed({
     // Nothing moves unless neither side has newer posts waiting: Inkbunny's check first (ours), then e621's own (inside `markSeen`, which
     // says "New posts came in" itself under `force`); then both markers, one toast.
     void (async () => {
+      let ibCheck: { count: number } | null = null;
       if (ibMoves) {
-        const n = await q.child("ib")!.countNewer!();
-        if (n.count > 0) {
+        // Inkbunny's check failing leaves its marker alone; e621's still goes
+        ibCheck = await q.child("ib")!.countNewer!().catch(() => null);
+        if (ibCheck && ibCheck.count > 0) {
           fol.setNewer(true);
           if (force) toast("New posts came in, so nothing was marked. Refresh to see them.");
           return;
@@ -299,8 +310,9 @@ function BothFeed({
       const e6r = e6Step === "check" ? await following.markSeen(rawMax, query, force, true) : "skipped";
       if (e6r === "newer") return;
       if (e6r === "failed") failedAt.current = Date.now();
-      if (ibMoves && top !== null) fol.mark(top, ibUser);
-      const where = [e6r === "marked" ? "on e621" : null, e6r === "local" || ibMoves ? "on this device" : null].filter(Boolean);
+      const ibMarked = ibMoves && ibCheck !== null && top !== null;
+      if (ibMarked) fol.mark(top, ibUser);
+      const where = [e6r === "marked" ? "on e621" : null, e6r === "local" || ibMarked ? "on this device" : null].filter(Boolean);
       if (where.length > 0) toast(`Marked as seen ${where.join(" and ")}`, { icon: createElement(Eye) });
     })()
       .catch((e: unknown) => {
@@ -403,7 +415,7 @@ function BothFeed({
       </p>
       {siteChip}
       <ChipsRow filters={filters} chips={[...CHIPS]} onChange={change} />
-      {q && <BothRow failures={failures} retry={() => (e6FailedAtStart ? onStartRetry() : q.retry())} />}
+      {q && <BothRow failures={failures} retry={() => (e6FailedAtStart && failures.some((f) => f.site === "e6") ? onStartRetry() : q.retry())} />}
       {lateIb && !lateIb.ready && (
         <div className="feed-more-row both-row" role="status" data-testid="both-loading-ib">
           <span>Loading Inkbunny…</span>

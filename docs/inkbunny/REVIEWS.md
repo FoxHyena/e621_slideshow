@@ -1376,3 +1376,20 @@ Two fresh reviewers (the `code-review` skill at `high`; a general agent proving 
 | 10 | nit: a cross-post new on both sites counts twice in the pill; count inflated after switching chips with one side marked; `seenWith` rescans; seeded-head twins | accepted (cosmetic or bounded) |
 
 Unit 1124; e2e ib-both 11/11. Round 2 next.
+
+## S4b review round 2 (2026-12-01, fc90e89)
+
+Two fresh reviewers again (`code-review` at `high` on the round-1 diff; a general agent over the whole S4 diff).
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** (both): Retry did nothing when e621's marker was slow and then arrived (the failure is frozen), and with a hung request it blanked the feed | fixed: Retry remounts the feed (a counter in its key) so it reads what is known now; the e621 marker is re-requested only when it errored; the feed stays mounted while the request is still hanging |
+| 2 | **material**: with no e621 follows the e621 child might ask for the unfiltered `search:subscriptions` | fixed: no follows means an empty, finished e621 side (`emptyQueue`), never a request; in the key; test |
+| 3 | nit: Retry restarted e621's marker for an Inkbunny failure | fixed: only an e621 failure takes that path |
+| 4 | nit: a late child that came in empty with the cap made the cap invisible; `live()` kept it live so `seen` never cleared | fixed: `failures` lists the cap for a late child; a side that came in empty is not live |
+| 5 | nit: Inkbunny's newer-check failing skipped e621's mark | fixed: its failure leaves only Inkbunny's marker alone |
+| 6 | nit: "Not favorited on Inkbunny" shown when un-favoriting a post Inkbunny never held | fixed: the other site already at the wanted state is skipped before any message |
+| 7 | nit: a sign-in toast's heart (up to 60 s later) re-applies a stale intent | accepted: the existing S2c rule (a minute, one sign-in), unchanged by Both |
+| 8 | nit: marking: e621's own failure toast plus our "on this device" toast; an abort rejecting the Inkbunny check; the near-duplicate long conditions in `fill`; a stale comment in Following | accepted (two toasts name different things), the abort is caught, the comment fixed |
+
+Unit 1124. A round 3 on the fixes follows.

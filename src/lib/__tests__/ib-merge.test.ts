@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "@/lib/e621/types";
-import { MergedQueue, type MergeChild } from "@/lib/ib/merge";
+import { emptyQueue, MergedQueue, type MergeChild } from "@/lib/ib/merge";
 import { e6Id, ibKey, type PostId } from "@/lib/ib/ids";
 import type { QueueCause, SlideQueue } from "@/lib/slideshow/queue";
 import { e6Post, hex, ibPost } from "./ib-bridge-fixtures";
@@ -364,5 +364,13 @@ describe("S4b: a slow child on the first paint, a seeded child, a survivor's twi
     const q = merged(new Fake([]), new Fake([p]));
     await drain(q);
     expect(q.posts[0].both).toBeUndefined();
+  });
+
+  it("round 2: a side you have nothing on (e621 with no follows) is done and silent, and Inkbunny's posts come", async () => {
+    const q = merged(emptyQueue(), new Fake([ibAt(9, 9)]));
+    await drain(q);
+    expect(q.posts.map((p) => p.ib?.sub)).toEqual([9]);
+    expect(q.failures).toEqual([]);
+    expect(q.error).toBeNull();
   });
 });

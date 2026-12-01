@@ -10,7 +10,7 @@ import { feedKey, feedSearch, type Feed, type FeedSpec, type Registry } from "@/
 import { ibQueue, type IbFeedEnv, type IbFeedSpec } from "./feeds";
 import { isNewIb, normTime } from "./following";
 import { e6Number } from "./ids";
-import { failedQueue, MergedQueue, NO_KEY, type MergeChild } from "./merge";
+import { emptyQueue, failedQueue, MergedQueue, NO_KEY, type MergeChild } from "./merge";
 
 /**
  * Both's feeds (docs/inkbunny/PLAN.md P8, UX §10, ENGINEERING §10): one e621 queue and one Inkbunny queue, merged
@@ -84,6 +84,8 @@ export interface BothFollowingEnv {
   e6Threshold: number | null;
   /** Inkbunny's threshold T (the inbox time after which a post is New) */
   ibThreshold: string;
+  /** you follow someone on e621: if not, its side is empty (never the unfiltered firehose a followed-tags search might be asked for) */
+  e6Follows: boolean;
   /** e621's marker couldn't be read (an error, or 10 s): that side is a failed child, and Retry starts over */
   e6Failed: string | null;
   /** after the first paint's chance (a refresh, a retry): wait for Inkbunny as long as it takes */
@@ -103,7 +105,7 @@ export function bothFollowingEnv(o: Omit<BothFollowingEnv, "e6Key" | "e6Head"> &
 }
 
 export function bothFollowingKey(env: BothFollowingEnv): string {
-  return `both:${JSON.stringify(["following", env.e6.user?.name ?? null, env.e6.creds?.username ?? null, env.ib.user.toLowerCase(), env.ratings, env.e6Key, env.filters.media, env.filters.hideFaved, env.e6Threshold, env.ibThreshold, env.e6Failed !== null])}`;
+  return `both:${JSON.stringify(["following", env.e6.user?.name ?? null, env.e6.creds?.username ?? null, env.ib.user.toLowerCase(), env.ratings, env.e6Key, env.filters.media, env.filters.hideFaved, env.e6Threshold, env.ibThreshold, env.e6Follows, env.e6Failed !== null])}`;
 }
 
 /** Following on both sites: New of each on top (by that site's own marker), then the rest, each in time order. Not fetched until a screen asks. */
@@ -118,6 +120,7 @@ export function bothFollowing(registry: Registry, env: BothFollowingEnv): Feed {
       (changed): MergeChild[] => {
         let e6: SlideQueue;
         if (env.e6Failed !== null) e6 = failedQueue(env.e6Failed);
+        else if (!env.e6Follows) e6 = emptyQueue();
         else {
           const q = e621Queue(e6Spec, env, rules, changed);
           // e621 paints first, from the first page it saved last time (the same record e621-only Following keeps)
