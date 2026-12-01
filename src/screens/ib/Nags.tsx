@@ -1,6 +1,7 @@
 "use client";
 
 /** The two rows Following shows under its title while Inkbunny is on (UX §10, §16); in the Inkbunny chunk, so the first load doesn't carry them. */
+import { Info } from "lucide-react";
 import { useState } from "react";
 import { openIbSignIn, openSignIn } from "../actions";
 
@@ -35,6 +36,27 @@ export function IbNag({ text }: { text: string }) {
         data-testid="ib-nag-not-now"
       >
         Not now
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Both with only one site signed in (S5, owner 2026-12-01, DESIGN.md "One switch"): one two-line banner under the title on
+ * Following, Your favorites and Artists, the app's own (`nobody-banner`). It stays until the other site is signed in (no "Not now")
+ * and its Sign in opens that site's sheet. `showing` is the site whose posts are on the screen.
+ */
+export function OneSiteBanner({ showing }: { showing: "e6" | "ib" }) {
+  const e6 = showing === "e6";
+  return (
+    <div className="nobody-banner" role="note" data-testid="one-site-banner" data-showing={showing}>
+      <Info aria-hidden />
+      <span>
+        <b>{e6 ? "Only e621 is showing" : "Only Inkbunny is showing"}</b>
+        <small>{e6 ? "Inkbunny isn't signed in" : "e621 isn't signed in"}</small>
+      </span>
+      <button type="button" className="nobody-sign-in" onClick={e6 ? openIbSignIn : openSignIn} data-testid="one-site-sign-in">
+        Sign in
       </button>
     </div>
   );

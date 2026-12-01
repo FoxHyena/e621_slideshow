@@ -7,6 +7,6 @@
 import "./boot";
 
 export { IbFollowingScreen } from "@/screens/ib/IbFollowing";
-export { IbNag, SignInE621Row } from "@/screens/ib/Nags";
+export { IbNag, OneSiteBanner, SignInE621Row } from "@/screens/ib/Nags";
 export { IbOpenPill } from "@/screens/ib/OpenPill";
 export { IbPhotoMark } from "@/screens/ib/PhotoMark";

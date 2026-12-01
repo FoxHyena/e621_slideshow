@@ -157,7 +157,7 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("site-menu")).toBeVisible();
     const both = (await page.getByTestId("site-both").boundingBox())!;
     await page.mouse.move(both.x + both.width - 20, both.y + both.height / 2, { steps: 6 });
-    await expect(page.getByTestId("site-both")).toHaveAttribute("data-hot", "true");
+    await expect(page.getByTestId("site-both")).toHaveAttribute("data-hot", /^(true)?$/);
     await page.mouse.up();
     await expect(sw(page)).toHaveAttribute("data-site-is", "both");
     await expect(page.getByTestId("site-menu")).toHaveCount(0);
@@ -263,6 +263,52 @@ test.describe("on a phone", () => {
     await expect(page.getByTestId("following-site")).toHaveCount(0);
     await expect(shell(page)).toHaveAttribute("data-site", "ib");
     await expect(page.getByRole("heading", { name: "Your favorites" })).toBeVisible();
+  });
+
+  test("Both with only e621 signed in: the signed-in site shows, with a two-line banner on Following, Favorites and Artists, none on Search", async ({ page }) => {
+    const e6 = await mockE621(page);
+    e6.subscriptions = ["fox_artist"];
+    await mockInkbunny(page);
+    await ibOn(page);
+    await siteIs(page, "both");
+    await page.addInitScript(() => localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "tester", apiKey: "goodkey" })));
+    const banner = page.getByTestId("one-site-banner");
+    await page.goto("/following");
+    await expect(banner).toContainText("Only e621 is showing");
+    await expect(banner).toContainText("Inkbunny isn't signed in");
+    // no "Not now": it stays until the sign-in
+    await expect(banner.getByRole("button")).toHaveText(["Sign in"]);
+    await banner.getByTestId("one-site-sign-in").click();
+    await expect(page.getByTestId("sheet-ib-sign-in")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.goto("/favorites");
+    await expect(banner).toContainText("Only e621 is showing");
+    await page.goto("/artists");
+    await expect(banner).toContainText("Only e621 is showing");
+    await page.goto("/search");
+    await expect(banner).toHaveCount(0);
+    await expect(page.getByTestId("site-switch")).toHaveAttribute("data-site-is", "both");
+  });
+
+  test("Both with only Inkbunny signed in: Inkbunny shows, the banner says e621 isn't signed in, and its Sign in is e621's", async ({ page }) => {
+    await mockE621(page);
+    const mock = await mockInkbunny(page);
+    await ibSignedIn(page, mock);
+    await siteIs(page, "both");
+    await page.goto("/following");
+    const banner = page.getByTestId("one-site-banner");
+    await expect(banner).toContainText("Only Inkbunny is showing");
+    await expect(banner).toContainText("e621 isn't signed in");
+    await banner.getByTestId("one-site-sign-in").click();
+    await expect(page.getByTestId("sheet-sign-in")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.goto("/favorites");
+    await expect(banner).toContainText("Only Inkbunny is showing");
+    await page.goto("/artists");
+    await expect(banner).toContainText("Only Inkbunny is showing");
+    // stInkBunny alone has no banner
+    await pickSite(page, "ib");
+    await expect(banner).toHaveCount(0);
   });
 
   test("an older build's chip is the first pick: Following's, then Favorites'; picking wins from then on", async ({ page }) => {

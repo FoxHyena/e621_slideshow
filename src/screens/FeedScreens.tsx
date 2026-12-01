@@ -6,7 +6,7 @@
  * link agree; a filter change replaces this history entry and starts the feed over.
  */
 import { Link2, MoreHorizontal, Search, Star } from "lucide-react";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
   dateLabel,
@@ -38,7 +38,7 @@ import { getSession } from "@/state/session";
 import { getIbFlags } from "@/state/ibFlags";
 import { useSiteChoice } from "@/state/site";
 import { feedSite, sourcesMode } from "@/state/sources";
-import { BothFavoritesScreen, IbFavoritesScreen } from "@/shell/lazy";
+import { BothFavoritesScreen, IbFavoritesScreen, OneSiteBanner } from "@/shell/lazy";
 import { TagText, tagText } from "@/components/TagText";
 import { useStore } from "@/state/store";
 import { blacklistLine, copyText, defaultFilters, onFeedTag, openArtist } from "./actions";
@@ -291,12 +291,19 @@ export function FavoritesScreen({ params }: { params: string }) {
   const choice = useSiteChoice();
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
   const site = feedSite(mode, choice);
+  // Both with one site signed in shows that site's favorites, with the two-line banner (S5)
+  const oneSide = choice === "both" && site !== "both" && (mode === 3 || mode === 5);
+  const banner = oneSide ? (
+    <Suspense fallback={null}>
+      <OneSiteBanner showing={site === "ib" ? "ib" : "e6"} />
+    </Suspense>
+  ) : undefined;
   if (site === "ib" || site === "both")
-    return <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>{site === "both" ? <BothFavoritesScreen /> : <IbFavoritesScreen />}</Suspense>;
-  return <E621Favorites params={params} />;
+    return <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>{site === "both" ? <BothFavoritesScreen /> : <IbFavoritesScreen banner={banner} />}</Suspense>;
+  return <E621Favorites params={params} banner={banner} />;
 }
 
-function E621Favorites({ params }: { params: string }) {
+function E621Favorites({ params, banner }: { params: string; banner?: ReactNode }) {
   const { entry, sheet } = useScreen();
   const filters = useMemo(() => decodeFilters(new URLSearchParams(params)), [params]);
   const spec = useMemo<FeedSpec>(() => ({ kind: "favorites", tags: "", filters }), [filters]);
@@ -334,6 +341,7 @@ function E621Favorites({ params }: { params: string }) {
       ) : (
         <>
           <ChipsRow filters={filters} chips={FAVORITES_CHIPS} onChange={go} />
+          {banner}
           <FeedBody
             feed={feed}
             grid={grid}

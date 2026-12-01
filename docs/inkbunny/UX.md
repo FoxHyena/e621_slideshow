@@ -379,12 +379,15 @@ Not used: Inkbunny's orange (`#f57900`, its watch links) and link blue (`#3465a4
 e621 is always on (§1). Inkbunny on or off is the Sources switch.
 
 **The switch rule (S5, §18)**: there is no per-screen chip. One app-wide site (eLicks21 · stInkBunny · Both) is offered whenever
-Inkbunny is on. Default before the first pick: Both when both are signed in, else the signed-in side, else eLicks21. eLicks21 and
-stInkBunny are what they say on Following and Favorites (a side signed out shows its own needs-sign-in block). **Both needs both
-signed in**: with one signed in, Following and Favorites show that side's feed (the colours stay navy and gold), with neither, e621's
-landing. With Inkbunny off there is no switch and everything is e621's. This is the only fallback rule (§1's "fall back to
-e621" is its Sources-off case), and this table the only place a feed's site is decided. The table's last three columns read: the
-default site, then what each feed shows on each pick.
+Inkbunny is on, **Both included, signed in or not** (owner, 2026-12-01; it used to appear only with both signed in). Default before
+the first pick: Both when both are signed in, else the signed-in side, else eLicks21. eLicks21 and stInkBunny are what they say on
+Following, Favorites and Artists (a side signed out shows its own needs-sign-in block). **Both with one site signed in** shows the
+signed-in site's feed (navy and gold) with **one two-line banner** (the app's `nobody-banner`): "Only e621 is showing" / "Inkbunny isn't
+signed in" / Sign in, or "Only Inkbunny is showing" / "e621 isn't signed in" / Sign in. It scrolls with the feed, stays until you sign
+in (no "Not now"), and Sign in opens that site's sheet; it replaces the one-line rows ("Sign in to Inkbunny to see its new posts",
+"Sign in with e621 to add e621 posts") on Both, which stay on eLicks21 and stInkBunny respectively. The count line names only the
+site showing. No banner on Search or the second tab. Neither site signed in: e621's landing with "Or sign in to Inkbunny". With
+Inkbunny off there is no switch and everything is e621's. This table is the only place a feed's site is decided.
 
 | e621 | Inkbunny | Following (default pick) | Favorites | Artists › Following |
 |---|---|---|---|---|

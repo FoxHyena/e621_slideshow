@@ -32,7 +32,7 @@ import { Goo } from "@/components/Goo";
 import { getIbFlags } from "@/state/ibFlags";
 import { useSiteChoice } from "@/state/site";
 import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
-import { BothFollowingScreen, IbFollowingScreen, IbNag, SignInE621Row } from "@/shell/lazy";
+import { BothFollowingScreen, IbFollowingScreen, IbNag, OneSiteBanner, SignInE621Row } from "@/shell/lazy";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
@@ -117,7 +117,7 @@ export function FollowingScreen() {
   const fresh = useStore(newOnFollowing, (n) => n);
   const [grid, setGrid] = useState(false);
   // Inkbunny's inbox, when Inkbunny is on and signed in and the chip (or the lone sign-in) says so (UX §16)
-  const { mode, site, chip } = useFollowingSite(session.creds !== null && !session.link);
+  const { mode, site, chip, onBoth } = useFollowingSite(session.creds !== null && !session.link);
 
   useEffect(() => {
     // an Inkbunny screen asks e621 for nothing (the marker is read when e621's own feed shows)
@@ -167,7 +167,7 @@ export function FollowingScreen() {
   if (site === "ib")
     return (
       <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
-        <IbFollowingScreen below={mode === 3 ? <Suspense fallback={null}><SignInE621Row /></Suspense> : undefined} />
+        <IbFollowingScreen below={mode === 3 ? <Suspense fallback={null}>{onBoth ? <OneSiteBanner showing="ib" /> : <SignInE621Row />}</Suspense> : undefined} />
       </Suspense>
     );
 
@@ -186,13 +186,13 @@ export function FollowingScreen() {
           <FirstRun
             key={session.user?.name}
             // a first run (no follows yet) keeps the "Sign in to Inkbunny" row under the title too (UX §16 row 5)
-            head={mode === 5 ? (right) => <>{head(right)}<Nag text="Sign in to Inkbunny to see its new posts" /></> : head}
+            head={mode === 5 ? (right) => <>{head(right)}{onBoth ? <Banner showing="e6" /> : <Nag text="Sign in to Inkbunny to see its new posts" />}</> : head}
             popular={<Popular grid={grid} />} browsing={(on) => setBrowsingAs(on ? (session.user?.name ?? null) : null)} hasFollows={browsing && !noOne} />
         </Suspense>
       ) : (
         <>
           {head()}
-          {mode === 5 && <Nag text="Sign in to Inkbunny to see its new posts" />}
+          {mode === 5 && (onBoth ? <Banner showing="e6" /> : <Nag text="Sign in to Inkbunny to see its new posts" />)}
           {!session.ready || (signedIn && (fs.status === "idle" || fs.status === "loading")) ? (
             <div className="feed-list" data-testid="feed-waiting" />
           ) : !signedIn ? (
@@ -539,13 +539,20 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
  * Which site Following shows (UX §16): the app-wide switch, as far as sign-in allows. Both is its own screen
  * (`BothFollowingScreen`, in the Inkbunny chunk); `site` is what the other two screens need.
  */
-function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; chip: FeedSite } {
+function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; chip: FeedSite; onBoth: boolean } {
   const flags = useStore(getIbFlags().store, (f) => f);
   const choice = useSiteChoice();
   const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
   const chip = feedSite(mode, choice);
-  return { mode, site: chip === "ib" ? "ib" : "e6", chip };
+  return { mode, site: chip === "ib" ? "ib" : "e6", chip, onBoth: choice === "both" };
 }
+
+/** Both with one site signed in: the two-line banner (S5), from the Inkbunny chunk. */
+const Banner = (p: { showing: "e6" | "ib" }) => (
+  <Suspense fallback={null}>
+    <OneSiteBanner {...p} />
+  </Suspense>
+);
 
 /** The "Sign in to Inkbunny" row, from the Inkbunny chunk (it is only there while Inkbunny is on). */
 const Nag = (p: { text: string }) => (

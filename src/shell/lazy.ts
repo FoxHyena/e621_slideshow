@@ -63,6 +63,8 @@ export const BothFollowingScreen = ibPart("BothFollowingScreen");
 /** Following's "Sign in to Inkbunny" rows (UX §16): small, and only while Inkbunny is on. */
 export const IbNag = ibInboxPart("IbNag");
 export const SignInE621Row = ibInboxPart("SignInE621Row");
+/** Both with one site signed in: the banner on Following, Your favorites and Artists (S5). */
+export const OneSiteBanner = ibInboxPart("OneSiteBanner");
 /** A heart pill's Reading only form: a link out to the post on Inkbunny (UX §9). */
 export const IbOpenPill = ibInboxPart("IbOpenPill");
 /** An Inkbunny artist's own avatar over the Bends mark (UX §0.3). */

@@ -32,7 +32,7 @@ import { getFollowing } from "@/state/following";
 import { getRec } from "@/state/rec";
 import { useSiteChoice } from "@/state/site";
 import { getIbFlags } from "@/state/ibFlags";
-import { IbWatchRows } from "@/shell/lazy";
+import { IbWatchRows, OneSiteBanner } from "@/shell/lazy";
 import { getSession } from "@/state/session";
 import { createStore, shallow, useStore } from "@/state/store";
 import { openArtist, openIbSignIn, shareArtist } from "./actions";
@@ -113,6 +113,12 @@ export function ArtistsScreen() {
         <NeedsSignIn head="Your artists live here" text="Sign in to follow artists and see who posted." />
       ) : (
         <>
+          {/* Both with one site signed in: that site's artists, with the two-line banner (S5) */}
+          {choice === "both" && (session.signedIn !== ibSignedIn) && (
+            <Suspense fallback={null}>
+              <OneSiteBanner showing={session.signedIn ? "e6" : "ib"} />
+            </Suspense>
+          )}
           <Seg
             big
             label="Which artists"
