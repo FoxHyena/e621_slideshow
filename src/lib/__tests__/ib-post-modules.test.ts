@@ -12,6 +12,7 @@ import { file, submission, unsent } from "./ib-fixtures";
 const W = "https://ib-worker.test";
 type M = typeof import("@/nav/postLinks");
 let links: M;
+let siteLinks: typeof import("@/nav/siteLinks");
 let routes: typeof import("@/nav/routes");
 let ids: typeof import("@/lib/ib/ids");
 let bl: typeof import("@/lib/query/blacklist");
@@ -24,6 +25,7 @@ beforeAll(async () => {
   vi.resetModules();
   const adapt = await import("@/lib/ib/adapt");
   links = await import("@/nav/postLinks");
+  siteLinks = await import("@/nav/siteLinks");
   routes = await import("@/nav/routes");
   ids = await import("@/lib/ib/ids");
   bl = await import("@/lib/query/blacklist");
@@ -45,16 +47,16 @@ describe("links, shares and names by the post's site (O6.7)", () => {
     expect(links.postShareUrl("https://app.test", ib.id)).toBe("https://app.test/ib-post/3812345");
     expect(links.postShareUrl("https://app.test", ib3.id)).toBe("https://app.test/ib-post/3812345/3");
     expect(links.postShareUrl("https://app.test", e6.id)).toBe("https://app.test/post/4512345");
-    expect(links.sitePostUrl(ib3.id)).toBe("https://inkbunny.net/s/3812345");
-    expect(links.sitePostUrl(e6.id)).toBe("https://e621.net/posts/4512345");
+    expect(siteLinks.sitePostUrl(ib3.id)).toBe("https://inkbunny.net/s/3812345");
+    expect(siteLinks.sitePostUrl(e6.id)).toBe("https://e621.net/posts/4512345");
     expect(links.postLabel(ib)).toBe("#3812345 · page 1 of 3");
     expect(links.postLabel(ib3)).toBe("#3812345 · page 3 of 3");
     expect(links.postLabel(e6)).toBe("#4512345");
     // the number and the page words apart, so the footnote can set only the number in mono (DESIGN "The Two Voices Rule")
     expect(links.postLabelParts(ib3)).toEqual({ id: "#3812345", page: "page 3 of 3" });
     expect(links.postLabelParts(e6)).toEqual({ id: "#4512345", page: null });
-    expect(links.siteArtistUrl("ib", "some_artist")).toBe("https://inkbunny.net/some_artist");
-    expect(links.siteArtistUrl("ib", "a b")).toBeNull();
+    expect(siteLinks.siteArtistUrl("ib", "some_artist")).toBe("https://inkbunny.net/some_artist");
+    expect(siteLinks.siteArtistUrl("ib", "a b")).toBeNull();
   });
 
   it("every link it writes parses back to the same screen (share, artist, search, play)", () => {
@@ -66,10 +68,10 @@ describe("links, shares and names by the post's site (O6.7)", () => {
     expect(back(links.postShareUrl("https://app.test", e6.id)).screen).toEqual(links.postScreen(e6.id));
     const artist = links.artistScreen("ib", "some_artist");
     expect(back(routes.screenPath(artist)).screen).toEqual(artist);
-    const results = links.resultsScreen("ib", "red fox");
+    const results = siteLinks.resultsScreen("ib", "red fox");
     expect(back(routes.screenPath(results)).screen).toEqual(results);
     expect(routes.isIbResults((results as { params: string }).params)).toBe(true);
-    expect(back(routes.screenPath(links.resultsScreen("e6", "red_fox"))).screen).toEqual({ kind: "results", params: "tags=red_fox" });
+    expect(back(routes.screenPath(siteLinks.resultsScreen("e6", "red_fox"))).screen).toEqual({ kind: "results", params: "tags=red_fox" });
     for (const p of [ib, ib3, e6]) expect(routes.paramId(routes.postParam(p.id))).toBe(p.id);
   });
 });
@@ -166,6 +168,10 @@ describe("the card and the slide (UX §0.3, §15; O12.2)", () => {
   };
 
   it("an Inkbunny card: its label, the artist's own avatar, no score, no Follow pill", async () => {
+    // the artist's photo comes from the Inkbunny chunk (a lazy part, the Bends mark meanwhile): ask once so it loads, then render
+    await card(ib);
+    await import("@/lib/ib/inbox");
+    await new Promise((r) => setTimeout(r, 50));
     const html = await card(ib);
     // which site, bold and first; the number alone in mono, the page words in the footnote's face (UX §0.3)
     expect(html).toContain('<b class="post-site" data-testid="post-site">Inkbunny</b> · <time');
@@ -260,7 +266,7 @@ describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => 
   };
 
   it("plainDescription drops BBCode and keeps what it wrapped; nothing becomes a link", async () => {
-    const { plainDescription } = await import("@/nav/postLinks");
+    const { plainDescription } = await import("@/nav/description");
     expect(plainDescription("[b]Bold[/b] and [i]slanted[/i], see [url=https://example.test/x]my page[/url]\r\n\r\n\r\n\r\nBye")).toBe("Bold and slanted, see my page\n\nBye");
     expect(plainDescription("[name]some_artist[/name] [iconname]x[/iconname] <b>not html</b>")).toBe("some_artist x <b>not html</b>");
     expect(plainDescription("a [ not a tag ] and 3 < 4 [1]")).toBe("a [ not a tag ] and 3 < 4 [1]");
@@ -325,7 +331,7 @@ describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => 
 
 describe("a hostile description stays fast (round 2, #2)", () => {
   it("50 KB of unclosed [img] tags, or of [img= with no end, finishes at once and keeps no markup", async () => {
-    const { plainDescription } = await import("@/nav/postLinks");
+    const { plainDescription } = await import("@/nav/description");
     for (const bad of ["[img]".repeat(10_000), "[img=".repeat(10_000), "[img]x".repeat(8_000) + "[/img]", "[b=".repeat(17_000), "[".repeat(50_000)]) {
       const t = performance.now();
       const out = plainDescription(bad);

@@ -33,7 +33,7 @@ export interface FavsApi {
   reset(site?: "e6" | "ib"): void;
 }
 
-type Hearted = Pick<Post, "id" | "stats" | "ib" | "both">;
+export type Hearted = Pick<Post, "id" | "stats" | "ib" | "both">;
 
 /**
  * What an Inkbunny heart came to (src/lib/ib/heart.ts): `ok`; `failed` (nothing changed, and a toast said why);
@@ -60,9 +60,6 @@ function ibNow(): { user: string | null; hearts: "ok" | "open" } {
     return { user: null, hearts: "ok" };
   }
 }
-
-/** The count a heart's label says: Inkbunny's, with your toggle, for an Inkbunny post; the post's own otherwise (e621's label has never folded the overlay in). */
-export const heartLabelCount = (s: FavState, post: Hearted): number => (heartOf(post) === post ? post.stats.fav_count : favCountOf(s, post));
 
 /** This post's own site's state, with your toggle. */
 const ownFaved = (s: FavState, post: Hearted): boolean => {
@@ -237,36 +234,16 @@ export function heartLands(post: Hearted): boolean {
 /** Whether a tap on this post's heart pops it: an e621 post's always (it is undone if the sign-in is missing), an Inkbunny post's only when it lands. */
 export const heartPops = (post: Hearted): boolean => (siteOf(post.id) === "e6" ? true : heartLands(post));
 
-/** The pending heart: what a "Sign in" toast was shown for, done once that sign-in gets a website session. It lapses after a minute (a sheet closed without signing in). */
-const PENDING_MS = 60_000;
-
 let instance: FavsApi | null = null;
 export function getFavs(): FavsApi {
   if (!instance) {
     const session = getSession().store;
-    let pending: { retry: () => void; at: number } | null = null;
-    const offer = (again: boolean, retry: () => void) =>
-      // Inkbunny's sheet in Inkbunny's colours; both load when asked for: first load stays as it was
-      void import("@/shell/toastLook").then(({ actionLook }) =>
-        toast.error(again ? "Sign in to Inkbunny again to favorite" : "Sign in to Inkbunny to favorite", {
-          ...actionLook(),
-          action: {
-            label: "Sign in",
-            onClick: () => {
-              pending = { retry, at: Date.now() };
-              void import("@/screens/actions").then((m) => m.openIbSignIn());
-            },
-          },
-        }),
-      );
+    // Inkbunny's sheet in Inkbunny's colours: its words and look come with the chunk, so first load stays as it was
+    const offer = (again: boolean, retry: () => void) => void ibCore().then((m) => m.heartSignInOffer(again, retry));
     const favs = createFavs(
       () => session.get().creds,
-      (m) => {
-        // a long line is two (DESIGN "Toast": the message, then a footnote in Link Blue), so a phone doesn't cut the way back (S4 round 1)
-        const half = m.startsWith("Not favorited on Inkbunny: ") ? m.indexOf(": ") : -1;
-        if (half < 0) return toast.error(m);
-        toast.error(m.slice(0, half), { description: m.charAt(half + 2).toUpperCase() + m.slice(half + 3) });
-      },
+      // a long line is two (heartNote)
+      (m) => (m.startsWith("Not favorited on Inkbunny: ") ? void ibCore().then((c) => c.heartNote(m)) : toast.error(m)),
       undefined,
       {
         state: ibNow,
@@ -286,25 +263,8 @@ export function getFavs(): FavsApi {
       who = now;
       favs.reset("e6");
     });
-    // another Inkbunny account (or none): its favorites are not this one's (OR.2)
-    const flags = getIbFlags();
-    let ibWho = flags.store.get().user;
-    flags.store.subscribe(() => {
-      const now = flags.store.get().user;
-      if (now === ibWho) return;
-      const was = ibWho;
-      ibWho = now;
-      // (a sign-in that began from a heart's toast keeps its pending heart: `onSignIn` below decides)
-      if (now === null || was !== null) pending = null;
-      favs.reset("ib");
-    });
-    // a sign-in that got a website session does the heart that asked for it, under its own toast; one that
-    // ended in Reading only drops it (UX §2, §9)
-    flags.onSignIn((hearts) => {
-      const p = pending;
-      pending = null;
-      if (p && hearts === "ok" && Date.now() - p.at < PENDING_MS) p.retry();
-    });
+    // another Inkbunny account (or none) resets Inkbunny's hearts, and a sign-in that got a website session does the heart that
+    // asked for it: the chunk wires both as it loads (src/lib/ib/heartWire.ts), since only it changes the account
     instance = favs;
   }
   return instance;

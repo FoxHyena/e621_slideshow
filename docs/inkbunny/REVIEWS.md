@@ -1611,3 +1611,38 @@ No finding at 8/10 or above. Worth hardening, not fixed:
 ### Integration review (e621 features)
 
 One important finding (Post info's Search on an e621 tag, the same as code review #5, fixed in 5bcef60). Nits: first-load bytes (a budget trim is under way elsewhere); two extra boolean store subscriptions per card (no re-renders); a hand-written `ib:` blacklist line now means an Inkbunny artist (accepted). Checked clean: storage, ids, hearts, Following, For You, PWA and SEO, share links.
+
+## Budget trim after the main merge (2026-12-01)
+
+After the merge of `origin/main` two budgets were over: the e621-only first load at **201.1 KB** (limit 200; `origin/main` alone is 192.2) and Inkbunny on and signed in at **264.2 KB** (ceiling 263). Neither limit was touched and nothing behaves differently; Inkbunny code that rode in the first load moved behind `src/shell/lazy.ts`, and one chunk was split. Production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, `e2e/budgets.spec.ts`.
+
+| Budget | Before | After |
+|---|---|---|
+| First load, e621 only (limit 200) | 201.1 KB | **199.8 KB** |
+| Inkbunny on and signed in (ceiling 263) | 264.2 KB | **226.1 KB** |
+
+**What moved, and where it went**
+
+| Was in the first load | Now |
+|---|---|
+| `getArtistsByUrl` and its row types (e621 client, only the artist bridge asks) | `src/lib/e621/artists.ts` (`request` is exported from the client for it) |
+| `plainDescription` and the BBCode scanner (`postLinks.ts`; only the post page, the comic and Post info read it) | `src/nav/description.ts` |
+| `resultsScreen`, `sitePostUrl`, `siteArtistUrl` (only lazy screens write them) | `src/nav/siteLinks.ts` |
+| `seedKey` and `withSeeds` (For You's profile, `profile.ts` is first load) | `src/lib/recommend/seeds.ts` |
+| Following's "Sign in to Inkbunny" row and the "Sign in with e621" row | `src/screens/ib/Nags.tsx`, `IbNag` / `SignInE621Row` in `lazy.ts` (`<Suspense fallback={null}>`) |
+| The Reading only heart pill (an outlined link) | `src/screens/ib/OpenPill.tsx`, `IbOpenPill` |
+| The artist's own avatar photo markup | `src/screens/ib/PhotoMark.tsx`; the Bends mark is the Suspense fallback and what a failed photo falls back to, as before |
+| The heart's sign-in toast, its long-line split, "Sign in again"'s glyph (`LogIn` in `toastLook.tsx`) | `heartSignInOffer`, `heartNote` in `src/lib/ib/heart.ts`, `src/lib/ib/toastAct.ts` (`act` takes a glyph for a word it doesn't know) |
+| `getFavs()`'s Inkbunny wiring: an account change resets Inkbunny's hearts, a sign-in that a heart asked for does that heart (`pending`) | `src/lib/ib/heartWire.ts`, started by `src/lib/ib/boot.ts` as any Inkbunny chunk loads, before the session is made (only the chunk changes the account) |
+| `heartLabelCount` (viewer and player only) | `src/player/heartLabel.ts` |
+| `matchesParam` (only a test called it) | removed; the test reads `paramId` |
+| `dropKept` and `dropWhere` (two copies of one loop) | one `dropMatching` |
+| The 14 `lazy(() => ibCore().then(...))` lines | `ibPart(name)`, typed by the core's exports |
+
+**The chunk split (the Inkbunny-on number)**: Following's inbox no longer drags the whole core. `src/lib/ib/inbox.ts` (`IbFollowingScreen`, the two rows, the heart pill, the avatar photo, each from its own file, not the screens' barrel) is its own entry, `ibInbox()` in `lazy.ts`; the core (`index.ts`, with the artist, search, comic and sign-in screens) still comes with the idle prefetch and for anything else Inkbunny. Both entries start the same things as they load (`boot.ts`: the heart wiring, the session, the seeds). With Inkbunny off nothing changed (OR.1: neither entry is fetched).
+
+Tests changed for the moves: imports in `e621-artists`, `foryou-seeds`, `ib-post-modules`, `ib-routes` (the `matchesParam` lines), and `favs-reset`, which wires the chunk's `wireHearts()` itself, since `getFavs()` no longer does; `ib-post-modules`' card test renders once, lets the inbox chunk load, and renders again (the avatar photo is a lazy part now).
+
+**Checks**: `tsc`, `eslint` clean; unit 1133 pass; e2e on a dev server (3742): ib-chunk, ib-heart, ib-signin, ib-following, ib-both, ib-bridge, ib-foryou, ib-round-*, ib-player, ib-post, ib-screens, ib-theme, phase5 (244 pass), and following, foryou, goo, toast, feeds, post-panel, artists, post-page, nav (119 pass, 1 fail: following:315, the known environment failure).
+
+For the owner: the Inkbunny-on ceiling of 263 now sits 37 KB above what is measured, so it no longer guards anything; it could come down to about 228.

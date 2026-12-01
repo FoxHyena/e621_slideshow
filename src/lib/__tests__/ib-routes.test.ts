@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { e6Id, ibKey } from "@/lib/ib/ids";
-import { isIbResults, matchesParam, paramId, parseRoute, postParam, routeUrl, screenPath } from "@/nav/routes";
+import { isIbResults, paramId, parseRoute, postParam, routeUrl, screenPath } from "@/nav/routes";
 
 const ib = (path: string, search = "") => parseRoute(path, search, true);
 const off = (path: string, search = "") => parseRoute(path, search, false);
@@ -80,9 +80,6 @@ describe("Inkbunny routes (ENGINEERING §5, O6.4)", () => {
     expect(paramId("5")).toBe(e6Id(5));
     expect(paramId("ib123.51")).toBe(ibKey(123, 51));
     for (const v of [null, undefined, "", "first", "0", "05", "-5", "ib0.0", "ib1", "ib1.01", "ib1.10000", "ib-1.0", "5.0"]) expect(paramId(v), String(v)).toBeNull();
-    expect(matchesParam({ id: ibKey(9, 2) }, "ib9.2")).toBe(true);
-    expect(matchesParam({ id: ibKey(9, 2) }, "ib9.1")).toBe(false);
-    expect(matchesParam({ id: e6Id(90002) }, "ib9.2")).toBe(false);
     expect(ib("/ib-post/9", "?view=ib9.2")).toEqual({ screen: { kind: "ibPost", sub: 9, page: 0 }, play: null, view: "ib9.2" });
     expect(routeUrl({ screen: { kind: "ibPost", sub: 9, page: 0 }, play: postParam(ibKey(9, 2)) })).toBe("/ib-post/9?play=ib9.2");
     expect(ib("/ib-post/9", "?play=ib9.2").play).toBe("ib9.2");

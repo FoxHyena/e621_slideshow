@@ -20,7 +20,7 @@ import { ibCall } from "@/lib/ib/client";
 import { SUGGEST_MIN } from "@/lib/ib/suggest";
 import { IbQueue } from "@/lib/ib/queue";
 import { mediaLabel } from "@/lib/feed/filters";
-import { siteArtistUrl } from "@/nav/postLinks";
+import { siteArtistUrl } from "@/nav/siteLinks";
 import { getNav } from "@/nav/history";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";

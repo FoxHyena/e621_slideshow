@@ -31,10 +31,10 @@ import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
 import { getIbFlags } from "@/state/ibFlags";
 import { chipSites, feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
-import { BothFollowingScreen, IbFollowingScreen } from "@/shell/lazy";
+import { BothFollowingScreen, IbFollowingScreen, IbNag, SignInE621Row } from "@/shell/lazy";
 import { SiteChip } from "./SiteChip";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
-import { onFeedTag, openIbSignIn, openSignIn } from "./actions";
+import { onFeedTag, openSignIn } from "./actions";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
 import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 
@@ -167,7 +167,7 @@ export function FollowingScreen() {
   if (site === "ib")
     return (
       <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
-        <IbFollowingScreen siteChip={sites ? <SiteChip site={chip} sites={sites} /> : undefined} below={mode === 3 ? <SignInE621Row /> : undefined} />
+        <IbFollowingScreen siteChip={sites ? <SiteChip site={chip} sites={sites} /> : undefined} below={mode === 3 ? <Suspense fallback={null}><SignInE621Row /></Suspense> : undefined} />
       </Suspense>
     );
 
@@ -186,17 +186,17 @@ export function FollowingScreen() {
           <FirstRun
             key={session.user?.name}
             // a first run (no follows yet) keeps the "Sign in to Inkbunny" row under the title too (UX §16 row 5)
-            head={mode === 5 ? (right) => <>{head(right)}<IbNag text="Sign in to Inkbunny to see its new posts" /></> : head}
+            head={mode === 5 ? (right) => <>{head(right)}<Nag text="Sign in to Inkbunny to see its new posts" /></> : head}
             popular={<Popular grid={grid} />} browsing={(on) => setBrowsingAs(on ? (session.user?.name ?? null) : null)} hasFollows={browsing && !noOne} />
         </Suspense>
       ) : (
         <>
           {head()}
-          {mode === 5 && <IbNag text="Sign in to Inkbunny to see its new posts" />}
+          {mode === 5 && <Nag text="Sign in to Inkbunny to see its new posts" />}
           {!session.ready || (signedIn && (fs.status === "idle" || fs.status === "loading")) ? (
             <div className="feed-list" data-testid="feed-waiting" />
           ) : !signedIn ? (
-            <Landing grid={grid} nag={mode === 2 ? <IbNag text="Or sign in to Inkbunny" /> : undefined} />
+            <Landing grid={grid} nag={mode === 2 ? <Nag text="Or sign in to Inkbunny" /> : undefined} />
           ) : fs.status === "error" ? (
             <ErrorPanel error={fs.error ?? "e621 didn't answer"} onRetry={() => void following.load()} testId="following-error" />
           ) : (
@@ -548,53 +548,12 @@ function useFollowingSite(e6: boolean): { mode: SourcesMode; site: "e6" | "ib"; 
   return { mode, site: chip === "ib" ? "ib" : "e6", chip, sites: chipSites("following", mode) };
 }
 
-/** "Not now" on a "Sign in to Inkbunny" row hides it for 30 days (UX §10, §16): `ib-nag-until`, kept on this device. */
-const NAG_KEY = "e6ss:v1:ib-nag-until";
-const NAG_MS = 30 * 86_400_000;
-function IbNag({ text }: { text: string }) {
-  const [gone, setGone] = useState(() => {
-    try {
-      return Number(localStorage.getItem(NAG_KEY)) > Date.now();
-    } catch {
-      return false;
-    }
-  });
-  if (gone) return null;
-  return (
-    <div className="ib-nag" data-testid="ib-nag">
-      <span>{text}</span>
-      <button type="button" className="ib-nag-go" onClick={openIbSignIn} data-testid="ib-nag-sign-in">
-        Sign in
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          try {
-            localStorage.setItem(NAG_KEY, String(Date.now() + NAG_MS));
-          } catch {
-            // off: hidden for this visit only
-          }
-          setGone(true);
-        }}
-        data-testid="ib-nag-not-now"
-      >
-        Not now
-      </button>
-    </div>
-  );
-}
-
-/** Only Inkbunny signed in: e621's posts are one sign-in away (UX §16). */
-function SignInE621Row() {
-  return (
-    <div className="ib-nag" data-testid="following-e621-row">
-      <span>Sign in with e621 to add e621 posts</span>
-      <button type="button" className="ib-nag-go" onClick={openSignIn} data-testid="following-e621-sign-in">
-        Sign in
-      </button>
-    </div>
-  );
-}
+/** The "Sign in to Inkbunny" row, from the Inkbunny chunk (it is only there while Inkbunny is on). */
+const Nag = (p: { text: string }) => (
+  <Suspense fallback={null}>
+    <IbNag {...p} />
+  </Suspense>
+);
 
 /** Signed out (or on someone's share link): what Following is, and what's popular meanwhile. */
 function Landing({ grid, nag }: { grid: boolean; nag?: ReactNode }) {

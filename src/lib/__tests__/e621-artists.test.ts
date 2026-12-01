@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { E621Error, getArtistsByUrl, isAbort, resetLane, searchPosts } from "../e621/client";
+import { getArtistsByUrl } from "../e621/artists";
+import { E621Error, isAbort, resetLane, searchPosts } from "../e621/client";
 
 /** getArtistsByUrl (PLAN P11): one anonymous request in the e621 lane, rows checked before use. */
 

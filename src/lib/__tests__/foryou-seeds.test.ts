@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { e6Id } from "@/lib/ib/ids";
-import { addFavorites, emptyProfile, withSeeds, type Seed } from "../recommend/profile";
+import { addFavorites, emptyProfile, type Seed } from "../recommend/profile";
+import { withSeeds } from "../recommend/seeds";
 import { features } from "../recommend/learn";
 import { mergeFeatures } from "../recommend/model";
 import { RecommendedQueue, REC_PAGE_SIZE, type RecFetch } from "../recommend/stream";
@@ -94,7 +95,7 @@ describe("O-S3b.4 · an Inkbunny favorite's e621 post is not recommended back", 
 describe("S3b review round 1, finding 2: two seed sets of one size are two profiles to the fit and the ranking", () => {
   it("favKey and seedKey differ by the seeds' ids, and are as before without seeds", async () => {
     const { favKey } = await import("../recommend/model");
-    const { seedKey } = await import("../recommend/profile");
+    const { seedKey } = await import("../recommend/seeds");
     const p = base();
     const a = withSeeds(p, [seed(10, { general: ["a"] }), seed(11, { general: ["a"] })]);
     const b = withSeeds(p, [seed(10, { general: ["a"] }), seed(12, { general: ["a"] })]);

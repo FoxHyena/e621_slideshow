@@ -1,4 +1,4 @@
-import { resultsScreen } from "@/nav/postLinks";
+import { resultsScreen } from "@/nav/siteLinks";
 import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import type { Route } from "@/nav/routes";

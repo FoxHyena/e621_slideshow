@@ -128,9 +128,6 @@ export function paramId(param: string | null | undefined): PostId | null {
   return m ? ibKey(Number(m[1]), Number(m[2])) : null;
 }
 
-/** Whether a `play=` / `view=` value names this post. In a loop, take `paramId` once instead. */
-export const matchesParam = (post: { id: PostId }, param: string | null | undefined) => paramId(param) === post.id;
-
 function parseScreen(path: string, parts: string[], params: string, ib: boolean): Screen {
   // The three `/ib-*` links parse in every build: a build without Inkbunny shows "Inkbunny isn't available
   // on this site yet" for them (UX §13, the shell), not a page that isn't there. `play=`, `view=` and search

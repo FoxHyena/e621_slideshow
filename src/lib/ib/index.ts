@@ -12,24 +12,16 @@ export { ibFeed, ibFeedKey, POPULAR_DAYS, searchFields, type IbFeedEnv, type IbF
 export { IB_CAP, IbQueue, resetIbCap } from "./queue";
 export { MergedQueue } from "./merge";
 export { bothFavorites, bothFeedKey, bothFollowing, bothFollowingEnv } from "./bothFeeds";
-export { heartFailure, ibHeart, READING_LINE, readingOnlyTap } from "./heart";
+export { heartFailure, heartNote, heartSignInOffer, ibHeart, READING_LINE, readingOnlyTap } from "./heart";
 export { cachedSubmission, ibSubmission, rememberSubmission } from "./submission";
 
 // The guest screens ride in the core's chunk: a chunk of their own would cost the first load its name (S1f).
-export { BothFavoritesScreen, BothFollowingScreen, IbArtistBridge, IbArtistScreen, IbComicScreen, IbFavoritesScreen, IbFollowingScreen, IbResultsScreen, IbSearchPane, IbSignInSheet, IbWatchRows } from "@/screens/ib";
+export { BothFavoritesScreen, BothFollowingScreen, IbArtistBridge, IbArtistScreen, IbComicScreen, IbFavoritesScreen, IbFollowingScreen, IbResultsScreen, IbNag, IbOpenPill, IbPhotoMark, IbSearchPane, IbSignInSheet, IbWatchRows, SignInE621Row } from "@/screens/ib";
 export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN } from "./suggest";
 
 // S1h: a held tag on an Inkbunny post's page (the post page asks for its submission through `ibSubmission`, above)
 export { onIbTag } from "@/screens/ib/tags";
 
-// S2a: the sign-in (the sheet is above; the store and its sign-out here), made as the chunk loads so a sign-in
-// kept on this device reaches the lane before any call
-import { getIbSession } from "@/state/ib";
-export { getIbSession };
-void getIbSession();
-
-// S3b: the member's Inkbunny favorites, found on e621, count in For You's profile; started as the chunk loads, so what the
-// device kept reaches For You before its first ranking (a page only: the unit tests that load this file have no window)
-import { getIbSeeds } from "@/state/ibSeeds";
-export { getIbSeeds };
-if (typeof window !== "undefined") void getIbSeeds();
+// S2a, S3b: what a chunk starts as it loads (boot.ts: the session and the seeds), shared with the inbox's own entry (inbox.ts)
+import { getIbSeeds, getIbSession } from "./boot";
+export { getIbSeeds, getIbSession };

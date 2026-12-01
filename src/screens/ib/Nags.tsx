@@ -1,0 +1,53 @@
+"use client";
+
+/** The two rows Following shows under its title while Inkbunny is on (UX §10, §16); in the Inkbunny chunk, so the first load doesn't carry them. */
+import { useState } from "react";
+import { openIbSignIn, openSignIn } from "../actions";
+
+/** "Not now" on a "Sign in to Inkbunny" row hides it for 30 days (UX §10, §16): `ib-nag-until`, kept on this device. */
+const NAG_KEY = "e6ss:v1:ib-nag-until";
+const NAG_MS = 30 * 86_400_000;
+export function IbNag({ text }: { text: string }) {
+  const [gone, setGone] = useState(() => {
+    try {
+      return Number(localStorage.getItem(NAG_KEY)) > Date.now();
+    } catch {
+      return false;
+    }
+  });
+  if (gone) return null;
+  return (
+    <div className="ib-nag" data-testid="ib-nag">
+      <span>{text}</span>
+      <button type="button" className="ib-nag-go" onClick={openIbSignIn} data-testid="ib-nag-sign-in">
+        Sign in
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          try {
+            localStorage.setItem(NAG_KEY, String(Date.now() + NAG_MS));
+          } catch {
+            // off: hidden for this visit only
+          }
+          setGone(true);
+        }}
+        data-testid="ib-nag-not-now"
+      >
+        Not now
+      </button>
+    </div>
+  );
+}
+
+/** Only Inkbunny signed in: e621's posts are one sign-in away (UX §16). */
+export function SignInE621Row() {
+  return (
+    <div className="ib-nag" data-testid="following-e621-row">
+      <span>Sign in with e621 to add e621 posts</span>
+      <button type="button" className="ib-nag-go" onClick={openSignIn} data-testid="following-e621-sign-in">
+        Sign in
+      </button>
+    </div>
+  );
+}
