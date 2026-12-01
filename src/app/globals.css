@@ -1700,10 +1700,11 @@ html {
   white-space: pre;
 }
 .post-when:has(.post-site) > .post-id,
-.post-when:has(.post-site) > .post-page {
+.post-when:has(.post-site) > .post-when-page {
   flex: none;
 }
-.post-page {
+/* the page words in a footnote ("· page 2 of 3"); not `.post-page`, the post page's own root */
+.post-when-page {
   white-space: pre;
 }
 .post-new {

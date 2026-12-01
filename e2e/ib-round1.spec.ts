@@ -302,3 +302,18 @@ plain("an e621 post's ⋯ head and Post info carry no site word while Inkbunny i
   await expect(line).not.toContainText("e621");
   await expect(line.getByTestId("post-site")).toHaveCount(0);
 });
+
+// UX/design round 3 code review, #1: the footnote's page words once shared the post page's own root class, so every
+// post page (e621's included) went `white-space: pre` and stopped wrapping
+for (const on of [false, true]) {
+  plain(`an e621 post page wraps its text as before (Inkbunny ${on ? "on" : "off"})`, async ({ page }) => {
+    await mockE621(page);
+    if (on) await ibOn(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/post/1149");
+    const root = page.getByTestId("post-page");
+    await expect(root).toBeVisible();
+    expect(await root.evaluate((n) => getComputedStyle(n).whiteSpace)).toBe("normal");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}

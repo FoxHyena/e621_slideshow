@@ -39,7 +39,7 @@ export function PostIdWords({ post, mono = false, pageWords = true }: { post: Pi
     <>
       {mono ? <span className="post-id">{id}</span> : id}
       {/* where a line wraps (the bars), "page 2 of 3" stays together */}
-      {pageWords && page && (mono ? <span className="post-page"> · {page}</span> : <> · <span className="nowrap">{page}</span></>)}
+      {pageWords && page && (mono ? <span className="post-when-page"> · {page}</span> : <> · <span className="nowrap">{page}</span></>)}
     </>
   );
 }
