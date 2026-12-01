@@ -187,6 +187,20 @@ test.describe("cold links with Inkbunny off (UX §13)", () => {
     await expect(page).toHaveURL(/\/following$/);
   });
 
+  test("a keyword in the viewer's Post info turns Inkbunny on first too (round 3, #3)", async ({ page }) => {
+    await setup(page, false);
+    await page.goto("/ib-post/9000?view=ib9000.0");
+    await expect(page.getByTestId("viewer")).toHaveAttribute("data-post-id", key(9000));
+    await page.getByTestId("viewer").getByTestId("info-button").click();
+    const on = () => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:sources") ?? "{}").ib ?? false);
+    expect(await on()).toBe(false);
+    await page.getByTestId("info-tag").filter({ hasText: "red fox" }).click();
+    await page.getByTestId("tag-action-search").click();
+    await expect(page).toHaveURL(/\/search\?site=ib&text=red\+fox/);
+    expect(await on()).toBe(true);
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("Inkbunny turned on");
+  });
+
   test("the switch is only where Inkbunny was off: with it on there is no row", async ({ page }) => {
     await setup(page, true);
     await page.goto("/ib-post/9001");

@@ -826,3 +826,17 @@ One important finding and nits; the reviewer confirmed round 1's five fixes (no 
 
 Round 2 results: unit 828 (826 before); tsc and eslint clean; full e2e 333 passed, 6 skipped, 1 failed (this slice's own new Post info test, which looked for two dialogs; fixed, `ib-post.spec.ts` 19/19, and mutation-checked). No environment-only failure appeared on that run. Budget: first load 195.7 KB (round 1 195.4; the shared description code is now first load), 397.0 KB with idle prefetch.
 
+
+## Phase 4, S1h review round 3 (clean)
+
+Nothing important; four nits fixed in one commit.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | the image pass searched a lower-cased copy but cut the original: "İ" shifts offsets | fixed: it scans the text itself with case-insensitive regexes. Unit test ("İ[img]u[/img]x" gives "İx") |
+| 2 | `busy` stuck if `setOn` threw; a dangling rejected promise | fixed: `ensureInkbunnyOn` never rejects, `busy` clears in `finally`, a throw is "failed" |
+| 3 | Post info's keyword or artist tap didn't turn Inkbunny on | fixed: open and search ask `ensureInkbunnyOn` first (the logic is now `src/screens/ibTurnOn.ts`, with no UI, shared by the page, the sheet and the row). e2e |
+| 4 | no test for `ensureInkbunnyOn` | added `ib-turn-on.test.ts` (5 tests: on already, two calls join one, a failed load toasts with no row, the footnote with a row, storage refusing) |
+| 5 | the page's and the viewer's busy states | left: S1g's shared busy panel replaces them in the merge |
+
+Round 3 results: unit 833 (828 before); `tsc` and `eslint` clean; `e2e/ib-post.spec.ts` 20/20. Full e2e and the budget not re-run (the round-2 numbers stand; this adds one small UI-free module to the player's chunk).

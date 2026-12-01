@@ -19,6 +19,7 @@ import { ago, artists, compact } from "@/lib/feed/format";
 import type { PlaybackSettings } from "@/lib/settings";
 import { getNav, type Entry } from "@/nav/history";
 import { blacklistLine } from "@/screens/actions";
+import { ensureInkbunnyOn } from "@/screens/ibTurnOn";
 import { artistScreen, plainDescription, postLabel, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
@@ -256,6 +257,8 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       getRec().togglePin(tag);
       return void toast(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`);
     }
+    // an Inkbunny feed opened with Inkbunny off turns it on first, with its toast (UX §13); if it can't, nothing more happens
+    if (site === "ib" && !(await ensureInkbunnyOn())) return;
     // Close the sheet and the player, then go.
     await getNav().back();
     await getNav().back();

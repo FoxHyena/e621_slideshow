@@ -323,6 +323,9 @@ describe("a hostile description stays fast (round 2, #2)", () => {
       expect(typeof out).toBe("string");
     }
     expect(plainDescription("[img]".repeat(10_000))).toBe("");
+    // a letter that changes length lower-cased can't shift where a pair is cut (round 3, #1)
+    expect(plainDescription("İ[img]u[/img]x")).toBe("İx");
+    expect(plainDescription("İİİ[IMG]u[/Img]İ[Img=a b]v[/IMG]x")).toBe("İİİİx");
     // a closed pair goes whole, an unclosed one after it is just a tag
     expect(plainDescription("a[img]https://example.test/p.png[/img]b[img]c")).toBe("abc");
   });
