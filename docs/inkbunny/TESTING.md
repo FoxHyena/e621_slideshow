@@ -217,3 +217,12 @@ Use a submission you don't mind favoriting publicly (Inkbunny favorites are publ
 - [ ] **F1 Favorites.** Favorites has an e621 · Inkbunny chip; Inkbunny's side lists your favorites newest-favorited first (compare with Inkbunny's own list), no stars shown. Un-favoriting a post and coming back removes it.
 - [ ] **HF1 Hide favorited.** On the inbox, the chip hides the posts you have favorited on Inkbunny and shows them again when off.
 - [ ] **Shape check to report back:** the real `api_watchlist` reply (does it carry `watches` with `user_id` and `username`?). The app reads those two; if the list is empty on a real account that watches people, that is the first thing to look at.
+| L5 | not yet |
+
+### S2b owner walk, first try (2026-11-30, localhost:3630 on 4b2dbb1)
+
+| # | Result |
+|---|---|
+| F1 | **fail**: five of the newest (3996334, 3996210, 3996203, 3996181, 3996054) were missing, so the first post was 3995992. Cause: they are guest-blocked, and the app blocked on Inkbunny's `guest_block` flag, which a member gets too (with the files). Fixed in aec1a22. One video (3995381) read "Can't show this one": Inkbunny's screen URL for a video is a 404; fixed in 3b2b426 (the full file plays). |
+| F2, F4 | **pass**: the gold New dots, and scrolling past marks them seen. |
+| F3, F5–F10 | not yet |

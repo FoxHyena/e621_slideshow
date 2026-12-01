@@ -740,3 +740,16 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **First load**: e621-only 199.1 KB of 200 (was 198.0); Inkbunny on and signed in 254.0 KB (was 250.5; QUESTIONS Q10 still open).
 - **Not built**: a "Favorite on Inkbunny" row in menus; Inkbunny-side sort of watches; real avatars for every watch (needs a call per artist); watching from the app (Tier 3).
 - **Known edges (S2c review round 2)**: a heart that times out (30 s) is rolled back and says "Couldn't reach Inkbunny" though the server may have finished it (the next read shows the truth); the pending heart can fire up to 60 s after a toast's Sign in even if the sheet was closed and a sign-in made another way (it is the heart the user tapped); the player's and viewer's heart keep `aria-pressed` in Reading only.
+
+## 2026-11-30 — Inkbunny's flags, measured live: what blocks a post
+
+- **`guest_block` and `friends_only` describe the submission, not the viewer.** A member gets a guest-blocked
+  submission with `guest_block` still "t" and its files (3996334 and four others, missing from the owner's inbox
+  and gated on the post page while signed in). They now block only when Inkbunny sent no file URL
+  (`src/lib/ib/adapt.ts`). A guest's `api_submissions` leaves a guest-blocked submission out altogether.
+- **`hidden` is the viewer's own rating filter**, not the artist hiding it: a guest without Adult on gets "t" on
+  public posts, "f" after `userrating`. It still blocks (the account chose not to see it), but the S1h note above
+  ("Inkbunny keeps it from everyone") is wrong about why. For a member, a post their Inkbunny ratings hide is left
+  out of the app as on the site; the count reads it as unavailable (follow-up: word it as a rating, not
+  "isn't on Inkbunny").
+- **A video's `file_url_screen` and `file_url_preview` are 404s**; only `file_url_full` plays (3995381).
