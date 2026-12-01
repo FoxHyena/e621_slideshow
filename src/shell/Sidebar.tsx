@@ -71,6 +71,8 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
   const user = useStore(getSession().store, (s) => (s.link ? null : (s.user?.name ?? null)));
   // Following's count is of one site's feed: Inkbunny's is named for the Inkbunny account (UX §7)
   const ibUser = useStore(getIbFlags().store, (f) => f.user);
+  // with Inkbunny on, the footer names which account it means (owner, 2026-11-30)
+  const ibOn = useStore(getIbFlags().store, (f) => f.on);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
   const followsUser = useStore(getFollows().store, (f) => f.user);
   const idx = Math.max(0, TABS.findIndex((t) => t.tab === current));
@@ -121,7 +123,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
 
   const tip = (label: string) => (narrow ? label : undefined);
   // (signed out, Following has no count of its own; the store may still hold the last account's)
-  const who = user ? name(user) : "Not signed in";
+  const who = user ? name(user) : ibOn ? "e621: Not signed in" : "Not signed in";
   const line = user ? (follows !== null ? `${follows.toLocaleString("en-US")} follow${follows === 1 ? "" : "s"}` : "Signed in") : "Sign in";
   const badge = (fresh.site === "ib" ? ibUser : user) && fresh.user === (fresh.site === "ib" ? ibUser : user) && fresh.count > 0 && current !== "following" ? (fresh.count > 99 ? "99+" : `${fresh.count}${fresh.more ? "+" : ""}`) : null;
 

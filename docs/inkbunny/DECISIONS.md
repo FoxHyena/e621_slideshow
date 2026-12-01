@@ -775,3 +775,12 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **Declined, with the owner free to decide**: "Or sign in to Inkbunny" above e621's landing (UX §16 words and place; moving or dropping "Or" is a copy choice); the 1280 sidebar footer saying "Not signed in" on Inkbunny screens (e621's account, S1 round 1 D3).
 - **The `.ib-nag` row stays between the title and the count** on e621's Following: the count is the feed's, so a row cannot slot between them without a second slot.
 - **Inkbunny's switches are green** (the score colour is Inkbunny's blue); the sign-in sheet's setup line is underlined.
+
+## 2026-11-30 - S2 UX and design round 2
+
+- **Owner's (2026-11-30): "Or sign in to Inkbunny" moves under e621's landing card** (words kept), above Popular, so "Or" follows e621's own sign-in. UX §16 row 2 says so. The signed-in-to-e621 row (mode 5, "Sign in to Inkbunny to see its new posts") stays between the title and the count (round 1 #8).
+- **Owner's (2026-11-30): the 1280 sidebar footer says "e621: Not signed in"** while Inkbunny is on (Sources); with Inkbunny off it is as before ("Not signed in"). A signed-in e621 name is unchanged.
+- **Reading only's heart pill at phone width reads "120 · Open ↗"** (the words " on Inkbunny" drop under 480 px; the aria-label keeps them), so the copy-link chip, "3 pages" and the pill fit one 343 px row. A middot separates the count from the words at every width.
+- **The sign-in sheet's Show button has a 44 hit area** (`::before`, inside the 44 field); the e621 sheet's Paste shares the rule.
+- **A watch-nobody inbox has no "All caught up" subtitle** (nothing to be caught up on; the empty state says why).
+- **Declined**: Sign out in danger colour (it only ends this app's Inkbunny session, as e621's does, and it asks first); the Inkbunny nag row below the chips (round 1 #8: it stays between title and count); the Reading only account line carrying the cause (UX §1 words; the cause isn't stored); the Remember switch's darker band (a pressed or focus state, not a leak; it clears on blur).

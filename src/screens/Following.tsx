@@ -181,12 +181,11 @@ export function FollowingScreen() {
       ) : (
         <>
           {head()}
-          {mode === 2 && <IbNag text="Or sign in to Inkbunny" />}
           {mode === 5 && <IbNag text="Sign in to Inkbunny to see its new posts" />}
           {!session.ready || (signedIn && (fs.status === "idle" || fs.status === "loading")) ? (
             <div className="feed-list" data-testid="feed-waiting" />
           ) : !signedIn ? (
-            <Landing grid={grid} />
+            <Landing grid={grid} nag={mode === 2 ? <IbNag text="Or sign in to Inkbunny" /> : undefined} />
           ) : fs.status === "error" ? (
             <ErrorPanel error={fs.error ?? "e621 didn't answer"} onRetry={() => void following.load()} testId="following-error" />
           ) : (
@@ -540,7 +539,7 @@ function SignInE621Row() {
 }
 
 /** Signed out (or on someone's share link): what Following is, and what's popular meanwhile. */
-function Landing({ grid }: { grid: boolean }) {
+function Landing({ grid, nag }: { grid: boolean; nag?: ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
   return (
     <>
@@ -557,6 +556,8 @@ function Landing({ grid }: { grid: boolean }) {
           See what it does
         </button>
       </div>
+      {/* "Or sign in to Inkbunny" follows e621's own sign-in, under its card (UX §16 row 2; owner, 2026-11-30) */}
+      {nag}
       <Popular grid={grid} gate={card} />
     </>
   );

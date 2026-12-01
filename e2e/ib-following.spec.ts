@@ -278,6 +278,14 @@ test("signed out of both, with Inkbunny on: e621's landing and the row 'Or sign 
   await page.goto("/following");
   await expect(page.getByTestId("following-signed-out")).toBeVisible();
   await expect(page.getByTestId("ib-nag")).toContainText("Or sign in to Inkbunny");
+  // "Or" follows e621's own sign-in: the row is under the landing's card, above Popular (owner, 2026-11-30)
+  const [card, nag, popular] = await Promise.all([
+    page.getByTestId("following-signed-out").boundingBox(),
+    page.getByTestId("ib-nag").boundingBox(),
+    page.locator(".section-title", { hasText: "Popular" }).first().boundingBox(),
+  ]);
+  expect(nag!.y).toBeGreaterThanOrEqual(card!.y + card!.height - 1);
+  expect(nag!.y + nag!.height).toBeLessThanOrEqual(popular!.y + 1);
   expect(searches(mock)).toHaveLength(0);
 });
 
