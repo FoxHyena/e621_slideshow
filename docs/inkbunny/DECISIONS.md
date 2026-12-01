@@ -358,8 +358,10 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   opened with Inkbunny off, it loads the core, turns Inkbunny on in place and toasts "Inkbunny turned on · Undo"; if the
   core won't load, the switch slides back and the footnote is §1's. The logic is `turnInkbunnyOn` (tested with a loader that
   rejects). Back from a cold link already went to Following (`parentOf`); an e2e now says so.
-- **No in-app kill switch beyond `IB_OFF`**: ENGINEERING §7/§8 and PLAN specify only the server's `IB_OFF` (the app already
-  reads `off` as "turned off for now", S1f) and the per-visit cap. "The kill switch" in S1g's brief is UX §13's switch.
+- **The kill switch is the app honouring the Worker's `IB_OFF`** (GOAL S1, PLAN, ENGINEERING §7): the app reads `off` as
+  "Inkbunny is turned off for now" with no retry, which S1f built (O12.3) and S1h's post page and viewer follow (no Try again
+  for `off`). UX §13's "Show Inkbunny in the app" is a different thing, a switch for a cold link; there is no further
+  in-app kill switch.
 - **A build without Inkbunny** (`NEXT_PUBLIC_IB_WORKER` unset) now parses the three `/ib-*` links (they were "Not found"
   and a 404) and the shell shows `IbUnavailableScreen`: "Inkbunny isn't available on this site yet", Open on Inkbunny; no
   Inkbunny code loads. The page files return a page instead of calling `notFound()`. `play=`, `view=` and search results
@@ -375,3 +377,24 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **For S1g**: `/ib-comic/<sub>` of a single-page submission should show or replace to `{ kind: "ibPost", sub, page: 0 }`
   (`<PostScreen ib={{ sub, page: 0 }} />` in `PushedScreen`); `loadIbPost` gives the submission with `ib.pages`, so the
   reader needn't ask again; `ShowInkbunny` is exported for the reader's cold link.
+
+## 2026-11-30 — S1h review round 1
+
+- **`plainDescription` strips only Inkbunny's BBCode names** (b i u s url color size left center right quote q name icon
+  iconname thumb sup sub img), with an optional `=value` that has no space; `[img]…[/img]` goes whole, its address too.
+  Any other `[bracketed words]` (`[WIP]`, `[Part 1 of 3]`) are the artist's own text and stay. Not on the list because Inkbunny's
+  own docs aren't in the repo: any tag it has that isn't named stays visible as text, which is the safe side.
+- **A failed Inkbunny ask is told apart from a missing post** in the viewer and on the page: the cause's words (`IbError.message`),
+  Open on Inkbunny on the page's well (UX §0.5), Try again unless the cause is `off` (UX §12). e621's blocks are unchanged.
+- **`post.ts` keys an ask to its epoch**: a caller in a new epoch never joins an older ask; an ask the account's change cancelled
+  is made once more (inside `loadIbPost`, so the page and the viewer both get it). `kept` holds 200 submissions at most and drops
+  other epochs' entries when it next writes. A reply that can't be adapted rejects ("Something went wrong") rather than being
+  kept as missing.
+- **With Inkbunny off, a held keyword or artist on a cold post page turns Inkbunny on first** (`ensureInkbunnyOn`, the same toast;
+  a load that fails shows the row's footnote and does nothing else).
+- **`/ib-post/<sub>/<n>` is canonical**: a page past the last is replaced by the submission's first at its own address.
+- **The "Show Inkbunny in the app" row stays after Undo** (it shows for a screen that opened with Inkbunny off, and its switch is
+  the way back). **UX §1's 200 ms busy dot is deferred**: it needs a CSS state on the switch; the switch is on, disabled, while the
+  chunk loads.
+- **`/ib-*` page files return 200 on purpose in a build without the Worker**: the shell then shows "Inkbunny isn't available on this
+  site yet" (UX §13), so a shared link says why instead of a 404. They are no longer `notFound()`.

@@ -255,6 +255,13 @@ describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => 
     expect(plainDescription("[name]some_artist[/name] [iconname]x[/iconname] <b>not html</b>")).toBe("some_artist x <b>not html</b>");
     expect(plainDescription("a [ not a tag ] and 3 < 4 [1]")).toBe("a [ not a tag ] and 3 < 4 [1]");
     expect(plainDescription(undefined)).toBe("");
+    // the artist's own brackets are theirs (review round 1, #1)
+    expect(plainDescription("[Part 1 of 3] [WIP]\n[Verse 1]\n[Commission closed] [sic]")).toBe("[Part 1 of 3] [WIP]\n[Verse 1]\n[Commission closed] [sic]");
+    expect(plainDescription("[b]x[/b]")).toBe("x");
+    expect(plainDescription("[B]x[/B] [color=red]y[/color] [size=20]z[/size]")).toBe("x y z");
+    expect(plainDescription("[url=javascript:alert(1)]x[/url]")).toBe("x");
+    // a space after the name isn't BBCode; an image is dropped whole, its address too
+    expect(plainDescription("[b x] [img]https://example.test/a.png[/img]after [img=left]https://example.test/b.png[/img]")).toBe("[b x] after");
   });
 
   it("an Inkbunny post's page: Open on Inkbunny, the description as plain text, keywords as tags", async () => {

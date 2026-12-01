@@ -123,7 +123,41 @@ test("a failed ask says why and Try again asks anew (UX §12)", async ({ page })
   await expect(page.getByTestId("post-card")).toBeVisible();
 });
 
+test("the page past a submission's last is its first, at its own address (round 1, #6)", async ({ page }) => {
+  await setup(page);
+  await page.goto("/ib-post/9001/5");
+  await expect(page).toHaveURL(/\/ib-post\/9001$/);
+  await expect(page.getByTestId("post-page")).toHaveAttribute("data-post-id", key(9001));
+  // a real page of a longer one is left as it is
+  await page.goto("/ib-post/9000/3");
+  await expect(page.getByTestId("post-page")).toHaveAttribute("data-post-id", key(9000, 2));
+  await expect(page).toHaveURL(/\/ib-post\/9000\/3$/);
+});
+
+test("a failed ask on the page: Open on Inkbunny always, Try again unless Inkbunny is turned off (UX §0.5, §12; round 1, #3)", async ({ page }) => {
+  const mock = await setup(page);
+  mock.override = (script) => (script === "submissions" ? { status: 503, body: { result: "off" } } : null);
+  await page.goto("/ib-post/9001");
+  const err = page.getByTestId("post-error");
+  await expect(err).toContainText("Inkbunny is turned off for now");
+  await expect(err.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/9001");
+  await expect(err.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
 test.describe("cold links with Inkbunny off (UX §13)", () => {
+  test("tapping a keyword turns Inkbunny on first, with the same toast, then searches it (round 1, #5)", async ({ page }) => {
+    await setup(page, false);
+    await page.goto("/ib-post/9000");
+    await expect(page.getByTestId("post-card")).toBeVisible();
+    const on = () => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:sources") ?? "{}").ib ?? false);
+    expect(await on()).toBe(false);
+    await page.getByTestId("post-tag").nth(1).click();
+    await page.getByTestId("tag-action-search").click();
+    await expect(page).toHaveURL(/\/search\?site=ib&text=red\+fox/);
+    expect(await on()).toBe(true);
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("Inkbunny turned on");
+  });
+
   test("the post opens Inkbunny-themed; the switch turns Inkbunny on in place with Undo; Back goes to Following", async ({ page, hosts }) => {
     hosts.allowE621();
     await setup(page, false);
@@ -190,6 +224,24 @@ test.describe("the viewer: fetch by site, Zoom and Save through the Worker (ENGI
     await expect(page.locator(".viewer-sharp")).toHaveAttribute("src", "https://ib-worker.test/img/files/full/1/9000_1.png");
   });
 
+  test("a viewer ask that fails says why, not 'isn't on Inkbunny'; Try again asks anew, and none when Inkbunny is off (round 1, #2)", async ({ page }) => {
+    const mock = await setup(page);
+    // the page behind it doesn't ask: the viewer's own ask is the one that fails
+    mock.override = (script) => (script === "submissions" ? { status: 502, body: { result: "upstream" } } : null);
+    await page.goto("/search?site=ib&text=zzz&view=ib9001.0");
+    const err = page.getByTestId("viewer-error");
+    await expect(err).toContainText("Couldn't reach Inkbunny");
+    await expect(page.getByTestId("viewer-missing")).toHaveCount(0);
+    mock.override = null;
+    await err.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("viewer-pic").locator("img").first()).toHaveAttribute("src", "https://ib-worker.test/img/files/screen/1/9001_0.png");
+
+    mock.override = (script) => (script === "submissions" ? { status: 503, body: { result: "off" } } : null);
+    await page.goto("/search?site=ib&text=zzz&view=ib9000.1");
+    await expect(page.getByTestId("viewer-error")).toContainText("Inkbunny is turned off for now");
+    await expect(page.getByTestId("viewer-retry")).toHaveCount(0);
+  });
+
   test("a viewer link to a submission that isn't there says so, in Inkbunny's words", async ({ page }) => {
     await setup(page);
     await page.goto("/ib-post/424242?view=ib424242.0");
@@ -232,8 +284,8 @@ test.describe("the viewer: fetch by site, Zoom and Save through the Worker (ENGI
     await expect(page.getByTestId("post-card").first()).toBeVisible();
     await page.getByTestId("play-fab").click();
     await expect(page.getByTestId("player")).toBeVisible();
-    await expect.poll(() => mock.images.filter((u) => u.includes("/files/screen/")).length).toBeGreaterThan(0);
-    await page.waitForTimeout(1500);
+    // the slide and the next ones it preloads: all screen files, and by then no full one
+    await expect.poll(() => mock.images.filter((u) => u.includes("/files/screen/")).length).toBeGreaterThanOrEqual(2);
     expect(full(mock.images)).toEqual([]);
   });
 });

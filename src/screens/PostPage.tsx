@@ -40,12 +40,12 @@ import { ComicGroup } from "@/feed/comics";
 import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { ibCore } from "@/shell/lazy";
-import { ShowInkbunny } from "./ShowInkbunny";
+import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
 
 const MORE_SHOWN = 6;
 const label = (t: string) => t.replaceAll("_", " ");
 
-type Found = { status: "loading" } | { status: "ready"; post: Post } | { status: "missing" } | { status: "error"; message: string };
+type Found = { status: "loading" } | { status: "ready"; post: Post } | { status: "missing" } | { status: "error"; message: string; /** Inkbunny is turned off for now: no Try again (UX §12) */ off?: boolean };
 
 /** One answer per post a visit (src/feed/postCache.ts): Back and forward don't ask again. */
 function usePost(id: number): [Found, () => void] {
@@ -96,7 +96,18 @@ function useIbPost(sub: number, page: number): [Found, () => void] {
     ibCore()
       .then((m) => m.loadIbPost(sub, page))
       .then((r) => live && setFound({ key, f: r }))
-      .catch((e: unknown) => live && setFound({ key, f: { status: "error", message: e instanceof Error && e.message ? e.message : "Inkbunny didn't answer." } }));
+      .catch(
+        (e: unknown) =>
+          live &&
+          setFound({
+            key,
+            f: {
+              status: "error",
+              message: e instanceof Error && e.message ? e.message : "Inkbunny didn't answer.",
+              off: (e as { kind?: string } | null)?.kind === "off",
+            },
+          }),
+      );
     return () => {
       live = false;
     };
@@ -147,6 +158,20 @@ export function PostScreen({ id }: { id: number }) {
       found={found}
       retry={retry}
       waiting={`Finding post #${id}`}
+      failed={(f) => (
+        <StateBlock
+          mood="oops"
+          screen
+          head="Couldn't load the post"
+          text={f.message}
+          testId="post-error"
+          actions={
+            <button type="button" className="btn-tonal" onClick={retry}>
+              Try again
+            </button>
+          }
+        />
+      )}
       missing={
         <StateBlock
           mood="look"
@@ -175,12 +200,38 @@ export function PostScreen({ id }: { id: number }) {
  */
 export function IbPostScreen({ sub, page }: { sub: number; page: number }) {
   const [found, retry] = useIbPost(sub, page);
+  const { entry } = useScreen();
+  // `/ib-post/<sub>/<n>` is canonical: a page past the last one is the submission's first, at its own address,
+  // so the key, `data-post-id` and Share agree (round 1, #6)
+  const real = found.status === "ready" ? (found.post.ib?.page ?? page) : page;
+  useEffect(() => {
+    if (real !== page) void getNav().replace({ ...entry.route, screen: { kind: "ibPost", sub, page: real } });
+  }, [real, page, sub]); // eslint-disable-line react-hooks/exhaustive-deps -- the route as it is when the page is found
   return (
     <PostFrame
       id={ibKey(sub, page)}
       found={found}
       retry={retry}
       waiting={`Finding post #${sub}`}
+      failed={(f) => (
+        <StateBlock
+          mood="oops"
+          screen
+          head="Couldn't load the post"
+          text={f.message}
+          testId="post-error"
+          actions={
+            <>
+              {!f.off && (
+                <button type="button" className="btn-tonal" onClick={retry}>
+                  Try again
+                </button>
+              )}
+              <OpenOnInkbunny sub={sub} />
+            </>
+          }
+        />
+      )}
       missing={
         <StateBlock
           mood="look"
@@ -206,7 +257,7 @@ function OpenOnInkbunny({ sub }: { sub: number }) {
 }
 
 /** The page's frame, whichever site the post is on: the tools, then the answer to the ask. */
-function PostFrame({ id, found, retry, waiting, missing }: { id: PostId; found: Found; retry: () => void; waiting: string; missing: React.ReactNode }) {
+function PostFrame({ id, found, waiting, missing, failed }: { id: PostId; found: Found; retry: () => void; waiting: string; missing: React.ReactNode; failed: (f: Extract<Found, { status: "error" }>) => React.ReactNode }) {
   const { sheet } = useScreen();
   const post = found.status === "ready" ? found.post : null;
   const menu = !!post && sheet === `post:${post.id}`;
@@ -231,20 +282,7 @@ function PostFrame({ id, found, retry, waiting, missing }: { id: PostId; found: 
         </div>
       )}
       {found.status === "missing" && missing}
-      {found.status === "error" && (
-        <StateBlock
-          mood="oops"
-          screen
-          head="Couldn't load the post"
-          text={found.message}
-          testId="post-error"
-          actions={
-            <button type="button" className="btn-tonal" onClick={retry}>
-              Try again
-            </button>
-          }
-        />
-      )}
+      {found.status === "error" && failed(found)}
       {post && <PostBody post={post} />}
       {menu && post && <PostMenu feed={null} id={post.id} post={post} page />}
     </div>
@@ -266,7 +304,10 @@ export function PostBody({ post }: { post: Post }) {
 
   const act = (tag: string, action: TagAction, category?: TagCategoryName) => {
     // an Inkbunny keyword or artist: Inkbunny's own targets (its chunk is loaded: the post came from it)
-    if (ib) return void ibCore().then((m) => m.onIbTag(tag, action, category));
+    // (with Inkbunny off, a tap on a keyword or artist turns it on first, UX §13; if it can't, nothing else happens)
+    if (ib) return void ensureInkbunnyOn().then(async (on) => {
+      if (on) (await ibCore()).onIbTag(tag, action, category);
+    });
     if (action === "blacklist") return blacklistLine(tag);
     if (action === "pin") {
       getRec().togglePin(tag);
@@ -384,14 +425,22 @@ function Gate({ post, now, icon, head, text, children }: { post: Post; now: numb
   );
 }
 
+/** Inkbunny's BBCode tag names: only these are markup; any other `[bracketed words]` are the artist's own text. */
+const BBCODE = "b|i|u|s|url|color|size|left|center|right|quote|q|name|icon|iconname|thumb|sup|sub|img";
+/** `[img]…[/img]` whole (its URL too), then a known tag, open or close, with an optional `=value` (no space). */
+const IMG = /\[img(?:=[^\]\s]*)?\][\s\S]*?\[\/img\]/gi;
+const TAG = new RegExp(`\\[\\/?(?:${BBCODE})(?:=[^\\]\\s]*)?\\]`, "gi");
+
 /**
  * An Inkbunny description as plain text (UX §6): its BBCode tags are dropped and what they wrapped stays,
- * so `[b]hi[/b] [url=https://x]there[/url]` reads "hi there". Nothing becomes a link or markup.
+ * so `[b]hi[/b] [url=https://x]there[/url]` reads "hi there". Nothing becomes a link or markup, and an
+ * artist's own brackets (`[WIP]`, `[Part 1 of 3]`) stay.
  */
 export function plainDescription(raw: string | null | undefined): string {
   return (raw ?? "")
     .replace(/\r\n?/g, "\n")
-    .replace(/\[\/?[a-z*][a-z0-9_]*(?:[= ][^\]\n]*)?\]/gi, "")
+    .replace(IMG, "")
+    .replace(TAG, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

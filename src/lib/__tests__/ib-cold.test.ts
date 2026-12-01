@@ -51,6 +51,24 @@ describe("a build without Inkbunny (NEXT_PUBLIC_IB_WORKER unset)", () => {
     expect(none).not.toContain("Open on Inkbunny");
   });
 
+  it("the shell's guard: the three screens have a way out, any other screen none, and it runs before anything loads", async () => {
+    const { ibLinkOut } = await import("@/nav/postLinks");
+    expect(ibLinkOut({ kind: "ibPost", sub: 5, page: 2 })).toBe("https://inkbunny.net/s/5");
+    expect(ibLinkOut({ kind: "ibComic", sub: 5 })).toBe("https://inkbunny.net/s/5");
+    expect(ibLinkOut({ kind: "ibArtist", name: "some_one" })).toBe("https://inkbunny.net/some_one");
+    expect(ibLinkOut({ kind: "ibArtist", name: "a b" })).toBeNull();
+    expect(ibLinkOut({ kind: "post", id: 5 })).toBeUndefined();
+    expect(ibLinkOut({ kind: "results", params: "site=ib&text=fox" })).toBeUndefined();
+    // the shell asks it first, ahead of the switch that would load `ibCore` for any of these screens
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/shell/Shell.tsx", "utf8");
+    const at = src.indexOf("function PushedScreen");
+    const guard = src.indexOf("ibLinkOut(screen)", at);
+    expect(guard).toBeGreaterThan(at);
+    expect(guard).toBeLessThan(src.indexOf("switch (screen.kind)", at));
+    expect(src.slice(at, src.indexOf("switch (screen.kind)", at))).toContain("IB_WORKER ? undefined");
+  });
+
   it("its three links parse, and Inkbunny's other forms stay out", async () => {
     vi.stubEnv("NEXT_PUBLIC_IB_WORKER", "");
     vi.resetModules();

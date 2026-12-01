@@ -38,6 +38,16 @@ export function sitePostUrl(id: PostId): string {
   return siteOf(id) === "ib" ? ibPageUrl(submissionOf(id)) : `${E621}/posts/${e6Number(id)}`;
 }
 
+/**
+ * A build without Inkbunny shows "Inkbunny isn't available on this site yet" for the three `/ib-*` screens
+ * (UX §13): where its way out leads (Inkbunny's own page; null where the name can't be one), or `undefined`
+ * for any other screen, which is shown as usual.
+ */
+export function ibLinkOut(s: Screen): string | null | undefined {
+  if (s.kind === "ibArtist") return ibArtistUrl(s.name);
+  return s.kind === "ibPost" || s.kind === "ibComic" ? ibPageUrl(s.sub) : undefined;
+}
+
 /** An artist on their own site, or null where the name can't be one (Inkbunny's are `[\w-]+`). */
 export function siteArtistUrl(site: Site, name: string): string | null {
   return site === "ib" ? ibArtistUrl(name) : `${E621}/posts?tags=${encodeURIComponent(name)}`;

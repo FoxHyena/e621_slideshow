@@ -9,7 +9,11 @@ import { file, submission } from "./ib-fixtures";
 const W = "https://ib-worker.test";
 const ibCall = vi.fn();
 let epoch = 0;
-vi.mock("@/lib/ib/client", () => ({ ibCall: (...a: unknown[]) => ibCall(...a), ibEpoch: () => epoch }));
+vi.mock("@/lib/ib/client", () => ({
+  ibCall: (...a: unknown[]) => ibCall(...a),
+  ibEpoch: () => epoch,
+  isIbAbort: (e: unknown) => e instanceof DOMException && e.name === "AbortError",
+}));
 
 type Post = typeof import("@/lib/ib/post");
 let post: Post;
@@ -115,5 +119,51 @@ describe("loadIbPost", () => {
     expect(r.post.files.original.url).toBe(`${W}/img/files/screen/1/0_x_page0.jpg`);
     expect(r.post.files.sample.jpg).toBe(`${W}/img/files/screen/1/0_x_page0.jpg`);
     expect(r.post.ib?.full.url).toBe(`${W}/img/files/full/1/0_x_page0.png`);
+  });
+
+  it("a caller in a new epoch never joins an ask from an older one; the older caller asks again as the new one (round 1, #4)", async () => {
+    const abort = () => new DOMException("The request was cancelled", "AbortError");
+    let rejectFirst: (e: unknown) => void = () => {};
+    ibCall.mockImplementationOnce(() => new Promise((_, rej) => (rejectFirst = rej)));
+    const first = post.loadIbPost(50, 0);
+    epoch++;
+    reply(submission(50));
+    // the new epoch's caller asks for itself, though an ask is out
+    const second = post.loadIbPost(50, 0);
+    expect(ibCall).toHaveBeenCalledTimes(2);
+    // the old ask dies of the change; its caller asks once more as the new one and gets its answer
+    rejectFirst(abort());
+    expect((await first).status).toBe("ready");
+    expect((await second).status).toBe("ready");
+    expect(ibCall).toHaveBeenCalledTimes(2);
+  });
+
+  it("an abort the caller caused is its own: no second ask", async () => {
+    const ac = new AbortController();
+    ac.abort();
+    ibCall.mockRejectedValue(new DOMException("The request was cancelled", "AbortError"));
+    await expect(post.loadIbPost(51, 0, { signal: ac.signal })).rejects.toThrow("cancelled");
+    expect(ibCall).toHaveBeenCalledTimes(1);
+  });
+
+  it("a reply that can't be adapted is an error, not a post that isn't there; a bad id isn't an error (round 1, #7)", async () => {
+    reply({ ...submission(60), files: 5 as never });
+    await expect(post.loadIbPost(60, 0)).rejects.toThrow();
+    expect(post.knownIbPost(60, 0)).toBeNull();
+    reply({ ...submission(61), username: "" });
+    expect(await post.loadIbPost(61, 0)).toEqual({ status: "missing" });
+  });
+
+  it("keeps at most KEPT_MAX submissions, the oldest asked go first, and old epochs' answers are dropped", async () => {
+    for (let i = 1; i <= post.KEPT_MAX + 3; i++) {
+      reply(submission(1000 + i));
+      await post.loadIbPost(1000 + i, 0);
+    }
+    expect(post.knownIbPost(1001, 0)).toBeNull();
+    expect(post.knownIbPost(1000 + post.KEPT_MAX + 3, 0)).not.toBeNull();
+    epoch++;
+    reply(submission(7));
+    await post.loadIbPost(7, 0);
+    expect(post.knownIbPost(1000 + post.KEPT_MAX + 3, 0)).toBeNull();
   });
 });

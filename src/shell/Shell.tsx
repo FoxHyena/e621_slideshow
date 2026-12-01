@@ -17,7 +17,7 @@ import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
 import { THEME_COLOR, themeFor } from "@/nav/theme";
-import { ibArtistUrl, ibPageUrl } from "@/lib/ib/ids";
+import { ibLinkOut } from "@/nav/postLinks";
 import { IB_WORKER } from "@/lib/ib/worker";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
@@ -357,8 +357,8 @@ function PushedScreen({ e }: { e: Entry }) {
   const nav = getNav();
   const screen = e.route.screen;
   // a build without Inkbunny: its three links say so, with the way out to Inkbunny itself (UX §13)
-  if (!IB_WORKER && (screen.kind === "ibPost" || screen.kind === "ibComic" || screen.kind === "ibArtist"))
-    return <IbUnavailableScreen href={screen.kind === "ibArtist" ? ibArtistUrl(screen.name) : ibPageUrl(screen.sub)} onBack={() => void nav.back()} />;
+  const out = IB_WORKER ? undefined : ibLinkOut(screen);
+  if (out !== undefined) return <IbUnavailableScreen href={out} onBack={() => void nav.back()} />;
   switch (screen.kind) {
     case "notFound":
       return <NotFoundScreen path={screen.path} onHome={() => void nav.goTab("following")} />;

@@ -73,8 +73,14 @@ const FIT: View = { s: 1, x: 0, y: 0 };
 /** How long a link waits, once the sign-in is settled, for its screen's feed before it's taken as having none. */
 const FEED_WAIT_MS = 2000;
 
+/** An Inkbunny ask that failed: its words (`IbError.message`), and whether Inkbunny is turned off (no Try again, UX §12). */
+interface ViewFailure {
+  message: string;
+  off: boolean;
+}
+
 /** The post: from the screen's feed when it is there, else asked of e621 (a reload, a link). */
-function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean } {
+function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean; failure: ViewFailure | null; retry: () => void } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   const feed = reg.bound(base.key);
@@ -85,7 +91,8 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   const user = creds?.username;
   // the post's page already asked for it (src/feed/postCache.ts): no second ask, no loader
   const cached = hasKnownPost(user, id) ? { id, post: knownPost(user, id) ?? null } : null;
-  const [fetched, setFetched] = useState<{ id: string; post: Post | null } | null>(null);
+  const [fetched, setFetched] = useState<{ id: string; post: Post | null; failure?: ViewFailure } | null>(null);
+  const [tries, setTries] = useState(0);
   const got = cached ?? (fetched?.id === id ? fetched : null);
   // an Inkbunny post is asked of Inkbunny by its submission (its chunk, which a cold link loads; one call a visit, shared with its page)
   const onE621 = viewedId !== null && siteOf(viewedId) === "e6";
@@ -97,11 +104,16 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
       : ibCore()
           .then((m) => m.loadIbPost(submissionOf(viewedId), pageOf(viewedId)))
           .then((r) => (r.status === "ready" ? r.post : null));
-    ask.then((p) => live && setFetched({ id, post: p })).catch(() => live && setFetched({ id, post: null }));
+    ask.then((p) => live && setFetched({ id, post: p })).catch((e: unknown) => {
+      if (!live) return;
+      // e621's failure reads as it always did (no post); an Inkbunny one says why, and Try again asks anew
+      if (onE621) return setFetched({ id, post: null });
+      setFetched({ id, post: null, failure: { message: e instanceof Error && e.message ? e.message : "Inkbunny didn't answer.", off: (e as { kind?: string } | null)?.kind === "off" } });
+    });
     return () => {
       live = false;
     };
-  }, [id, viewedId, inFeed, got, creds, user, onE621]);
+  }, [id, viewedId, inFeed, got, creds, user, onE621, tries]);
   const post = inFeed ?? got?.post ?? null;
   // Whether "not in the feed" means anything yet: a reload asks for the post and the feed's first page
   // together, and the post can come first.
@@ -116,7 +128,16 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   }, [waiting]);
   const q = feed?.queue;
   const feedAnswered = ready && ((!!q && (q.posts.length > 0 || q.exhausted || q.error !== null)) || late);
-  return { post, missing: !inFeed && (got !== null ? got.post === null : viewedId === null), inFeed: inFeed !== null, feedAnswered };
+  const failure = !post && got !== null ? ((got as { failure?: ViewFailure }).failure ?? null) : null;
+  return {
+    failure,
+    retry: () => {
+      setFetched(null);
+      setTries((t) => t + 1);
+    },
+    post,
+    missing: !inFeed && !failure && (got !== null ? got.post === null : viewedId === null),
+    inFeed: inFeed !== null, feedAnswered };
 }
 
 /** The viewer, or the comic reader when the route names one (it shares the viewer's place in the shell). */
@@ -180,7 +201,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const nav = getNav();
   const id = reading ? String(top.route.read!.page) : (top.route.view ?? "");
   const sheet = top.sheet;
-  const { post, missing, inFeed, feedAnswered } = useViewedPost(base, id);
+  const { post, missing, inFeed, feedAnswered, failure, retry } = useViewedPost(base, id);
   const [now] = useState(() => Date.now());
   const [controls, setControlsState] = useState(chromeShown);
   const setControls = (f: (c: boolean) => boolean) =>
@@ -774,7 +795,16 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       )}
       {!post && (
         <div className="player-center">
-          {missing ? (
+          {failure ? (
+            <div className="player-note" style={{ pointerEvents: "auto" }} data-testid="viewer-error">
+              <p>{failure.message}</p>
+              {!failure.off && (
+                <button type="button" className="glass-btn" onClick={retry} data-testid="viewer-retry">
+                  Try again
+                </button>
+              )}
+            </div>
+          ) : missing ? (
             <p className="player-note" data-testid="viewer-missing">
               {id.startsWith("ib") ? "This post isn't on Inkbunny" : `No post #${id} on e621`}
             </p>

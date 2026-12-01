@@ -787,3 +787,23 @@ fails its unit test and the zoom e2e; the "isn't on Inkbunny" head changed fails
 unit test. All restored.
 Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, port 3642): first load 195.3 KB (S1f 195.1; +0.2 KB: the three
 `/ib-*` links parse in every build, the shell's unavailable guard, one lazy door); with idle prefetch 396.2 KB. Review rounds not run.
+
+## Phase 4, S1h review round 1
+
+Two reviewers. Fixed in the commit after ec6ad76.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 | **important** `plainDescription` deleted any bracketed word (`[WIP]`, `[Part 1 of 3]`) | fixed: Inkbunny's BBCode names only, `=value` without a space, `[img]…[/img]` whole. Tests; mutation (any tag name) fails the unit test |
+| 2 | **important** a failed Inkbunny ask in the viewer read "This post isn't on Inkbunny" | fixed: `failure` beside `missing`, the cause's words, Try again unless `off`. e2e for 502 and `off`; mutation (e621's catch for both) fails it |
+| 3 | **important** the post page's Inkbunny error well lacked Open on Inkbunny and had Try again for `off` | fixed: the well is a prop (`failed`), e621's unchanged. e2e |
+| 4 | **important** an ask could be joined across an account epoch | fixed: the epoch is stored with the ask; one more ask after an abort the caller didn't cause. Unit tests (epoch change in flight; own abort not retried) |
+| 5 | **important** UX §13: a keyword on a cold page didn't turn Inkbunny on first | fixed: `ensureInkbunnyOn` before `onIbTag`. e2e |
+| 6 | a page past the last kept its own key and address | fixed: replaced by the first page's address. e2e |
+| 7 | an `adaptSubmission` exception was cached as missing; `kept` unbounded | fixed: rejects; 200 cap, stale epochs dropped. Unit tests |
+| 8 | Shell guard untested; a fixed 1.5 s wait | fixed: `ibLinkOut` (first load, tested) and a source-order check that the guard precedes the switch; the wait is `expect.poll` on the screen files requested |
+| 9 | the failure footnote wasn't a live region; row after Undo and the busy dot undocumented | fixed: `aria-live` outside the label; DECISIONS says the row stays and the dot is deferred |
+| 10 | docs: O6.7 over-claimed, O6.12 said the viewer fetch was unit-tested, "kill switch" misread | fixed in OBLIGATIONS, DECISIONS, STATE; the 200 page files recorded as deliberate |
+
+Round 1 results: unit 826 (821 before); tsc and eslint clean; full e2e 328 passed, 6 skipped, 5 failed: comics :143 and :264, desktop :130, viewer :185 (environment-only), settings :76 (load flake; passes alone with viewer and settings, 24/24). Budget: first load 195.4 KB (S1h build 195.3), 396.7 KB with idle prefetch. Mutations: any bracketed word stripped fails the `plainDescription` test; the viewer reading every failure as missing fails its e2e.
+
