@@ -22,7 +22,8 @@ const openSheet = vi.fn();
 const dropWhere = vi.fn();
 const consoleCalls: unknown[][] = [];
 
-vi.mock("@/shell/toast", () => ({ toast: (...a: unknown[]) => toast(...a) }));
+const toastError = vi.fn();
+vi.mock("@/shell/toast", () => ({ toast: Object.assign((...a: unknown[]) => toast(...a), { error: (...a: unknown[]) => toastError(...a) }) }));
 vi.mock("@/shell/toastLook", () => ({ actionLook: () => ({}) }));
 vi.mock("@/nav/history", () => ({ getNav: () => ({ openSheet }) }));
 vi.mock("@/state/feeds", () => ({ getFeeds: () => ({ dropWhere }) }));
@@ -69,6 +70,7 @@ beforeEach(async () => {
   api = inkbunny;
   web = site;
   toast.mockReset();
+  toastError.mockReset();
   openSheet.mockReset();
   dropWhere.mockReset();
   consoleCalls.length = 0;
@@ -402,5 +404,120 @@ describe("the password is nowhere else (OD.3)", () => {
     await run(ib.signIn("some_one", PASSWORD, false));
     expect(JSON.stringify(ib.store.get())).not.toContain(PASSWORD);
     expectNoPasswordAnywhere();
+  });
+});
+
+describe("the heart through the session (S2c: OD.4, ENGINEERING §4, §7)", () => {
+  const favReplies: Record<string, unknown>[] = [];
+  const favs = () => sent.filter((s) => s.url === "/ib/web/fav");
+  beforeEach(() => {
+    favReplies.length = 0;
+    web = (p) => (p === "fav" ? { body: favReplies.shift() ?? { result: "ok" } } : site(p));
+  });
+  const signedIn = async () => {
+    const ib = mod.getIbSession();
+    await run(ib.signIn("some_one", PASSWORD, true));
+    const heart = await import("@/lib/ib/heart");
+    return { ib, heart };
+  };
+
+  it("sends the session and the submission; a rotated session replaces the one kept, on the device too", async () => {
+    const { ib, heart } = await signedIn();
+    favReplies.push({ result: "ok", session: "sealed-blob_2" });
+    expect(await run(heart.ibHeart(9001, true))).toBe("ok");
+    expect(favs()[0].fields).toEqual({ session: "sealed-blob_1", submission_id: "9001", action: "add" });
+    expect(ib.store.get().session).toBe("sealed-blob_2");
+    expect(JSON.parse(ls.get("e6ss:v1:ib-creds")!).session).toBe("sealed-blob_2");
+    await run(heart.ibHeart(9001, false));
+    expect(favs()[1].fields.session).toBe("sealed-blob_2");
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  for (const [result, line] of [
+    ["friends-only", "Only the artist's friends can favorite this"],
+    ["refused", "Inkbunny didn't accept that favorite"],
+  ] as const)
+    it(`${result}: failed, with its words, and the session is untouched`, async () => {
+      const { ib, heart } = await signedIn();
+      const err = toastError;
+      favReplies.push({ result });
+      expect(await run(heart.ibHeart(1, true))).toBe("failed");
+      expect(err).toHaveBeenCalledWith(line);
+      expect(ib.store.get().session).toBe("sealed-blob_1");
+      expect(flagsMod.getIbFlags().store.get().hearts).toBe("ok");
+    });
+
+  for (const cause of ["robot", "changed"] as const)
+    it(`${cause} at a heart: Reading only (no website session kept, hearts open Inkbunny), the cause said once, the account still signed in`, async () => {
+      const { ib, heart } = await signedIn();
+      favReplies.push({ result: cause });
+      expect(await run(heart.ibHeart(1, true))).toBe("failed");
+      expect(ib.store.get()).toMatchObject({ user: "some_one", session: null, reading: cause });
+      expect(JSON.parse(ls.get("e6ss:v1:ib-creds")!).session).toBeNull();
+      expect(flagsMod.getIbFlags().store.get().hearts).toBe("open");
+      expect(toast.mock.calls[0][0]).toBe(heart.READING_LINE[cause]);
+      toast.mockClear();
+      // the first tap of a visit says the cause once: it was said at the heart, so not again
+      heart.readingOnlyTap();
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+  it("`off` at a heart is Reading only too; the lines are UX §2's, as the sign-in's toast says them", async () => {
+    const { READING_LINE } = await import("@/lib/ib/heart");
+    const { READING_ONLY_TOAST } = await import("@/screens/ib/IbSignIn");
+    for (const c of Object.keys(READING_LINE) as (keyof typeof READING_LINE)[]) expect(READING_ONLY_TOAST[c]).toBe(`Signed in. ${READING_LINE[c]}`);
+    const { heart } = await signedIn();
+    web = (p) => (p === "fav" ? { status: 503, body: { result: "off" } } : site(p));
+    expect(await run(heart.ibHeart(1, true))).toBe("failed");
+    expect(flagsMod.getIbFlags().store.get().hearts).toBe("open");
+    expect(mod.getIbSession().store.get().reading).toBe("off");
+  });
+
+  it("an expired website session: 'sign-in' (the caller offers it), the blob dropped, cause unknown so no line on a tap", async () => {
+    const { ib, heart } = await signedIn();
+    favReplies.push({ result: "signed-out" });
+    expect(await run(heart.ibHeart(1, true))).toBe("sign-in");
+    expect(ib.store.get()).toMatchObject({ session: null, reading: null, user: "some_one" });
+    expect(flagsMod.getIbFlags().store.get().hearts).toBe("open");
+    heart.readingOnlyTap();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("a tap in Reading only whose cause this visit knows says it once, with a way to sign in again", async () => {
+    const { ib, heart } = await signedIn();
+    ib.readingOnly("refused");
+    heart.readingOnlyTap();
+    heart.readingOnlyTap();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast.mock.calls[0][0]).toBe(heart.READING_LINE.refused);
+    expect(toast.mock.calls[0][1]).toMatchObject({ action: { label: "Sign in again" } });
+  });
+
+  it("busy and unreachable fail the heart with the §12 words, and leave the session alone", async () => {
+    const { ib, heart } = await signedIn();
+    const err = toastError;
+    web = (p) => (p === "fav" ? { body: { result: "busy" } } : site(p));
+    expect(await run(heart.ibHeart(1, true))).toBe("failed");
+    web = (p) => (p === "fav" ? { status: 502, body: { result: "upstream" } } : site(p));
+    expect(await run(heart.ibHeart(1, true))).toBe("failed");
+    expect(err.mock.calls.map((c) => c[0])).toEqual(["Inkbunny asked us to slow down. Try again in a minute.", "Couldn't reach Inkbunny"]);
+    expect(ib.store.get().session).toBe("sealed-blob_1");
+  });
+
+  it("signing out while a heart is in flight: the reply is dropped ('stale'), nothing is put back, and the logout ends the session", async () => {
+    const { ib, heart } = await signedIn();
+    web = (p) => (p === "fav" ? "hang" : site(p));
+    const h = heart.ibHeart(1, true);
+    await vi.advanceTimersByTimeAsync(10);
+    const out = ib.signOut();
+    await vi.advanceTimersByTimeAsync(10);
+    gate!({ body: { result: "ok", session: "sealed-blob_9" } });
+    expect(await run(h)).toBe("stale");
+    await run(out);
+    expect(ib.store.get().session).toBeNull();
+    // the sign-out ended the newest session the dropped reply brought
+    const logout = sent.find((s) => s.url === "/ib/web/logout");
+    expect(logout?.fields.session).toBe("sealed-blob_9");
+    expect(JSON.parse(ls.get("e6ss:v1:ib-creds") ?? "null")).toBeNull();
   });
 });

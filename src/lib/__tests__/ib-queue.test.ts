@@ -275,3 +275,31 @@ describe("the feed specs", () => {
     expect(ib.IB_CHUNK).toBe("ib-chunk-v1");
   });
 });
+
+describe("Hide favorited and your own favorites (S2c, UX §7, §8)", () => {
+  it("Hide favorited passes over a post the account favorited on Inkbunny, and the feed key names it", async () => {
+    const call = vi.fn(async (script: string, fields: Record<string, string>) => {
+      if (script === "search") return { rid: "rid1", pages_count: "1", submissions: [1000, 1001, 1002].map((id) => ({ submission_id: String(id) })) };
+      return { submissions: fields.submission_ids.split(",").map((id) => submission(Number(id), { favorite: id === "1001" ? "t" : "f" })) };
+    });
+    const q = queue(call as never, { kind: "inbox" }, { hideFaved: true, inbox: true });
+    await q.ensure(10);
+    expect(subs(q.posts).sort()).toEqual([1000, 1002]);
+    const shown = queue(call as never, { kind: "inbox" }, { inbox: true });
+    await shown.ensure(10);
+    expect(subs(shown.posts)).toHaveLength(3);
+    const env = { ratings: ALL, media: MEDIA, user: "me" };
+    expect(ib.ibFeedKey({ kind: "inbox" }, env)).not.toBe(ib.ibFeedKey({ kind: "inbox" }, { ...env, hideFaved: true }));
+    // an unset flag keeps the key it always had
+    expect(ib.ibFeedKey({ kind: "inbox" }, env)).toBe(ib.ibFeedKey({ kind: "inbox" }, { ...env, hideFaved: false }));
+  });
+
+  it("your own favorites ask by your user id, with no name lookup, newest favorited first", async () => {
+    const call = vi.fn(async () => ({}));
+    const fields = await ib.searchFields({ kind: "favs", name: "Me", id: "4242" }, call as never)({});
+    expect(fields).toEqual({ favs_user_id: "4242", orderby: "fav_datetime" });
+    expect(call).not.toHaveBeenCalled();
+    // a malformed id is dropped, and the name is looked up as for anyone's
+    expect(ib.ibFeedKey({ kind: "favs", name: "Me", id: "not-a-number" }, { ratings: ALL, media: MEDIA, user: "me" })).toBe(ib.ibFeedKey({ kind: "favs", name: "me" }, { ratings: ALL, media: MEDIA, user: "me" }));
+  });
+});
