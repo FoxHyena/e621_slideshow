@@ -4,7 +4,8 @@
  * `/comic/<pool number>` (DESIGN.md "A post on its own", Comics, part two): a comic's own page, a
  * pushed screen that works signed out. Back and the tools (Share, ⋯); the name and one line ("A comic
  * · 12 pages · last page 3h ago"); the artist the first page credits, with Follow; the description;
- * every page three to a row, the one you stopped on ringed gold; "Open on e621". On a wide computer
+ * every page three to a row, the one you stopped on ringed gold; "Open on e621"; the gold Play, which
+ * steps aside while you scroll down, as on every feed. On a wide computer
  * it is laid out as the post page is: the pages four to a row in the 600 column, the rest beside them. Play opens the reader where you stopped. Rides in the artist page's chunk (src/shell/lazy.ts).
  */
 import { BookOpen, ChevronRight, ExternalLink, Ban, Lock, MoreHorizontal, Play, RefreshCw, Share } from "lucide-react";
@@ -30,7 +31,7 @@ import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { copyText, openArtist } from "./actions";
-import { Toolbar } from "./feedParts";
+import { Toolbar, useStepAside } from "./feedParts";
 
 /** e621's pool page. */
 const poolUrl = (id: number) => `https://e621.net/pools/${id}`;
@@ -94,6 +95,7 @@ export function readAt(route: Route, pool: number, page: number) {
 
 export function ComicScreen({ id }: { id: number }) {
   const { entry, sheet } = useScreen();
+  const play = useStepAside();
   const [found, retry] = useComicPool(id);
   const pool = found.status === "ready" ? found.pool : null;
   const place = usePlace(id);
@@ -250,7 +252,7 @@ export function ComicScreen({ id }: { id: number }) {
             </div>
           </div>
           {startAt >= 0 && (
-            <button type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onClick={() => read(startAt)} data-testid="comic-play">
+            <button ref={play} type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onClick={() => read(startAt)} data-testid="comic-play">
               <Play aria-hidden />
             </button>
           )}

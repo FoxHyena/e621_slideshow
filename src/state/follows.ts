@@ -16,7 +16,7 @@ import { openSignIn } from "@/screens/actions";
 import { createElement } from "react";
 import { toast } from "@/shell/toast";
 import Avatar from "@/components/Avatar";
-import { actionLook } from "@/shell/toastLook";
+import { act, actionLook, named } from "@/shell/toastLook";
 import { getSession } from "./session";
 import { createStore, type Store } from "./store";
 
@@ -385,13 +385,14 @@ export function getFollows(): FollowsApi {
       say: (message, { id, undo, error }) => {
         // (sonner merges an update into the toast it replaces: no Undo must say so, or the old one stays)
         const plain = { action: undefined, duration: 4000 };
-        if (error) return void toast.error(message, { id, icon: undefined, ...plain });
-        // about one artist: their mark is the toast's mark (DESIGN.md "Toast")
+        // about one artist: their mark is the toast's mark, and their name never breaks (DESIGN.md "Toast")
         const one = id.startsWith("follow:") && id !== "follow:many" ? id.slice("follow:".length) : null;
-        toast(message, {
+        const words = one ? named(message, label(one)) : message;
+        if (error) return void toast.error(words, { id, icon: undefined, ...plain });
+        toast(words, {
           id,
           icon: one ? createElement(Avatar, { seed: one }) : undefined,
-          ...(undo ? { action: { label: "Undo", onClick: undo }, ...actionLook() } : plain),
+          ...(undo ? { action: act("Undo", undo), ...actionLook() } : plain),
         });
       },
       signIn: openSignIn,

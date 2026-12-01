@@ -16,7 +16,7 @@ import { webQueue } from "@/lib/ib/webQueue";
 import { getNav } from "@/nav/history";
 import { IB_SIGN_IN_SHEET } from "@/nav/routes";
 import { toast } from "@/shell/toast";
-import { actionLook } from "@/shell/toastLook";
+import { act, actionLook } from "@/shell/toastLook";
 import { IB_NAME, dropAnchors, storage } from "@/lib/storage";
 import { getFeeds } from "./feeds";
 import { getIbFlags } from "./ibFlags";
@@ -140,7 +140,7 @@ export function createIbSession(): IbSessionApi {
     void end(null, s.session);
     toast("Inkbunny signed you out", {
       ...actionLook(),
-      action: { label: "Sign in again", onClick: () => getNav().openSheet(IB_SIGN_IN_SHEET) },
+      action: act("Sign in again", () => getNav().openSheet(IB_SIGN_IN_SHEET)),
     });
   });
 

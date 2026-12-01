@@ -8,7 +8,7 @@
 import { ChevronDown, ChevronRight, EyeOff, Heart, CircleMinus, MoreHorizontal, Search, Share } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
-import { ACTION_MS } from "@/shell/toastLook";
+import { ACTION_MS, act } from "@/shell/toastLook";
 import Avatar, { AppMark } from "@/components/Avatar";
 import { OnE621, SheetContext } from "@/components/SheetParts";
 import { Menu, MenuRow } from "@/components/Menu";
@@ -33,7 +33,7 @@ import { getRec } from "@/state/rec";
 import { getIbFlags } from "@/state/ibFlags";
 import { IbWatchRows } from "@/shell/lazy";
 import { getSession } from "@/state/session";
-import { shallow, useStore } from "@/state/store";
+import { createStore, shallow, useStore } from "@/state/store";
 import { openArtist, shareArtist } from "./actions";
 import { NeedsSignIn } from "./feedParts";
 import { Pick, Reading } from "./FirstRun";
@@ -57,7 +57,17 @@ export function ArtistsScreen() {
   // with Inkbunny on and signed in, the artists you watch there are listed too (UX §16)
   const ib = useStore(getIbFlags().store, (f) => f.on && f.user !== null);
   const follows = useStore(getFollows().store, (s) => ({ user: s.user, status: s.status, n: s.followed.size }), shallow);
-  const [tab, setTab] = useState<Tab>("following");
+  const ask = useStore(suggestAsk, (n) => n);
+  const [tab, setTab] = useState<Tab>(() => (ask > suggestSeen ? "suggested" : "following"));
+  // "See all" on the Following feed's card opens Suggested, here or on a screen already up
+  const [asked, setAsked] = useState(ask);
+  if (ask !== asked) {
+    setAsked(ask);
+    setTab("suggested");
+  }
+  useEffect(() => {
+    suggestSeen = ask;
+  }, [ask]);
   const [sort, setSort] = useState<Sort>("recent");
 
   // again when the account arrives (a sign-in confirmed after mount)
@@ -154,8 +164,9 @@ function FollowingList({ sort }: { sort: Sort }) {
   const list = getArtistList();
   const l = useStore(list.store, (s) => s);
   const following = getFollowing();
-  const fl = useStore(following.store, (s) => ({ user: s.user, status: s.status, threshold: s.threshold }), shallow);
-  const threshold = fl.threshold;
+  const fl = useStore(following.store, (s) => ({ user: s.user, status: s.status, threshold: s.threshold, seenTo: s.seenTo }), shallow);
+  // New ends where Following marked seen this session, as its dots do
+  const threshold = fl.threshold === null ? null : Math.max(fl.threshold, fl.seenTo ?? 0);
   const profile = useStore(getRec().store, (s) => s.profile);
   const [filter, setFilter] = useState("");
 
@@ -344,7 +355,7 @@ function ArtistSheet({ name, followed }: { name: string; followed: boolean }) {
               onClick={async () => {
                 await close();
                 getArtists().hide(name);
-                toast("Hidden from suggestions", { id: `hide:${name}`, icon: <Avatar seed={name} />, duration: ACTION_MS, action: { label: "Undo", onClick: () => getArtists().unhide(name) } });
+                toast("Hidden from suggestions", { id: `hide:${name}`, icon: <Avatar seed={name} />, duration: ACTION_MS, action: act("Undo", () => getArtists().unhide(name)) });
               }}
               data-testid="artist-hide"
             >
@@ -360,6 +371,16 @@ function ArtistSheet({ name, followed }: { name: string; followed: boolean }) {
 }
 
 // ---- Suggested ----------------------------------------------------------------
+
+/** Each "See all" from the Following feed's card; the Artists screen opens Suggested on a new one. */
+const suggestAsk = createStore(0);
+let suggestSeen = 0;
+
+/** Artists › Suggested (the Following feed's "See all"). */
+export function openSuggested() {
+  suggestAsk.set((n) => n + 1);
+  void getNav().goTab("artists");
+}
 
 function Suggested() {
   const artists = getArtists();
@@ -471,10 +492,13 @@ function SuggestionCard({
   c,
   tiles,
   onFollowed,
+  menu = true,
 }: {
   c: { name: string; favs: number; posts: number };
   tiles: Post[];
   onFollowed: () => void;
+  /** the ⋯ (Hide, Share, Open on e621); the Following feed's card has none (DESIGN.md) */
+  menu?: boolean;
 }) {
   const open = () => openArtist(c.name);
   // DESIGN.md's artist card line; when they last posted is on their page
@@ -484,7 +508,10 @@ function SuggestionCard({
       <button type="button" className="sugg-tiles" onClick={open} aria-label={`Open ${label(c.name)}`} tabIndex={-1}>
         {[0, 1, 2].map((i) => {
           const p = tiles[i];
-          const src = p ? (p.files.preview.jpg ?? p.files.sample.jpg) : null;
+          // the collage's tall picture is ~185 × 164: a 150 preview would blur, so it takes a real sample
+          // (without one, `sample` is the original file: a whole PNG or a moving GIF, so the preview)
+          const big = i === 0 && p?.files.meta.has_sample;
+          const src = p ? (big ? (p.files.sample.jpg ?? p.files.preview.jpg) : (p.files.preview.jpg ?? p.files.sample.jpg)) : null;
           return (
             <span key={i} className="sugg-tile">
               {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
@@ -496,20 +523,97 @@ function SuggestionCard({
       <div className="sugg-head">
         <button type="button" className="sugg-who" onClick={open}>
           <Avatar seed={c.name} className="post-avatar" />
-          <span className="row-text">
-            <b>{label(c.name)}</b>
-            <small>
+          <span className="post-idn">
+            <b className="post-name">
+              <span>{label(c.name)}</span>
+            </b>
+            <span className="post-when">
               You faved {c.favs}
               {of}
-            </small>
+            </span>
           </span>
         </button>
         <FollowPill name={c.name} onFollowed={onFollowed} />
-        <button data-pop-end type="button" className="row-more" aria-label={`More for ${label(c.name)}`} aria-haspopup="dialog" onClick={() => getNav().openSheet(`sugg:${c.name}`)} data-testid="sugg-more">
-          <MoreHorizontal aria-hidden />
-        </button>
+        {menu && (
+          <button data-pop-end type="button" className="row-more" aria-label={`More for ${label(c.name)}`} aria-haspopup="dialog" onClick={() => getNav().openSheet(`sugg:${c.name}`)} data-testid="sugg-more">
+            <MoreHorizontal aria-hidden />
+          </button>
+        )}
       </div>
     </article>
+  );
+}
+
+// ---- the Following feed's card -------------------------------------------------
+
+/** UX.md, Following: "Swipe through up to 8". */
+const FEED_PICKS = 8;
+/**
+ * Who the Following feed's card shows: picked once a session (per account), so it doesn't reshuffle as
+ * you come and go. `kept`: followed from the card, so they stay on it as ✓ Following (the feed lets the
+ * card go as it scrolls away; this outlives that).
+ */
+let feedPicks: { user: string; names: string[]; kept: Set<string> } | null = null;
+
+/**
+ * Get the Following feed's suggestions ready: Suggested's list is read (the favorites profile For
+ * You reads too) and the best 8 with tiles are kept. `onReady` runs once there's someone to show;
+ * a list with no one in it, or one that can't be read, shows nothing.
+ */
+export function watchFeedSuggestions(onReady: () => void): () => void {
+  const artists = getArtists();
+  const check = () => {
+    const s = artists.store.get();
+    if (feedPicks && feedPicks.user === s.user) {
+      if (feedPicks.names.length) onReady();
+      return true;
+    }
+    if (s.status === "error") return true;
+    if (s.status !== "ready" || !s.user) return false;
+    feedPicks = { user: s.user, kept: new Set(), names: s.list.filter((c) => (s.tiles.get(c.name)?.length ?? 0) > 0).slice(0, FEED_PICKS).map((c) => c.name) };
+    if (feedPicks.names.length) onReady();
+    return true;
+  };
+  artists.ensure();
+  if (check()) return () => {};
+  const off = artists.store.subscribe(() => check() && off());
+  return off;
+}
+
+/** "Artists you might like" in the Following feed (UX.md, DESIGN.md): a row of artist cards to swipe, and See all. */
+export function FeedSuggestions() {
+  const a = useStore(getArtists().store, (s) => ({ user: s.user, all: s.all, tiles: s.tiles, hidden: s.hidden }), shallow);
+  const followed = useStore(getFollows().store, (s) => s.followed);
+  const [, setKeptN] = useState(0);
+  const picks = feedPicks && feedPicks.user === a.user ? feedPicks : null;
+  // another account's picks (a sign-out on its way): nothing, not "You've followed everyone here"
+  if (!picks) return null;
+  const shown = picks.names
+    .map((n) => a.all.find((c) => c.name === n))
+    .filter((c): c is NonNullable<typeof c> => !!c && !a.hidden.includes(c.name) && (!followed.has(c.name) || picks.kept.has(c.name)));
+  const keep = (name: string) => {
+    picks.kept.add(name);
+    setKeptN((n) => n + 1);
+  };
+  return (
+    <section className="feed-sugg-in" aria-labelledby="feed-sugg-title">
+      <div className="feed-sugg-head">
+        <b id="feed-sugg-title">Artists you might like</b>
+        <button type="button" className="feed-sugg-all" onClick={openSuggested} aria-label="See all suggested artists" data-testid="feed-suggest-all">
+          See all
+          <ChevronRight aria-hidden />
+        </button>
+      </div>
+      {shown.length > 0 ? (
+        <div className="feed-sugg-row" data-testid="feed-suggest-row">
+          {shown.map((c) => (
+            <SuggestionCard key={c.name} c={c} tiles={a.tiles.get(c.name) ?? []} menu={false} onFollowed={() => keep(c.name)} />
+          ))}
+        </div>
+      ) : (
+        <p className="feed-sugg-done">You&rsquo;ve followed everyone here. Find more in Suggested.</p>
+      )}
+    </section>
   );
 }
 

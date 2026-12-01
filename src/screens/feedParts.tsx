@@ -85,9 +85,10 @@ export function GridToggle({ grid, setGrid }: { grid: boolean; setGrid: (g: bool
 
 /**
  * Play steps aside while you scroll down (200 ms fade and a 24 drop) and comes back when you scroll
- * up or rest for a second. Written straight to the button, so scrolling never re-renders it.
+ * up or rest for a second. Written straight to the button, so scrolling never re-renders it. The
+ * comic page's Play steps aside the same way (src/screens/ComicPage.tsx).
  */
-function useStepAside() {
+export function useStepAside() {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     let last = scrollY();
@@ -218,7 +219,7 @@ export function FeedBody({
   /** where the reading place is kept; tab roots name the tab, since their entry changes per visit */
   anchorKey?: string;
   recommended?: boolean;
-} & Pick<FeedViewProps, "rowsFor" | "siteOut" | "fresh" | "caughtNote" | "onExpand" | "onView" | "follow" | "marks">) {
+} & Pick<FeedViewProps, "rowsFor" | "siteOut" | "suggest" | "fresh" | "caughtNote" | "onExpand" | "onView" | "follow" | "marks">) {
   const { entry } = useScreen();
   const setGrid = useContext(GridSet);
   if (!feed) return <div className="feed-list" data-testid="feed-waiting" />;

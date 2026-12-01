@@ -22,7 +22,7 @@ describe("turning Inkbunny on from a cold link", () => {
     expect(say).toHaveBeenCalledTimes(1);
     expect(say.mock.calls[0][0]).toBe("Inkbunny turned on");
     const action = (say.mock.calls[0][1] as { action: { label: string; onClick: () => void } }).action;
-    expect(action.label).toBe("Undo");
+    expect(renderToStaticMarkup(action.label as never)).toContain("Undo");
     action.onClick();
     expect(setOn).toHaveBeenLastCalledWith(false);
   });

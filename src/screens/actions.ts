@@ -12,7 +12,7 @@ import { postShareUrl } from "@/nav/postLinks";
 import { getPrefs } from "@/state/prefs";
 import { Ban } from "lucide-react";
 import { createElement } from "react";
-import { ACTION_MS } from "@/shell/toastLook";
+import { ACTION_MS, act, named } from "@/shell/toastLook";
 
 /**
  * A new search's filters. Until slice 3 retires the legacy panel, they follow its saved search
@@ -74,24 +74,22 @@ export function blacklistLine(line: string, label = line.replaceAll("_", " ")): 
   const before = prefs.store.get();
   const current = before.visitBlacklist ?? before.search.blacklist;
   if (current.split("\n").some((l) => l.trim().toLowerCase() === line.toLowerCase())) {
-    toast(`${label} is already blacklisted`);
+    toast(named(`${label} is already blacklisted`, label));
     return;
   }
   // Into this browser's own list (and a link visit's, which stays unsaved).
   prefs.editBlacklist((b) => (b.trim() ? `${b.trimEnd()}\n${line}` : line));
-  toast(`Blacklisted ${label}`, {
+  toast(named(`Blacklisted ${label}`, label), {
     icon: createElement(Ban, { className: "tone-danger" }),
     duration: ACTION_MS,
-    action: {
-      label: "Undo",
-      onClick: () =>
-        getPrefs().editBlacklist((b) =>
-          b
-            .split("\n")
-            .filter((l) => l.trim().toLowerCase() !== line.toLowerCase())
-            .join("\n"),
-        ),
-    },
+    action: act("Undo", () =>
+      getPrefs().editBlacklist((b) =>
+        b
+          .split("\n")
+          .filter((l) => l.trim().toLowerCase() !== line.toLowerCase())
+          .join("\n"),
+      ),
+    ),
   });
 }
 

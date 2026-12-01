@@ -656,21 +656,32 @@ html {
   --bar-top: calc(var(--bar-bottom) + var(--spacing-bar) + 10px);
   /* the top of the bottom stack: Play's disc, 100 from the bottom and 56 tall */
   --stack-top: calc(var(--bar-bottom) + 134px);
-  /* toasts sit 12 above the stack: Play when it shows, else the bar (Play steps aside on scroll) */
-  --toast-bottom: calc(var(--stack-top) + 12px);
+  /* DESIGN.md "Toast", Place (2026-11-30): every toast is centred on Play's centre line (22 + 106 =
+     128 up) on a screen with the tab bar, whether or not Play or back to top is there. The toast's
+     bottom sits on the line and it moves down by half its height, 28 at most (Play's bottom, 100):
+     a taller one grows upward. */
+  --toast-line: calc(var(--bar-bottom) + 106px);
+  --toast-bottom: var(--toast-line);
+  /* at its widest it stays 8 clear of Play, and never wider than 320 */
+  --toast-max: min(calc(100vw - 160px), 320px);
 }
 @media (min-width: 1100px) {
   :root {
     --spacing-rail: 248px;
   }
 }
-:root:not(:has(.play-fab:not([data-away]))) {
-  --toast-bottom: calc(var(--bar-top) + 16px);
+/* the player (no tab bar): where its toasts always floated, 12 above the stack */
+.shell[data-immersive] {
+  --toast-bottom: calc(var(--stack-top) + 12px);
 }
 /* in the picture viewer, 12 above its bottom stack: the artist's row's top is 34 (or the safe area)
    + 44 buttons + 16 + 36 from the bottom, so 142 on a phone (DESIGN.md, the viewer's Save) */
 .shell:has(.viewer) {
   --toast-bottom: calc(max(34px, env(safe-area-inset-bottom)) + 108px);
+}
+/* with the video bar the stack's top is 190 from the end, so the toast is 202 up */
+.shell:has(.viewer[data-video]) {
+  --toast-bottom: calc(max(34px, env(safe-area-inset-bottom)) + 168px);
 }
 
 ::selection {
@@ -1426,10 +1437,13 @@ html {
   .tools:not(:has(> :not(.tool-search))) {
     display: none;
   }
-  /* toasts centre on the column and float 24 from the bottom; in the player, centred on the window
+  /* toasts centre on the column, on Play's line; in the player, centred on the window
      above its controls (set on the shell, so it wins over :root's Play rules whatever their weight) */
   .shell {
-    --toast-bottom: 24px;
+    /* Play's line on a computer: 24 up, 56 tall, so its centre is 52 */
+    --toast-line: 52px;
+    --toast-bottom: var(--toast-line);
+    --toast-max: 320px;
   }
   .shell[data-immersive] {
     --toast-bottom: 120px;
@@ -1437,6 +1451,10 @@ html {
   /* the viewer on a computer: 12 above its one row of glass (44 tall, 20 up), centred on the stage */
   .shell:has(.viewer) {
     --toast-bottom: 76px;
+  }
+  /* the video bar's 44 and its 12 over the row */
+  .shell:has(.viewer[data-video]) {
+    --toast-bottom: 132px;
   }
   .shell:not([data-immersive]) [data-sonner-toaster][data-x-position="center"] {
     /* (% of the window less any scrollbar gutter, unlike vw) */
@@ -1842,6 +1860,7 @@ html {
    the end slide's buttons, the not-signed-in banner over the player. The play discs are .5. */
 .post-play,
 .post-mute,
+.video-disc,
 .art-circle,
 .count-pill,
 .tile-video,
@@ -1855,6 +1874,7 @@ html {
   color: #fff;
 }
 .post-play,
+.video-disc,
 .tile-video {
   background: var(--color-glass-art-disc);
 }
@@ -2748,6 +2768,74 @@ html {
   pointer-events: none;
 }
 
+/* Back to top (DESIGN.md "Back to top"): a 44 Raised Navy round button at the right, its centre on
+   Play's centre line (22 + 106 = 128 up), shown past three screens down; it steps aside with Play. */
+.back-to-top {
+  --lip: 3px;
+  position: fixed;
+  z-index: 40;
+  right: var(--spacing-inset);
+  bottom: calc(var(--bar-bottom) + 84px);
+  display: grid;
+  place-items: center;
+  width: var(--spacing-control);
+  height: var(--spacing-control);
+  border-radius: 999px;
+  background: var(--color-raised);
+  color: var(--color-fg);
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 var(--lip) 0 var(--color-lip-navy),
+    var(--shadow-float);
+  opacity: 0;
+  translate: 0 12px;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease-out,
+    translate 200ms ease-out,
+    transform 100ms ease-out,
+    box-shadow 100ms ease-out;
+}
+.back-to-top svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+}
+.back-to-top[data-far]:not([data-away]) {
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+}
+.back-to-top:active {
+  transform: translateY(var(--lip));
+  box-shadow:
+    var(--inset-shadow-lit),
+    0 0 0 var(--color-lip-navy),
+    0 8px 18px rgba(0, 0, 0, 0.4);
+}
+.back-to-top:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+/* while it has keyboard focus it stays in sight (pressed, it keeps focus at the top until Tab moves on) */
+.back-to-top:focus-visible {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (min-width: 900px) {
+  /* on a computer: 24 from the window's right edge, 30 from the bottom (Play's line there is 52) */
+  .back-to-top {
+    right: 24px;
+    bottom: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top {
+    translate: 0 0;
+    transition: opacity 150ms ease-out;
+  }
+}
+
 /* Results header: the search as a field-shaped button between back and the tools */
 .results-title {
   outline: none;
@@ -3586,6 +3674,240 @@ html {
   height: 100%;
   background: #fff;
 }
+
+/* ---- the video bar (src/player/VideoBar.tsx; DESIGN.md "A video: the viewer, the bar, the slideshow") ---- */
+/* One 44 row: the time now (white), the track, the length (74%), mute; 12 apart. */
+.vbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--spacing-control);
+  font-family: var(--font-rounded);
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.08em;
+  --ls-footnote: normal;
+  letter-spacing: normal;
+  color: #fff;
+}
+.vbar-t {
+  flex: none;
+  min-width: 28px;
+}
+.vbar-len {
+  color: rgba(255, 255, 255, 0.74);
+  text-align: right;
+}
+/* the track's touch area is the row's 44; the thumb's centre stays 7 inside either end */
+.vbar-scrub {
+  --x: calc(7px + var(--p, 0) * (100% - 14px));
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
+}
+.player[data-controls] .player-chrome .vbar-scrub {
+  pointer-events: auto;
+}
+.vbar-scrub:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+/* the slideshow timer's track: 4 tall, white on 18% white; what has loaded is 38% white */
+.vbar-trk {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 4px;
+  margin-top: -2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.vbar-trk i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+}
+.vbar-ld {
+  width: calc(var(--l, 0) * 100%);
+  background: rgba(255, 255, 255, 0.38);
+}
+.vbar-pl {
+  width: var(--x);
+  background: #fff;
+}
+.vbar-th {
+  position: absolute;
+  top: 50%;
+  left: var(--x);
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 999px;
+  background: #fff;
+  transition: scale 120ms ease-out;
+}
+/* under a finger the thumb is 20 */
+.vbar-scrub[data-drag] .vbar-th {
+  scale: 1.4286;
+}
+/* a computer: where the pointer is, a 2 by 12 mark */
+.vbar-hv {
+  position: absolute;
+  top: 50%;
+  left: calc(7px + var(--hp, 0) * (100% - 14px));
+  width: 2px;
+  height: 12px;
+  margin: -6px 0 0 -1px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.74);
+}
+/* the player's count pill with the time: 34 over the track's line while dragged, 14 under the pointer */
+.vbar-pill {
+  position: absolute;
+  left: var(--x);
+  bottom: calc(50% + 34px);
+  margin: 0;
+  translate: -50% 0;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.vbar-scrub[data-hover] .vbar-pill {
+  left: calc(7px + var(--hp, 0) * (100% - 14px));
+  bottom: calc(50% + 14px);
+}
+.vbar-pill[data-on] {
+  opacity: 1;
+}
+/* the slideshow, paused on a video: the bar stands in the progress bar's place (the timer stays
+   under it, held, so it carries on where it was when Play comes back) */
+.player-bar {
+  position: relative;
+}
+.player-bar[data-video] > :not(.vbar) {
+  visibility: hidden;
+}
+.player-bar > .vbar {
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+}
+/* the viewer: the feed's 56 glass disc, centred on the video, is a sign and never takes a tap:
+   the spinner while it waits, and a 0.7 s flash of what a double tap, a click or Space just did */
+.video-disc {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.video-disc[data-flash] {
+  opacity: 0;
+  animation: video-flash 700ms ease-out both;
+}
+@keyframes video-flash {
+  0% {
+    opacity: 0;
+    scale: 0.8;
+  }
+  14.3%,
+  57.1% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+.video-disc svg {
+  width: 26px;
+  height: 26px;
+}
+.video-disc svg.solid,
+.vbar-play svg.solid {
+  fill: currentColor;
+}
+.video-disc svg.solid[data-play] {
+  translate: 2px 0;
+}
+/* the viewer's Play, at the bar's left end: 44 glass, a 22 glyph (Try again's refresh: 20) */
+.vbar-play {
+  flex: none;
+}
+.vbar-play svg {
+  width: 22px;
+  height: 22px;
+}
+.vbar-play svg.solid[data-play] {
+  translate: 1.5px 0;
+}
+.vbar-play[data-failed] svg {
+  width: 20px;
+  height: 20px;
+}
+/* waiting: the checklist's spinner at 26 */
+.video-spin {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 2.5px solid var(--color-raised);
+  border-top-color: var(--color-link);
+  animation: spin 800ms linear infinite;
+}
+.viewer-pic video,
+.viewer-pic .video-failed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* a video that won't load: its sample picture, dimmed */
+.viewer-pic .video-failed {
+  opacity: 0.5;
+}
+/* while the bar is dragged, everything but the bar leaves (the video shows the frame under the thumb) */
+.viewer[data-video] :is(.player-top, .player-bottom > *) {
+  transition: opacity 200ms ease-out;
+}
+.viewer[data-scrub] :is(.player-top, .player-bottom > :not(.vbar), .viewer-turn) {
+  opacity: 0;
+  pointer-events: none;
+}
+.viewer[data-scrub] .player-bottom {
+  background: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vbar-th,
+  .vbar-pill {
+    transition: none;
+  }
+  .video-spin {
+    animation: none;
+  }
+  /* the flash appears at once, without the scale, and fades */
+  .video-disc[data-flash] {
+    animation-name: video-flash-still;
+  }
+}
+@keyframes video-flash-still {
+  0%,
+  57.1% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 .art-circle:focus-visible,
 .player-play:focus-visible {
   outline: 2px solid var(--color-gold);
@@ -3616,7 +3938,8 @@ html {
     row-gap: 12px;
     padding: 104px 24px 20px;
   }
-  .player-bar {
+  .player-bar,
+  .player-bottom > .vbar {
     grid-area: bar;
   }
   .player-who {
@@ -6195,18 +6518,25 @@ li[data-state="done"] .first-step-n svg,
   background: var(--color-panel);
   box-shadow: var(--inset-shadow-lit), var(--inset-shadow-lit-b);
 }
+/* DESIGN.md "Artist collage": one tall picture left (2fr), two stacked right (1fr), 3 apart, 164 tall,
+   16 radius (8 inside the card's 24), a 1 px dark rim. */
 .sugg-tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
   width: 100%;
+  height: 164px;
   overflow: hidden;
   border-radius: 16px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ground) 60%, transparent);
 }
 .sugg-tile {
-  aspect-ratio: 1;
+  min-height: 0;
   background: var(--color-well);
-  box-shadow: var(--shadow-sunk);
+}
+.sugg-tile:first-child {
+  grid-row: 1 / 3;
 }
 .sugg-tile img {
   display: block;
@@ -6214,11 +6544,13 @@ li[data-state="done"] .first-step-n svg,
   height: 100%;
   object-fit: cover;
 }
+/* the post header (36: name 20, footnote 16), 8 under the collage and 4 above the card's edge */
 .sugg-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 0 0 0;
+  gap: 12px;
+  height: 36px;
+  margin: 8px 0 4px;
 }
 /* an artist card's ⋯ stays inside the card's 8 padding, as a post's does (a list row's keeps its pull) */
 .sugg-head .row-more {
@@ -6230,7 +6562,6 @@ li[data-state="done"] .first-step-n svg,
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 0 0 0 4px;
   text-align: left;
 }
 .sugg-who:focus-visible {
@@ -6273,6 +6604,87 @@ li[data-state="done"] .first-step-n svg,
 }
 .popular-done {
   justify-content: center;
+}
+
+/* "Artists you might like" in the Following feed (UX.md, DESIGN.md "Following"): a 44 header with
+   12 below, then a row of 296 cards to swipe, run to the screen's edges and snapping to the inset.
+   The slot's height is ROW.suggest (src/lib/feed/layout.ts). */
+.feed-sugg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--spacing-control);
+  margin-bottom: 12px;
+}
+.feed-sugg-head b {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-rounded);
+  font-size: var(--text-section);
+  line-height: var(--text-section--line-height);
+  font-weight: var(--text-section--font-weight);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  word-spacing: 0.08em;
+}
+.feed-sugg-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--spacing-control);
+  margin-right: -6px;
+  padding: 0 6px;
+  color: var(--color-link);
+  font-family: var(--font-rounded);
+  font-weight: 600;
+}
+.feed-sugg-all svg {
+  width: 18px;
+  height: 18px;
+}
+.feed-sugg-all:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.feed-sugg-row {
+  display: flex;
+  gap: 12px;
+  margin: 0 calc(-1 * var(--spacing-inset));
+  padding: 0 var(--spacing-inset) 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--spacing-inset);
+  scrollbar-width: none;
+}
+.feed-sugg-row::-webkit-scrollbar {
+  display: none;
+}
+.feed-sugg-row > .sugg-card {
+  flex: none;
+  width: 296px;
+  scroll-snap-align: start;
+}
+/* everyone on the card followed or hidden: the line sits where the cards were */
+.feed-sugg-done {
+  display: grid;
+  place-items: center;
+  height: 228px;
+  padding: 0 24px;
+  border-radius: var(--radius-panel);
+  background: var(--color-panel);
+  box-shadow: var(--inset-shadow-lit), var(--inset-shadow-lit-b);
+  color: var(--color-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+/* under "No posts yet" */
+.feed-sugg-empty {
+  margin-top: 32px;
 }
 
 /* Follow from favorites as a sheet: sheet rows (no side padding), 60 tall, divided from 48; the
@@ -7352,6 +7764,11 @@ li[data-state="done"] .first-step-n svg,
   width: max-content;
   max-width: 100%;
 }
+/* on Play's line (every screen with the tab bar): centred on it, at most the screen less 160 */
+.shell:not([data-immersive]) [data-sonner-toaster] [data-sonner-toast].toast6 {
+  max-width: min(100%, var(--toast-max));
+  translate: 0 min(50%, 28px);
+}
 /* 1: sonner moves its own ::before while swiping or leaving; the plain toast's mark stays put */
 [data-sonner-toaster] [data-sonner-toast].toast6:not(:has(> .toast6-mark))::before {
   position: static;
@@ -7376,10 +7793,6 @@ li[data-state="done"] .first-step-n svg,
 .toast6-undo:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
-}
-/* two lines: 54 tall, still 22 round (DESIGN.md "Toast": "radius 22 either way") */
-.toast6:has(.toast6-sub) {
-  min-height: 54px;
 }
 .toast6-mark,
 .toast6:not(:has(> .toast6-mark))::before {
@@ -7435,23 +7848,33 @@ li[data-state="done"] .first-step-n svg,
 }
 .toast6-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
   padding-right: 8px;
 }
+/* 8 before the action: the toast's own gap */
 .toast6:has(.toast6-undo) .toast6-text {
-  padding-right: 4px;
+  padding-right: 0;
 }
 /* the message is callout (Fredoka 600 15/20); the second line stays footnote, the system face */
-.toast6-title {
+/* DESIGN.md "Toast", Message (2026-11-30): words that do not fit wrap to two even lines, then "…";
+   the second line the same. Heights follow: 44, 56 (two lines), 54 (and a second line), 92 at most. */
+.toast6-title,
+.toast6-sub {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  text-wrap: balance;
+}
+.toast6-title {
   font-family: var(--font-rounded);
   font-size: var(--text-callout);
   line-height: var(--text-callout--line-height);
   font-weight: 600;
   word-spacing: 0.08em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 /* a toast that says a sentence, not a name (Inkbunny's Reading only causes, UX §2): it wraps */
 .toast6-long .toast6-title {
@@ -7460,38 +7883,57 @@ li[data-state="done"] .first-step-n svg,
   font-weight: 500;
 }
 .toast6-sub {
-  overflow: hidden;
   font-size: var(--text-footnote);
   line-height: var(--text-footnote--line-height);
   color: var(--color-link);
-  white-space: nowrap;
-  text-overflow: ellipsis;
   letter-spacing: var(--ls-footnote);
 }
+/* a name or a tag never breaks across lines; one too long for a line ends in "…" */
+.toast6-nm {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+/* the action (2026-11-30): a sunk 28 round button with a 16 glyph; its word is its label */
 .toast6-undo {
   position: relative;
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
   height: 28px;
   margin-left: auto;
-  padding: 0 12px;
+  padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: 999px;
   background: var(--color-well);
   box-shadow: var(--shadow-sunk);
   color: var(--color-fg);
-  font-family: var(--font-rounded);
-  font-size: var(--text-footnote);
-  font-weight: 600;
   cursor: pointer;
-  word-spacing: 0.08em;
-  --ls-footnote: normal;
-  letter-spacing: normal;
+}
+.toast6-undo:active {
+  color: var(--color-link);
+}
+/* the label fills the button, so its word shows on hover anywhere over it */
+.toast6-act {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.toast6-act svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
 }
 /* the hit area reaches 44 */
 .toast6-undo::before {
   content: "";
   position: absolute;
-  inset: -8px -4px;
+  inset: -8px;
 }
 /* the ring empties clockwise over the toast's 6 s; held while you hover or focus it */
 .toast6-undo::after {
@@ -7500,7 +7942,7 @@ li[data-state="done"] .first-step-n svg,
   inset: 0;
   border-radius: inherit;
   padding: 1.5px;
-  background: conic-gradient(from -45deg, var(--color-link) var(--undo-left), transparent 0);
+  background: conic-gradient(from 0deg, var(--color-link) var(--undo-left), transparent 0);
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -7511,7 +7953,7 @@ li[data-state="done"] .first-step-n svg,
   animation: undo-ring 6s linear forwards;
   pointer-events: none;
 }
-[data-sonner-toaster]:hover .toast6-undo::after {
+[data-sonner-toaster]:is(:hover, :focus-within) .toast6-undo::after {
   animation-play-state: paused;
 }
 /* 4: a toast updated in place (Following → Undo → Unfollowed) restarts its ring: two names, alternated */
@@ -7619,6 +8061,13 @@ li[data-state="done"] .first-step-n svg,
       0 calc(var(--lip) + 1px) 0 var(--lip-c);
   }
   /* the ones floating over the page: their shadow on it grows by 1 too */
+  .back-to-top[data-far]:not([data-away], :active):hover {
+    transform: translateY(-1px);
+    box-shadow:
+      var(--inset-shadow-lit),
+      0 calc(var(--lip) + 1px) 0 var(--color-lip-navy),
+      0 13px 24px rgba(0, 0, 0, 0.4);
+  }
   .top-pill:not(:active):hover {
     transform: translateY(-1px);
     box-shadow:
@@ -8239,13 +8688,6 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   width: 20px;
   height: 20px;
 }
-.reader .viewer-pic video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
 
 /* The Pages sheet: four thumbs to a row, the number under each, the current one ringed gold */
 .sheet-sub {
@@ -8449,4 +8891,47 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   color: var(--color-muted);
   padding-inline: 4px;
   pointer-events: none;
+}
+
+/* ---- the pages' plain HTML (src/app/page.tsx, src/app/features/page.tsx) --------------------- */
+
+/* For a visitor without scripts only: the layout's <noscript> shows it. With scripts the shell
+   draws the page, so this never flashes before it. Plain and readable; no part of the app. */
+.crawl-page {
+  display: none;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 24px) var(--spacing-inset) 48px;
+  line-height: 1.5;
+}
+.crawl-page h1,
+.crawl-page h2 {
+  margin-top: 24px;
+  font-family: var(--font-rounded);
+  font-weight: 600;
+}
+.crawl-page h1 {
+  font-size: 28px;
+}
+.crawl-page h2 {
+  font-size: 20px;
+}
+.crawl-page p,
+.crawl-page ul {
+  margin-top: 8px;
+}
+.crawl-page a {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+.crawl-page .wm {
+  font-size: 28px;
+}
+.crawl-page a .wm,
+.crawl-page a .wm i {
+  text-decoration: none;
+}
+.crawl-page .crawl-note {
+  margin-top: 24px;
+  color: var(--color-muted);
 }

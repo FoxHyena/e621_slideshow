@@ -2371,7 +2371,7 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   - The reader is the viewer in a reading mode, in the player's chunk. It shares the viewer's pinch,
     sideways turns and drag down. On a computer, ← and → turn pages and Space plays.
 - **Not built:** the comic page's link preview (not drawn), and the comic page's Play stepping aside on
-  scroll.
+  scroll (built 2026-11-30, below).
 - **Mine, for the budget:** the first load came to 200.1 KB.
   - The reader's URL went from two params to one.
   - The post page and the comic's page share one lazy slot.
@@ -2753,3 +2753,386 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   that couldn't load (offline, a deploy since) threw into the Shell, which has no error boundary, and
   blanked the app. The Shell now fetches the chunk itself; a failure leaves toasts waiting and the next
   toast tries again. Left: a toast in the first moment shows once the Toaster is up, a beat late.
+
+
+## 2026-11-30 — The comic page's Play steps aside (builder)
+
+- **Owner:** "Yes, build it." DESIGN.md "Comics, part two" puts the gold Play on the comic's page
+  "where every feed has it"; it stayed put while you scrolled (noted as not built, 2026-11 above).
+- **Change:** the comic page's Play uses the feeds' own step-aside (`useStepAside` in
+  `src/screens/feedParts.tsx`, now exported): while you scroll down it fades and drops away, out of the
+  tab order too, and it comes back when you scroll up or rest for a second. No new CSS or tokens.
+- **Test:** `e2e/comics.spec.ts` "Play steps aside while you scroll down…"; it fails without the change.
+
+## 2026-11-30 — Following: "Artists you might like" (builder)
+
+- **Owner:** "we should also do 4, 5" (4: the Following suggestion card, MORNING Decide 3; 5: request
+  lanes, already built in slice 3b, no change).
+- **What:** the feed-v6 mock's row, not UX.md's older "one artist at a time, Next artist": the header
+  "Artists you might like" with See all (→ Artists › Suggested, its tab picked), over a row of
+  Suggested's own cards (296 wide, snap, swipe sideways) for the top 8 with tiles. No ⋯ on the feed's
+  cards (MORNING-DESIGN 4). Follow from a card keeps it up as ✓ Following; when everyone is followed or
+  hidden, the line "You've followed everyone here. Find more in Suggested." takes the cards' place.
+- **Where:** right after the divider; with nothing new, before the 11th post; on a short list that's run
+  out, at its end. While every post loaded is new and more are coming, it waits for the divider's page
+  (placed after the 10th post, it would have to move). Under "No posts yet" too. Not in grid mode.
+- **When:** the favorites read starts once the feed has shown something and the browser is idle; the row
+  joins only when it is ready (the 8 are fixed for the account, so it doesn't reshuffle). It never pushes
+  what you're looking at: it joins while its place is out of view (above the view, the cards keep their
+  place on screen), at the list's end (it pushes nothing), or on the list's first paint. A fixed row height, 217 (`ROW.suggest`, measured in
+  `e2e/artists.spec.ts`), keeps the layout exact.
+- **Costs:** the code rides in the Artists chunk (cold load of /following 190.7 → 191.2 KB, CLS 0). Following now starts
+  the favorites read For You and Suggested share, so a Following-only visit asks e621 for it too.
+- **Not built:** tapping a tile opens the artist page, not at that post.
+- **Tests:** `withSuggestions` and `ROW.suggest` units in `src/lib/following/__tests__/following.test.ts`;
+  `e2e/artists.spec.ts` "Following: Artists you might like…", "…a short list…" and "…No posts yet…".
+
+## 2026-11-30 — The artist card matches DESIGN.md (builder)
+
+- **Owner:** asked whether the artist card was in spec (it wasn't), then "yes" to fixing it.
+- **Was:** three square tiles in a row (4 apart, each sunk), a 38 header from the list rows' text, the
+  name 4 in from the mark's edge.
+- **Now (DESIGN.md "Artist collage" and "Artist card", feed-v6 `.acard6`):** the collage, one tall
+  picture left (2fr) and two stacked right (1fr), 3 apart, 164 tall, 16 radius, a 1 px dark rim; 8 below
+  it the post header (36: the 36 mark, the name in headline at 20, the footnote at 16, Follow), 4 under
+  it. The card is 228 tall. Both places get it: Artists › Suggested (with its ⋯) and the Following feed's
+  row. The feed's slot is now 292 (`ROW.suggest`); the row keeps 8 under the cards, and with the 16
+  between rows that is the design's 24.
+- **The tall picture uses the sample, not the preview:** at ~185 × 164 a 150 px preview blurs. Only a
+  real sample (`has_sample`): without one, `sample` is the original file (a whole PNG, a moving GIF), so
+  the preview. The two small ones stay previews (UX.md: suggestions use preview images).
+- The header keeps the post header's 12 between the name and Follow (it had 8).
+- **Tests:** `e2e/artists.spec.ts` measures the card (228), the collage (164, the left picture twice as
+  wide and full height), the header (36) and the slot (292).
+
+## 2026-11-30 — Following: a mark sticks when newer posts are waiting, and the dots clear (builder)
+
+- **Owner's report:** on a computer, scrolling past didn't clear Following's new posts; on a phone it
+  might mark but the screen didn't agree; after a reload they still weren't marked. Picked "Both fixes".
+- **Cause (likely; the browser pane isn't signed in, so not seen on the real account):** rule 3. e621
+  can only move its marker to its newest post, so a mark waits while anything newer than the loaded
+  feed is on e621, and with many follows something nearly always is. Nothing was marked, so the counts
+  stayed and a reload showed the same posts as new. Separately, the dots stayed for the session by
+  design (UX.md), which read as "not marked" on the phone.
+- **Fix 1:** when newer posts are waiting, what was loaded is marked seen on this device (the local
+  marker the app already kept for when e621 didn't take a mark), the counts clear, and the pill offers
+  the newer ones. Toast: "Marked as seen on this device. Newer posts are waiting." (builder's copy).
+  Marking is now per post, not once a session (`seenTo`): after the pill brings the newer ones in,
+  scrolling past them marks again, and with nothing newer waiting e621's marker moves. Mark all as
+  seen does the same instead of "nothing was marked". The toast says so once a session (or when
+  asked), not after every pill. Without Remember the device's mark is kept for the tab only, like the
+  sign-in.
+- **Fix 2:** marked posts lose their dots (Following's cards, and Artists › Following's dots), not
+  only the counts. The divider and the folded runs keep the threshold the feed started with, so
+  nothing in the list moves when a mark lands; a feed started after a mark starts its divider there.
+- **Also:** a mark now counts as taken on e621 when its marker stands at or past what was shown (it
+  used to need the marker to move, so a second mark in a session would have said "e621 didn't take it").
+- **Tests:** `src/state/__tests__/following.test.ts`; `e2e/following.spec.ts` (the newer-posts case
+  marks here, then on e621 after the pill; it holds over a reload; the dots clear), at a computer's and
+  a phone's size.
+
+## 2026-11-30 — Back to top: the button, at the right, with toasts on the same line (owner: "Lock it")
+- The owner asked: "Also should design a "back to top" button for when we've scrolled down pretty
+  far". Drawn three ways: a pill under the top bar, a round button, the current tab turning into
+  "Top".
+- The owner: "B, but it should be on the right side, and we should ensure any popups appear inline
+  between the play/up button". So the bottom of a feed is one row on Play's centre line: Play at
+  the left, the arrow at the right, a toast between them.
+- I read "popups" as toasts. The new-posts pill stays under the top bar. I said so before the lock.
+- Mine: the arrow's look (44, Raised Navy, 3 lip, floating shadow), 16 from the side, showing past
+  three screens, hiding with Play, and the glide that starts two screens down at most.
+- This moves every toast in the app. It was 168 from the bottom over Play and 112 with no Play. It
+  is now centred 128 from the bottom on every screen with the tab bar.
+- My first drawing centred the toast in the room between the buttons and had the arrow step aside
+  for a long one. The owner's next message replaced that; see the next entry.
+
+## 2026-11-30 — The toast is narrower, centred, wraps, and Undo is a glyph (owner: "Lock it")
+- The owner, of the long toast: "Is there any way we can make the toast's width a little smaller so
+  it looks centered? Maybe sub undo for icon and think about ways to wrap text that look nice?"
+- Drawn, then asked "Lock the back-to-top row with this toast?", the owner: "Lock it".
+- The owner's: narrower, centred, an icon for Undo, a wrap that looks nice.
+- Mine, each told to the owner before the lock:
+  - Centred on the screen, not on the gap between the buttons. Play is bigger than the arrow, so
+    the widest toast is 8 from Play and 20 from the arrow. In return it never moves when the arrow
+    comes or goes.
+  - The cap: the screen less 160 (215 at 375), 320 at most.
+  - The wrap: two lines of even length, a name or tag never broken, "…" after that. The toast is
+    as wide as its longest line, which the build has to measure.
+  - Reload and Open became glyphs too, so the toast has one kind of button. The update toast's mark
+    changed from the refresh arrows to the download arrow.
+  - The tallest toast is four lines: "Couldn't follow dune jackal" over its two-line reason.
+- What the owner had as pictures: the long toast on a phone with the arrow, every toast in its new
+  shape, and the widest toast beside Play. Earlier the same day: the row on a computer.
+- What the owner had only in the mock, not as a picture sent: the viewer's two toasts with the Open
+  glyph, and the live phone.
+- "A message is one line with an ellipsis" (2026-11-27) is replaced. So is the word "Undo" in a
+  capsule. The ring the owner picked on 2026-11-26 stays, as a circle.
+- Measured in the mock: all 29 toasts centred on the screen, none cut off; the three glyphs sit
+  within 0.15 of their wells' centres by outline (the refresh arrows' ink is 0.5 right and 0.5 up,
+  left as it is: its circle is centred).
+
+## 2026-11-30 — Link previews for a comic and for the features page (owner: "Lock them")
+- From the owner's pasted list of things that "need a design first": "Link previews for comic pages
+  and the features page. Sharing a link to either gives no picture card. Neither has been drawn
+  yet." Drawn as three cards. Asked which open design to pick next, the owner: "Link previews".
+  Shown the three cards with my calls listed, and asked "Lock the three link previews as drawn?",
+  the owner: "Lock them".
+- Both follow the post's card: the site's name, a title, one line, a picture.
+- Mine, each told to the owner before the lock:
+  - A comic's picture is its first page, whatever its rating. The owner picked "Picture" for a
+    post's link on 2026-11-27; carrying it to a comic is my reading, not a second pick.
+  - Goo is on the features card. She is the mascot there, not the app icon.
+  - Every word in the titles and lines.
+- A comic whose first page e621 hides from signed-out visitors gets the post's drawn card with the
+  comic's name. That is the post card's exception, unchanged.
+- Not drawn, and said so: a card for the app's front page.
+- Not checked, and said so: the pictures in the mock are stand-ins, and nobody has confirmed that
+  e621 lets the app fetch a comic's name and first page for a preview. The features card needs
+  nothing from e621.
+
+## 2026-11-30 — Back to top, and the toast on Play's line (builder)
+
+- **Owner:** locked the design ("Lock it"), then "Back to top first" (before the link previews).
+- **Back to top** (`src/shell/BackToTop.tsx`, one for every screen with the tab bar: the document is
+  what scrolls): the 44 navy round button at the right, centre on Play's line (16 in, 106 up; on a
+  computer 24 in, 30 up). Shown past three screens down; it steps aside with Play (the same scroll rule
+  and 1 s rest) and leaves within three screens of the top; hidden, it is inert and aria-hidden (its
+  "Back to top" would otherwise also answer to a screen's "Back"). With keyboard focus it stays in
+  sight and focusable until focus moves on, so a press from the keyboard leaves focus on it at the
+  top instead of dropping it to the page. A press jumps to two
+  screens down when further, then glides; with reduced motion it jumps. While a sheet or the player
+  holds the page still it stays as it was.
+- **Toast place:** centred, its bottom on Play's line and moved down by half its height, 28 at most
+  (CSS `translate`, which Sonner's own transforms leave alone): a 44 one is centred on 128, a taller
+  one keeps its bottom at 100. Fixed, whether or not Play or the arrow shows (the rule that dropped it
+  to the bar when Play stepped aside is gone). On a computer the line is 52. **Kept:** the player's
+  toasts (no tab bar) at 12 above its stack as before, and the viewer's at their own place, full width.
+- **Width:** at most `min(100vw − 160, 320)`. The words are measured after layout (`fitToasts` in
+  `src/shell/Toasts.tsx`, watching the toaster for new toasts and changed words) and their box set to
+  the longest line. Centred on the page less any scrollbar.
+- **Words:** two balanced lines, then "…", the second line the same; a name or tag is one unbroken
+  piece ending in "…" (`named()` in `src/shell/toastLook.tsx`: follows, Hidden, Blacklisted, Pinned).
+- **Action:** `act()` gives the round 28 button its glyph (undo, rotate-cw for Reload, external-link
+  for Open) with the word as its label (screen readers, and the hover title over the whole button).
+  The ring is a circle from the top; it also stops while the toast holds focus. The update toast's
+  mark is the download arrow.
+- **Heights** as the mock: 44, 56 (two lines), 54 (a line and a second line: footnote 13/18), 92 at
+  most. Measuring for the width counts only the lines line-clamp shows, and measures again when a
+  font arrives.
+- **Tests:** `e2e/back-to-top.spec.ts` (including the keyboard); `e2e/toast.spec.ts` (place, the 28
+  glyph button, a long name, the hug); `e2e/viewer.spec.ts` (54 with a second line);
+  `e2e/desktop.spec.ts` (the line at 52).
+
+## 2026-11-30 — Built: search engines may index `/` and `/features` (builder)
+
+- **Owner:** asked for the site to show up for "e621", "e621 slideshow" and the like; shown the
+  analysis, "Yes, do #1–#4"; then "Merge" (#68). The analysis itself was not kept (owner: it would
+  not help once fixed); what was built and why is here.
+- **What was wrong:** every page said `noindex, nofollow` (the root layout, since the first commit,
+  with no recorded reason); every page answered with an empty body (the shell is `ssr: false`); no
+  `robots.txt`, no sitemap; one title, "eLicks21", everywhere.
+- **Indexed: `/` and `/features` only.** The root layout keeps `noindex` as the default, so a new
+  route stays hidden; the two pages opt in (`robots: index, follow`; a page's `robots` replaces the
+  layout's whole one). **Mine:** the app's screens, posts and artists stay hidden: they show e621's
+  posts (copies of e621, mostly explicit), not this site's own words.
+- **Titles:** `/` "eLicks21: an unofficial e621 slideshow and following feed"; `/features`
+  "What's inside eLicks21: an unofficial e621 client", sharing as the owner-locked "What's inside
+  eLicks21". Each has a description and its own canonical (on the page, not the layout: a layout
+  canonical would be every route's). `metadataBase` is the site's address (`src/lib/site.ts`). The
+  shell never reloads, so the tab keeps a page's title: `Shell.tsx` puts "eLicks21" back at the first
+  move to another screen, never during the boot (a crawler rendering `/` sees the long title).
+- **Plain HTML, without scripts only.** `/` writes the signed-out landing's words, `/features` its
+  head and eleven rows as links (one list, `src/screens/featuresData.ts`, shared with the app's
+  screen). A `<noscript>` style shows it; with scripts the shell draws the page as before. **Mine:**
+  not "until the shell mounts", which would flash a sign-in card at signed-in people opening `/`.
+  Google renders scripts, so it reads the app's own screens; this is for crawlers that read HTML only.
+- **`robots.txt`:** everything but `/media/` (the e621 file pass-through); the `noindex` routes stay
+  fetchable, or a crawler can't read their `noindex`. **Sitemap:** the two pages.
+- **Not the rating tag:** `rating: adult` makes SafeSearch drop a page whatever it shows, and these
+  two show no art. Expect the whole site to count as explicit anyway (the domain, the subject).
+- **Not realistic:** ranking for plain "e621" next to e621.net. **Realistic:** "e621 slideshow",
+  "e621 client / viewer / app", "e621 following feed".
+- **Owner's steps, not done:** verify `cumdump.dog` in Google Search Console (a DNS TXT record) and
+  Bing Webmaster Tools, and submit `https://e621.cumdump.dog/sitemap.xml`; then URL Inspection on `/`
+  and `/features`. Off the site: the GitHub repo's description and topics (`e621`, `e621-client`,
+  `slideshow`, `pwa`), the userscript on Sleazy Fork (Greasy Fork's adult side), an AlternativeTo
+  listing, r/e621 (check each place's rules first).
+- **Not built:** the `/features` share picture (designed and locked, not drawn in code) and a card for
+  `/` (not drawn).
+- **Tests:** `e2e/seo.spec.ts` (the crawler's HTML, `noindex` elsewhere, robots and the sitemap, the
+  plain page with and without scripts, the tab's title). Cold `/following` 192.1 KB of JS on the
+  production build, CLS 0.
+
+## 2026-11-30 — A video opens in the viewer and has a bar you can drag (owner: "Lock my picks")
+- The owner, relayed by the builder, who had been told "Send to designer": "we have no built in
+  video player support, so it's impossible to open a video and scrub through it and whatnot."
+- Drawn in the mock with one live phone and three switches. Asked "Lock the video design with my
+  three picks?" with "Lock my picks" and "Change one", the owner: "Lock my picks".
+- The three picks, each mine first and locked by that answer:
+  - A tap on a video in a feed opens the viewer, as a tap on a picture does. Not picked: the tap
+    keeps playing and pausing and a footer well opens it. Told to the owner: pausing a video
+    inside the feed is lost.
+  - In the slideshow the video bar shows only while it is paused on a video. Not picked: always,
+    and never.
+  - On a computer Shift with an arrow moves 5 seconds; the arrows alone keep changing the post.
+    Not picked: the arrows alone seek on a video. J and L were not offered: L is Favorite.
+- Mine, listed in the mock's table and named to the owner before the lock: the video opens in the
+  picture viewer and not a screen of its own; play and pause is the feed's glass disc as a button;
+  the bar's row and every measurement; the thumb, the time pill and the controls leaving while
+  you drag; the spinner after 400 ms; the failed video's disc and toast; Space and M; "5 seconds";
+  Save kept for a video.
+- Why this shape: nothing is a new part. The disc is the feed's, the track is the slideshow
+  timer's, the pill is the player's count, the buttons are the viewer's, the spinner is the
+  checklist's, the toast is the failed Save's.
+- Not checked, and said so before the lock: a real video, a real finger, the running app. Two
+  things are the builder's to answer: whether Save's pass-through can carry a video file, and
+  whether a video keeps looping while the slideshow is paused (the slideshow rule assumes it does).
+
+## 2026-11-30 — No Save for a video (owner: "save goes"). Withdrawn the same day: see the next entry
+- The video design kept Save for a video and left one question to the builder: can Save's
+  pass-through carry a video file? The builder: it takes pictures only today; widening it is a
+  one-line change, but it sends whole video files, often 10 to 100 MB, through Vercel, and handing
+  a large file to a phone's share sheet is untested. The builder asked the owner whether "Save
+  video" stays.
+- Told that either answer fits the drawing, and what each changes, the owner: "save goes".
+- So a video's row in the viewer is Favorite, Post info and Share, spread across the width. Mute,
+  at the bar's right end, is centred under Share. A picture keeps Save.
+- Mine: spreading the three across the width (the row's own rule, with one button fewer), and
+  leaving the place empty on a computer, where the three stand at the right as before.
+- Also answered by the builder: a video keeps looping while the slideshow is paused, so the
+  slideshow rule the owner locked holds as written.
+
+## 2026-11-30 — Save stays for a video (owner: "save stays"); it replaces "save goes"
+- The owner gave two answers. To the builder, asked whether "Save video" stays: "Build, with
+  Save". To the designer, told that either answer fits the drawing: "save goes". The designer
+  wrote "save goes" into the spec and sent it; the builder saw the two disagree and said so.
+- Asked by the designer which one stands for a video, "Save goes" or "Save stays", the owner:
+  "save stays".
+- So the entry above this one is withdrawn. A video's row in the viewer is the picture's four
+  buttons: Favorite, Post info, Share, Save, with Save labelled "Save video". Mute, at the bar's
+  right end, is centred under Save. This is the row as first drawn and locked.
+- The builder's part: Save's pass-through carried pictures only, and is widened to video files.
+- Known and said to the owner before the answer: a video is often 10 to 100 MB through the app's
+  server, and nobody has handed a file that large to a phone's share sheet.
+- What went wrong on the designer's side: a decision the builder had put to the owner was also
+  answered in the designer's session, and was written down and sent without checking the other
+  session's answer first. A question one session has asked the owner is answered there.
+
+## 2026-11-30 — Built: a video plays in the viewer, with a bar you can drag (builder)
+- **The owner:** asked to plan a fix for "no built in video player support", picked "Send to
+  designer", and after the designer's lock ("Lock my picks"), "Build, with Save".
+- **What was built** (DESIGN.md "A video: the viewer, the bar, the slideshow"):
+  - A tap on a video card opens the viewer (`?view=`), playing from the card's moment and muted as
+    the card was (`handVideo` in `src/player/intent.ts`). A link or a reload plays it from the start,
+    muted as Settings' "Mute videos" says. Videos no longer go to a paused slideshow, nor to their
+    post's page when no feed is behind them.
+  - The viewer: the feed's glass disc as Play and Pause, the video bar under the four buttons
+    (`src/player/VideoBar.tsx`), the spinner in the disc after 400 ms without data, and for a video
+    that won't load, its sample picture at 50%, the refresh glyph and the toast with Open. Space,
+    M, Shift with an arrow (5 s), the arrows on the focused track (5 s). A click on the video plays
+    or pauses it on a computer. The pointer over the track shows its time.
+  - The slideshow, paused on a video: the bar in the progress bar's place; Shift with an arrow
+    seeks there too. Playing, the timer is as before.
+  - "Save video": the `/media/…` pass-through (`next.config.ts`) and `mediaPath` take `webm` and
+    `mp4` too. Its two toasts swap "picture" for "video" ("The video is ready", "Open the full
+    video instead"): the builder's words, not drawn; the designer may redraw them.
+- **Builder's calls, inside the design:**
+  - Mute in the viewer and the slideshow is the app's setting (Settings › Slideshow, "Mute videos").
+    The card's mute stays the card's own (each card starts muted, as UX.md has it); the viewer
+    starts from it when a card opens it. DESIGN.md calls the card's mute "one setting for the app";
+    making every card share it would change the feed (unmute one, and every video after it plays
+    aloud), so it is left for the designer and the owner.
+  - The bar pauses the video under the finger (so the frame shown is the one under the thumb) and
+    plays it again on release if it was playing.
+  - In the slideshow the timer's bar stays under the video bar, hidden and held, so it carries on
+    from where it was when Play comes back (a CSS animation restarts if its element goes away).
+  - The buttons leave 2.5 s after `play`, not `playing`: a looping video's seek back to its start
+    fires `playing` again and kept them up for ever.
+  - A drag on the track is its own in the slideshow too: its pointer handler skips `[role=slider]`,
+    as it skips buttons.
+  - The viewer zooms a video as it zooms a picture (its fit box reads the video's own size).
+- **Not checked:** a real phone and finger, a long real e621 video (seeking far, buffering), and
+  "Save video" on a phone's share sheet with a large file. The e2e clip is 1.93 s; the mock now
+  answers byte ranges, without which a browser can't seek in it.
+- **Tests:** `e2e/video.spec.ts` (the tap and its hand-off, the bar's place at a phone's and a
+  computer's size, a drag that seeks and never closes, the failed video, the keys, Save video, the
+  slideshow paused on a video). Rewritten for the new rule: `e2e/viewer.spec.ts` (a video plays in
+  the viewer; a video's link before its feed answers), `e2e/post-page.spec.ts` (a video with no
+  feed behind it).
+
+## 2026-11-30 — Save video's two toasts (owner: "Yes, write them")
+- Save's two toasts for a save that cannot finish in one tap said "picture". The designer raised
+  that a video needs its own words. Before they were drawn, the builder shipped them in its build
+  with one word changed: "The video is ready" / "Tap Save again", and "Couldn't save it here" /
+  "Open the full video instead", with Open.
+- Asked "Use the builder's two video toasts as they are, and have me write them into the spec?",
+  the owner: "Yes, write them".
+- The words are the builder's. Everything else is the picture's toast, unchanged: the marks, the
+  action slot, 4 s and 6 s, and the place in the viewer.
+- Drawn in the mock under "A video that will not load".
+
+## 2026-11-30 — A video's Play is in the bar; a double tap plays or pauses (owner: "Play / pause")
+- The owner tried the builder's draft (PR 70) and told the builder, who sent it on at the owner's
+  "send to designer": "I think play should be on the bottom so that tapping the screen dismisses
+  the controls like it might in youtube, maybe with double tapping pressing play/pause".
+- Drawn first in the mock, then shown. The builder had handed the question to the designer.
+  Asked "A double tap on a video: play/pause, or zoom?", the owner: "Play / pause".
+- The owner's: Play at the bottom; a tap anywhere on the video shows or hides the controls; a
+  double tap plays or pauses.
+- What it replaces. The feed's disc in the middle as the play button (the designer's pick inside
+  "Lock my picks"). And, for a video only, the viewer's double tap that zooms (owner, 2026-11-27:
+  "Zoom"); a picture keeps it. A video zooms by pinch only.
+- The designer's: Play as a 44 glass button with a 22 glyph at the bar's left end, under Favorite;
+  the two times staying in the one line (the track is 151 wide on a 375 phone and starts 112 from
+  the left; it was 207 and 56); the disc kept as a sign that never takes a tap, for the spinner and
+  for a 0.7 s flash after a double tap, a click or Space; the double tap working with the controls
+  hidden and leaving them as they were; Try again in Play's place when a video will not load.
+- Offered and not picked: the two times under the track's ends (track 231, bar 22 taller). The
+  owner was told that the answer about the double tap locks the one line unless they said "under".
+- The builder's questions, answered: the spinner stays centred and Try again moves to the play
+  button; the slideshow paused on a video is unchanged, with no Play in its bar; on a computer a
+  click on the video still plays or pauses; Space is unchanged; the track's inset is 112.
+- Checked in the mock in a browser: a tap, a double tap, the drag and mute. Not tried with a real
+  video or a finger, and not against the builder's PR.
+
+## 2026-11-30 — Built: a video's Play is in the bar, a double tap plays or pauses (builder)
+- **The owner,** trying PR 70's preview: "I think play should be on the bottom so that tapping the
+  screen dismisses the controls like it might in youtube, maybe with double tapping pressing
+  play/pause"; then "send to designer". The designer's lock is the entry above.
+- **Built** (DESIGN.md "A video: the viewer, the bar, the slideshow"):
+  - Play, Pause or Try again is at the bar's left end (`VideoBar`'s `play`, the viewer only). It is
+    centred under Favorite, and the track starts 112 in.
+  - The disc in the middle never takes a tap. It shows the spinner (`role="status"`, "Loading"),
+    or a 0.7 s flash after a double tap, a click on a computer or Space.
+  - A tap shows or hides the controls, paused or playing. A double tap plays or pauses and leaves
+    them as they were. A video zooms by pinch only.
+  - The slideshow's bar has no Play.
+- **Builder's calls:**
+  - Playing no longer brings the controls back by itself (it did when the disc was the button).
+    Pausing stops their 2.5 s timer, so they never leave while paused.
+  - Found while building, and fixed: a tap on a phone also sends the browser's compatibility mouse
+    events. The viewer took them for a mouse, so a double tap brought the controls back. A tap on
+    the bar's Play also held them up for good, as if a pointer rested there. A mouse's moves and
+    hover now count only for a mouse or a pen (`pointerType` not "touch"), in a comic too. Try
+    again keeps keyboard focus when the bar starts afresh; Play flashes only once the video really
+    plays.
+- **Tests:** `e2e/video.spec.ts`, 10 tests. Real touch drives:
+  - a tap hiding the controls while paused;
+  - a double tap playing with the Play flash, without zooming and with the controls left hidden;
+  - a double tap pausing with the Pause flash;
+  - a tap on Play, after which the controls still leave.
+  The 375 geometry is: Play under Favorite, the track at 112 and 151 wide, mute under Save. Try
+  again is on Play with the middle empty. The slideshow's bar has no Play.
+- **Not checked:** a real phone, or a real e621 video.
+
+## 2026-11-30 — Following marks seen after 0.5 s at rest, not 1.5 s (owner: "shorten it")
+- **The owner,** trying the computer: scrolling past the two new posts didn't clear them; then "Oh it
+  just took a very long time". Told what the wait is made of (a screen past the divider, 1.5 s at
+  rest, then e621's check and mark), and asked whether to shorten it: "shorten it".
+- **Built:** `SEEN_IDLE_MS` is 500 (`src/lib/following/marker.ts`); UX.md §5 says 0.5 s. The other
+  parts are unchanged: a screen past the divider (or the end of the list), no filter on, and e621's
+  check for anything newer before the mark. Those two calls to e621 still take what they take.
+- **Builder's call:** 0.5 s. It is long enough that a flick which passes the divider and keeps going
+  never stops on it, and short enough to feel like stopping.
+- **Not checked:** how long e621's two calls take on the owner's account (the browser didn't record
+  them).

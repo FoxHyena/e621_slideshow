@@ -139,14 +139,24 @@ export function gridRange(g: GridLayout, scrollTop: number, viewport: number, ov
 
 // ---- rows (Following: the divider and folded runs between cards) ------------
 
+/**
+ * "Artists you might like" (UX.md, Following): a 44 header with its 12 below, then a row of 296
+ * artist cards (DESIGN.md: 8, the 164 collage, 8, the 36 post header, 4, 8) and 8 under them for
+ * their lit edge (with the 16 between rows, the 24 the design puts under the row): 292, measured in
+ * e2e/artists.spec.ts.
+ */
+const SUGGEST_ROW = 44 + 12 + (8 + 164 + 8 + 36 + 4 + 8) + 8;
+
 /** Fixed heights of the rows between cards (ENGINEERING.md §5), pinned in CSS too. */
-export const ROW = { divider: 120, more: 48 } as const;
+export const ROW = { divider: 120, more: 48, suggest: SUGGEST_ROW } as const;
 
 export type FeedRow =
   | { kind: "post"; index: number }
   /** a folded run: `count` posts after the shown ones, by `artist`; `run` is the run's first post id */
   | { kind: "more"; run: PostId; artist: string; count: number }
-  | { kind: "divider" };
+  | { kind: "divider" }
+  /** Following: "Artists you might like", once, after the divider (or the 10th post) */
+  | { kind: "suggest" };
 
 export interface RowLayout extends FeedLayout {
   /** for each post, the row that shows it (a folded post: its "+N more" row) */

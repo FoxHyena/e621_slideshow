@@ -4,7 +4,7 @@
  */
 import { ibCore } from "@/shell/lazy";
 import { toast } from "@/shell/toast";
-import { actionLook } from "@/shell/toastLook";
+import { act, actionLook } from "@/shell/toastLook";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { createStore } from "@/state/store";
@@ -26,7 +26,7 @@ export async function turnInkbunnyOn(
     return "failed";
   }
   setOn(true);
-  say("Inkbunny turned on", { ...actionLook(), action: { label: "Undo", onClick: () => setOn(false) } });
+  say("Inkbunny turned on", { ...actionLook(), action: act("Undo", () => setOn(false)) });
   return "on";
 }
 

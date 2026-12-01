@@ -313,6 +313,22 @@ test.describe("comics, part two, on a phone", () => {
     await expect(page.getByTestId("comic-place")).toHaveText("You are on page 4");
   });
 
+  test("Play steps aside while you scroll down, out of reach, and comes back when you rest, as on a feed", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 420 });
+    await page.goto("/comic/77");
+    await expect(page.getByTestId("comic-tile")).toHaveCount(5);
+    const play = page.getByTestId("comic-play");
+    await expect(play).toBeVisible();
+    await expect(play).not.toHaveAttribute("data-away");
+    // away and out of reach, read together: the second's rest clears both at once
+    const state = () => play.evaluate((el) => [el.hasAttribute("data-away"), (el as HTMLElement).inert]);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(state, { intervals: [20] }).toEqual([true, true]);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(8);
+    // a second's rest brings it back, and back into the tab order
+    await expect.poll(state).toEqual([false, false]);
+  });
+
   test("the reader: paused at first, the count in pages, the capsule, the end, Read again, and back to the comic", async ({ page }) => {
     await page.goto("/comic/77");
     await page.getByTestId("comic-play").click();

@@ -1,10 +1,12 @@
 /**
  * How a toast looks (DESIGN.md "Toast", proposed): Sonner unstyled, dressed in the app's own classes.
  * Every toast has a 28 mark: a typed toast's icon from here, a call's own icon (an artist's mark, a
- * glyph), or, for a plain one, a well with an info glyph (CSS). The action is "Undo" with a ring that
- * empties over the toast's 6 s.
+ * glyph), or, for a plain one, a well with an info glyph (CSS). The action is a glyph in a round
+ * button (since 2026-11-30: Undo, Reload, Open), its word kept as its label, with a ring that empties
+ * over the toast's 6 s.
  */
-import { CircleAlert, Check, Info, TriangleAlert } from "lucide-react";
+import { CircleAlert, Check, ExternalLink, Info, LogIn, RotateCw, TriangleAlert, Undo2 } from "lucide-react";
+import type { ReactNode } from "react";
 
 export const TOAST_ICONS = {
   success: <Check data-tone="ok" />,
@@ -29,3 +31,34 @@ export const ACTION_MS = 6000;
 let ring = 0;
 /** For a toast with an action: its ring restarts even when the toast is updated in place. */
 export const actionLook = () => ({ duration: ACTION_MS, classNames: { actionButton: `toast6-undo${++ring % 2 ? "" : " ring-b"}` } });
+
+/** DESIGN.md "Toast": the action's glyph; the word stays its name for a screen reader and on hover. */
+/** ("Sign in again" is the Inkbunny session toasts': it opens the sign-in sheet.) */
+const GLYPHS = { Undo: Undo2, Reload: RotateCw, Open: ExternalLink, "Sign in again": LogIn } as const;
+
+/** A toast's action: its glyph in the round button, `word` as its label. */
+export function act(word: keyof typeof GLYPHS, onClick: () => void) {
+  const Glyph = GLYPHS[word];
+  return {
+    label: (
+      <span className="toast6-act" title={word}>
+        <Glyph aria-hidden />
+        <span className="sr-only">{word}</span>
+      </span>
+    ),
+    onClick,
+  };
+}
+
+/** A message with a name (an artist, a tag) that never breaks across lines: one too long for a line ends in "…". */
+export function named(message: string, name: string): ReactNode {
+  const at = message.indexOf(name);
+  if (at < 0 || !name) return message;
+  return (
+    <>
+      {message.slice(0, at)}
+      <span className="toast6-nm">{name}</span>
+      {message.slice(at + name.length)}
+    </>
+  );
+}

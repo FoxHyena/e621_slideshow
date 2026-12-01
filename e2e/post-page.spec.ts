@@ -170,11 +170,12 @@ test.describe("what the viewer can't show goes to the post's page (a review, 202
     await expect(page.getByTestId("viewer")).toHaveCount(0);
   });
 
-  test("a video with no feed behind it plays on its page, not in a player that never loads", async ({ page }) => {
+  test("a video with no feed behind it plays in the viewer (since 2026-11-30), not in a player that never loads", async ({ page }) => {
     await mockE621(page, [...POSTS, { id: 1144, ext: "webm" }]);
     await page.goto("/post/1149?view=1144");
-    await expect(page).toHaveURL(/\/post\/1144$/);
-    await expect(page.locator('[data-testid=post-card][data-post-id="1144"]')).toBeVisible();
+    await expect(page.getByTestId("viewer")).toHaveAttribute("data-post-id", "1144");
+    await expect(page.getByTestId("viewer-video")).toBeAttached();
+    await expect(page).toHaveURL(/\/post\/1149\?view=1144$/);
     await expect(page.getByTestId("player")).toHaveCount(0);
   });
 

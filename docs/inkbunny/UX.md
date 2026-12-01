@@ -184,12 +184,14 @@ it follow §16.
 ```
 
 - **Feed:** the Inkbunny "New Submissions" inbox, newest added first (PLAN P7).
-- **New** = added to the inbox after the session's threshold T. One divider; dots and the divider stay
-  put all session. **Updated** submissions (a new page or file) come back as New with "Updated" as the
+- **New** = added to the inbox after the session's threshold T. One divider; the divider and the folded
+  runs stay put for the feed's life, while marked posts lose their dots (merge of main, 2026-12-01: e621
+  Following's rule). **Updated** submissions (a new page or file) come back as New with "Updated" as the
   footnote's badge, in the accent, before the site name.
 - **Marking seen** moves *our* marker only (Inkbunny's inbox has no API to mark read), so the toast
   says "Marked as seen on this device" (the marker is per device, unlike e621's); the rules are e621
-  Following's three (UX path-a §5). In Both, ⋯ › Mark all as seen does both in one toast: "Marked as seen
+  Following's three (UX path-a §5), and its mark sticks: newer posts waiting only bring the pill and
+  "Newer posts are waiting" in the toast (once a session, or when asked). In Both, ⋯ › Mark all as seen does both in one toast: "Marked as seen
   on e621 and on this device".
   The caught-up moment's footnote: "Inkbunny still shows them as unread".
 - **First run with 1,911 unread** (decision 5): the last 7 days are New, the rest below the divider.

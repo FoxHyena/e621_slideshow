@@ -27,8 +27,10 @@ import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
+import { BackToTop } from "./BackToTop";
 import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbComicScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
+import { SITE_NAME } from "@/lib/site";
 
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
 const rootOf = (e: Entry): Tab | null => tabRoot(e.route.screen) ?? (e.route.screen.kind === "root" ? "following" : null);
@@ -79,8 +81,16 @@ export default function Shell() {
     const stopOpeners = trackOpeners(nav);
     let prev = nav.store.get();
     let booting = true;
+    // The screen the boot landed on. `/` and `/features` give the tab a longer title for search
+    // (their metadata); the shell moves without page loads, so it would stay on every screen after.
+    // It goes back to the app's name at the first move to another screen, never during the boot.
+    let landed: Entry | null = null;
     const unsub = nav.store.subscribe(() => {
       const next = nav.store.get();
+      if (landed && !sameScreen(landed, baseOf(next))) {
+        if (document.title !== SITE_NAME) document.title = SITE_NAME;
+        landed = null;
+      }
       const dir = booting ? "none" : direction(prev, next);
       const left = baseOf(prev);
       const box = screenOf(left);
@@ -97,6 +107,7 @@ export default function Shell() {
       .verify()
       .catch((e: Error) => toast.error(`e621 sign-in failed: ${e.message}`, { id: "sign-in-failed" }));
     booting = false;
+    landed = baseOf(nav.store.get());
     if (nav.store.get() !== before) quiet.current = true;
     return () => {
       unsub();
@@ -330,6 +341,7 @@ export default function Shell() {
           <Viewer key={cur.key} base={cur} top={overlay} />
         </Suspense>
       )}
+      {!barHidden && <BackToTop />}
       {Toasts && <Toasts />}
     </div>
   );

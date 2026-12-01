@@ -7,6 +7,7 @@
 import { ArrowUp, ChevronDown, ChevronRight, ExternalLink, Heart, Sparkles } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
+import { named } from "@/shell/toastLook";
 import Avatar from "@/components/Avatar";
 import { Menu, MenuRow } from "@/components/Menu";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
@@ -52,7 +53,7 @@ const TARGETS: { value: VisitTarget; label: string }[] = [
 const linkVisit = (base: Entry) => base.route.screen.kind === "results" && decodeResults(base.route.screen.params).link?.kind === "share";
 
 /** Change playback: your defaults, or on a link, this visit (and your defaults too when asked). */
-function usePlaybackSetter(base: Entry) {
+export function usePlaybackSetter(base: Entry) {
   const target = useStore(visitTarget, (t) => t[base.key] ?? "visit");
   const fromLink = linkVisit(base);
   const set = (patch: Partial<PlaybackSettings>) => {
@@ -277,9 +278,9 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       return blacklistLine(tag);
     }
     if (action === "pin") {
-      if (getRec().store.get().overrides.pinned.includes(tag)) return void toast(`${tag.replaceAll("_", " ")} is already pinned`);
+      if (getRec().store.get().overrides.pinned.includes(tag)) return void toast(named(`${tag.replaceAll("_", " ")} is already pinned`, tag.replaceAll("_", " ")));
       getRec().togglePin(tag);
-      return void toast(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`);
+      return void toast(named(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`, tag.replaceAll("_", " ")));
     }
     // an Inkbunny feed opened with Inkbunny off turns it on first, with its toast (UX §13); if it can't, nothing more happens
     if (site === "ib" && !(await ensureInkbunnyOn())) return;

@@ -104,7 +104,7 @@ test("a reload keeps the same dots and divider: T is the session's (O7.1)", asyn
   expect(await store(page, "ib-threshold:some_one")).toBe(before);
 });
 
-test("a screen past the divider, at rest: the marker moves on this device, the counts clear, the dots stay (UX §7, O7.1)", async ({ page }) => {
+test("a screen past the divider, at rest: the marker moves on this device, the counts and the dots clear (UX §7, O7.1; main's rule, 2026-12-01)", async ({ page }) => {
   const { subs } = await inboxOnly(page);
   await page.goto("/following");
   await expect(status(page)).toHaveText("3 new since your last visit");
@@ -115,12 +115,14 @@ test("a screen past the divider, at rest: the marker moves on this device, the c
   expect(JSON.parse((await store(page, "ib-seen:some_one"))!)).toBe(top);
   await expect(status(page)).toHaveText("All caught up");
   await expect(page.getByTestId("caught-note")).toHaveText("Inkbunny still shows them as unread");
-  // T did not move: scrolled back up, the three are still dotted
+  // marked posts lose their dots, while the divider stays where the feed started (T did not move)
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(page.getByTestId("card-new")).toHaveCount(3);
-  // and a reload in the session shows the same dots, nothing unseen
+  await expect(page.getByTestId("card-new")).toHaveCount(0);
+  await expect(page.getByTestId("caught-note")).toBeVisible();
+  // and a reload in the session starts from the mark: nothing unseen
   await page.reload();
-  await expect(page.getByTestId("card-new")).toHaveCount(3);
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  await expect(page.getByTestId("card-new")).toHaveCount(0);
   await expect(status(page)).toHaveText("All caught up");
 });
 
@@ -161,7 +163,7 @@ test("a post one microsecond after T is New, and one at T is not (O7.2, through 
   await expect(page.getByTestId("post-card").first().getByTestId("card-new")).toBeVisible();
 });
 
-test("newer posts in the inbox: nothing is marked, the pill offers them, and tapping it starts over (UX §4)", async ({ page }) => {
+test("newer posts in the inbox: what was shown is marked, the pill offers the newer ones, and tapping it starts over (UX §4; main's rule, 2026-12-01)", async ({ page }) => {
   const { subs } = await inboxOnly(page);
   await page.goto("/following");
   await expect(status(page)).toHaveText("3 new since your last visit");
@@ -170,12 +172,14 @@ test("newer posts in the inbox: nothing is marked, the pill offers them, and tap
   await scrollPast(page);
   await expect(page.getByTestId("new-posts-pill")).toBeVisible({ timeout: 8000 });
   await expect(page.getByTestId("new-posts-pill")).toContainText("new post");
-  expect(await store(page, "ib-seen:some_one")).toBeNull();
+  // the three that were shown are marked (the marker is ours alone), and it says newer ones are waiting
+  await expect(page.getByText("Marked as seen on this device. Newer posts are waiting.")).toBeVisible();
+  expect(await store(page, "ib-seen:some_one")).not.toBeNull();
   await page.getByTestId("new-posts-pill").click();
   await expect(page.getByTestId("post-card").first()).toHaveAttribute("data-post-id", String(-9300 * 10_000));
   await expect(page.getByTestId("new-posts-pill")).toHaveCount(0);
-  // the threshold is the session's: the new one counts too (it is after T)
-  await expect(status(page)).toHaveText("4 new since your last visit");
+  // the new feed starts from the mark: only the one that came in since is New
+  await expect(status(page)).toHaveText("1 new since your last visit");
 });
 
 test("⋯ › Mark all as seen asks first, says where it lands, and does it (UX §7)", async ({ page }) => {
@@ -356,6 +360,9 @@ test("a session that dies in the inbox: 'Inkbunny signed you out' with the way b
   await page.goto("/following");
   await expect(status(page)).toHaveText("3 new since your last visit");
   // Inkbunny ends the session; the next call finds out
+  // (a filter on, so the short list doesn't mark itself after 0.5 s at rest and find out before the menu is opened)
+  await page.getByTestId("chip-hide-faved").click();
+  await expect(status(page)).toHaveText("3 new since your last visit");
   mock.live.clear();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.getByTestId("following-more").click();

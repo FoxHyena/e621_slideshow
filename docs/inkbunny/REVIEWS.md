@@ -1548,3 +1548,36 @@ The four S4 UX/design rounds (above) fast-forwarded onto `d64e281`. Round 4 left
 | 4 | ib-following "signed in to both" still asserted S2b's e621 default with no Inkbunny search; S4 made Both the default | fixed (test): Both checked first, then e621 and Inkbunny picked and kept |
 
 Full e2e ran under a load of 30–65 (system daemons), 18 min: 493 passed; the failures rerun with 2 workers, then 1: all pass but the known flake following:283 and the four above (fixed). Unit 1126; `tsc`, `eslint` clean. Budget (fresh production build): first load **199.5 KB** e621-only, 417.2 KB with idle prefetch, **262.7 KB** Inkbunny on and signed in (ceiling 263).
+
+## Merge of main (2026-12-01)
+
+`origin/main` at `9566172` (nine e621 changes: #62 comic Play steps aside, #63 "Artists you might like", #64 the artist card, #65 Back to top and the toast on Play's line, #66 a mark that sticks and marked posts lose their dots, #68/#69 search indexing, #70 a video in the viewer, #71 marks after 0.5 s) merged into the Inkbunny branch (`91942e4`). Thirteen files conflicted; the docs did not. Decisions are in DECISIONS ("Merge of main, 2026-12-01").
+
+| File | How resolved |
+|---|---|
+| `src/app/globals.css` | both sides' tail blocks kept (Inkbunny's guest-screen rules, main's crawler-page rules) |
+| `src/feed/FeedView.tsx`, `src/lib/feed/layout.ts` | `run` stays a `PostId`; main's `suggest` prop and `{ kind: "suggest" }` row added |
+| `src/feed/PostCard.tsx` | Inkbunny's imports plus main's `handVideo` (a tap on a video hands its moment to the viewer; `intent.ts` retyped to `PostId`) |
+| `src/player/Player.tsx` | `running` keeps `!capped`; main's paused-video bar and Shift-arrow seek; `key` is `String(current.id)` |
+| `src/player/Viewer.tsx` (5 hunks) | main's video viewer and removal of the "video goes to the player" redirect, with Inkbunny's `ibAsk`/`missing`/`ibPost`; hand-off read by `paramId`; the failed video's toast names the site |
+| `src/player/save.ts` | Inkbunny's `fullUrl` and Worker path; e621 videos save via `/media` (main); an Inkbunny video's Save still offers Open |
+| `src/screens/Features.tsx` | `featuresData.ts` (main) with `postParam`/`PostId` (Inkbunny) |
+| `src/screens/Following.tsx`, `src/state/following.ts`, the unit test | main's `seenTo`/sticking/`keepHere` with Inkbunny's `PostId`/site guards in the play effect and `quiet`; `show` handles the `suggest` row |
+| `src/screens/feedParts.tsx` | `FeedBody` takes both `siteOut` and `suggest` |
+| `src/shell/Shell.tsx` | imports of both sides (`BackToTop`, `SITE_NAME`, the Inkbunny screens and sheet) |
+
+**Beyond the conflicts**: Inkbunny's inbox and Both Following take main's marking rules (per-post marks, newer posts waiting do not stop the mark, marked posts lose their dots, the divider and folds keep the feed's starting thresholds; 0.5 s was shared already); Both's start thresholds move to the marks when a feed starts afresh. `.sugg-tiles`' colour literal went onto `--color-ground`. Three Inkbunny toasts with a word action moved to `act(...)` (main's glyph buttons).
+
+**Review** (a fresh `code-review` at `high` on the resolution, no edits by the reviewer): 3 important, 2 nits.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | important: the inbox's Mark all as seen stayed disabled after the first mark (`!fs.marked`) | fixed: `canMark={newCount > 0}` |
+| 2 | important: on Both after a mark and a refresh, the merge order used the frozen start thresholds while the divider and dots used the marks, so the divider could sit above an unseen post | fixed: one set of start thresholds per feed (`e6T`, `ibT`, in state), moved to the marks by the pill, a refresh and a filter change |
+| 3 | important: three Inkbunny toasts passed a word as the action label, which main's 28 round button cannot hold ("Undo" on "Inkbunny turned on"; "Sign in again" twice, one losing its class) | fixed: `act("Undo")`, `act("Sign in again")` (new glyph), `classNames` merged |
+| 4 | nit: an Inkbunny video's "Save video" always ends in the Open toast | declined: DECISIONS (Zoom and Save) says a video opens instead; for the owner whether the Worker's `/img/` route should allow whole-file video fetches |
+| 5 | nit: UX §7 still said the dots stay all session | fixed: UX.md says the divider stays, marked posts lose their dots, newer posts waiting only bring the pill |
+
+**Results**: `tsc` and `eslint` clean; unit 1133 (86 files; three tests' toast mocks gained `act`, `ib-cold` reads the glyph button's name). E2E full run (3 workers, load 20 to 90): 548 passed, 11 failed, 119 skipped; on a rerun of the 11 with 2 workers, 7 pass, and the rest are: following:315 (fails the same on `origin/main` itself in this environment: the sidebar link is named "Following, 10 new"), ib-screens:153 (failed the same before this merge; REVIEWS S4 round 4), and phase5:371 at 375 and 1280, which asserted that an Inkbunny video does not open the viewer and now asserts that it does, with its bar (fixed, passes). Tests changed for the new rules: ib-following (dots clear after a mark; newer posts waiting are marked, with the toast and the pill, then "1 new"), and three that open ⋯ › Mark all as seen or Refresh on a short list now turn a filter on first, because at 0.5 s at rest the list marked itself before the menu opened.
+
+**Budget** (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`): first load **201.1 KB** e621-only (limit 200; the branch alone was 199.5, **`origin/main` alone is 192.2**), **264.2 KB** with Inkbunny on and signed in (ceiling 263; was 262.7). Both rise by about 1.5 KB, which is what main's own new first-load code (Back to top, the wider toasts, the video hand-off in the card, the viewer's bar wiring in the shell, the features and artist-card changes) adds on top of the branch's Inkbunny share; the merge's own additions are the "Sign in again" glyph and three `act` calls, a few hundred bytes. Not trimmed and the ceilings not raised: for the owner.

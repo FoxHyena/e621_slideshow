@@ -10,7 +10,7 @@ const toast = vi.fn();
 const load = vi.fn<() => Promise<unknown>>();
 vi.mock("@/shell/lazy", () => ({ ibCore: () => load() }));
 vi.mock("@/shell/toast", () => ({ toast: (...a: unknown[]) => toast(...a) }));
-vi.mock("@/shell/toastLook", () => ({ actionLook: () => ({}) }));
+vi.mock("@/shell/toastLook", () => ({ actionLook: () => ({}), act: (label: string, onClick: () => void) => ({ label, onClick }) }));
 vi.mock("@/state/ibFlags", () => ({ getIbFlags: () => ({ store: { get: () => ({ on }) } }) }));
 vi.mock("@/state/prefs", () => ({ getPrefs: () => ({ setIbOn }) }));
 

@@ -16,7 +16,7 @@ import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import type { Post } from "@/lib/e621/types";
 import { dividerIndex, feedRows, newCountLabel } from "@/lib/following/feed";
 import { scrolledPast, SEEN_IDLE_MS } from "@/lib/following/marker";
-import { isNewIb } from "@/lib/ib/following";
+import { isNewIb, laterTime } from "@/lib/ib/following";
 import { submissionOf, siteOf, type PostId } from "@/lib/ib/ids";
 import { IbQueue } from "@/lib/ib/queue";
 import { getNav } from "@/nav/history";
@@ -127,22 +127,30 @@ function InboxFeed({
   const [expanded, setExpanded] = useState<ReadonlySet<PostId>>(() => new Set(expandedRuns));
   const filtered = filters.media !== DEFAULT_FILTERS.media || filters.hideFaved;
 
-  const fresh = useCallback((p: Post) => isNewIb(p, threshold), [threshold]);
+  // New ends at what's been marked seen this session (as e621's does, UX §7): the counts and the dots. The divider and the
+  // folded runs are the feed's shape, so they keep the threshold the feed started with; a feed started after a mark (the
+  // pill, a refresh, a filter change) starts from the mark.
+  const seenTo = threshold === null ? null : laterTime(threshold, fs.marker);
+  const [shapeOf, setShapeOf] = useState<{ q: object | null; t: string | null }>({ q, t: seenTo });
+  if (shapeOf.q !== q || (shapeOf.t === null && seenTo !== null)) setShapeOf({ q, t: seenTo });
+  const shape = shapeOf.q === q && shapeOf.t !== null ? shapeOf.t : seenTo;
+  const fresh = useCallback((p: Post) => isNewIb(p, seenTo), [seenTo]);
+  const inShape = useCallback((p: Post) => isNewIb(p, shape), [shape]);
   const posts = q?.posts ?? NO_POSTS;
   const newCount = useMemo(() => posts.filter(fresh).length, [posts, posts.length, fresh]); // eslint-disable-line react-hooks/exhaustive-deps -- the queue grows in place
   const last = posts[posts.length - 1];
   // A failed page doesn't end the list: more new posts may still be past it.
   const more = !!q && !q.exhausted && (!last || fresh(last));
-  // Once marked seen this session nothing here is unseen: the counts clear, the dots and the divider stay on T.
-  const unseen = fs.marked ? 0 : newCount;
+  // Marked seen: what it covered isn't new any more, so the counts and the dots clear; posts that came in since stay new.
+  const unseen = newCount;
   // watching no one: nothing to be caught up on, so no subtitle (the empty state says why)
   const watchesNone = useStore(getIbWatches().store, (w) => w.status === "ready" && w.watches.length === 0);
-  const label = watchesNone ? "" : newCountLabel(unseen, more && !fs.marked);
-  useEffect(() => newOnFollowing.set({ user, count: unseen, more: more && !fs.marked, site: "ib" }), [user, unseen, more, fs.marked]);
+  const label = watchesNone ? "" : newCountLabel(unseen, more);
+  useEffect(() => newOnFollowing.set({ user, count: unseen, more, site: "ib" }), [user, unseen, more]);
 
   const rowsFor = useCallback(
-    (list: Post[], exhausted: boolean) => feedRows(list, fresh, dividerIndex(list, fresh, exhausted), expanded),
-    [fresh, expanded],
+    (list: Post[], exhausted: boolean) => feedRows(list, inShape, dividerIndex(list, inShape, exhausted), expanded),
+    [inShape, expanded],
   );
 
   // ---- the new-posts pill: checked on coming back to the screen (UX §4), never inserted unasked ----
@@ -185,9 +193,8 @@ function InboxFeed({
   const markIfDue = (force: boolean) => {
     if (!q) return;
     const s = fol.store.get();
-    if (s.marked || marking.current || s.threshold === null) return;
-    // Newer posts are known to be waiting (the pill is up): no point asking again until a refresh.
-    if (s.newer && !force) return;
+    // (once per post: what's marked stays marked, and newer posts loaded since can be marked again)
+    if (marking.current || s.threshold === null) return;
     // A mark just failed (offline, busy): wait a minute before trying again on our own.
     if (!force && failedAt.current !== null && Date.now() - failedAt.current < RETRY_FAILED_MS) return;
     // With a filter on, some new posts were never shown (rule 2); a mark you asked for skips that.
@@ -202,12 +209,15 @@ function InboxFeed({
     void q
       .countNewer()
       .then((n) => {
+        // what was shown is marked either way (the marker is ours alone): newer posts waiting only bring the pill (as e621's, since 2026-12-01)
+        const firstMark = !fol.store.get().marked;
+        fol.mark(top, user);
         if (n.count > 0) {
           fol.setNewer(true);
-          if (force) toast("New posts came in, so nothing was marked. Refresh to see them.");
+          // said once a session, or when asked: with busy watches this comes after every pill
+          if (force || firstMark) toast("Marked as seen on this device. Newer posts are waiting.", { icon: createElement(Eye) });
           return;
         }
-        fol.mark(top, user);
         toast("Marked as seen on this device", { icon: createElement(Eye) });
       })
       .catch((e: unknown) => {
@@ -368,7 +378,7 @@ function InboxFeed({
           <FollowingSheets
             sheet={sheet}
             count={{ n: newCount, more }}
-            canMark={newCount > 0 && !fs.marked}
+            canMark={newCount > 0}
             onRefresh={refresh}
             onMark={() => attempt.current(true)}
             where="on this device"

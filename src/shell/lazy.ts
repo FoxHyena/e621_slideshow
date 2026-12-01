@@ -63,6 +63,9 @@ export const SearchScreen = lazy(() => searchScreen().then((m) => ({ default: m.
 export const ForYouScreen = lazy(() => forYou().then((m) => ({ default: m.ForYouScreen })));
 export const TuneScreen = lazy(() => tune().then((m) => ({ default: m.TuneScreen })));
 export const ArtistsScreen = lazy(() => artists().then((m) => ({ default: m.ArtistsScreen })));
+/** The Following feed's "Artists you might like" rides in the Artists chunk, and so does what gets it ready. */
+export const FeedSuggestions = lazy(() => artists().then((m) => ({ default: m.FeedSuggestions })));
+export const watchFeedSuggestions = (onReady: () => void): Promise<() => void> => artists().then((m) => m.watchFeedSuggestions(onReady));
 export const SettingsPage = lazy(() => settingsPages().then((m) => ({ default: m.SettingsPage })));
 /** The features page rides in Settings' chunk (src/screens/Features.tsx). */
 export const FeaturesScreen = lazy(() => settingsPages().then((m) => ({ default: m.FeaturesScreen })));

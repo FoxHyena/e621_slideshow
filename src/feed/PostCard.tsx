@@ -27,6 +27,7 @@ import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
 import { ComicWell, ibCore, motionFx } from "@/shell/lazy";
+import { handVideo } from "@/player/intent";
 import { ibPageUrl, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { artistScreen, isPostScreen, postRef, postScreen, postShareUrl } from "@/nav/postLinks";
 import { getIbFlags, pictureLoaded } from "@/state/ibFlags";
@@ -135,8 +136,8 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
   const src = displayUrl(post, "sample");
   const poster = post.files.sample.jpg ?? post.files.preview.jpg ?? undefined;
   const [muted, setMuted] = useState(true);
-  /** a tap's choice; until then videos play in view (unless motion is reduced) */
-  const [want, setWant] = useState<boolean | null>(null);
+  /** the live video, so a tap can hand its moment to the viewer */
+  const clip = useRef<HTMLVideoElement>(null);
   const [burst, setBurst] = useState(0);
   const [failed, setFailed] = useState(false);
   const lastTap = useRef(0);
@@ -144,7 +145,8 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
   // A card windowed out mid double-tap window mustn't open the player afterwards.
   useEffect(() => () => clearTimeout(single.current), []);
   const favs = getFavs();
-  const playing = kind === "video" && live && (want ?? !still);
+  // videos play in view (unless motion is reduced); a tap opens the viewer (since 2026-11-30)
+  const playing = kind === "video" && live && !still;
 
   const onTap = () => {
     const t = performance.now();
@@ -163,8 +165,9 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
     }
     lastTap.current = t;
     single.current = setTimeout(() => {
-      if (kind === "video") setWant(!playing);
-      else onOpen(post, index);
+      // a video carries on in the viewer from where it is, with sound as this card's mute says
+      if (kind === "video") handVideo(post.id, clip.current?.currentTime ?? 0, muted);
+      onOpen(post, index);
     }, DOUBLE_TAP_MS);
   };
 
@@ -175,6 +178,7 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
         <span className="post-media-gone">Can&rsquo;t show this one</span>
       ) : kind === "video" && playing ? (
         <video
+          ref={clip}
           src={src}
           poster={poster}
           muted={muted}

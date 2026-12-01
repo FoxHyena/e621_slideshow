@@ -9,7 +9,7 @@ import type { Post } from "@/lib/e621/types";
 import { pageOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { IB_WORKER } from "@/lib/ib/worker";
 
-const FILE = /^https:\/\/static1\.e621\.net\/data\/([0-9a-f]{2}\/[0-9a-f]{2}\/[0-9a-f]{32}\.(?:png|jpe?g|gif|webp))$/;
+const FILE = /^https:\/\/static1\.e621\.net\/data\/([0-9a-f]{2}\/[0-9a-f]{2}\/[0-9a-f]{32}\.(?:png|jpe?g|gif|webp|webm|mp4))$/;
 
 /**
  * The full file's address, read only by Zoom and Save (docs/inkbunny/ENGINEERING.md §8, PLAN P12): for
@@ -20,13 +20,13 @@ export function fullUrl(post: Post): string | null {
   return post.ib ? post.ib.full.url : post.files.original.url;
 }
 
-/** Pictures Save can fetch and hand to a share sheet; a video opens instead. */
+/** Inkbunny pictures Save can fetch and hand to a share sheet; an Inkbunny video's Save offers Open instead (DECISIONS, Zoom and Save; e621's videos save, since 2026-11-30). */
 const IMAGE_EXT = /^(?:png|jpe?g|gif|webp)$/;
 
 /**
- * Where Save fetches the full file: e621's through our own `/media/…` pass-through; an Inkbunny post's
+ * Where Save fetches the full file: e621's (a picture or a video) through our own `/media/…` pass-through; an Inkbunny post's
  * from the Worker's `/img/` route (the one address Inkbunny's pictures come through, `ibImage`), which
- * allows this app's origin. Null when there is no file, or it isn't a picture.
+ * allows this app's origin. Null when there is no file, or (Inkbunny) it isn't a picture.
  */
 export function mediaPath(post: Post): string | null {
   if (post.ib) {
@@ -61,7 +61,9 @@ export async function savePost(post: Post, artist: string | null): Promise<SaveR
       const res = await fetch(path, { credentials: "omit" });
       if (!res.ok) return "failed";
       const blob = await res.blob();
-      file = new File([blob], fileName(post, artist), { type: blob.type || "image/png" });
+      // (a host that names no type: by the file's own extension)
+      const ext = post.files.meta.ext;
+      file = new File([blob], fileName(post, artist), { type: blob.type || (ext === "webm" || ext === "mp4" ? `video/${ext}` : "image/png") });
     } catch {
       return "failed";
     }

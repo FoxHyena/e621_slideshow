@@ -86,14 +86,15 @@ test.describe("on a phone", () => {
 
 });
 
-test("a video hands itself to the player, paused, in the viewer's place", async ({ page }) => {
+test("a video plays in the viewer itself (since 2026-11-30), not handed to the player", async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
   await mockE621(page, [{ id: 1150, ext: "webm", duration: 3 }, { id: 1149 }]);
   await page.goto("/search?tags=wolf&view=1150");
-  await expect(page).toHaveURL(/play=1150/);
-  await expect(page.getByTestId("player")).toHaveAttribute("data-post-id", "1150");
-  await expect(page.getByTestId("pause-button")).toHaveAccessibleName("Play");
-  await expect(viewer(page)).toHaveCount(0);
+  await expect(viewer(page)).toHaveAttribute("data-post-id", "1150");
+  await expect(viewer(page)).toHaveAttribute("data-video", "true");
+  await expect(page.getByTestId("viewer-video")).toBeAttached();
+  await expect(page).not.toHaveURL(/play=/);
+  await expect(page.getByTestId("player")).toHaveCount(0);
 });
 
 test.describe("Save", () => {
@@ -155,6 +156,8 @@ test.describe("Save", () => {
       // (polled: the toast slides in)
       await expect.poll(async () => Math.round(stack.y - (await toast.evaluate((t) => t.getBoundingClientRect().bottom)))).toBe(12);
       expect(Math.round(844 - (await toast.evaluate((t) => t.getBoundingClientRect().bottom)))).toBe(142);
+      // DESIGN.md "Toast": a message and a second line is 8 + 20 + 18 + 8 = 54 tall
+      expect(await toast.evaluate((t) => t.getBoundingClientRect().height)).toBe(54);
       await shot(page, "viewer-save-again");
       const fetched = mock.media.length;
       await viewer(page).getByTestId("save-button").click();
@@ -235,15 +238,14 @@ test.describe("on a computer", () => {
   });
 });
 
-test("a video's link waits for its feed, even when the post comes back first", async ({ page }) => {
+test("a video's link plays in the viewer even before its feed answers", async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
   const mock = await mockE621(page, [{ id: 1150, ext: "webm", duration: 3 }, { id: 1149 }]);
   // a saved sign-in: the feed waits for e621 to confirm it, the viewer asks for the post at once
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "tester", apiKey: "goodkey" })));
-  // slower than the viewer's own wait for a feed (2 s): that wait starts once the sign-in is settled
   mock.meDelay = 2500;
   await page.goto("/search?tags=wolf&view=1150");
-  await expect(page).toHaveURL(/play=1150/);
-  await expect(page.getByTestId("player")).toHaveAttribute("data-post-id", "1150");
-  await expect(page).not.toHaveURL(/\/post\//);
+  await expect(viewer(page)).toHaveAttribute("data-post-id", "1150");
+  await expect(page.getByTestId("viewer-video")).toBeAttached();
+  await expect(page).not.toHaveURL(/play=|\/post\//);
 });

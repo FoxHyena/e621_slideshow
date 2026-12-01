@@ -233,6 +233,8 @@ test("e621 follows no one: Inkbunny's inbox shows with the 'You don't follow any
   await expect.poll(() => shown(page)).toContain("ib9100");
   await expect(page.getByTestId("both-e6-none")).toContainText("You don’t follow anyone on e621 yet");
   await expect(page.getByTestId("both-row-e6")).toHaveCount(0);
+  // a filter on, so the short list doesn't mark itself after 0.5 s at rest while the menu is opened (main, 2026-12-01)
+  await page.getByTestId("chip-hide-faved").click();
   await page.getByTestId("following-more").click();
   await page.getByTestId("following-mark-all").click();
   await expect(page.getByText(/as seen on this device\?/)).toBeVisible();

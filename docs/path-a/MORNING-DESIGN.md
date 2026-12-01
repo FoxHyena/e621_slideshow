@@ -166,6 +166,55 @@ You asked for a check on component drift. The full list is `docs/path-a/DRIFT-AU
 5. **The spec's stale sentences are corrected** (Media menu, chrome glass, Tune's list of parts, the
    player's tap).
 
+## Picked (2026-11-30, back to top and the toast)
+
+You asked for a "back to top" button. Of three drawn ways you picked the button ("B, but it should
+be on the right side, and we should ensure any popups appear inline between the play/up button"),
+then asked for a smaller, centred toast with an icon for Undo, and locked both ("Lock it"). Drawn in
+the mock, "Back to top".
+
+1. **One row at the bottom of a feed:** Play at the left, a round arrow at the right, a toast
+   between them. The arrow shows once you are more than three screens down.
+2. **Every toast moved** onto that line, centred on the screen. It used to float over Play.
+3. **A toast is narrower:** the screen less 160 at most (215 on a 375 phone). Longer words wrap to
+   two even lines and never split a name.
+4. **Undo is a round button with an arrow.** The ring you picked stays, as a circle.
+5. **Mine, told to you before the lock:** Reload and Open are glyphs too; the update toast's mark
+   is now a download arrow; the toast is centred on the screen, so it is 8 from Play and 20 from
+   the arrow at its widest; the tallest toast is four lines.
+
+6. **Link previews, locked by you ("Lock them").** A comic's link shows its name, "A comic on e621
+   · 12 pages · by mossy otter" and its first page. The features page's link shows "What's inside
+   eLicks21" and one drawn card: Goo, the wordmark, seven glyphs.
+7. **Mine in those, told to you before the lock:** a comic's first page shows whatever its rating
+   (your "Picture" for posts, carried over); Goo is on the features card; every word.
+
+Still open from the same day, drawn and waiting for your pick: how the sidebar's tabs follow the
+wheel.
+
+9. **A video opens in the viewer and has a bar you can drag (you: "Lock my picks").** You asked
+   for it through the builder: "it's impossible to open a video and scrub through it". Drawn in
+   the mock, "A video you can open and scrub".
+10. **The three picks you locked:** a tap on a video opens it, and no longer pauses it in the feed;
+    in the slideshow the bar shows only while it is paused on a video; on a computer Shift with an
+    arrow moves 5 seconds.
+11. **Mine in it:** the disc as the play button, the bar's row and its measurements, what leaves
+    while you drag, the spinner, the failed video's toast, Space and M, and keeping Save. Nobody
+    has tried any of it with a real video.
+12. ~~**A video has no Save button (you: "save goes").**~~ **Save stays for a video (you: "save
+    stays").** You had told the builder "Build, with Save" and me "save goes"; asked which
+    stands, you said "save stays". The row is the picture's four buttons, with "Save video", and
+    mute sits under Save. A video is often 10 to 100 MB through the app's server.
+13. **Save video's two toasts (you: "Yes, write them").** "The video is ready" and "Open the full
+    video instead": the picture's toasts with one word changed. The builder wrote the words.
+14. **Play is in a video's bar, and a double tap plays or pauses (you: "Play / pause").** You tried
+    the build and said play should be on the bottom, so that a tap on the screen dismisses the
+    controls. Nothing in the middle of the video is a button now. This replaces the disc as the
+    play button (item 11) and, for a video, the double tap that zooms. A video zooms by pinch.
+15. **Mine in it:** where Play sits and its size, the two times staying in the one line (the track
+    is 151 wide; it was 207), the 0.7 s flash, the spinner staying in the middle, and Try again in
+    Play's place. Nobody has tried it with a real video.
+
 ## Picked (2026-11-28, the features page)
 
 You asked for a features overview page. Of three drawn ways you picked the list ("Actually let's go

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka } from "next/font/google";
 import ClientShell from "@/shell/ClientShell";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { INSTALL_PROMPT_SCRIPT, LINK_FRAGMENT_SCRIPT } from "./link-fragment";
 import "./globals.css";
 
@@ -9,8 +10,11 @@ import "./globals.css";
 const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600"], variable: "--font-fredoka", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "eLicks21",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_NAME,
   description: "Follow artists on e621 and play their new posts. An unofficial browser for e621.",
+  // Every page is hidden from search by default: the app's screens show e621's posts, not ours.
+  // `/` and `/features` opt in (DECISIONS.md "Built: search engines may index"); a page's `robots` replaces this one.
   robots: { index: false, follow: false },
   applicationName: "eLicks21",
   icons: {
@@ -35,6 +39,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`h-full ${fredoka.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: LINK_FRAGMENT_SCRIPT + INSTALL_PROMPT_SCRIPT }} />
+        {/* the pages' plain HTML (`crawl-page`) shows only without scripts; with them, the app draws the page */}
+        <noscript>
+          <style>{".crawl-page{display:block}"}</style>
+        </noscript>
       </head>
       <body className="min-h-full bg-black text-neutral-100 antialiased">
         <ClientShell />

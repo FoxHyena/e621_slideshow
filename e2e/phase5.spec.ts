@@ -374,12 +374,13 @@ for (const { tag, viewport } of SIZES) {
       await page.goto(`/ib-artist/${A}`);
       await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "v-card");
-      // a video doesn't open the viewer (DESIGN.md): its link lands on the post page, where it plays
+      // a video plays in the viewer, with its bar (DESIGN.md "A video", main #70; Inkbunny's too since the merge of 2026-12-01)
       await page.goto("/ib-post/9200?view=ib9200.0");
-      const video = page.locator("video").first();
+      const video = page.getByTestId("viewer-video");
       await video.waitFor({ timeout: 15_000 });
       await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { message: "the clip loaded" }).toBeGreaterThanOrEqual(2);
-      await expect(page.getByTestId("viewer-stage")).toHaveCount(0);
+      await expect(page.getByTestId("viewer-stage")).toHaveCount(1);
+      await expect(page.getByTestId("video-bar")).toBeVisible();
       await shot(page, tag, "v-post-page", 1500);
       await page.goto(`/ib-artist/${A}?play=ib9200.0`);
       await page.getByTestId("player").waitFor();

@@ -24,7 +24,7 @@ const consoleCalls: unknown[][] = [];
 
 const toastError = vi.fn();
 vi.mock("@/shell/toast", () => ({ toast: Object.assign((...a: unknown[]) => toast(...a), { error: (...a: unknown[]) => toastError(...a) }) }));
-vi.mock("@/shell/toastLook", () => ({ actionLook: () => ({}) }));
+vi.mock("@/shell/toastLook", () => ({ actionLook: () => ({}), act: (label: string, onClick: () => void) => ({ label, onClick }) }));
 vi.mock("@/nav/history", () => ({ getNav: () => ({ openSheet }) }));
 vi.mock("@/state/feeds", () => ({ getFeeds: () => ({ dropWhere }) }));
 

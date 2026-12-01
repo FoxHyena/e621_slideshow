@@ -5,6 +5,20 @@ import path from "node:path";
 const IMG = readFileSync(path.join(__dirname, "fixtures/img.png"));
 const CLIP = readFileSync(path.join(__dirname, "fixtures/clip.webm"));
 
+/** The clip, with byte ranges as a real file host sends them: without them a browser can't seek in it. */
+function serveClip(route: Route) {
+  const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
+  if (!range) return route.fulfill({ body: CLIP, contentType: "video/webm", headers: { "accept-ranges": "bytes" } });
+  const start = Number(range[1]);
+  const end = range[2] ? Math.min(Number(range[2]), CLIP.length - 1) : CLIP.length - 1;
+  return route.fulfill({
+    status: 206,
+    body: CLIP.subarray(start, end + 1),
+    contentType: "video/webm",
+    headers: { "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${CLIP.length}` },
+  });
+}
+
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD",
@@ -454,13 +468,16 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
 
   // Save's same-origin pass-through (next.config.ts rewrites): never let a test reach the real e621
   await page.route(/\/media\/[0-9a-f]{2}\/[0-9a-f]{2}\/[0-9a-f]{32}\.\w+$/, async (route) => {
-    state.media.push(route.request().url());
+    const url = route.request().url();
+    state.media.push(url);
+    // "Save video" (2026-11-30): a video's file comes through too
+    if (/\.(webm|mp4)$/.test(url)) return serveClip(route);
     return route.fulfill({ body: IMG, contentType: "image/png" });
   });
   await page.route("https://static1.e621.net/**", async (route) => {
     const url = route.request().url();
     state.media.push(url);
-    if (url.endsWith(".webm")) return route.fulfill({ body: CLIP, contentType: "video/webm" });
+    if (url.endsWith(".webm")) return serveClip(route);
     return route.fulfill({ body: IMG, contentType: url.endsWith(".jpg") ? "image/jpeg" : "image/png" });
   });
 

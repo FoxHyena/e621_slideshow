@@ -95,6 +95,9 @@ test("Mark all as seen on the inbox says Inkbunny's own inbox isn't changed (fin
   await ibSignedIn(page, mock);
   await page.goto("/following");
   await expect(page.getByTestId("following-status")).toHaveText(/new since/);
+  // a filter on, so the short list doesn't mark itself after 0.5 s at rest while the menu is opened (main, 2026-12-01)
+  await page.getByTestId("chip-hide-faved").click();
+  await expect(page.getByTestId("following-status")).toHaveText(/new since/);
   await page.getByTestId("following-more").click();
   await page.getByTestId("following-mark-all").click();
   await expect(page.getByTestId("sheet-mark-all")).toContainText("Inkbunny’s own inbox isn’t changed.");

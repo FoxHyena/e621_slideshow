@@ -95,6 +95,9 @@ Sheets (bottom sheets on phone, popovers on desktop; each adds a history entry, 
   `history.go(-n)` racing the next push), then shows that tab's root. Leaving Following adds one entry;
   switching between other tabs replaces it. Back at a tab root → Following; Back at Following leaves.
 - **Tab tap (current tab):** on a pushed screen → pops to the tab root; at the root → scrolls to top.
+- **Back to top** (owner, 2026-11-30): more than three screens down, a round arrow button shows at the
+  bottom right, on Play's line. Pressing it scrolls to the top. It hides and returns with Play. See
+  DESIGN.md "Back to top".
 - **Pushed screens** push. Each has ‹ Back top-left. The tab bar stays visible on pushed screens (so a
   tab tap is always a thumb-reachable way out), except on Search (keyboard) and in the player.
 - **Refinements replace:** editing a Results query from its pill, changing a filter, narrowing by
@@ -134,7 +137,8 @@ Sheets (bottom sheets on phone, popovers on desktop; each adds a history entry, 
   scroll down and return on scroll up.
 - **Bottom stack** (bottom to top, each above `env(safe-area-inset-bottom)`): tab bar → Play button
   (56 px gold circle with ▶, left edge at 16, above the bar (v6, DESIGN.md); a small count badge shows how many new
-  posts it plays; owner, 2026-11-25 visual sign-off) → toasts (above it). It fades while scrolling down;
+  posts it plays; owner, 2026-11-25 visual sign-off) → toasts (until 2026-11-30 above it; now on Play's line, centred on
+  the screen, between Play and the back-to-top arrow: DESIGN.md "Toast"). It fades while scrolling down;
   "Play from this post" is always in each card's ⋯ menu, so a hidden button never blocks anything. Feeds
   get bottom padding so the last card's ♥ row clears it. The offline banner and new-posts pill sit
   under the header at the top. The PTR spinner sits under the header. On Search, with the keyboard up,
@@ -183,7 +187,7 @@ Every feed screen shares one layout: **header** (title, actions on the right), *
   (the time and number line, the empty part) opens the post page `/post/<id>`. On the post page that
   part does nothing. The name's target is 28 tall; see DESIGN.md "Post panel", Header.
 - **[+ Follow]** on For You, Results and Favorites cards for artists you don't follow. Tap → wiggle,
-  becomes a small **✓** in place (no reflow), toast "Following artist_x · Undo". Tapping ✓ unfollows
+  becomes a small **✓** in place (no reflow), toast "Following artist_x" with Undo (a round arrow button since 2026-11-30). Tapping ✓ unfollows
   with the same toast. At 500: toast "e621 allows 500 follows". On failure: rolls back, toast with the reason.
 - **Media taps** (media has `touch-action: manipulation`, no selection, no callout):
   - **Single tap** (after a 200 ms double-tap guard, media only): images open the player **paused** on
@@ -193,10 +197,19 @@ Every feed screen shares one layout: **header** (title, actions on the right), *
     from ⋯ › Play from here. In the viewer a double tap zooms; it does not favorite there.
   - **Grid tiles (owner, 2026-11-27: "Keep list behavior"):** a tap on a grid tile does not open the
     viewer. It turns the feed to a list at that post, as it has since 2026-11-26.
+  - **Videos, changed 2026-11-30 (owner: "Lock my picks"; DESIGN.md "A video: the viewer, the bar, the
+    slideshow"):** a single tap on a video in a feed opens it in the viewer, playing from the same
+    moment. It no longer plays or pauses in place. The mute button on the card is unchanged. In the
+    viewer a bar under the buttons holds Play, the track that seeks, and mute.
+  - **Videos in the viewer, changed again 2026-11-30 after the owner tried the build (owner: "Play /
+    pause"):** nothing in the middle of the video is a button. A tap anywhere on it shows or hides
+    the controls. A double tap plays or pauses, and the disc flashes to say which. A video zooms by
+    pinch only; a picture keeps the double tap that zooms.
   - **Double tap** favorites (never unfavorites) with one big heart over the picture.
   - Videos: one live `<video>` at a time (the card nearest the middle, muted, `playsinline`); others are
     posters with a ▶ glyph. A mute button sits bottom-right. If autoplay is blocked (Low Power Mode) the
-    poster and glyph stay until tapped. With reduced motion, feeds don't autoplay.
+    poster and glyph stay until tapped. With reduced motion, feeds don't autoplay. (Since 2026-11-30 that
+    tap opens the viewer, and the video plays there.)
 - **♥ button** toggles, optimistic, rolls back with a toast on failure.
 - **Signed out:** ♥, double tap and [+ Follow] open the sign-in sheet; after sign-in the action you
   tapped is carried out.
@@ -263,15 +276,21 @@ Header: **Following** · search · grid · ⋯ (Refresh, Mark all as seen). Subt
 
 - **Feed:** `search:subscriptions` + filters + global ratings, newest first, cursor paging.
 - **New** = id above e621's `last_seen_post_id` as read on the first load this session ("the threshold").
-  The threshold doesn't change during the session, so dots and the divider stay put. The subtitle counts
-  new posts loaded so far, "40+" while more pages of new posts remain.
+  The threshold doesn't change during the session, so the divider and the folded runs stay put. Once
+  posts are marked seen (below), they aren't new any more: their dots and the counts clear (owner,
+  2026-11-30), and a feed started after that (the pill, a refresh, a filter change) puts its divider at
+  the mark. The
+  subtitle counts new posts loaded so far, "40+" while more pages of new posts remain.
 - **Marking seen (moves e621's marker, shared with e621.net):** e621 can only move the marker to its
   newest post, and can't move it back. So the app moves it only when all of these hold:
-  1. you've scrolled at least one screen past the divider and stayed 1.5 s while idle (or the player has
+  1. you've scrolled at least one screen past the divider and stayed 0.5 s while idle (owner, 2026-11-30: "shorten it"; it was 1.5 s) (or the player has
      played past the last new post);
   2. no filter is on (with Media or Hide favorited on, some new posts were never shown);
   3. a quick check (`search:subscriptions id:>newest_loaded`, 1 post) finds nothing newer than what's
-     loaded; if it finds some, the new-posts pill shows instead.
+     loaded; if it finds some, the new-posts pill shows, and what was loaded is marked seen on this
+     device instead (owner, 2026-11-30): the toast says "Marked as seen on this device. Newer posts are
+     waiting." (once a session, or when asked), and e621's marker moves at a later mark, once nothing
+     newer is waiting. Without Remember the device's mark lasts as long as the tab's sign-in.
   The rules apply the same way when it happens from the player. Collapsed bursts count as seen (the
   "+9 more" row was shown). It's never silent: a small toast says "Marked as seen on e621". ⋯ › **Mark
   all as seen** asks first ("Mark 12 new posts as seen on e621? This can't be undone.") and skips rule 2.
@@ -442,6 +461,9 @@ appends to it as it goes (the feed grows too).
 
 - Controls auto-hide after 2.5 s while playing (stay while paused or while focus is inside them);
   single tap toggles them (250 ms double-tap guard).
+- **Paused on a video (owner, 2026-11-30):** the progress bar becomes the video bar: the time, a track
+  you can drag, the length and mute. A drag on it never changes the slide. Playing, the bar is the
+  slide's timer, as before.
 - **Gestures:** swipe left/right = next/previous; swipe down = close; double tap = favorite + burst
   (never seeks). Swipes starting within 24 px of the left edge are left to Back (closes the player only);
   other edges are left to the OS.
@@ -466,11 +488,15 @@ appends to it as it goes (the feed grows too).
   post alone, shows it, toast "Couldn't restore your place".
 - Desktop keys unchanged: ← → space F I L C O Esc; G / T close the player into the screen's grid / feed;
   S opens Settings.
+- **Keys on a video in the viewer (owner, 2026-11-30):** Shift ← and Shift → move 5 s; ← → alone are
+  unchanged; Space plays and pauses; M mutes.
 
 ### Comic `/comic/<pool id>` and the reader (2026-11-28)
 
 The builder passed on the owner's "Yes, comics part two". The owner then made two calls, quoted below.
 The rest is the designer's. Sizes are in DESIGN.md, "A post on its own".
+A comic's link shows a preview card with its first page (owner-locked 2026-11-30): DESIGN.md, "A
+comic's link preview".
 
 - **The comic's page:** Back, Share and ⋯ ("Refresh", "Read from page 1"); the name; "A comic · 12
   pages · last page 3h ago"; the artist with Follow; the description (4 lines, "Show all"); every page
@@ -501,6 +527,8 @@ The rest is the designer's. Sizes are in DESIGN.md, "A post on its own".
 
 Owner: "I'd love to design a features overview page"; of three drawn ways, "Actually let's go with
 the list". DESIGN.md, "The features page", has the rows and their words.
+The page's link shows a preview card, one fixed drawn picture (owner-locked 2026-11-30): DESIGN.md,
+"The features page", "The link's preview".
 
 - A pushed screen, signed out or in. Reached from the landing card ("See what it does") and from
   Settings › App › About ("What's inside"). Back returns to where you came from.
@@ -552,7 +580,10 @@ A grouped list; on phone each group is a sub-page, on desktop all on one page.
 | Swipe from the left 20 px | Pushed screens, player, sheets | Back (browser gesture; our own in the installed app) |
 | Pull down at top | Following, For You, Artists, Artist, Results, Favorites | Refresh (§4) |
 | Single tap image | Cards, grid tiles | Player, paused on it |
-| Single tap video | Cards | Play / pause |
+| Single tap video | Cards | Opens the viewer, playing (since 2026-11-30; before: play / pause) |
+| Drag on the video bar | Viewer; player paused on a video | Seeks. Never closes, turns a page or changes the slide |
+| Single tap video | Viewer | Shows or hides the controls |
+| Double tap video | Viewer | Plays or pauses; the disc flashes. Never seeks, never zooms (since 2026-11-30) |
 | Double tap media | Cards, player | Favorite (never unfavorites) + big heart |
 | Hold a tag (450 ms) | Tag strips | Targets: Search/Pin, Blacklist (drag or tap) |
 | Long-press tile | Grid | Tile menu |

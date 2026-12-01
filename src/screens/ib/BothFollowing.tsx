@@ -16,7 +16,7 @@ import { DEFAULT_FILTERS, isDefaultFilters } from "@/lib/feed/filters";
 import { dividerIndex, feedRows, newCountLabel } from "@/lib/following/feed";
 import { scrolledPast, SEEN_IDLE_MS, shouldMarkSeen } from "@/lib/following/marker";
 import { bothFollowing, bothFollowingEnv, type BothFollowingEnv } from "@/lib/ib/bothFeeds";
-import { isNewIb } from "@/lib/ib/following";
+import { isNewIb, laterTime } from "@/lib/ib/following";
 import { e6Number, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { MergedQueue } from "@/lib/ib/merge";
 import { FEED_HEAD_POSTS, storage } from "@/lib/storage";
@@ -163,9 +163,16 @@ function BothFeed({
   const ratings = useStore(getPrefs().store, (p) => p.search.ratings);
   const route = entry.route;
   // the thresholds and e621's failure are the session's, as this feed began: a marker that arrives late must not swap the feed under the reader
-  const [{ e6T, ibT, e6Failed, e6Follows }] = useState(() => {
+  const [{ e6Failed, e6Follows }] = useState(() => {
     const a = following.store.get().anchor;
-    return { e6T: following.store.get().threshold, ibT: fol.store.get().threshold, e6Failed: e6FailedAtStart, e6Follows: a !== null && (a.tag_count ?? 1) > 0 };
+    return { e6Failed: e6FailedAtStart, e6Follows: a !== null && (a.tag_count ?? 1) > 0 };
+  });
+  // New starts at what each side had marked seen when this feed started (its order and its divider are built on it), so a feed started
+  // after a mark (the pill, a refresh, a filter change) starts from the marks; what is marked while it is on screen only clears the dots.
+  const [{ e6T, ibT }, setStart] = useState(() => {
+    const f = following.store.get();
+    const b = fol.store.get();
+    return { e6T: f.threshold === null ? null : Math.max(f.threshold, f.seenTo ?? 0), ibT: b.threshold === null ? null : laterTime(b.threshold, b.marker) };
   });
   const [patient, setPatient] = useState(false);
   const reg = getFeeds();
@@ -187,7 +194,14 @@ function BothFeed({
   const [expanded, setExpanded] = useState<ReadonlySet<PostId>>(() => new Set(expandedRuns));
 
   // New is each site's own: e621's number above its marker, Inkbunny's inbox time after its threshold (P8)
-  const fresh = useCallback((p: Post) => (siteOf(p.id) === "ib" ? isNewIb(p, ibT) : e6T !== null && e6Number(p.id) > e6T), [e6T, ibT]);
+  // It ends at what each side has marked seen this session (the counts and the dots); the divider and the folded runs are the
+  // feed's shape, so they keep the thresholds it started with, and a feed started after a mark starts from the marks.
+  const e6Seen = e6T === null ? null : Math.max(e6T, fs.seenTo ?? 0);
+  const ibSeen = ibT === null ? null : laterTime(ibT, ibs.marker);
+  /** the next feed starts from the marks */
+  const restartFromMarks = () => setStart({ e6T: e6Seen, ibT: ibSeen });
+  const fresh = useCallback((p: Post) => (siteOf(p.id) === "ib" ? isNewIb(p, ibSeen) : e6Seen !== null && e6Number(p.id) > e6Seen), [e6Seen, ibSeen]);
+  const inShape = useCallback((p: Post) => (siteOf(p.id) === "ib" ? isNewIb(p, ibT) : e6T !== null && e6Number(p.id) > e6T), [e6T, ibT]);
   const newCount = useMemo(() => posts.filter(fresh).length, [posts, posts.length, fresh]); // eslint-disable-line react-hooks/exhaustive-deps -- the queue grows in place
   const last = posts[posts.length - 1];
   const more = !!q && !q.exhausted && (!last || fresh(last));
@@ -197,17 +211,18 @@ function BothFeed({
     const c = q?.child(site);
     return !failures.some((f) => f.site === site) && !(q?.late ?? []).some((l) => l.site === site) && !(c && c.exhausted && c.posts.length === 0);
   };
-  // seen: every side that is giving posts has been marked, or has nothing newer to mark (a failed side can't be)
+  // seen: every side that is giving posts has nothing new left to mark: marked, or nothing above its marker (a failed side can't be).
+  // Marked posts aren't new any more (the counts and the dots), and posts that came in since stay new.
   const ibTop = (q?.child("ib") as { inboxTop?: string | null } | undefined)?.inboxTop ?? null;
-  const e6Nothing = e6T === null || (q?.rawMax ?? 0) <= e6T;
-  const ibNothing = ibTop === null || ibTop <= (ibs.marker ?? ibT ?? "");
-  const seen = (!live("e6") || fs.marked !== null || e6Nothing) && (!live("ib") || ibs.marked || ibNothing) && (fs.marked !== null || ibs.marked);
-  const unseen = seen ? 0 : newCount;
-  const label = newCountLabel(unseen, more && !seen);
-  useEffect(() => newOnFollowing.set({ user: e6User, count: unseen, more: more && !seen }), [e6User, unseen, more, seen]);
+  const e6Nothing = e6Seen === null || (q?.rawMax ?? 0) <= e6Seen;
+  const ibNothing = ibTop === null || ibTop <= (ibSeen ?? "");
+  const seen = (!live("e6") || e6Nothing) && (!live("ib") || ibNothing) && (fs.marked !== null || ibs.marked);
+  const unseen = newCount;
+  const label = newCountLabel(unseen, more);
+  useEffect(() => newOnFollowing.set({ user: e6User, count: unseen, more }), [e6User, unseen, more]);
   const filtered = !isDefaultFilters(filters);
 
-  const rowsFor = useCallback((list: Post[], exhausted: boolean) => feedRows(list, fresh, dividerIndex(list, fresh, exhausted), expanded), [fresh, expanded]);
+  const rowsFor = useCallback((list: Post[], exhausted: boolean) => feedRows(list, inShape, dividerIndex(list, inShape, exhausted), expanded), [inShape, expanded]);
 
   // ---- instant paint: e621's saved first page is in the feed already (`bothFollowingEnv` reads it); check for newer behind it ----
   const [counted, setCounted] = useState<{ q: object; n: { count: number; more: boolean } } | null>(null);
@@ -276,16 +291,16 @@ function BothFeed({
     if (!q || marking.current) return;
     const s = following.store.get();
     const b = fol.store.get();
-    const e6Due = live("e6") && !!s.anchor && s.marked === null && !s.marking;
-    const ibDue = live("ib") && !b.marked && b.threshold !== null;
+    // (once per post: what's marked stays marked, and newer posts loaded since can be marked again)
+    const e6Due = live("e6") && !!s.anchor && !s.marking;
+    const ibDue = live("ib") && b.threshold !== null;
     if (!e6Due && !ibDue) return;
-    // newer posts are known to be waiting (the pill is up): no point asking again until a refresh
-    if ((s.newer || b.newer) && !force) return;
     if (!force && failedAt.current !== null && Date.now() - failedAt.current < RETRY_FAILED_MS) return;
     // with a filter on, some new posts were never shown (rule 2); a mark you asked for skips that
     if (!force && filtered) return;
     const rawMax = q.rawMax ?? 0;
-    const e6Step = e6Due ? shouldMarkSeen({ threshold: s.threshold, rawMax, seenPast: true, filtered, force, newer: null, done: false }) : "wait";
+    const covered = s.seenTo !== null && rawMax <= s.seenTo;
+    const e6Step = e6Due ? shouldMarkSeen({ threshold: s.threshold, rawMax, seenPast: true, filtered, force, newer: null, done: covered }) : "wait";
     const top = (q.child("ib") as { inboxTop?: string | null } | undefined)?.inboxTop ?? null;
     const ibMoves = ibDue && top !== null && top > (b.marker ?? b.threshold ?? "");
     if (e6Step !== "check" && !ibMoves) {
@@ -296,29 +311,29 @@ function BothFeed({
     const env = { ratings: getPrefs().store.get().search.ratings, creds: session.creds, user: session.user };
     const spec: FeedSpec = { kind: "search", tags: "", filters };
     const query = (above: number) => feedQuery({ ...spec, tags: `search:subscriptions id:>${above}` }, env);
-    // Nothing moves unless neither side has newer posts waiting: Inkbunny's check first (ours), then e621's own (inside `markSeen`, which
-    // says "New posts came in" itself under `force`); then both markers, one toast.
+    // Both sides mark what was shown, whether or not newer posts wait (e621's own check is inside `markSeen`, which keeps the mark on
+    // this device then; Inkbunny's marker is ours alone); newer posts only bring the pill. One toast for both markers.
     void (async () => {
       let ibCheck: { count: number } | null = null;
       if (ibMoves) {
         // Inkbunny's check failing leaves its marker alone; e621's still goes
         ibCheck = await q.child("ib")!.countNewer!().catch(() => null);
         if (ibCheck === null) failedAt.current = Date.now();
-        if (ibCheck && ibCheck.count > 0) {
-          fol.setNewer(true);
-          if (force) toast("New posts came in, so nothing was marked. Refresh to see them.");
-          return;
-        }
       }
+      const firstMark = !(s.seenTo !== null || b.marked);
       const e6r = e6Step === "check" ? await following.markSeen(rawMax, query, force, true) : "skipped";
-      if (e6r === "newer") return;
       if (e6r === "failed") failedAt.current = Date.now();
       const ibMarked = ibMoves && ibCheck !== null && top !== null;
       if (ibMarked) fol.mark(top, ibUser);
-      const where = [e6r === "marked" ? "on e621" : null, e6r === "local" || ibMarked ? "on this device" : null].filter(Boolean);
+      const newerWaits = (ibMarked && ibCheck!.count > 0) || e6r === "newer";
+      if (ibMarked && ibCheck!.count > 0) fol.setNewer(true);
+      const where = [e6r === "marked" ? "on e621" : null, e6r === "local" || e6r === "newer" || ibMarked ? "on this device" : null].filter(Boolean);
       // both sides: two lines, so a phone doesn't cut "on this device" (DESIGN "Toast"; S4 round 1)
-      if (where.length === 2) toast("Marked as seen", { description: "On e621 and on this device", icon: createElement(Eye) });
-      else if (where.length > 0) toast(`Marked as seen ${where.join(" and ")}`, { icon: createElement(Eye) });
+      // (newer posts waiting is said once a session, or when asked: with busy follows it would come after every pill)
+      const waiting = newerWaits && (force || firstMark);
+      if (newerWaits && !waiting) return;
+      if (where.length === 2) toast("Marked as seen", { description: waiting ? "On e621 and on this device. Newer posts are waiting." : "On e621 and on this device", icon: createElement(Eye) });
+      else if (where.length > 0) toast(`Marked as seen ${where.join(" and ")}${waiting ? ". Newer posts are waiting." : ""}`, { icon: createElement(Eye) });
     })()
       .catch((e: unknown) => {
         failedAt.current = Date.now();
@@ -374,6 +389,7 @@ function BothFeed({
     // the saved first page is now old: the new feed starts from e621, not from it
     if (session.user) storage.saveFeedHead(session.user.name, null, session.remember);
     setPatient(true);
+    restartFromMarks();
     getFeeds().drop(feed.key);
     toTop(visible);
   };
@@ -384,6 +400,7 @@ function BothFeed({
   };
   const change = (f: typeof filters) => {
     getPrefs().setFollowing(f);
+    restartFromMarks();
     toTop(visible);
   };
 

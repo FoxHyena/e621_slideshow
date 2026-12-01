@@ -3,7 +3,7 @@ import { webQueue } from "./webQueue";
 import { getNav } from "@/nav/history";
 import { IB_SIGN_IN_SHEET } from "@/nav/routes";
 import { toast } from "@/shell/toast";
-import { actionLook } from "@/shell/toastLook";
+import { act, actionLook } from "@/shell/toastLook";
 import type { IbHeartOutcome } from "@/state/favs";
 import { getIbSession, type ReadingOnly } from "@/state/ib";
 
@@ -28,11 +28,12 @@ let shown: ReadingOnly | null = null;
 
 function readingToast(cause: ReadingOnly) {
   shown = cause;
+  const look = actionLook();
   toast(READING_LINE[cause], {
-    ...actionLook(),
-    classNames: { toast: "toast6-long" },
+    ...look,
+    classNames: { ...look.classNames, toast: "toast6-long" },
     duration: 9000,
-    action: { label: "Sign in again", onClick: () => getNav().openSheet(IB_SIGN_IN_SHEET) },
+    action: act("Sign in again", () => getNav().openSheet(IB_SIGN_IN_SHEET)),
   });
 }
 

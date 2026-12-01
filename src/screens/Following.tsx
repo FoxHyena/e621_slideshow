@@ -13,12 +13,13 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Wordmark } from "@/components/Wordmark";
 import { DEFAULT_FILTERS, filtersOn, isDefaultFilters, type Filters } from "@/lib/feed/filters";
 import type { Post } from "@/lib/e621/types";
-import { dividerIndex, feedRows, isNew, newCountLabel } from "@/lib/following/feed";
+import { dividerIndex, feedRows, isNew, newCountLabel, withSuggestions } from "@/lib/following/feed";
 import { scrolledPast, SEEN_IDLE_MS, shouldMarkSeen } from "@/lib/following/marker";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { useScreen } from "@/shell/context";
+import { FeedSuggestions, watchFeedSuggestions } from "@/shell/lazy";
 import { TitleRow } from "@/shell/TitleRow";
 import { getFeeds, feedQuery, type Feed, type FeedSpec } from "@/state/feeds";
 import { getFollowing, newOnFollowing, RETRY_FAILED_MS, type FollowingState } from "@/state/following";
@@ -221,6 +222,14 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
   const session = useStore(getSession().store, (s) => s);
 
   const q = feed?.queue ?? null;
+  // New ends at what's been marked seen this session (UX §5 Following): the counts and the dots. The
+  // divider and the folded runs are the feed's shape, so they keep the threshold the feed started
+  // with; a feed started after a mark (the pill, a refresh, a filter change) starts from the mark.
+  const seenTo = threshold === null ? null : Math.max(threshold, fs.seenTo ?? 0);
+  const [shapeOf, setShapeOf] = useState<{ q: object | null; user: string | null; t: number | null }>({ q, user: fs.user, t: seenTo });
+  // (the threshold itself can arrive after the feed: a first follow, a slow anchor; and it's per account)
+  if (shapeOf.q !== q || shapeOf.user !== fs.user || (shapeOf.t === null && seenTo !== null)) setShapeOf({ q, user: fs.user, t: seenTo });
+  const shape = shapeOf.q === q && shapeOf.user === fs.user && shapeOf.t !== null ? shapeOf.t : seenTo;
 
   // ---- the new-posts pill: checked on coming back to the screen (UX §4), never inserted unasked ----
   // Kept with the queue it counted for: a new feed starts without a pill.
@@ -292,24 +301,56 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
     if (fs.newer) void checkNewer.current(true);
   }, [fs.newer]);
   const posts = q?.posts ?? NO_POSTS;
-  const newCount = useMemo(() => posts.filter((p) => isNew(p, threshold)).length, [posts, posts.length, threshold]); // eslint-disable-line react-hooks/exhaustive-deps -- the queue grows in place
+  const newCount = useMemo(() => posts.filter((p) => isNew(p, seenTo)).length, [posts, posts.length, seenTo]); // eslint-disable-line react-hooks/exhaustive-deps -- the queue grows in place
   const last = posts[posts.length - 1];
   // A failed page doesn't end the list: more new posts may still be past it.
-  const more = !!q && !q.exhausted && (!last || isNew(last, threshold));
-  // Once marked seen this session, nothing here is unseen: the counts (subtitle, badge, Play) clear,
-  // while the dots and the divider stay put on the session's threshold (UX §5 Following).
-  const seen = fs.marked !== null;
-  const unseen = seen ? 0 : newCount;
-  const label = newCountLabel(unseen, more && !seen);
+  const more = !!q && !q.exhausted && (!last || isNew(last, seenTo));
+  // Marked seen: what it covered isn't new any more, so the counts (subtitle, badge, Play) and the
+  // dots clear; posts that came in since stay new.
+  const unseen = newCount;
+  const label = newCountLabel(unseen, more);
   const me = useStore(getSession().store, (s) => s.user?.name ?? null);
-  useEffect(() => newOnFollowing.set({ user: me, count: unseen, more: more && !seen }), [me, unseen, more, seen]);
+  useEffect(() => newOnFollowing.set({ user: me, count: unseen, more }), [me, unseen, more]);
   const filtered = !isDefaultFilters(filters);
 
+  // ---- "Artists you might like" (UX §5): got ready once the first page is up and the page is idle ----
+  const [sugg, setSugg] = useState(false);
+  const started = !!q && (q.posts.length > 0 || q.exhausted);
+  useEffect(() => {
+    if (!started || sugg) return;
+    let off: (() => void) | null = null;
+    let gone = false;
+    const go = () =>
+      void watchFeedSuggestions(() => setSugg(true)).then(
+        (o) => (gone ? o() : (off = o)),
+        () => {},
+      );
+    const idle = typeof requestIdleCallback === "function";
+    const id = idle ? requestIdleCallback(go, { timeout: 3000 }) : window.setTimeout(go, 1500);
+    return () => {
+      gone = true;
+      if (idle) cancelIdleCallback(id);
+      else clearTimeout(id);
+      off?.();
+    };
+  }, [started, sugg]);
+  const suggest = sugg ? (
+    <Suspense fallback={null}>
+      <FeedSuggestions />
+    </Suspense>
+  ) : undefined;
+
   const rowsFor = useCallback(
-    (list: Post[], exhausted: boolean) => feedRows(list, threshold, dividerIndex(list, threshold, exhausted), expanded),
-    [threshold, expanded],
+    (list: Post[], exhausted: boolean) => {
+      const divider = dividerIndex(list, shape, exhausted);
+      const rows = feedRows(list, shape, divider, expanded);
+      // every post so far is new and more are coming: the divider (and the row) are on a later page
+      const dividerAhead = divider === null && !exhausted && list.length > 0 && isNew(list[0], shape);
+      return sugg ? withSuggestions(rows, exhausted, dividerAhead) : rows;
+    },
+    [shape, expanded, sugg],
   );
-  const fresh = useCallback((p: Post) => isNew(p, threshold), [threshold]);
+  const fresh = useCallback((p: Post) => isNew(p, seenTo), [seenTo]);
 
   // ---- marking seen ----
   const attempt = useRef<(force: boolean) => void>(() => {});
@@ -321,7 +362,8 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
     // A mark just failed (offline, rate limit): wait a minute before trying again on our own.
     if (!force && s.failedAt !== null && Date.now() - s.failedAt < RETRY_FAILED_MS) return;
     const rawMax = q.rawMax ?? 0;
-    const step = shouldMarkSeen({ threshold: s.threshold, rawMax, seenPast: true, filtered, force, newer: null, done: s.marked !== null || s.marking });
+    const covered = s.seenTo !== null && rawMax <= s.seenTo;
+    const step = shouldMarkSeen({ threshold: s.threshold, rawMax, seenPast: true, filtered, force, newer: null, done: covered || s.marking });
     if (step !== "check") return;
     const session = getSession().store.get();
     const env = { ratings: getPrefs().store.get().search.ratings, creds: session.creds, user: session.user };
@@ -333,7 +375,7 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
     attempt.current = markIfDue;
   });
 
-  // Rule 1, scrolling: a screen past the divider, then at rest for 1.5 s.
+  // Rule 1, scrolling: a screen past the divider, then at rest for 0.5 s.
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onView = useCallback(
     (v: { top: number; height: number; dividerTop: number | null; total: number }) => {
@@ -355,16 +397,17 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
     const pid = paramId(play);
     // Inkbunny's inbox has its own New (S2): only an e621 post counts here
     const id = pid !== null && siteOf(pid) === "e6" ? e6Number(pid) : NaN;
-    if (!play || !Number.isInteger(id) || threshold === null) {
+    if (!play || !Number.isInteger(id) || seenTo === null) {
       playedNew.current = false;
       return;
     }
-    if (id > threshold) { // P6: e621-only today
+    if (id > seenTo) {
+      // P6: e621-only today
       playedNew.current = true;
       return;
     }
     if (playedNew.current && posts.some((p) => p.id === pid)) attempt.current(false);
-  }, [play, threshold, posts]);
+  }, [play, seenTo, posts]);
 
   const change = (f: Filters) => {
     getPrefs().setFollowing(f);
@@ -439,26 +482,30 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
               }
             />
           ) : (
-            <StateBlock
-              mood="snooze"
-              screen
-              head="No posts yet"
-              text={
-                followCount === 1
-                  ? "The artist you follow hasn't posted since you joined."
-                  : `None of the ${followCount ? `${followCount} ` : ""}artists you follow has posted since you joined.`
-              }
-              testId="following-empty"
-              actions={
-                <button type="button" className="btn-tonal" onClick={() => getNav().push({ screen: { kind: "search" }, play: null })}>
-                  Find more artists
-                </button>
-              }
-            />
+            <>
+              <StateBlock
+                mood="snooze"
+                screen
+                head="No posts yet"
+                text={
+                  followCount === 1
+                    ? "The artist you follow hasn't posted since you joined."
+                    : `None of the ${followCount ? `${followCount} ` : ""}artists you follow has posted since you joined.`
+                }
+                testId="following-empty"
+                actions={
+                  <button type="button" className="btn-tonal" onClick={() => getNav().push({ screen: { kind: "search" }, play: null })}>
+                    Find more artists
+                  </button>
+                }
+              />
+              {suggest && <div className="feed-sugg feed-sugg-empty">{suggest}</div>}
+            </>
           )
         }
         onTag={onTag}
         rowsFor={rowsFor}
+        suggest={suggest}
         fresh={fresh}
         caughtNote={caughtNote}
         onExpand={(run) => setExpanded(expandRun(run))}
@@ -478,7 +525,7 @@ function FollowingFeed({ fs, grid, sheet, siteChip }: { fs: FollowingState; grid
           <FollowingSheets
             sheet={sheet}
             count={{ n: newCount, more }}
-            canMark={newCount > 0 && fs.marked === null && !fs.marking}
+            canMark={newCount > 0 && !fs.marking}
             onRefresh={refresh}
             onMark={() => attempt.current(true)}
           />

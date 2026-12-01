@@ -357,3 +357,92 @@ test("Suggested: Not interested through a whole page brings in the next ones", a
   await expect(page.getByTestId("suggested-none")).toHaveCount(0);
   expect(batched()).toHaveLength(5);
 });
+
+// ---- the Following feed's "Artists you might like" (UX.md, Following) ----
+
+/** a long Following feed: fox's new post, the divider, then a dozen older ones */
+async function feedSetup(page: Page) {
+  const mock = await setup(page);
+  mock.setPosts([...posts(), ...Array.from({ length: 12 }, (_, k) => ({ id: 1070 - k, artist: "otter_artist" }))]);
+  return mock;
+}
+
+test("Following: Artists you might like comes in after the divider, out of view, without moving the cards; See all opens Suggested", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const mock = await feedSetup(page);
+  mock.favoritesDelay = 2500; // the row is ready only after the scroll below
+  await page.goto("/following");
+  await expect(page.getByTestId("caught-up")).toBeVisible({ timeout: 15_000 });
+  await page.mouse.wheel(0, 2400);
+  await page.waitForTimeout(400);
+  await expect(page.getByTestId("feed-suggest")).toHaveCount(0);
+  // the card at the top of the view, and where it sits
+  const inView = () =>
+    page.evaluate(() => {
+      const c = [...document.querySelectorAll<HTMLElement>('[data-testid="post-card"]')].find((e) => e.getBoundingClientRect().bottom > 80);
+      return c ? { id: c.dataset.postId, y: Math.round(c.getBoundingClientRect().top) } : null;
+    });
+  const before = await inView();
+  expect(before).not.toBeNull();
+  const listH = () => page.locator(".feed-list").first().evaluate((e) => (e as HTMLElement).offsetHeight);
+  const h0 = await listH();
+  // ready above the view: it goes in (the list grows by its slot), and the card in view stays put
+  await expect.poll(listH, { timeout: 15_000 }).toBe(h0 + 292 + 16);
+  await page.waitForTimeout(200);
+  expect(await inView()).toEqual(before);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByTestId("feed-suggest")).toHaveCount(1);
+
+  // right after the divider, and its content fits the slot
+  const slots = await page.evaluate(() => {
+    const d = document.querySelector('[data-testid="caught-up"]') as HTMLElement;
+    const s = document.querySelector('[data-testid="feed-suggest"]') as HTMLElement;
+    const inner = s.firstElementChild as HTMLElement;
+    return { divEnd: d.offsetTop + d.offsetHeight, top: s.offsetTop, h: s.offsetHeight, inner: inner.getBoundingClientRect().height };
+  });
+  expect(slots.top).toBe(slots.divEnd + 16);
+  expect(slots.h).toBe(292);
+  expect(slots.inner).toBe(292);
+  // DESIGN.md's artist card: 8, the 164 collage (tall picture left, two stacked right), 8, the 36 header, 4, 8
+  const card = await page.evaluate(() => {
+    const c = document.querySelector('[data-testid="feed-suggest"] .sugg-card') as HTMLElement;
+    const h = (q: string) => Math.round((c.querySelector(q) as HTMLElement).getBoundingClientRect().height * 10) / 10;
+    const tiles = [...c.querySelectorAll<HTMLElement>(".sugg-tile")].map((t) => t.getBoundingClientRect());
+    return { card: Math.round(c.getBoundingClientRect().height * 10) / 10, collage: h(".sugg-tiles"), head: h(".sugg-head"), tall: tiles[0].height, small: tiles[1].height, leftWider: tiles[0].width > tiles[1].width * 1.9 };
+  });
+  expect(card).toEqual({ card: 228, collage: 164, head: 36, tall: 164, small: 80.5, leftWider: true });
+
+  const sugg = page.getByTestId("feed-suggest");
+  await sugg.scrollIntoViewIfNeeded();
+  await expect(sugg.getByText("Artists you might like")).toBeVisible();
+  const cards = sugg.getByTestId("sugg-card");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.first()).toHaveAttribute("data-artist", "sugg_a");
+  await expect(sugg.getByTestId("sugg-more")).toHaveCount(0);
+  await shot(page, "following-suggest");
+
+  // Follow keeps the card (pressed) while it's up
+  await cards.first().getByTestId("follow-pill").click();
+  await expect(cards.first().getByTestId("follow-pill")).toHaveAttribute("aria-pressed", "true");
+  await expect(cards).toHaveCount(4);
+
+  await sugg.getByTestId("feed-suggest-all").click();
+  await expect(page).toHaveURL(/\/artists/);
+  await expect(page.getByRole("radio", { name: "Suggested" })).toBeChecked();
+});
+
+test("Following: a short list that's all there is shows Artists you might like at its end, though it's in view", async ({ page }) => {
+  const mock = await setup(page);
+  mock.subscriptions = ["otter_artist"];
+  await page.goto("/following");
+  await expect(page.getByTestId("post-card")).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.getByTestId("feed-suggest").getByTestId("sugg-card").first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("Following: No posts yet shows Artists you might like under it", async ({ page }) => {
+  const mock = await setup(page);
+  mock.subscriptions = ["quiet_artist"];
+  await page.goto("/following");
+  await expect(page.getByTestId("following-empty")).toContainText("No posts yet", { timeout: 15_000 });
+  await expect(page.locator(".feed-sugg-empty").getByTestId("sugg-card")).toHaveCount(5, { timeout: 15_000 });
+});
