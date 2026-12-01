@@ -67,7 +67,13 @@ export function IbArtistBridge({ name }: { name: string }) {
         </span>
         <span className="row-text">
           <b>{one ? `Same artist as ${label(link.names[0])} on e621?` : "Which artist is this on e621?"}</b>
-          <small>{one ? "Inkbunny and e621 both use this name." : "These e621 artists link to this Inkbunny page."}</small>
+          <small>
+            {!one
+              ? "These e621 artists link to this Inkbunny page."
+              : link.names[0].toLowerCase() === name.toLowerCase()
+                ? "Inkbunny and e621 both use this name."
+                : `On e621 this name leads to ${label(link.names[0])}.`}
+          </small>
         </span>
         <span className="ib-bridge-btns">
           {link.names.map((n) => (

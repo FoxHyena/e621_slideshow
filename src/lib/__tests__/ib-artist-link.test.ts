@@ -47,7 +47,7 @@ describe("a guess by name asks first, and only when e621 has such an artist", ()
   it("asks about the same name when e621 has it as an artist tag with posts (O-S3a.6)", async () => {
     const spy = tags({ name: "fox_painter", post_count: 40, category: 1 });
     expect(await artistLinkFor("Fox_Painter", search)).toEqual({ kind: "ask", names: ["fox_painter"] });
-    expect(spy).toHaveBeenCalledWith(["fox_painter"], null, "bg");
+    expect(spy).toHaveBeenCalledWith(["fox_painter"], null, "bg", true);
   });
 
   it("says nothing when e621 has no such artist (a tag of another kind, or none with posts)", async () => {
@@ -56,7 +56,35 @@ describe("a guess by name asks first, and only when e621 has such an artist", ()
     resetArtistLinks();
     resetArtistBridge();
     tags({ name: "fox_painter", post_count: 0, category: 1 });
+    const alias = vi.spyOn(client, "getAlias").mockResolvedValue(null);
     expect(await artistLinkFor("Fox_Painter", search)).toEqual({ kind: "none" });
+    expect(alias).toHaveBeenCalledWith("fox_painter", null, "bg");
+  });
+
+  it("a name e621 has aliased away (its own tag kept at 0 posts) asks about the artist the alias points to", async () => {
+    vi.spyOn(client, "getTags").mockImplementation(async ([n]) =>
+      n === "foxpainter" ? [{ name: "foxpainter", post_count: 0, category: 1 }] : n === "fox_painter" ? [{ name: "fox_painter", post_count: 567, category: 1 }] : [],
+    );
+    vi.spyOn(client, "getAlias").mockResolvedValue("fox_painter");
+    expect(await artistLinkFor("FoxPainter", search)).toEqual({ kind: "ask", names: ["fox_painter"] });
+  });
+
+  it("an alias to a tag that isn't an artist, or one with no posts, is nothing to show; a failed alias lookup is asked again", async () => {
+    let to: [string, number, number] = ["fox_painter", 0, 1];
+    vi.spyOn(client, "getTags").mockImplementation(async ([n]) => (n === "foxpainter" ? [{ name: "foxpainter", post_count: 0, category: 1 }] : n === to[0] ? [{ name: to[0], post_count: to[1], category: to[2] }] : []));
+    const alias = vi.spyOn(client, "getAlias").mockResolvedValue("fox_painter");
+    expect(await artistLinkFor("FoxPainter", search)).toEqual({ kind: "none" });
+    resetArtistLinks();
+    resetArtistBridge();
+    to = ["fox_painter", 40, 4];
+    expect(await artistLinkFor("FoxPainter", search)).toEqual({ kind: "none" });
+    resetArtistLinks();
+    resetArtistBridge();
+    alias.mockRejectedValueOnce(new Error("e621 is busy"));
+    to = ["fox_painter", 40, 1];
+    expect(await artistLinkFor("FoxPainter", search)).toEqual({ kind: "none" });
+    resetArtistBridge();
+    expect(await artistLinkFor("FoxPainter", search)).toEqual({ kind: "ask", names: ["fox_painter"] });
   });
 
   it("offers the e621 artists that link this name when several do", async () => {

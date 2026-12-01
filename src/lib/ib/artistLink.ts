@@ -1,4 +1,4 @@
-import { getTags } from "@/lib/e621/client";
+import { getAlias, getTags } from "@/lib/e621/client";
 import { bridgeArtist, validE6TagName, type ArtistBridge, type ArtistCandidate, type ArtistSearch } from "./artistBridge";
 
 /**
@@ -80,13 +80,25 @@ export function resetArtistLinks(): void {
   }
 }
 
-/** Whether e621 has this name as an artist with posts, asked once a visit. A name e621 doesn't know isn't worth asking about. */
-const asked = new Map<string, Promise<boolean>>();
-function isArtistTag(name: string, signal?: AbortSignal): Promise<boolean> {
+/**
+ * e621's artist tag for this name, if it is one with posts, asked once a visit; null otherwise. A name e621
+ * has aliased away keeps its own tag at 0 posts (`cobaltsnow` → `cobalt_snow`): then it is the tag the alias
+ * points to. A name e621 doesn't know isn't worth asking about.
+ */
+const asked = new Map<string, Promise<string | null>>();
+function artistTagName(name: string, signal?: AbortSignal): Promise<string | null> {
   const k = lower(name);
   let p = asked.get(k);
   if (!p) {
-    p = getTags([k], null, "bg").then((rows) => rows.some((t) => lower(t.name) === k && t.category === 1 && t.post_count > 0));
+    p = (async () => {
+      const tag = (await getTags([k], null, "bg", true)).find((t) => lower(t.name) === k);
+      if (!tag) return null;
+      if (tag.post_count > 0) return tag.category === 1 ? tag.name : null;
+      const to = await getAlias(k, null, "bg");
+      if (!to || !validE6TagName(to)) return null;
+      const real = (await getTags([to], null, "bg", true)).find((t) => t.name === to);
+      return real && real.category === 1 && real.post_count > 0 ? real.name : null;
+    })();
     p.catch(() => asked.delete(k));
     asked.set(k, p);
   }
@@ -125,7 +137,8 @@ export async function artistLinkFor(ibName: string, search?: ArtistSearch, opts:
   // the same name as a tag: only worth asking if e621 has it as an artist with posts
   if (!validE6TagName(found.name)) return { kind: "none" };
   try {
-    return (await isArtistTag(found.name, opts.signal)) ? { kind: "ask", names: [found.name] } : { kind: "none" };
+    const real = await artistTagName(found.name, opts.signal);
+    return real ? { kind: "ask", names: [real] } : { kind: "none" };
   } catch (e) {
     if (opts.signal?.aborted) throw e;
     return { kind: "none" };
