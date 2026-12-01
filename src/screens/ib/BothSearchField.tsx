@@ -34,7 +34,7 @@ function remember(key: string, rows: MixedRow[]) {
   while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
 }
 
-/** The words only e621 reads are not asked of Inkbunny: a `~` word, and the words with a colon, a bracket or a star (e621's own syntax). */
+/** A row's identity: what it is, not its place (the keyboard highlight is held by it). */
 const rowKey = (r: MixedRow) => (r.kind === "artist" ? `artist:${r.site}:${r.name}` : `word:${r.name}`);
 
 /** The words only e621 reads are not asked of Inkbunny: a `~` word, and the words with a colon, a bracket or a star (e621's own syntax). */

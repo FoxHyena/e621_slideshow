@@ -38,7 +38,7 @@ export function splitMixed(text: string): MixedToken[] {
 export const e6Words = (tokens: MixedToken[]): string => tokens.filter((t) => t.kind !== "order").map((t) => t.raw).join(" ");
 
 /** What Inkbunny is asked: the plain words only, a `_` as the space it stands for there (stInkBunny's own field sends spaces); a minus is applied to what comes back. */
-export const ibWords = (tokens: MixedToken[]): string => tokens.filter((t) => t.kind === "plain").map((t) => t.word.replaceAll("_", " ")).join(" ");
+export const ibWords = (tokens: MixedToken[]): string => tokens.filter((t) => t.kind === "plain").map((t) => t.word.replaceAll("_", " ").trim()).filter(Boolean).join(" ");
 
 /** The text in one spelling: single spaces, none at the ends. */
 export const normMixed = (text: string): string => text.trim().replace(/\s+/g, " ");
