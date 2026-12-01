@@ -101,9 +101,11 @@ export const unreadTime = (s: IbMockSub): string => {
 };
 
 function submission(s: IbMockSub, describe = false, member = false, faved = false) {
+  // as Inkbunny does (3996334, live): the flags describe the submission, and a viewer it won't show it to gets no file URLs
+  const unsent = s.blocked === "friends" || (s.blocked === "guest" && !member);
   const files = Array.from({ length: s.pages ?? 1 }, (_, n) => ({
-    file_url_screen: `${M}/files/screen/1/${s.id}_${n}.png`,
-    file_url_full: `${M}/files/full/1/${s.id}_${n}.png`,
+    file_url_screen: unsent ? null : `${M}/files/screen/1/${s.id}_${n}.png`,
+    file_url_full: unsent ? null : `${M}/files/full/1/${s.id}_${n}.png`,
     screen_size_x: "800",
     screen_size_y: "600",
     full_size_x: "1600",
@@ -128,7 +130,7 @@ function submission(s: IbMockSub, describe = false, member = false, faved = fals
     favorites_count: String(s.favs ?? 3),
     hidden: s.hidden ? "t" : "f",
     friends_only: s.blocked === "friends" ? "t" : "f",
-    guest_block: s.blocked === "guest" && !member ? "t" : "f",
+    guest_block: s.blocked === "guest" ? "t" : "f",
     pagecount: String(files.length),
     keywords: (s.keywords ?? ["red fox"]).map((keyword_name) => ({ keyword_name })),
     files,

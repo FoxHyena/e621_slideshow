@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, 
 import { e6Id } from "@/lib/ib/ids";
 import type { IbFeedSpec } from "@/lib/ib/feeds";
 import { makePost } from "./fixtures";
-import { submission } from "./ib-fixtures";
+import { submission, unsent } from "./ib-fixtures";
 
 /**
  * The Inkbunny guest screens, below the DOM (S1f; docs/inkbunny/UX.md §3–§5, §15; ENGINEERING §2, §4, §7):
@@ -151,10 +151,17 @@ describe("what a feed counts against itself (S1f round 1)", () => {
     expect(q.stats).toMatchObject({ rated: 2, hidden: 0, blacklisted: 0 });
   });
   it("a guest-blocked post needs sign-in; a friends-only or hidden one is counted apart", async () => {
-    const q = await run([submission(1, { guest_block: "t" }), submission(2, { friends_only: "t" }), submission(3, { hidden: "t" }), submission(4)]);
+    const q = await run([
+      submission(1, { guest_block: "t", files: unsent() }),
+      submission(2, { friends_only: "t", files: unsent() }),
+      submission(3, { hidden: "t" }),
+      submission(4),
+      // a member's view of a guest-blocked post: the flag, and the file (3996334, live)
+      submission(5, { guest_block: "t" }),
+    ]);
     expect(q.stats.hidden).toBe(1);
     expect(q.unavailable).toBe(2);
-    expect(q.posts.map((p) => (p.id as unknown as number) / -10_000)).toEqual([4]);
+    expect(q.posts.map((p) => (p.id as unknown as number) / -10_000)).toEqual([4, 5]);
   });
   it("the words count ratings too, and Inkbunny's own sign-in", () => {
     expect(params.ibNoMatch(0, { blacklisted: 0, hidden: 0, rated: 3 })).toBe("3 posts are left out by your ratings.");

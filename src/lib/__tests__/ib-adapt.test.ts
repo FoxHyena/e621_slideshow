@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { e6Id, ibKey, siteOf } from "@/lib/ib/ids";
-import { file, M, submission } from "./ib-fixtures";
+import { file, M, submission, unsent } from "./ib-fixtures";
 
 const W = "https://ib-worker.test";
 let adapt: typeof import("@/lib/ib/adapt");
@@ -88,11 +88,22 @@ describe("adaptSubmission: one field at a time (PLAN P5, O5.1)", () => {
     expect(p.description).toBeUndefined();
   });
 
-  it("hidden, friends-only and guest-blocked submissions have no picture URLs, so the filter drops them", () => {
+  it("hidden, friends-only and guest-blocked submissions Inkbunny sent no file for have no picture URLs, so the filter drops them", () => {
     for (const k of ["hidden", "friends_only", "guest_block"]) {
-      const p = one({ [k]: "t" });
+      const p = one({ [k]: "t", files: unsent() });
       expect([p.files.original.url, p.files.sample.jpg, p.files.preview.jpg, p.ib!.full.url], k).toEqual([null, null, null, null]);
+      expect(p.ib!.blocked, k).toBe({ hidden: "hidden", friends_only: "friends", guest_block: "guest" }[k]);
     }
+  });
+
+  it("guest_block and friends_only describe the submission: a viewer Inkbunny sent the file to sees it (3996334, live)", () => {
+    for (const k of ["friends_only", "guest_block"]) {
+      const p = one({ [k]: "t" });
+      expect(p.files.original.url, k).toBe(`${W}/img/files/screen/1/0_x_page0.jpg`);
+      expect(p.ib!.blocked, k).toBeUndefined();
+    }
+    // hidden is the viewer's own rating filter: still left out, file or not
+    expect(one({ hidden: "t" }).files.original.url).toBeNull();
   });
 
   it("pages: one post per submission carrying every page in order, each with its own key", () => {

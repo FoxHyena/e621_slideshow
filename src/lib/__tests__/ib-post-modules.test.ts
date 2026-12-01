@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Post } from "@/lib/e621/types";
 import { makePost } from "./fixtures";
-import { file, submission } from "./ib-fixtures";
+import { file, submission, unsent } from "./ib-fixtures";
 
 /**
  * One Inkbunny post through every module that opens, shares, names, hides, hearts or shows a post
@@ -308,7 +308,7 @@ describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => 
   });
 
   it("a guest-blocked post: the lock, the sign-in line and the way out (TODO(S2): the compact Sign in)", async () => {
-    const html = await page(await withText({ guest_block: "t" }));
+    const html = await page(await withText({ guest_block: "t", files: unsent() }));
     expect(html).toContain("Sign in to Inkbunny to see this post");
     expect(html).toContain('data-testid="post-gate"');
     expect(html).toContain('href="https://inkbunny.net/s/3812345"');
@@ -316,7 +316,7 @@ describe("the post page, by site (S1h; UX §6, §11, §13; O6.7, O6.12)", () => 
   });
 
   it("a friends-only post: its own words, and the way out", async () => {
-    const html = await page(await withText({ friends_only: "t" }));
+    const html = await page(await withText({ friends_only: "t", files: unsent() }));
     expect(html).toContain("Only the artist&#x27;s friends can see this");
     expect(html).toContain("Open on Inkbunny");
     expect(html).not.toContain("Sign in to Inkbunny");
@@ -353,7 +353,7 @@ describe("a hostile description stays fast (round 2, #2)", () => {
     const past = ibFound(three, null, 9);
     expect(past.status === "ready" && past.post.ib?.page).toBe(0);
     // a guest-blocked one is a post, with its reason
-    const guest = ibFound(adapt.adaptSubmission(submission(6, { guest_block: "t" })), null, 0);
+    const guest = ibFound(adapt.adaptSubmission(submission(6, { guest_block: "t", files: unsent() })), null, 0);
     expect(guest.status === "ready" && guest.post.ib?.blocked).toBe("guest");
     expect(ibFound(three, { message: "Couldn't reach Inkbunny" }, 0)).toEqual({ status: "error", message: "Couldn't reach Inkbunny" });
   });

@@ -109,9 +109,14 @@ const image = (url: string | null, w: number, h: number): PostImage => ({ width:
 /** A page of a submission as a post. `pages` is filled by `adaptSubmission` on page 0. */
 function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: number, pageCount: number): Post {
   const id = int(sub.submission_id);
-  const blocked = yes(sub.hidden) || yes(sub.friends_only) || yes(sub.guest_block);
+  // `guest_block` and `friends_only` say who the artist shows it to, not whether this viewer may see it: a member
+  // gets a guest-blocked submission's files with `guest_block` still "t" (3996334, live). So they block only when
+  // Inkbunny sent no file. `hidden` is the viewer's own rating filter (a guest without Adult on gets "t"), so it
+  // blocks as before: the account chose not to see it.
+  const given = !!(file?.file_url_full || file?.file_url_screen);
   // friends-only beats the guest block: signing in wouldn't show it
-  const why = yes(sub.friends_only) ? "friends" : yes(sub.hidden) ? "hidden" : yes(sub.guest_block) ? "guest" : null;
+  const why = !given && yes(sub.friends_only) ? "friends" : yes(sub.hidden) ? "hidden" : !given && yes(sub.guest_block) ? "guest" : null;
+  const blocked = why !== null;
   const ext = EXT[(file?.mimetype ?? "").toLowerCase()] ?? "other";
   const video = ext === "mp4" || ext === "webm";
   // A video's "screen" and "preview" URLs name files Inkbunny never made (404, seen live on 3995381): only the

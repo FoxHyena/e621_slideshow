@@ -3,6 +3,9 @@ import type { IbFileRaw, IbSubmissionRaw } from "@/lib/ib/adapt";
 /** Synthetic Inkbunny replies (no real art, made-up hosts and names; ENGINEERING §9). */
 export const M = "https://sf.ib.metapix.net";
 
+/** What Inkbunny sends a viewer it won't show a submission to: the file without its URLs (the flags alone don't block). */
+export const unsent = (n = 0) => [file(n, { file_url_full: null, file_url_screen: null })];
+
 export function file(n: number, over: Partial<IbFileRaw> = {}): IbFileRaw {
   return {
     file_url_screen: `${M}/files/screen/1/${n}_x_page${n}.jpg`,
