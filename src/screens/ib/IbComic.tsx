@@ -11,7 +11,7 @@
 import { Ban, BookOpen, ChevronRight, ExternalLink, Lock, MoreHorizontal, Play, RefreshCw, Share } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
-import { askError, IbAskFailed, IbBlocked, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
+import { askError, BUSY_AUTO_MAX, IbAskFailed, IbBlocked, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
 import { InlineLoader } from "@/components/Loader";
 import { ibComicOf, thumbOf, usePlace } from "@/feed/comics";
 import type { Post } from "@/lib/e621/types";
@@ -44,36 +44,40 @@ type Found =
  * comes after. Try again and Refresh ask Inkbunny again (`fresh`); a busy answer is asked again by itself
  * when the lane's wait is up.
  */
-function useSubmission(sub: number): [Found, () => void] {
+function useSubmission(sub: number): [Found, () => void, boolean] {
   const [got, setGot] = useState<{ sub: number; f: Found } | null>(null);
   const [tries, setTries] = useState(0);
+  // busy answers in a row (after BUSY_AUTO_MAX the screen stops asking by itself and leaves Try now)
+  const [busyRuns, setBusyRuns] = useState(0);
   const seen = ownerOf(sub);
   useEffect(() => {
     // not cancelled on leaving: the answer is kept for the next screen that wants it, and an aborted call
     // would take a guest sign-in being made with it (the effect runs twice in development)
     let live = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     ibSubmission(sub, { describe: true, fresh: tries > 0 })
-      .then((post) => live && setGot({ sub, f: post ? { status: "ready", post } : { status: "missing" } }))
+      .then((post) => {
+        if (!live) return;
+        setBusyRuns(0);
+        setGot({ sub, f: post ? { status: "ready", post } : { status: "missing" } });
+      })
       .catch((e: unknown) => {
         if (!live || isIbAbort(e)) return;
-        const error = askError(e);
+        const error = askError(e, ibPausedUntil());
+        setBusyRuns((n) => (error.cause === "busy" ? n + 1 : 0));
         setGot({ sub, f: { status: "error", error } });
-        if (error.cause === "busy") timer = setTimeout(() => setTries((t) => t + 1), Math.max(1000, ibPausedUntil() - Date.now()));
       });
     return () => {
       live = false;
-      clearTimeout(timer);
     };
   }, [sub, tries]);
   const f = got?.sub === sub ? got.f : seen ? ({ status: "ready", post: seen } as const) : ({ status: "loading" } as const);
   // an error with a post already in hand (a feed's) keeps showing the post
-  return [f.status === "error" && seen ? { status: "ready", post: seen } : f, () => (setGot(null), setTries((t) => t + 1))];
+  return [f.status === "error" && seen ? { status: "ready", post: seen } : f, () => (setGot(null), setTries((t) => t + 1)), busyRuns < BUSY_AUTO_MAX];
 }
 
 export function IbComicScreen({ sub }: { sub: number }) {
   const { entry, sheet } = useScreen();
-  const [found, retry] = useSubmission(sub);
+  const [found, retry, auto] = useSubmission(sub);
   const post = found.status === "ready" ? found.post : null;
   const comic = ibComicOf(post, 0);
   const lone = !!post && !comic;
@@ -141,7 +145,7 @@ export function IbComicScreen({ sub }: { sub: number }) {
           <IbAskFailed
             sub={sub}
             error={found.error}
-            until={ibPausedUntil()}
+            auto={auto}
             onRetry={retry}
             onNow={() => {
               skipIbBackOff();

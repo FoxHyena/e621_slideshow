@@ -30,7 +30,7 @@ import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
 import { e6Number, idFrom, idNumber, siteOf } from "@/lib/ib/ids";
 import { ownerOf } from "@/lib/slideshow/pages";
-import { askError, type IbAskError } from "@/components/IbAskPanel";
+import { askError, BUSY_AUTO_MAX, type IbAskError } from "@/components/IbAskPanel";
 import { ibCore } from "@/shell/lazy";
 import { postScreen } from "@/nav/postLinks";
 
@@ -342,9 +342,11 @@ function useThumbs(list: Page[] | null) {
  * again and `retryNow` to lift the lane's back-off first. The Inkbunny code comes in by its door (`ibCore`),
  * so an e621 visit never loads it.
  */
-export function useIbSubmission(sub: number | null): { post: Post | null | undefined; error: IbAskError | null; retry: () => void; retryNow: () => void } {
+export function useIbSubmission(sub: number | null): { post: Post | null | undefined; error: IbAskError | null; auto: boolean; retry: () => void; retryNow: () => void } {
   const [got, setGot] = useState<{ sub: number; post: Post | null; error: IbAskError | null } | null>(null);
   const [tries, setTries] = useState(0);
+  // busy answers in a row: the panel asks again by itself for BUSY_AUTO_MAX of them, then leaves Try now
+  const [busyRuns, setBusyRuns] = useState(0);
   const known = sub === null ? undefined : ownerOf(sub);
   useEffect(() => {
     if (sub === null || known) return;
@@ -352,10 +354,18 @@ export function useIbSubmission(sub: number | null): { post: Post | null | undef
     let live = true;
     ibCore()
       .then((m) => m.ibSubmission(sub, { fresh: tries > 0 }))
-      .then((post) => live && setGot({ sub, post, error: null }))
-      .catch((e: unknown) => {
+      .then((post) => {
+        if (!live) return;
+        setBusyRuns(0);
+        setGot({ sub, post, error: null });
+      })
+      .catch(async (e: unknown) => {
         if (!live || (e instanceof DOMException && e.name === "AbortError")) return;
-        setGot({ sub, post: null, error: askError(e) });
+        const until = await ibCore().then((m) => m.ibPausedUntil());
+        if (!live) return;
+        const error = askError(e, until);
+        setBusyRuns((n) => (error.cause === "busy" ? n + 1 : 0));
+        setGot({ sub, post: null, error });
       });
     return () => {
       live = false;
@@ -366,9 +376,10 @@ export function useIbSubmission(sub: number | null): { post: Post | null | undef
     setTries((t) => t + 1);
   };
   const retryNow = () => void ibCore().then((m) => m.skipIbBackOff()).finally(retry);
-  if (sub === null) return { post: undefined, error: null, retry, retryNow };
-  if (known) return { post: known, error: null, retry, retryNow };
-  return got?.sub === sub ? { post: got.post, error: got.error, retry, retryNow } : { post: undefined, error: null, retry, retryNow };
+  const auto = busyRuns < BUSY_AUTO_MAX;
+  if (sub === null) return { post: undefined, error: null, auto, retry, retryNow };
+  if (known) return { post: known, error: null, auto, retry, retryNow };
+  return got?.sub === sub ? { post: got.post, error: got.error, auto, retry, retryNow } : { post: undefined, error: null, auto, retry, retryNow };
 }
 
 // ---- on a feed card --------------------------------------------------------------

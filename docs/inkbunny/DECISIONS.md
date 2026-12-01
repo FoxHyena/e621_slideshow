@@ -394,3 +394,23 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   said once; Previous or a swipe back leaves the block.
 - **The cap's toast is the skip's, not a timer's**: the e2e reaches it by Next (a timer-driven 600 would take hours of slides);
   the timer reaches the same `next()`.
+
+## 2026-11-30 — S1g review round 2
+
+- **`.player-center` stays pointer-events none for everyone.** Only an Inkbunny ask's own block (`.ib-ask-hit`: `IbAskFailed`,
+  `IbMissing`) takes touches, so e621's "No post #id on e621" note, and every other centred note, still lets a tap, a double tap
+  and a drag down reach the stage (round 1 had made the whole overlay clickable).
+- **The self re-ask of a busy answer lives in `IbAskFailed`, once, for every screen** (the comic page, the viewer and the reader):
+  one timer per answer, at the lane's `pausedUntil` captured when the error came (`IbAskError.until`), the panel keyed by the
+  answer (`IbAskError.n`) so a second busy answer counts its own 30 s. After **5 busy answers in a row** (`BUSY_AUTO_MAX`) the hooks
+  pass `auto=false`: nothing asks by itself any more and Try now stays (the countdown still shows; it is the lane's wait). A success
+  or another cause resets the run.
+- **A busy cold link in the viewer shows its panel only when the lane lets its own ask out**: the lane pauses every Inkbunny call after
+  "slow down", so a viewer opened over a screen that is already waiting shows "Finding the post" until the wait is up and then loads;
+  over a screen that asks nothing (Following) it shows the panel and counts.
+- **`ibSubmission` is the one fetcher** (kept API, for S1h to unify onto): `ibSubmission(sub, { describe?, fresh?, lane?, signal? })`
+  resolves the first-page post (every page in `ib.pages`) or `null` (Inkbunny has none or won't show it), rejects with the lane's
+  `IbError` (`kind` picks the words) or an AbortError only for the caller's own `signal`. An account change under an ask is asked again
+  up to 3 times, then rejects `IbError("unreachable")`. One shared in-flight ask per submission and `describe`; kept for the visit and
+  the account; `rememberSubmission` lets a feed hand its posts over.
+- **Two moves meeting the cap say it once** (`cappedNow`, a ref set the moment it is found).

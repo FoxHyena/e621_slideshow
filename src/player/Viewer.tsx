@@ -75,7 +75,7 @@ const FIT: View = { s: 1, x: 0, y: 0 };
 const FEED_WAIT_MS = 2000;
 
 /** The post: from the screen's feed when it is there, else asked of e621 (a reload, a link). */
-function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean; ibAsk: { sub: number; error: IbAskError; retry: () => void; retryNow: () => void } | null } {
+function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean; ibAsk: { sub: number; error: IbAskError; auto: boolean; retry: () => void; retryNow: () => void } | null } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   const feed = reg.bound(base.key);
@@ -122,7 +122,7 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   // a failed ask (a 502, a slow-down) is not a missing post: it has its words and a retry (UX §12)
   const failed = isIb && !inFeed && ibSub.error !== null;
   const missing = !inFeed && !failed && (isIb ? ibPost === null : got !== null ? got.post === null : !onE621);
-  const ibAsk = failed && viewedId !== null ? { sub: submissionOf(viewedId), error: ibSub.error!, retry: ibSub.retry, retryNow: ibSub.retryNow } : null;
+  const ibAsk = failed && viewedId !== null ? { sub: submissionOf(viewedId), error: ibSub.error!, auto: ibSub.auto, retry: ibSub.retry, retryNow: ibSub.retryNow } : null;
   return { post, missing, inFeed: inFeed !== null, feedAnswered, ibAsk };
 }
 
@@ -787,9 +787,9 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         </div>
       )}
       {!post && (
-        <div className="player-center" style={ibAsk || missing ? { pointerEvents: "auto" } : undefined}>
+        <div className="player-center">
           {ibAsk ? (
-            <IbAskFailed sub={ibAsk.sub} error={ibAsk.error} onRetry={ibAsk.retry} onNow={ibAsk.retryNow} />
+            <IbAskFailed sub={ibAsk.sub} error={ibAsk.error} auto={ibAsk.auto} onRetry={ibAsk.retry} onNow={ibAsk.retryNow} />
           ) : missing && paramId(id) !== null && siteOf(paramId(id)!) === "ib" ? (
             <IbMissing sub={submissionOf(paramId(id)!)} />
           ) : missing ? (

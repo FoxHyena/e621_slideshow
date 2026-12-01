@@ -6,6 +6,7 @@
  * failure's panel is the feed's (`SitePanel`, by cause); Open on Inkbunny is always offered.
  */
 import { ExternalLink } from "lucide-react";
+import { useEffect } from "react";
 import type { QueueCause } from "@/lib/slideshow/queue";
 import { ibPageUrl } from "@/lib/ib/ids";
 import { StateBlock } from "./State";
@@ -18,13 +19,21 @@ const BUSY_MS = 30_000;
 export interface IbAskError {
   message: string;
   cause: QueueCause;
+  /** busy: when the lane's wait ends (ms since the epoch), so the countdown follows this answer's own wait */
+  until?: number | null;
+  /** a number for each answer, so a second busy answer is a new panel with its own countdown */
+  n: number;
 }
 
+/** Busy answers in a row a screen asks again by itself for; then it waits for Try now. */
+export const BUSY_AUTO_MAX = 5;
+let answers = 0;
+
 /** An error thrown by the lane as the cause a panel picks its words by. */
-export function askError(e: unknown): IbAskError {
+export function askError(e: unknown, until?: number | null): IbAskError {
   const kind = (e as { kind?: unknown } | null)?.kind;
   const cause: QueueCause = kind === "busy" || kind === "off" || kind === "unreachable" || kind === "signed-out" ? kind : "bug";
-  return { message: e instanceof Error ? e.message : "Something went wrong", cause };
+  return { message: e instanceof Error ? e.message : "Something went wrong", cause, until, n: ++answers };
 }
 
 export function OpenOnInkbunny({ sub }: { sub: number }) {
@@ -36,10 +45,19 @@ export function OpenOnInkbunny({ sub }: { sub: number }) {
 }
 
 /** The ask failed: the words for its cause (off has no button; busy counts down with Try now), and Open on Inkbunny. */
-export function IbAskFailed({ sub, error, until, onRetry, onNow }: { sub: number; error: IbAskError; until?: number | null; onRetry: () => void; onNow: () => void }) {
+export function IbAskFailed({ sub, error, auto = true, onRetry, onNow }: { sub: number; error: IbAskError; auto?: boolean; onRetry: () => void; onNow: () => void }) {
+  // busy: ask again by itself when the lane's wait is up (as a feed does), unless the screen has had enough of them
+  const busy = error.cause === "busy";
+  useEffect(() => {
+    if (!busy || !auto) return;
+    const t = setTimeout(onRetry, error.until ? Math.max(1000, error.until - Date.now()) : BUSY_MS);
+    return () => clearTimeout(t);
+    // one timer per answer
+  }, [error.n]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="ib-ask" data-testid="ib-ask-failed">
-      <SitePanel cause={error.cause} waitMs={BUSY_MS} until={until} onNow={onNow} onRetry={onRetry} row={false} />
+    <div className="ib-ask ib-ask-hit" data-testid="ib-ask-failed">
+      {/* keyed by the answer: a second busy answer counts its own wait */}
+      <SitePanel key={error.n} cause={error.cause} waitMs={BUSY_MS} until={error.until} onNow={onNow} onRetry={onRetry} row={false} />
       <div className="state-acts">
         <OpenOnInkbunny sub={sub} />
       </div>
@@ -50,7 +68,9 @@ export function IbAskFailed({ sub, error, until, onRetry, onNow }: { sub: number
 /** Inkbunny has no such submission (UX §11). */
 export function IbMissing({ sub, testId = "ib-missing" }: { sub: number; testId?: string }) {
   return (
-    <StateBlock mood="look" screen head="This post isn't on Inkbunny" text="It was deleted, or the link is wrong." testId={testId} actions={<OpenOnInkbunny sub={sub} />} />
+    <div className="ib-ask-hit">
+      <StateBlock mood="look" screen head="This post isn't on Inkbunny" text="It was deleted, or the link is wrong." testId={testId} actions={<OpenOnInkbunny sub={sub} />} />
+    </div>
   );
 }
 

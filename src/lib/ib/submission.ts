@@ -1,7 +1,7 @@
 import type { Post } from "@/lib/e621/types";
 import { setOwner } from "@/lib/slideshow/pages";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
-import { ibCall, ibEpoch, isIbAbort, type IbLane } from "./client";
+import { ibCall, ibEpoch, IbError, isIbAbort, type IbLane } from "./client";
 
 /**
  * One submission by its number (docs/inkbunny/ENGINEERING.md §5): what the comic page and the picture
@@ -121,7 +121,9 @@ export async function ibSubmission(sub: number, opts: AskOpts = {}): Promise<Pos
     try {
       return await waitFor(ask(sub, opts), opts.signal);
     } catch (e) {
-      if (opts.signal?.aborted || !isIbAbort(e) || tries >= REASKS) throw e;
+      if (opts.signal?.aborted || !isIbAbort(e)) throw e;
+      // the account kept changing: an answer that can't come is "unreachable" (an abort is swallowed by the screens)
+      if (tries >= REASKS) throw new IbError("Couldn't reach Inkbunny", "unreachable");
     }
   }
 }

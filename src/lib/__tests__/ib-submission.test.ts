@@ -22,6 +22,14 @@ beforeAll(async () => {
     ibCall: call,
     ibEpoch: () => epoch,
     isIbAbort: (e: unknown) => e instanceof DOMException && e.name === "AbortError",
+    IbError: class IbError extends Error {
+      constructor(
+        message: string,
+        readonly kind: string,
+      ) {
+        super(message);
+      }
+    },
   }));
   sub = await import("@/lib/ib/submission");
   pages = await import("@/lib/slideshow/pages");
@@ -52,12 +60,14 @@ describe("an ask the account changed under (O3.1's neighbour: a screen is never 
     expect(call).toHaveBeenCalledTimes(2);
   });
 
-  it("gives up after three asks again, and a caller's own abort is not asked again", async () => {
+  it("gives up after three asks again with 'unreachable' (never an abort the screens swallow), and a caller's own abort is not asked again", async () => {
     answer = async () => {
       epoch++;
       throw abort();
     };
-    await expect(sub.ibSubmission(501)).rejects.toThrow("cancelled");
+    const gaveUp = await sub.ibSubmission(501).catch((e: unknown) => e);
+    expect(gaveUp).toMatchObject({ message: "Couldn't reach Inkbunny", kind: "unreachable" });
+    expect((gaveUp as Error).name).not.toBe("AbortError");
     expect(call).toHaveBeenCalledTimes(4);
     call.mockClear();
     const ac = new AbortController();

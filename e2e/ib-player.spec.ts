@@ -265,6 +265,37 @@ test.describe("the comic page when the ask fails (UX §12)", () => {
     await expect(page.getByTestId("comic-name")).toHaveText("Five Pages", { timeout: 10_000 });
   });
 
+  test("busy twice in a row: each answer counts its own 30 s, and the screen asks again by itself when it is up", async ({ page }) => {
+    await page.clock.install();
+    const mock = await setup(page);
+    mock.override = only("submissions", 429, { result: "busy" });
+    await page.goto("/ib-comic/8997");
+    const panel = page.getByTestId("ib-state-busy");
+    await expect(panel).toContainText(/Trying again in (30|29) s\./);
+    // the wait is up: it asks again, is told to slow down again, and counts a fresh 30 s (not "1 s")
+    await page.clock.fastForward(31_000);
+    await expect(panel).toContainText(/Trying again in (30|29|28) s\./, { timeout: 15_000 });
+    expect(mock.calls.filter((c) => c.script === "submissions").length).toBeGreaterThanOrEqual(2);
+    // and when Inkbunny answers, the comic comes without a tap
+    mock.override = null;
+    await page.clock.fastForward(31_000);
+    await expect(page.getByTestId("comic-name")).toHaveText("Five Pages", { timeout: 15_000 });
+  });
+
+  test("busy on a viewer cold link: the same words, then it loads by itself after the wait", async ({ page, hosts }) => {
+    // over Following (e621's tab), so the viewer is the only one asking
+    hosts.allowE621();
+    await page.clock.install();
+    const mock = await setup(page);
+    mock.override = only("submissions", 429, { result: "busy" });
+    await page.goto("/following?view=ib8997.3");
+    const viewer = page.getByTestId("viewer");
+    await expect(viewer.getByTestId("ib-state-busy")).toContainText(/Trying again in (30|29) s\./, { timeout: 15_000 });
+    mock.override = null;
+    await page.clock.fastForward(31_000);
+    await expect(page.getByTestId("viewer-count")).toHaveText("4 / 5", { timeout: 15_000 });
+  });
+
   test("unreachable: Couldn't reach Inkbunny, Try again", async ({ page }) => {
     const mock = await setup(page);
     mock.override = only("submissions", 502, { result: "upstream" });
@@ -459,4 +490,15 @@ test.describe("themes (UX §14)", () => {
     const e6 = cards(page).first().getByTestId("avatar").locator("path").first();
     expect(await e6.evaluate((el) => getComputedStyle(el).stroke)).not.toBe("rgb(115, 210, 22)");
   });
+});
+
+test("an e621 link to a post that isn't there keeps the stage under its note: a tap or a drag reaches it, not just the Inkbunny panels", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await mockE621(page);
+  await page.goto("/following?view=999999");
+  await expect(page.getByTestId("viewer")).toBeVisible();
+  await expect(page.getByText("No post #999999 on e621")).toBeVisible();
+  const box = (await page.getByTestId("viewer-stage").boundingBox())!;
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-testid="viewer-stage"]') !== null, [box.x + box.width / 2, box.y + box.height / 2]);
+  expect(hit).toBe(true);
 });

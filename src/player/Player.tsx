@@ -110,6 +110,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const postAt = current ? Math.max(0, ownerIndex(posts, current)) : 0;
   /** the cap ended the show: the slide on screen was the last (UX §12) */
   const [capped, setCapped] = useState(false);
+  /** set the moment the cap is found, so two moves that meet it together (the timer and a tap) say it once */
+  const cappedNow = useRef(false);
 
   // opened under the reader (a reload of its link): paused, as closing the reader leaves it
   const [paused, setPaused] = useState(() => takePaused() || reading);
@@ -137,6 +139,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     const p = list[i];
     if (!p) return;
     setCapped(false);
+    cappedNow.current = false;
     if (current) setLeft({ post: current, to: p.id, back: i < index });
     if (current && trail[0]?.id === p.id) setTrail(trail.slice(1));
     else if (current) setTrail([current, ...trail.filter((t) => t.id !== current.id)].slice(0, TRAIL_MAX));
@@ -188,7 +191,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   };
   const next = async (by: "page" | "post" = "page") => {
     // the cap has ended the show: Play does not run the end again, nor say it twice
-    if (!queue || capped) return;
+    if (!queue || capped || cappedNow.current) return;
     const here = moveTarget(slides, index, 1, by);
     if (here !== null) return show(here);
     await queue.ensure(postAt);
@@ -201,6 +204,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       // finished, and no loop (it would only replay what was seen).
       // TODO(S4): in a Both feed the show plays on with e621's posts (UX §12); until then Inkbunny alone has it.
       if (queue.cause === "cap") {
+        if (cappedNow.current) return;
+        cappedNow.current = true;
         setPaused(true);
         setCapped(true);
         toast(ibStateWords("cap").head);

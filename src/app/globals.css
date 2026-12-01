@@ -3297,6 +3297,10 @@ html {
     transform: translateY(12px);
   }
 }
+/* The player's centre lets touches through to the stage; an Inkbunny ask's panel (Try again, Open on Inkbunny) takes its own */
+.ib-ask-hit {
+  pointer-events: auto;
+}
 .player-center {
   position: absolute;
   inset: 0;

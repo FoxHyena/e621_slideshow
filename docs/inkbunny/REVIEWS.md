@@ -817,3 +817,20 @@ Round 1 results: see the commit's report (unit, e2e, budget below).
 Round 1 results: unit 816 (`ib-submission.test.ts` adds 5); `tsc` and `eslint` clean; full e2e (`E6_PORT=3651`) 340 passed, 6 skipped,
 0 failed (`ib-player.spec.ts` 25); mutation checks for 1, 3 and 5 caught and restored. Budget (production build, test Worker,
 3652, server stopped): first load 195.5 KB (unchanged); with idle prefetch 403.0 KB.
+
+## Phase 4, S1g review round 2
+
+One reviewer: confirmed round 1's #4-#9, the lane, submission and cap logic, the hard rules.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important**: round 1's `pointer-events: auto` on `.player-center` for a missing post took the whole overlay, e621's note included: swipe-down, tap and double tap no longer reached the stage | fixed: `.player-center` stays none; `.ib-ask-hit` on the Inkbunny panels only; e2e `an e621 link to a post that isn't there keeps the stage under its note`; mutation-checked (the centre made clickable: it fails) |
+| 2 | **important**: the comic page's busy cycle kept a stale "Trying again in 1 s" and a stale countdown on a second busy answer | fixed: the panel is keyed by the answer and counts its own `until`; the retry resets the panel; at most 5 busy answers in a row then Try now (DECISIONS); e2e `busy twice in a row` (fake clock) |
+| 3 | **important**: the viewer and reader cold links had no self re-ask, no `until` | fixed: the timer and the cap live in `IbAskFailed`, both hooks pass `until` and `auto`; e2e `busy on a viewer cold link … loads by itself`; mutation-checked (the timer off: both busy e2e fail) |
+| 4 | nit: two `next()` calls could both toast at the cap | fixed: `cappedNow` ref |
+| 5 | nit: exhausted re-asks threw an AbortError the screens swallow | fixed: `IbError("unreachable")`; the unit test says so |
+| 6 | nit: `IbAskPanel` importing `StatePanels` | confirmed no first-load weight: `ib-chunk.spec.ts` and the budget re-run |
+
+Round 2 results: unit 816; `tsc` and `eslint` clean; full e2e (`E6_PORT=3651`) 342 passed, 6 skipped, 1 failed (`comics.spec.ts:264`, on the machine-only list);
+`ib-chunk.spec.ts` passes; `ib-player.spec.ts` 28. Mutation checks: the centre made clickable (e2e fails), the self re-ask off (both busy e2e fail), both restored.
+Budget (3652, test Worker, server stopped): first load 195.5 KB (unchanged), with idle prefetch 403.6 KB.

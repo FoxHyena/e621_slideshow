@@ -60,3 +60,4 @@ page-stepping and the cap were mutation-checked. Not done (S1h): the post page, 
 Owner check: Inkbunny's `type_name` is "Comic" for a comic (read from the API docs, not a real reply). Review rounds: the parent runs them.
 
 S1g review round 1 (two reviewers, 5 important, 5 nits): all fixed; the new unit file is `ib-submission.test.ts` (5), e2e `ib-player.spec.ts` now 25. See REVIEWS "S1g review round 1". The compact Sign in on a blocked post waits for S2.
+S1g review round 2 (1 reviewer, 3 important, 3 nits): all fixed; see REVIEWS "S1g review round 2" and DECISIONS. `ibSubmission`'s API is documented in DECISIONS for S1h to unify onto.
