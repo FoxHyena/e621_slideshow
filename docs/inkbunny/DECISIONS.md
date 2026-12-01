@@ -565,3 +565,31 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 
 - **A quiet button never stands alone** (DESIGN "Buttons"): Open on Inkbunny is tonal where it is a state's only action, quiet under Try now / Try again; `SitePanel.extra` can be a function of whether the panel has a main action.
 - **The blocked post's way out is in its well** (the comic page's is too), so the links row isn't drawn there; UX §11's guest words stay until S2 adds the Sign in beside it.
+
+## 2026-11-30 - S3 split, and what S3a built
+
+- **S3 split**: **S3a** is the bridge's screens that need no Inkbunny sign-in: the md5 lookup in feeds and on a cold post, e621 tags for the blacklist, the "Also on e621" row and
+  footnote words, the e621 heart on a matched post, the artist bridge and its question, and the e2e moved from S1 (e621's sign-in sheet in its own colours over an Inkbunny screen).
+  **S3b** is Inkbunny favorites feeding For You through matched e621 posts (`forYouIdsFromIbFavorites`), which needs S2c's "your favorites"; the Sources footnote of UX §17
+  ("Your Inkbunny favorites that are also on e621 help For You") waits for it. S4 still wires the twin drop.
+- **Feeds look a page up before they filter it** (`IbQueue` option `bridge`, `lookupMatches` in `bridgeFeed.ts`): the e621 lane's `page` level, one `md5:` request per 100 hashes, page-0
+  hashes of each post only (a 51-page comic would swamp a page; S3 library decision). The blacklist then sees e621's tags before a post is shown. e621 is waited for at most
+  `BRIDGE_WAIT_MS` (4 s): a slow or failing e621 never holds an Inkbunny feed back; a match that comes late joins the posts already shown (`adopt`), and a post it makes blacklisted goes, as `setRules` does.
+- **A cold submission joins its twin with every page** (`ibSubmission` → `bridgeSubmission`, one request for all pages, waited `TWIN_WAIT_MS` 2.5 s, a late twin replaces the kept post): the post page,
+  the viewer and the comic page then have e621's tags, the heart and the row. Feeds hand over the joined post (`rememberSubmission` again).
+- **What a visit knows is kept for the visit, not a week** (`MEMO_MAX` 3,000, per e621 account: a different sign-in starts afresh, because `is_favorited` is the account's). A match and a clean
+  "e621 has none" are kept, a failed request is not. The week-long cache stays the artist bridge's: a post's twin is cheap to find again and its favorite state goes stale in a week.
+- **The e621 heart on a matched post** (UX §9, "Cross-post"): `heartOf(post)` gives the e621 twin's id with e621's own state and count (`ib.e6Stats`, new, additive, set when the post is joined). The overlay is keyed by the e621 id,
+  so the twin shows as favorited wherever it appears; the e621 call is the existing `addFavorite`/`removeFavorite`. Signed out of e621 it changes nothing and says "Sign in to e621 to favorite it there" with a
+  **Sign in** action that opens e621's sheet, which wears e621's colours over the Inkbunny screen (`<Sheet site="e6">`, proven by e2e). The celebration plays only when the heart lands (`heartPops`).
+  **The second outlined "Inkbunny ♡" pill is S2's** (it needs the Inkbunny heart): until then a matched post's one heart is e621's, and an unmatched Inkbunny post's heart still says "Sign in to Inkbunny to favorite".
+  A multi-page submission's feed card carries page 1's twin only; the heart on a later page that has no twin of its own stays Inkbunny's (the viewer and post page look every page up).
+- **Only the Inkbunny artist is credited on a matched post**: the e621 artist tags stay on the post (an e621 artist on the blacklist hides it), but `artists()` returns only the Inkbunny artist for a post with an e621 twin, so
+  there is no second credit and no "Open artist" to Inkbunny with an e621 name; the `ib:<name>` blacklist line is by the Inkbunny artist (`uploader_name`) alone. e621's other tags (species, general…) are on the post
+  and in its info; a tap on one searches Inkbunny for the word (the same as Inkbunny's own keywords).
+- **"Also on e621" is said three ways, quietly**: the footnote's "· Also on e621" after the id on every line that carries the id (card, post page, Post info, the bars); a row "Also on e621 · Post #…" on the post page
+  that opens the e621 post in the app; and the artist's row (below).
+- **The artist's e621 side** (`artistLink.ts`, `ArtistBridge.tsx`): e621's own link gives "Also on e621 as x" (opens their e621 page); a guess by name asks "Same artist as x on e621?", but **only when e621 has x as an artist tag with posts**
+  (one more request, once a visit, bg lane), so it never asks about an artist that isn't there; several e621 artists linking the name offer up to three. Yes and No are kept on this device (`e6ss:v1:ib-artist-links`, 300 answers,
+  no expiry) so neither is asked again. It shows on the Inkbunny artist page always, and on the post page of a matched post. A name that e621 couldn't be asked about shows nothing.
+- **Left for the owner**: nothing in this slice needs a real e621 request; the real shapes (`/artists.json` rows, `md5:` of 100 hashes) are PLAN's measured ones.

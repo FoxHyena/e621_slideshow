@@ -21,7 +21,7 @@ import { ImageIcon, Loader, VideoIcon } from "@/components/Loader";
 import Stage from "@/components/Stage";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf, heartLands, heartPops } from "@/state/favs";
+import { getFavs, favedOf, heartLabelCount, heartLands, heartOf, heartPops } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
@@ -324,10 +324,11 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   // ---- favorites ------------------------------------------------------------
   const favs = getFavs();
   const faved = useStore(favs.store, (s) => (current ? favedOf(s, current) : false));
+  const favLabel = useStore(favs.store, (s) => (current ? heartLabelCount(s, current) : 0));
   /** Every favourite adds goo to the tab bar (DESIGN.md "Tab bar goo"); un-favouriting leaves it. */
   const favorite = (p: Post) => {
     if (!favedOf(favs.store.get(), p) && heartLands(p)) {
-      getGoo().addFav(p.id);
+      getGoo().addFav(heartOf(p).id);
       // the artist's mark turns, as on a card (DESIGN.md "Player chrome")
       turnMark(document.querySelector(".player-who .mark"));
     }
@@ -588,7 +589,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
             <button
               type="button"
               className="art-circle"
-              aria-label={`Favorite, ${current ? compact(current.stats.fav_count) : 0}`}
+              aria-label={`Favorite, ${compact(favLabel)}`}
               aria-pressed={faved}
               data-on={faved || undefined}
               onClick={toggleFav}

@@ -43,6 +43,7 @@ function write(a: Answers) {
     const keys = Object.keys(a);
     for (const k of keys.slice(0, Math.max(0, keys.length - LINKS_MAX))) delete a[k];
     localStorage.setItem(KEY, JSON.stringify(a));
+    memory = {};
   } catch {
     // storage full or off: the answer holds for this visit only
     memory = { ...a };
@@ -102,9 +103,13 @@ const raceAbort = <T>(p: Promise<T>, signal: AbortSignal): Promise<T> =>
 
 /** What to show for this Inkbunny artist. An abort throws; e621 not answering is `none`. */
 export async function artistLinkFor(ibName: string, search?: ArtistSearch, opts: { signal?: AbortSignal } = {}): Promise<ArtistLink> {
-  const said = answers()[lower(ibName)];
-  if (said) return { kind: "match", name: said };
-  if (said === null) return { kind: "none" };
+  const all = answers();
+  const key = lower(ibName);
+  // an own entry only: a name like `constructor` is a legal Inkbunny name and an inherited key
+  if (Object.hasOwn(all, key)) {
+    const said = all[key];
+    return typeof said === "string" ? { kind: "match", name: said } : { kind: "none" };
+  }
   let found: ArtistBridge;
   try {
     found = await bridgeArtist(ibName, search, opts);

@@ -117,14 +117,14 @@ const SEVERITY: Record<Rating, number> = { s: 0, q: 1, e: 2 };
 const stricter = (a: Rating, b: Rating): Rating => (SEVERITY[b] > SEVERITY[a] ? b : a);
 
 /** One post joined with its e621 post: tags unioned per category, the stricter rating, `ib.e6Id`. Inputs aren't changed. */
-function merge(ibPost: Post, e621Post: Post): Post {
+function merge(ibPost: Post, e621Post: Post, reader: string | null): Post {
   const tags: Post["tags"] = {};
   for (const cat of new Set([...Object.keys(ibPost.tags), ...Object.keys(e621Post.tags ?? {})]) as Set<TagCategoryName>) {
     const merged = [...new Set([...(ibPost.tags[cat] ?? []), ...(e621Post.tags?.[cat] ?? [])])];
     if (merged.length) tags[cat] = merged;
   }
   const favs = e621Post.stats?.fav_count;
-  const e6Stats = { faved: e621Post.stats?.is_favorited === true, favs: typeof favs === "number" && Number.isFinite(favs) && favs >= 0 ? Math.floor(favs) : 0 };
+  const e6Stats = { faved: e621Post.stats?.is_favorited === true, reader, favs: typeof favs === "number" && Number.isFinite(favs) && favs >= 0 ? Math.floor(favs) : 0 };
   return { ...ibPost, tags, rating: stricter(ibPost.rating, e621Post.rating), ib: { ...ibPost.ib!, e6Id: e621Post.id as E6Id, e6Stats } };
 }
 
@@ -133,14 +133,14 @@ function merge(ibPost: Post, e621Post: Post): Post {
  * joined too where `pageMatches` has theirs (page 0 always with `e621Post`), so page k in the player
  * carries e621's tags. A pairing that isn't an Inkbunny post with an e621 one returns null.
  */
-export function bridgePost(ibPost: Post, e621Post: Post, pageMatches?: ReadonlyMap<PostId, Post>): BridgedPost | null {
+export function bridgePost(ibPost: Post, e621Post: Post, pageMatches?: ReadonlyMap<PostId, Post>, reader: string | null = null): BridgedPost | null {
   if (!ibPost.ib || !isIb(ibPost.id) || !wholeId(e621Post)) return null;
-  const post = merge(ibPost, e621Post);
+  const post = merge(ibPost, e621Post, reader);
   const pages = ibPost.ib.pages;
   if (pages) {
     const joined = pages.map((pg) => {
       const m = pg.id === ibPost.id ? e621Post : pageMatches?.get(pg.id);
-      return m && wholeId(m) ? merge(pg, m) : pg;
+      return m && wholeId(m) ? merge(pg, m, reader) : pg;
     });
     post.ib = { ...post.ib!, pages: joined };
   }
@@ -148,10 +148,10 @@ export function bridgePost(ibPost: Post, e621Post: Post, pageMatches?: ReadonlyM
 }
 
 /** Bridges each Inkbunny post that has a match; the rest come back untouched, in order. */
-export function bridgePosts(posts: Post[], matches: ReadonlyMap<PostId, Post>): Post[] {
+export function bridgePosts(posts: Post[], matches: ReadonlyMap<PostId, Post>, reader: string | null = null): Post[] {
   return posts.map((p) => {
     const m = matches.get(p.id);
-    return (m && bridgePost(p, m, matches)?.post) || p;
+    return (m && bridgePost(p, m, matches, reader)?.post) || p;
   });
 }
 

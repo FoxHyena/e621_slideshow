@@ -166,6 +166,10 @@ step pages; the player's skip-forward and Shift+→ go to the next post (UX §6)
 | `ib-artist-bridge:<name>` (bigStorage) | `{ at, data }`; `data` is `{ hit: {id, name} \| null, candidates?: {id, name}[] }`: the e621 artist match, or a same-name guess with candidates (needs confirm) | a week, checked on read; `bigStorage` has no TTL, prefix or sweep, so S3 adds the envelope, the `e6ss:v1:` prefix and a cap of 500 keys (oldest out); an expired or ill-shaped entry is deleted when seen |
 | `ib-artist-bridge-index` (bigStorage) | the list of `ib-artist-bridge:<name>` keys, oldest first, at most 500 | updated under the Web Lock `e6ss:ib-artist-bridge` (else one tab's queue); only keys with the bridge's own prefix are evicted |
 
+| `ib-artist-links` (localStorage) | `{ <ibname lower>: "<e621 tag>" \| null }`: the user's yes (the e621 artist) or no (null) to "Same artist as x on e621?" | on this device, no expiry; 300 answers, oldest out; a value that isn't an e621 tag name is ignored on read |
+
+What a visit knows of a post's e621 twin (`bridgeFeed.ts`, S3a) is in memory only: up to 3,000 posts, per e621 account, a match or a clean miss, never a failed request.
+
 Nothing Inkbunny-related is written for a user who never turns it on.
 
 **Post cache**: `src/feed/postCache.ts` keys and purges by the e621 user (`:43,49`). Inkbunny entries

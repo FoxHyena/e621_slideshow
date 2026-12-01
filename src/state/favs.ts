@@ -36,8 +36,22 @@ export function heartOf(post: Hearted): Pick<Post, "id" | "stats"> {
   const e = post.ib?.e6Id;
   const s = post.ib?.e6Stats;
   if (!e || !s || siteOf(post.id) !== "ib" || siteOf(e) !== "e6") return post;
-  return { id: e, stats: { ...post.stats, is_favorited: s.faved, fav_count: s.favs } };
+  // the flag is the account that read it (`reader`): for another account (or none) the post is not theirs to have favorited
+  const mine = (s.reader ?? null) === e621User();
+  return { id: e, stats: { ...post.stats, is_favorited: mine && s.faved, fav_count: s.favs - (!mine && s.faved ? 1 : 0) } };
 }
+
+/** The e621 account signed in now; none where there is no session to read (tests, the server). */
+function e621User(): string | null {
+  try {
+    return getSession().store.get().creds?.username ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The count a heart's label says: e621's, with your toggle, for a post whose heart is its e621 twin's; the post's own otherwise (e621's label has never folded the overlay in). */
+export const heartLabelCount = (s: FavState, post: Hearted): number => (heartOf(post) === post ? post.stats.fav_count : favCountOf(s, post));
 
 export const favedOf = (s: FavState, post: Hearted): boolean => {
   const h = heartOf(post);

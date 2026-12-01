@@ -181,7 +181,7 @@ describe("IbQueue with the bridge (matched posts gain e621's tags for the blackl
     const first = q.posts.find((p) => p.ib!.sub === 21)!;
     expect(first.id).toBe(ibKey(21, 0));
     expect(first.ib!.e6Id).toBe(9000 + 0x834);
-    expect(first.ib!.e6Stats).toEqual({ faved: true, favs: 42 });
+    expect(first.ib!.e6Stats).toEqual({ faved: true, favs: 42, reader: null });
     expect(q.posts.find((p) => p.ib!.sub === 22)!.ib!.e6Id).toBeUndefined();
   });
 
@@ -220,7 +220,8 @@ describe("IbQueue with the bridge (matched posts gain e621's tags for the blackl
   it("a feed cancelled meanwhile doesn't adopt a late match", async () => {
     vi.useFakeTimers();
     e621Has(() => true);
-    const slow: IbQueueBridge = (p, signal) => new Promise((resolve, reject) => setTimeout(() => lookupMatches(p, { signal }).then(resolve, reject), 6000));
+    // a bridge that answers whatever happened meanwhile: only the queue's own guard keeps the match out
+    const slow: IbQueueBridge = (p) => new Promise((resolve, reject) => setTimeout(() => lookupMatches(p).then(resolve, reject), 6000));
     const q = queue(inkbunny(posts), slow);
     const done = q.ensure(0);
     await vi.advanceTimersByTimeAsync(4001);

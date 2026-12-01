@@ -4,7 +4,7 @@ import type { SearchSettings } from "@/lib/settings";
 import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
 import { bridgePosts } from "./bridge";
-import { BRIDGE_WAIT_MS, within } from "./bridgeFeed";
+import { BRIDGE_WAIT_MS, e621User, within } from "./bridgeFeed";
 import { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
 import { ibKey, submissionOf, type PostId } from "./ids";
 import { rememberSubmission } from "./submission";
@@ -250,7 +250,7 @@ export class IbQueue implements SlideQueue {
     if (!bridge || fresh.length === 0 || signal.aborted) return fresh;
     const r = await within(bridge(fresh, signal), BRIDGE_WAIT_MS, (m) => !signal.aborted && this.adopt(m));
     if (r.late || !r.value || signal.aborted) return fresh;
-    return this.keepBridged(bridgePosts(fresh, r.value));
+    return this.keepBridged(bridgePosts(fresh, r.value, e621User()));
   }
 
   /** Bridged posts are what the comic page and the viewer find when they open the submission. */
@@ -262,7 +262,7 @@ export class IbQueue implements SlideQueue {
   /** Matches that came after the posts were shown: they join the posts, and a blacklisted one goes (as `setRules` does). */
   private adopt(matches: ReadonlyMap<PostId, Post>) {
     if (matches.size === 0) return;
-    const joined = this.keepBridged(bridgePosts(this.posts, matches));
+    const joined = this.keepBridged(bridgePosts(this.posts, matches, e621User()));
     const kept = joined.filter((p) => !blacklistedBy(this.rules, p, this.opts.ctx));
     this.stats.blacklisted += joined.length - kept.length;
     this.posts = kept;

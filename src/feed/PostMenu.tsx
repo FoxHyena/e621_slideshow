@@ -16,7 +16,7 @@ import { blacklistLine, sharePost } from "@/screens/actions";
 import { artistScreen, postRef, postScreen, sitePostUrl } from "@/nav/postLinks";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
-import { favedOf, getFavs, heartLands } from "@/state/favs";
+import { favedOf, getFavs, heartLands, heartOf } from "@/state/favs";
 import type { Post } from "@/lib/e621/types";
 import type { Feed } from "@/state/feeds";
 import { getGoo } from "@/state/goo";
@@ -54,7 +54,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             data-on={faved || undefined}
             onClick={async () => {
               await close();
-              if (!faved && heartLands(post)) getGoo().addFav(post.id);
+              if (!faved && heartLands(post)) getGoo().addFav(heartOf(post).id);
               getFavs().toggle(post);
             }}
             data-testid="tile-fav"

@@ -1,5 +1,5 @@
 import { test as plain, type Page } from "@playwright/test";
-import { expect, hostProblems, ibOn, ibSubs, mockInkbunny, test, watchHosts, type IbMockSub } from "./ib-mock";
+import { expect, watchedProblems, ibOn, ibSubs, mockInkbunny, test, watchHosts, type IbMockSub } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -463,19 +463,19 @@ plain.describe("the host check names a request to a host it shouldn't reach", ()
     await page.route("https://stranger.example/**", (r) => r.abort());
     await page.goto(`/ib-artist/${ARTIST}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(hostProblems(w.hosts, false)).toEqual([]);
+    expect(watchedProblems(w, false)).toEqual([]);
     // (the page's own CSP would stop a fetch from it: a navigation shows the host check what is asked)
     await page.goto("https://stranger.example/x").catch(() => {});
-    expect(hostProblems(w.hosts, false)).toEqual(["stranger: stranger.example"]);
+    expect(watchedProblems(w, false)).toEqual(["stranger: stranger.example"]);
   });
   plain("e621 on an Inkbunny screen", async ({ page }) => {
     const w = watchHosts(page);
     await setup(page);
     await page.goto(`/ib-artist/${ARTIST}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(hostProblems(w.hosts, false)).toEqual([]);
+    expect(watchedProblems(w, false)).toEqual([]);
     await page.evaluate(() => void fetch("https://e621.net/posts.json").catch(() => {}));
-    await expect.poll(() => hostProblems(w.hosts, false)).toEqual(["e621 on an Inkbunny screen: e621.net"]);
-    expect(hostProblems(w.hosts, true)).toEqual([]);
+    await expect.poll(() => watchedProblems(w, false)).toEqual(["e621 on an Inkbunny screen: e621.net"]);
+    expect(watchedProblems(w, true)).toEqual([]);
   });
 });

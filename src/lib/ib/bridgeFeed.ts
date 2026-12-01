@@ -13,8 +13,8 @@ import { isIb, type PostId } from "./ids";
  * (`artistBridge.ts`); a post's twin is cheap to find again and its favorite state goes stale in a week.
  */
 
-/** Posts kept at most (a feed of 600 hands over 600; the oldest go first). */
-export const MEMO_MAX = 3000;
+/** Posts kept at most (a feed holds at most 600; the oldest go first). */
+export const MEMO_MAX = 1500;
 /** How long a feed or page waits on e621 before it goes on without the match (it joins late, below). */
 export const BRIDGE_WAIT_MS = 4000;
 
@@ -22,7 +22,8 @@ export const BRIDGE_WAIT_MS = 4000;
 const memo = new Map<PostId, Post | null>();
 let memoUser: string | null | undefined;
 
-const e621User = () => getSession().store.get().creds?.username ?? null;
+/** The e621 account the favorite flags are read as. */
+export const e621User = () => getSession().store.get().creds?.username ?? null;
 
 /** What was learned as another account isn't kept (the favorite flag is the account's). */
 function sameAccount() {
@@ -95,9 +96,9 @@ export async function bridgeSubmission(post: Post, opts: MatchOpts = {}): Promis
   const matches = await lookupMatches(pages?.length ? pages : [post], opts);
   if (matches.size === 0) return post;
   const first = matches.get(post.id);
-  if (first) return bridgePost(post, first, matches)?.post ?? post;
+  if (first) return bridgePost(post, first, matches, e621User())?.post ?? post;
   // page 1 has no twin but a later page does
-  return pages ? { ...post, ib: { ...post.ib!, pages: bridgePosts(pages, matches) } } : post;
+  return pages ? { ...post, ib: { ...post.ib!, pages: bridgePosts(pages, matches, e621User()) } } : post;
 }
 
 /** The answer, or `late` when it didn't come in `ms` (it carries on; `then` runs with it when it does). A failure is no answer. */

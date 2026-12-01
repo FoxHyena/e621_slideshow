@@ -16,7 +16,7 @@ import { ago, artistLabel, artists, cardTags, compact } from "@/lib/feed/format"
 import { getNav } from "@/nav/history";
 import { CARD_CHROME } from "@/lib/feed/layout";
 import { displayUrl } from "@/lib/slideshow/media";
-import { favCountOf, favedOf, getFavs, heartPops } from "@/state/favs";
+import { favCountOf, favedOf, getFavs, heartOf, heartPops } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getSession } from "@/state/session";
 import { liveGoo, livePool } from "@/shell/gooLive";
@@ -232,7 +232,8 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
   const fav = useRef<HTMLButtonElement>(null);
   const mark = () => who.current?.querySelector(".mark") ?? null;
   // no celebration for a heart that can't land yet (an Inkbunny post before S2's sign-in)
-  const faved = () => void (!ib && celebrate(post.id, fav.current, mark()));
+  // an Inkbunny post celebrates only when its heart lands on its e621 twin, whose id the goo counts under
+  const faved = () => void (heartPops(post) && celebrate(heartOf(post).id, fav.current, mark()));
   return (
     <article
       className="post"

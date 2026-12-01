@@ -232,7 +232,7 @@ no toast: Inkbunny users already know their favorites are public there (owner, 2
 | Website session expired (`signed-out` at a heart) | rolls back; toast "Sign in to Inkbunny again to favorite" · Sign in |
 | **Reading only** (entered only by: the website refusing the sign-in, a robot check, `changed`, or `off` on hearts; §2 has a line for each) | until a sign-in gets a website session (§1; it survives reloads), the pill becomes an outlined "Open on Inkbunny ↗" pill (same size), keeping the favorite count and, if already favorited, a filled heart glyph. Every tap opens the post on Inkbunny; the first tap of a visit also shows §2's line for the cause, with a "Sign in again" action. A cross-post's "Inkbunny ♡" pill becomes the same outlined pill. |
 | Busy or unreachable | rolls back with the §12 toast |
-| Cross-post (S3: also on e621) | the heart does **e621**; a second, outlined pill "Inkbunny ♡" beside it does Inkbunny (decision 4) |
+| Cross-post (S3: also on e621) | the heart does **e621** (built, S3a); a second, outlined pill "Inkbunny ♡" beside it does Inkbunny (decision 4) (**S2**, with the Inkbunny heart: OBLIGATIONS OD.5) |
 
 Faving any page of a multi-page submission lights the heart on every page (favorites are per
 submission). The player's heart and the `F` key behave the same; in Reading only they open the post on
@@ -393,6 +393,8 @@ e621. This is the only fallback rule (§1's "fall back to e621" is its Sources-o
 For You is e621-only in every row.
 
 ## 17. The bridge (S3), in one line each
+
+*Built in S3a (2026-11-30): the artist row sits under the artist's name on the Inkbunny artist page, and under the links on the post page of a matched post; a guess by name asks only when e621 has the name as an artist with posts, and a yes or a no is kept on the device. The Sources footnote below waits for S3b.*
 
 - A cross-post's Inkbunny artist links to their e621 artist ("Also on e621 as x") once matched; a guess by
   name asks first ("Same artist as x on e621?").

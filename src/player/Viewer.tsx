@@ -24,7 +24,7 @@ import Avatar from "@/components/Avatar";
 import { ImageIcon, Loader } from "@/components/Loader";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf, heartLands, heartPops } from "@/state/favs";
+import { getFavs, favedOf, heartLabelCount, heartLands, heartOf, heartPops } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getSession } from "@/state/session";
@@ -589,7 +589,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         // as in the player: a double tap favorites (never un-favorites)
         if (post && heartPops(post)) setBurst((b) => b + 1);
         if (post && !favedOf(getFavs().store.get(), post)) {
-          if (heartLands(post)) getGoo().addFav(post.id);
+          if (heartLands(post)) getGoo().addFav(heartOf(post).id);
           getFavs().toggle(post);
         }
         return;
@@ -627,10 +627,11 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   // ---- buttons ------------------------------------------------------------------
   const favs = getFavs();
   const faved = useStore(favs.store, (s) => (post ? favedOf(s, post) : false));
+  const favLabel = useStore(favs.store, (s) => (post ? heartLabelCount(s, post) : 0));
   const toggleFav = () => {
     if (!post) return;
     if (!favedOf(favs.store.get(), post) && heartLands(post)) {
-      getGoo().addFav(post.id);
+      getGoo().addFav(heartOf(post).id);
       turnMark(document.querySelector(".viewer .player-who .mark"));
     }
     favs.toggle(post);
@@ -869,7 +870,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
               <button
                 type="button"
                 className="art-circle"
-                aria-label={`Favorite, ${compact(post.stats.fav_count)}`}
+                aria-label={`Favorite, ${compact(favLabel)}`}
                 aria-pressed={faved}
                 data-on={faved || undefined}
                 onClick={toggleFav}
@@ -947,7 +948,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
               <button
                 type="button"
                 className="art-circle"
-                aria-label={`Favorite, ${compact(post.stats.fav_count)}`}
+                aria-label={`Favorite, ${compact(favLabel)}`}
                 aria-pressed={faved}
                 data-on={faved || undefined}
                 onClick={toggleFav}

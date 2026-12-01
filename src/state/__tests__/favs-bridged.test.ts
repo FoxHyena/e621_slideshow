@@ -84,6 +84,18 @@ describe("the heart on a bridged Inkbunny post (O-S3a.4)", () => {
     expect(favCountOf(f.store.get(), post)).toBe(5);
   });
 
+  it("a flag read as another e621 account is not this one's (and its favorite isn't counted)", () => {
+    const f = createFavs(() => KEY, () => {}, { add: vi.fn(), remove: vi.fn() });
+    const other = bridged({ faved: true });
+    other.ib!.e6Stats = { faved: true, favs: 10, reader: "someone_else" };
+    // no session in this process: the reader now is nobody, which isn't someone_else
+    expect(favedOf(f.store.get(), other)).toBe(false);
+    expect(favCountOf(f.store.get(), other)).toBe(9);
+    const mine = bridged({ faved: true });
+    mine.ib!.e6Stats = { faved: true, favs: 10, reader: null };
+    expect(favedOf(f.store.get(), mine)).toBe(true);
+  });
+
   it("reset forgets the toggle", async () => {
     const f = createFavs(() => KEY, () => {}, { add: vi.fn().mockResolvedValue(undefined), remove: vi.fn() });
     const post = bridged();

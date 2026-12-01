@@ -89,10 +89,11 @@ export const TWIN_WAIT_MS = 2500;
  * slow never fails the ask: the post goes on without, and a twin that comes late replaces what is kept.
  */
 async function joinTwin(post: Post, k: string, describe: boolean, epoch: number): Promise<Post> {
-  const r = await within(bridgeSubmission(post), TWIN_WAIT_MS, (joined) =>
+  const r = await within(bridgeSubmission(post, { lane: "user" }), TWIN_WAIT_MS, (joined) =>
     // after this ask has kept its own answer (a macrotask later), so it can't be written over by it
     setTimeout(() => {
-      if (epoch !== ibEpoch() || joined === post) return;
+      // only if this ask's own answer is still what is kept: a newer one (a described ask, a refresh) isn't written over
+      if (epoch !== ibEpoch() || joined === post || kept.get(k)?.post !== post) return;
       owned(joined, epoch);
       keep(k, { post: joined, described: kept.get(k)?.described || describe }, epoch);
     }, 0),

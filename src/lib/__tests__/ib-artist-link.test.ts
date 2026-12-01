@@ -88,6 +88,35 @@ describe("a guess by name asks first, and only when e621 has such an artist", ()
     expect(await artistLinkFor("third", search)).toEqual({ kind: "none" });
   });
 
+  it("a name that is a key of every object is just a name (an inherited value is not an answer)", async () => {
+    tags();
+    for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      resetArtistBridge();
+      expect(await artistLinkFor(name, search)).toEqual({ kind: "none" });
+    }
+    confirmArtist("constructor", "ctor_artist");
+    expect(await artistLinkFor("constructor", search)).toEqual({ kind: "match", name: "ctor_artist" });
+  });
+
+  it("a tag lookup that failed is asked again next time, not remembered as 'no such artist'", async () => {
+    const spy = vi.spyOn(client, "getTags").mockRejectedValueOnce(new Error("e621 down"));
+    expect(await artistLinkFor("Fox_Painter", search)).toEqual({ kind: "none" });
+    resetArtistBridge();
+    spy.mockResolvedValue([{ name: "fox_painter", post_count: 3, category: 1 }]);
+    expect(await artistLinkFor("Fox_Painter", search)).toEqual({ kind: "ask", names: ["fox_painter"] });
+  });
+
+  it("an answer written after storage came back isn't shadowed by one held in memory", () => {
+    const full = () => {
+      throw new Error("full");
+    };
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: full, removeItem: () => {} });
+    confirmArtist("a", "tag_a");
+    vi.stubGlobal("localStorage", { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: () => {} });
+    confirmArtist("a", "tag_b");
+    expect(JSON.parse(ls.get("e6ss:v1:ib-artist-links")!)).toEqual({ a: "tag_b" });
+  });
+
   it("an e621 name that could break a query is never kept", () => {
     confirmArtist("Fox_Painter", "a b");
     confirmArtist("Fox_Painter", "-x");
