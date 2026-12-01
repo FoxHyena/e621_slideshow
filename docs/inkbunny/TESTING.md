@@ -261,3 +261,16 @@ Everything below is proven against the mocks (OBLIGATIONS O-S3b.1–9). What onl
 - [ ] **FY6 Footnote.** Settings › Sources shows "Your Inkbunny favorites that are also on e621 help For You." under your account row, with Inkbunny on and signed in; not as a guest or with Inkbunny off.
 - [ ] **FY7 Pace.** (Optional) watch the network panel on a cold read: Inkbunny calls one a second at most, e621 `md5:` requests of up to 100 hashes, nothing else.
 - [ ] **Report back:** how many of your favorites matched (FY1's N) against how many Inkbunny favorites you have; whether For You's taste moved the way you expect. The owner's OK is needed before `large`/`small` hashes are measured on real e621 (STATE follow-up), which could raise N.
+
+## S4: Both (owner checks, real accounts)
+
+Everything below is proven against the mocks (OBLIGATIONS O8.1, O9.1-3, O-S4a.1-2, and S4b's). What only your accounts can show:
+
+- [ ] **B1 The chip.** Signed in to e621 and Inkbunny (Inkbunny on): Favorites and Following show e621 · Inkbunny · Both, Both selected the first time. Sign out of one site: the chip loses Both (and Following loses the chip).
+- [ ] **B2 Favorites on Both.** Your e621 and Inkbunny favorites are one list, newest uploaded first, with "Newest uploads" as the order chip. Nothing is in the wrong order by eye (a post uploaded long ago sits far down).
+- [ ] **B3 Cross-posts once.** Art you posted or favorited on both sites (same file) shows once, as the e621 post. A multi-page Inkbunny comic that is also on e621 shows (the Inkbunny one stays). Tell me any twin you see twice, or any post missing that you favorited.
+- [ ] **B4 One site down.** (Optional) turn your network off for inkbunny.net only, or sign out of Inkbunny on another tab: Both shows the other site's posts and one row; Retry starts the feed over.
+- [ ] **B5 Following on Both.** With both signed in, Following's default is Both: New posts of both sites on top (newest first by time), one "You're caught up" divider, the older of both below. The count under the title is the sum.
+- [ ] **B6 First paint.** Reload Following on Both: e621's posts show at once; Inkbunny's follow within about a second and a half, or (slow) as a "New posts" pill, never into the list you are reading.
+- [ ] **B7 Mark seen.** Scroll past the divider and rest, or ⋯ › Mark all as seen: one toast, "Marked as seen on e621 and on this device". e621.net's own marker moved; Inkbunny's inbox is not changed (it still shows them unread).
+- [ ] **B8 The one heart.** Tap the heart on a post that is on both sites (an e621 post with "Also on Inkbunny" in its footnote, or an Inkbunny post with "Also on e621"): it lights, and shows as a favorite on e621 AND on Inkbunny (you press this on a post you choose; it is public on Inkbunny). Tap again: removed from both. Tell me what you see if one site refuses (a toast names it).

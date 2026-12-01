@@ -37,7 +37,7 @@ import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { getIbFlags } from "@/state/ibFlags";
 import { chipSites, feedSite, sourcesMode } from "@/state/sources";
-import { IbFavoritesScreen } from "@/shell/lazy";
+import { BothFavoritesScreen, IbFavoritesScreen } from "@/shell/lazy";
 import { SiteChip } from "./SiteChip";
 import { TagText, tagText } from "@/components/TagText";
 import { useStore } from "@/state/store";
@@ -281,22 +281,26 @@ function ResultsMenu() {
 const FAVORITES_CHIPS: ChipId[] = ["media", "sort", "score"];
 
 /**
- * Favorites (UX §8, §16): with Inkbunny on there is a site chip, e621 · Inkbunny ("Both" is S4's, so it shows e621's
- * until it is built, as Following does); the Inkbunny side is its own screen, in Inkbunny's chunk.
+ * Favorites (UX §8, §16): with Inkbunny on there is a site chip, e621 · Inkbunny, and Both when both are signed in; the
+ * Inkbunny side and Both are their own screens, in Inkbunny's chunk.
  */
 export function FavoritesScreen({ params }: { params: string }) {
   const e6 = useStore(getSession().store, (s) => !!s.creds && !!s.user);
+  const link = useStore(getSession().store, (s) => s.link);
   const flags = useStore(getIbFlags().store, (f) => f);
   const saved = useStore(getPrefs().store, (p) => p.ib.chips.favorites);
-  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
-  const chips = chipSites("favorites", mode) !== null;
-  if (feedSite("favorites", mode, saved) === "ib")
+  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
+  const sites = chipSites("favorites", mode);
+  const site = feedSite("favorites", mode, saved);
+  if (site === "ib" || site === "both") {
+    const chip = <SiteChip site={site} feed="favorites" sites={sites ?? undefined} />;
     return (
       <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
-        <IbFavoritesScreen siteChip={<SiteChip site="ib" feed="favorites" />} />
+        {site === "both" ? <BothFavoritesScreen siteChip={chip} /> : <IbFavoritesScreen siteChip={chip} />}
       </Suspense>
     );
-  return <E621Favorites params={params} siteChip={chips ? <SiteChip site="e6" feed="favorites" /> : undefined} />;
+  }
+  return <E621Favorites params={params} siteChip={sites ? <SiteChip site="e6" feed="favorites" sites={sites} /> : undefined} />;
 }
 
 function E621Favorites({ params, siteChip }: { params: string; siteChip?: ReactNode }) {

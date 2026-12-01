@@ -1364,3 +1364,96 @@ Two new fresh reviewers on `shots-s2-r6` with the settled list grown by round 3'
 Round 4 was the last round allowed. Left: D2 and D3 (marked important by the design reviewer, declined as inherited from e621's toast and sign-in sheet; for the owner's eye). The UX reviewer found nothing important in rounds 3 (after the sidebar fix) or 4.
 
 Results (rounds 3 and 4): unit 1080; tsc and eslint clean; full e2e (3691) 499 passed, 89 skipped, 1 failed (following:283, a known flake; passes alone); first load 199.0 KB e621-only, 255.7 KB Inkbunny on and signed in, 416.6 KB with idle prefetch.
+
+## S4a review round 1 (2026-11-30, e7416da)
+
+Two fresh reviewers in parallel: the `code-review` skill at `high`, and a general agent briefed to prove or break each obligation (ENGINEERING, P8/P9, OBLIGATIONS). Budget at the build: 199.1 KB e621-only, 258.3 KB Inkbunny on and signed in.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** (both): `BothRow`'s busy timer restarts on every render (a new `retry` closure each time), so the 30 s auto-retry never fires; it also read `window.scrollY` on a hidden screen | fixed: a stable ref, an interval, gated on the screen being visible, position from `nav/scroll`'s `scrollY()` |
+| 2 | **material** (both): one site failed and the other has no posts: `exhausted` with 0 posts reads "No favorites yet" under the row | fixed: `error` is now "a failed side with nothing from the other, which is done too"; while the other is still loading it is not an error; test |
+| 3 | **material**: a child whose `ensure` throws rejects the whole fill | fixed: it becomes a dead child (`bug`), the other's posts go on; test |
+| 4 | **material**: a twin whose e621 side isn't loaded yet shows twice (P9's "wherever it lands" is not literally true) | declined as a bug, recorded as the known limit (DECISIONS "S4 split": a later e621 page); O9.1's wording is "within what is loaded" |
+| 5 | nit: the buffer-twin map cached by list identity and length could go stale after an in-place removal | fixed: read afresh at each Inkbunny take (no cache) |
+| 6 | nit: a buffered e621 twin that is later hidden takes both copies | declined: inherent to the buffer rule (same as an emitted one hidden by a new blacklist line); recorded |
+| 7 | nit: `twinOf`/`dropped` have no UI reader | S4b builds "Also on Inkbunny" and the heart on them |
+| 8 | nit: Favorites offered Both to a share-link e621 session | fixed: `!s.link`, as Sources and Following |
+| 9 | nit: a Both feed survives an e621 key change | fixed: `dropWhere("both:")` with `dropKept` on an e621 account change |
+| 10 | nit: Following shows the Both chip on e621's feed until S4b | accepted as the interim (S4b is next) |
+| 11 | nit: `NO_KEY` ("") for a post with no time sorts last and can block its lane | accepted: malformed data only |
+| 12 | note: the bridge's e621 lookups run per Inkbunny page in Both | accepted: the lane bounds them; they feed the blacklist and hearts |
+
+Unit 1105; typecheck and lint clean. Round 2 below.
+
+## S4a review round 2 (2026-11-30, bf12b00)
+
+Two fresh reviewers again (the `code-review` skill at `high`; a general agent proving or breaking the obligations). Both read the S4b scaffolding that rode in bf12b00 too.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** (both): the 1.5 s patience marked Inkbunny late even when nothing else could fill the feed (e621 empty, exhausted or failed), leaving an empty "exhausted" feed | fixed: a child is late only when posts are shown or another child holds a head (`othersCanFill`); else the feed waits; test |
+| 2 | **material** (S4b path): `MergedQueue`'s constructor threw when a child announced itself while the children were being made (a seeded e621 head calls `onChange`) | fixed: lanes start empty, the callback is a no-op until they exist; test |
+| 3 | **material** (S4b path): `bothFollowingKey` left out the e621 query's order/date/score filters | fixed: the e621 feed key (the query) is in it |
+| 4 | **material**: a cross-post whose e621 copy is not loaded yet shows twice | declined again: the recorded limit (DECISIONS "S4 split") |
+| 5 | **material**: a dropped Inkbunny twin is lost when the e621 copy that justified it later leaves (a media failure, a new rule); its MD5 stayed in `shown` | partly fixed: `shown` is rebuilt from the e621 posts still in the feed whenever one leaves, so later copies are not dropped for it; the already-dropped one stays dropped (principle 2: nothing slots in) and is recorded as a limit |
+| 6 | nit: read-ahead `ensure` unguarded; `within` leaked its timer when the child rejected | fixed (`finally`, a caught promise) |
+| 7 | nit: a dropped twin's heart state on its e621 survivor went stale | fixed: `twinsOf` keeps the Inkbunny post's id; the survivor's `both` is read from the Inkbunny child's latest post at every sync; test |
+| 8 | nit: `seenWith` rescans the e621 buffer per Inkbunny post | accepted: at most a few hundred posts per take, off the render path |
+| 9 | nit: row words differ from UX §12's Both column ("Inkbunny asked us to slow down · Retry", the cap's words) | accepted: the same words the Inkbunny feeds use (§12's table); UX §10 names no other |
+| 10 | nit: a stale queue's late `retry()` could drop a fresh feed under the same key | not reachable (the screen passes the current queue) |
+| 11 | nit: Following showed the Both chip over e621's feed | fixed by S4b |
+
+Unit 1119 after the S4b work below.
+
+## S4b review round 1 (2026-12-01, f8be160)
+
+Two fresh reviewers (the `code-review` skill at `high`; a general agent proving or breaking the obligations over the whole S4 diff). Budget at f8be160: 199.3 KB e621-only; 262.2 KB Inkbunny on and signed in (ceiling moved 260 to 265, QUESTIONS Q10).
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** (both): Inkbunny the only live child and slower than 1.5 s: the fill gave up, leaving an idle empty feed | fixed: past its patience with nothing else to show, the fill waits for it; test |
+| 2 | **material** (both): Retry after e621's marker failed rebuilt the same failed side forever (thresholds and failure frozen) | fixed: Retry re-reads e621's marker and remounts the feed with fresh thresholds; e2e (marker down, then up, Retry) |
+| 3 | **material** (both): the sign-in retry of a heart did a fresh `toggle`, un-favoriting e621 and never favoriting Inkbunny | fixed: the retry repeats that site's own half (`side(…, want, …)`); test |
+| 4 | **material**: Inkbunny's marker could move for posts never shown (a late child counted as live) | fixed: a late child is not markable; |
+| 5 | **material**: the mark's toast could say "nothing was marked" after one marker moved, twice | fixed: Inkbunny's newer-check runs first, then e621's; one toast; nothing moves if either side has newer posts |
+| 6 | nit: a late child that came in empty offered a pill for nothing | fixed: not listed |
+| 7 | nit: a multi-page post's `both` (e621 matches per page, a heart is per submission) | fixed: only single-page posts carry `both`; test |
+| 8 | nit: patience spent on the first fill iteration only | accepted: only when e621 has no saved head and is slower than 1.5 s itself |
+| 9 | nit: the saved head is read once per mount (TTL not re-checked on a later rebuild) | accepted: a rebuild repaints from a head that was fresh at mount; the pill still counts newer |
+| 10 | nit: a cross-post new on both sites counts twice in the pill; count inflated after switching chips with one side marked; `seenWith` rescans; seeded-head twins | accepted (cosmetic or bounded) |
+
+Unit 1124; e2e ib-both 11/11. Round 2 next.
+
+## S4b review round 2 (2026-12-01, fc90e89)
+
+Two fresh reviewers again (`code-review` at `high` on the round-1 diff; a general agent over the whole S4 diff).
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** (both): Retry did nothing when e621's marker was slow and then arrived (the failure is frozen), and with a hung request it blanked the feed | fixed: Retry remounts the feed (a counter in its key) so it reads what is known now; the e621 marker is re-requested only when it errored; the feed stays mounted while the request is still hanging |
+| 2 | **material**: with no e621 follows the e621 child might ask for the unfiltered `search:subscriptions` | fixed: no follows means an empty, finished e621 side (`emptyQueue`), never a request; in the key; test |
+| 3 | nit: Retry restarted e621's marker for an Inkbunny failure | fixed: only an e621 failure takes that path |
+| 4 | nit: a late child that came in empty with the cap made the cap invisible; `live()` kept it live so `seen` never cleared | fixed: `failures` lists the cap for a late child; a side that came in empty is not live |
+| 5 | nit: Inkbunny's newer-check failing skipped e621's mark | fixed: its failure leaves only Inkbunny's marker alone |
+| 6 | nit: "Not favorited on Inkbunny" shown when un-favoriting a post Inkbunny never held | fixed: the other site already at the wanted state is skipped before any message |
+| 7 | nit: a sign-in toast's heart (up to 60 s later) re-applies a stale intent | accepted: the existing S2c rule (a minute, one sign-in), unchanged by Both |
+| 8 | nit: marking: e621's own failure toast plus our "on this device" toast; an abort rejecting the Inkbunny check; the near-duplicate long conditions in `fill`; a stale comment in Following | accepted (two toasts name different things), the abort is caught, the comment fixed |
+
+Unit 1124. A round 3 on the fixes follows.
+
+## S4b review round 3 (2026-12-01, 67c356e)
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material**: a side with nothing New (e621 at its marker, or an inbox older than T) is never "marked", so the counts, badge and Mark all stayed up after the other side was marked | fixed: a live side with nothing newer to move counts as seen; e2e |
+| 2 | minor (both): Retry with e621's marker failed and Inkbunny failing too only re-read the marker | fixed: both paths run |
+| 3 | minor: a cancel during the first paint disabled the 1.5 s patience | fixed: `first` is restored while nothing is shown |
+| 4 | minor: Inkbunny's newer-check failing set no back-off | fixed: `failedAt` |
+| 5 | nits: `live()` also skips a side that came in empty for another reason (a filter hiding the first page); `e6Follows` frozen per mount; a buffered e621 twin removed before being shown | accepted (bounded; recorded) |
+
+Round 4 (the last allowed) checks these.
+
+## S4b review round 4 (2026-12-01, 2b5ea0d): clean
+
+One fresh reviewer on the round-3 fixes: no material findings (three accepted-class nits). Final tree: unit 1124; typecheck and lint clean; full e2e (3701) 504 passed + the 7 known environment-only failures (comics:143, comics:264, desktop:130, screens-v6 Dropdowns and Top bar, viewer:185, viewer:212); first load 199.3 KB e621-only, 262.5 KB Inkbunny on and signed in (ceiling 265). S4a's rounds: 1 (4 material, fixed), 2 (material, fixed), and its code was re-read in S4b rounds 1 to 4 (clean at round 4).

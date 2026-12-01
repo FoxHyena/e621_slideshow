@@ -153,6 +153,7 @@ describe("signing in (decision 3)", () => {
     expect(sent.map((s) => [s.url, s.fields.sid])).toEqual([["/ib/api/search.php", "member-sid"]]);
     // what the guest or the last account saw isn't served on
     expect(dropWhere).toHaveBeenCalledWith("ib:");
+    expect(dropWhere).toHaveBeenCalledWith("both:");
   });
 
   it("a kept sign-in reaches the lane before any call, as the chunk loads", async () => {
@@ -289,7 +290,9 @@ describe("signing out (O7, ENGINEERING §2)", () => {
     expect(ib.store.get()).toMatchObject({ sid: null, user: null, session: null });
     expect(ls.has("e6ss:v1:ib-creds")).toBe(false);
     expect(flagsMod.getIbFlags().store.get()).toMatchObject({ user: null, hearts: "ok" });
-    expect(dropWhere).toHaveBeenLastCalledWith("ib:");
+    expect(dropWhere).toHaveBeenCalledWith("ib:");
+    // Both's feeds hold an Inkbunny child: they go with the account (S4)
+    expect(dropWhere).toHaveBeenLastCalledWith("both:");
     expect(urls()).toContain("/ib/web/logout");
     expect(sent.find((s) => s.url === "/ib/web/logout")?.fields).toEqual({ session: "sealed-blob_1" });
     // and a website that never answers doesn't hold the API sid's logout

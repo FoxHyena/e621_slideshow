@@ -31,7 +31,7 @@ export interface FavsApi {
   reset(site?: "e6" | "ib"): void;
 }
 
-type Hearted = Pick<Post, "id" | "stats" | "ib">;
+type Hearted = Pick<Post, "id" | "stats" | "ib" | "both">;
 
 /**
  * What an Inkbunny heart came to (src/lib/ib/heart.ts): `ok`; `failed` (nothing changed, and a toast said why);
@@ -62,15 +62,19 @@ function ibNow(): { user: string | null; hearts: "ok" | "open" } {
 /** The count a heart's label says: Inkbunny's, with your toggle, for an Inkbunny post; the post's own otherwise (e621's label has never folded the overlay in). */
 export const heartLabelCount = (s: FavState, post: Hearted): number => (heartOf(post) === post ? post.stats.fav_count : favCountOf(s, post));
 
-export const favedOf = (s: FavState, post: Hearted): boolean => {
+/** This post's own site's state, with your toggle. */
+const ownFaved = (s: FavState, post: Hearted): boolean => {
   const h = heartOf(post);
   return s.overlay.get(h.id) ?? h.stats.is_favorited;
 };
 
+/** Lit when the post's own site has it, or (a post in Both that is on both sites, `both`) the other does: one heart for both (S4b). */
+export const favedOf = (s: FavState, post: Hearted): boolean => ownFaved(s, post) || (!!post.both && (s.overlay.get(post.both.id) ?? post.both.faved));
+
 /** The count with our own toggle folded in; can't double-count once the site's number includes it. */
 export const favCountOf = (s: FavState, post: Hearted): number => {
   const h = heartOf(post);
-  return h.stats.fav_count + (Number(favedOf(s, post)) - Number(h.stats.is_favorited));
+  return h.stats.fav_count + (Number(ownFaved(s, post)) - Number(h.stats.is_favorited));
 };
 
 /**
@@ -165,25 +169,43 @@ export function createFavs(
     landed(id, want);
   };
 
+  /**
+   * One site's half of a heart: set that site's post to `want` (nothing if it already is). The post's own site goes first;
+   * the other site of a post in Both is a second, independent send, so a partial success is each site saying what it did.
+   */
+  const side = (target: Pick<Post, "id" | "stats">, want: boolean, post: Hearted, primary: boolean): void => {
+    const id = target.id;
+    // the other site already has it: nothing to send, nothing to say
+    if (!primary && (store.get().overlay.get(id) ?? target.stats.is_favorited) === want) return;
+    if (siteOf(id) === "ib") {
+      const now = ib.state();
+      if (!now.user || now.hearts === "open") {
+        // the other site of a post in Both can't be sent: e621's half still goes, and one line says so (no tab, no sign-in toast mid-heart)
+        if (!primary) return onError("Not favorited on Inkbunny: sign in again to favorite there");
+        // signed out of Inkbunny: nothing changes, and the toast offers the sign-in (which then does this heart)
+        if (!now.user) return ib.signIn(false, () => side(target, want, post, true));
+        // Reading only: no website session to heart with; Inkbunny's own page does
+        return ib.open(submissionOf(id));
+      }
+    }
+    if (!server.has(id)) server.set(id, target.stats.is_favorited);
+    if ((store.get().overlay.get(id) ?? target.stats.is_favorited) === want) return;
+    setOverlay(id, want);
+    const retry = () => side(target, want, post, primary);
+    const next = (chains.get(id) ?? Promise.resolve()).then(() => run(id, retry));
+    chains.set(id, next);
+    void next.finally(() => {
+      if (chains.get(id) === next) chains.delete(id);
+    });
+  };
+
   const favs: FavsApi = {
     store,
     toggle(post) {
-      const target = heartOf(post);
-      const id = target.id;
-      if (siteOf(id) === "ib") {
-        const now = ib.state();
-        // signed out of Inkbunny: nothing changes, and the toast offers the sign-in (which then does this heart)
-        if (!now.user) return ib.signIn(false, () => favs.toggle(post));
-        // Reading only: no website session to heart with; Inkbunny's own page does
-        if (now.hearts === "open") return ib.open(submissionOf(id));
-      }
-      if (!server.has(id)) server.set(id, target.stats.is_favorited);
-      setOverlay(id, !favedOf(store.get(), post));
-      const next = (chains.get(id) ?? Promise.resolve()).then(() => run(id, () => favs.toggle(post)));
-      chains.set(id, next);
-      void next.finally(() => {
-        if (chains.get(id) === next) chains.delete(id);
-      });
+      const want = !favedOf(store.get(), post);
+      side(heartOf(post), want, post, true);
+      // a post in Both that is on both sites: the same state on the other (a site that already has it is not asked again)
+      if (post.both) side({ id: post.both.id, stats: { ...post.stats, is_favorited: post.both.faved } }, want, post, false);
     },
     reset(site) {
       for (const s of site ? [site] : (["e6", "ib"] as const)) epoch[s]++;

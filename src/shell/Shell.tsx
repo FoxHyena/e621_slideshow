@@ -344,7 +344,8 @@ function useSite(top: Entry): "e6" | "ib" {
   const ib = useStore(getPrefs().store, (p) => p.ib);
   const flags = useStore(getIbFlags().store, (f) => f);
   const e6 = useStore(getSession().store, (s) => s.creds !== null);
-  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
+  const link = useStore(getSession().store, (s) => s.link);
+  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
   const site = themeFor(top.route, { chips: ib.chips, searchSite: ib.searchSite, mode });
   useLayoutEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[site]);

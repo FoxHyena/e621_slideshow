@@ -28,6 +28,15 @@ describe("which feeds show, by sign-in (UX §16)", () => {
     expect(sourcesMode({ e6: true, ibOn: false, ibSignedIn: true })).toBe(4);
   });
 
+  it("a share link's e621 account is never half of Both: Inkbunny shows as a choice, e621 by default (S4 merge review)", () => {
+    const mode = sourcesMode({ e6: true, ibOn: true, ibSignedIn: true, link: true });
+    expect(mode).toBe(5);
+    expect(chipSites("favorites", mode)).toEqual(["e6", "ib"]);
+    expect(feedSite("favorites", mode, "both")).toBe("e6");
+    expect(sourcesMode({ e6: true, ibOn: true, ibSignedIn: true })).toBe(6);
+    expect(sourcesMode({ e6: false, ibOn: true, ibSignedIn: true, link: true })).toBe(3);
+  });
+
   it("a saved chip holds while it's a choice", () => {
     expect(feedSite("following", 6, "e6")).toBe("e6");
     expect(feedSite("following", 6, "ib")).toBe("ib");
