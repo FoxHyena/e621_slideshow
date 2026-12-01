@@ -946,3 +946,7 @@ S5, S6 and goo beside the switch together measure **228.0 KB** for a cold `/foll
 in (production build), a hair over the 228 guard set after the Phase 6 trim (226.7). That ceiling was the session's
 own "can't grow unnoticed" guard, not an owner limit (Q10 is still the owner's), so it moves to 232: just above
 what is measured, with room for one small fix. The e621-only first load is 200.9 KB against the owner's 210.
+
+## 2026-12-01 — S6 warm-up: Inkbunny's guest session starts when Search on Both opens (owner: yes)
+
+`warmIbGuest()` (src/lib/ib/client.ts) queues the guest login and the Adult rating as one lane task when `BothSearchForm` mounts, unless a member is signed in or a guest sid is kept; it re-checks inside the task (React's double effect makes one login). It goes through the lane, so Inkbunny still sees at most a request a second, and a failure is left for the first real call. Only Search on Both (not stInkBunny's, not eLicks21's, nothing with Inkbunny off); it lives in the Inkbunny chunk, so the first load is untouched. Measured in the mock with a 1.5 s login: the first Inkbunny suggestion call comes about 0.4 s after typing, where it came about 3 s after (login, rating, the lane's second, then the call).

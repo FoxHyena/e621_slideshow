@@ -1695,3 +1695,7 @@ Both: the test measured the bubble while it was still rising (420 ms), slid to w
 
 ## S5 goo ink on stInkBunny (owner: Grey)
 Checked by tests and four mutants (the old grey, the lit copy's colour, the ears missing, the ears on every side): `#555753` / `#2E3436` on stInkBunny, navy `#35527F` / `#0A1D3B` on eLicks21 and Both, two ears only on stInkBunny's copy, Popular's flame as the second tab's copy. No new review round (colours and one small SVG group); Inkbunny-on budget re-measured below in the report.
+
+## S6 warm-up (code review high, one round)
+
+No important findings. Nits: fixed the e2e bound (1.9 s; the call lands at about 0.4 s with the warm-up, about 2.7 s without, measured in the mock with a 1.5 s login) and the docstring (no signal, on purpose). Left: a sign-in in flight can still cost one guest login (harmless, paced); a kept but expired guest sid skips the warm-up (the first call renews as before); no unit test of `warmIbGuest` beyond the e2e.

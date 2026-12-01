@@ -341,7 +341,7 @@ export function ibCall<T extends Reply = Reply>(script: IbScript, fields: Record
 /**
  * Start the guest session now (login and the Adult rating) when there is neither a member nor a kept guest, so the first call of a
  * screen that is about to ask finds it made: Search on Both (S6 warm-up). It goes through the lane like any call, so Inkbunny still
- * sees at most a request a second. Nothing to do when signed in or a guest is alive; a failure is left for the call that needs it.
+ * sees at most a request a second. Nothing to do when signed in or a guest is kept (kept, not proven live); a failure is left for the call that needs it. No signal, on purpose: the screen after it needs the session too.
  */
 export function warmIbGuest(): void {
   if (memberSid || guestInMemory || readGuest()) return;
