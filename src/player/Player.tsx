@@ -21,7 +21,7 @@ import { ImageIcon, Loader, VideoIcon } from "@/components/Loader";
 import Stage from "@/components/Stage";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
-import { getFavs, favedOf, heartLands } from "@/state/favs";
+import { getFavs, favedOf, heartLands, heartPops } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getFeeds } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
@@ -369,7 +369,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       clearTimeout(tapTimer.current);
       lastTap.current = 0;
       // an Inkbunny heart can't land yet (UX §9): no burst for it
-      if (current && siteOf(current.id) === "e6") setBurst((b) => b + 1);
+      if (current && heartPops(current)) setBurst((b) => b + 1);
       if (current && !favedOf(favs.store.get(), current)) favorite(current);
       return;
     }

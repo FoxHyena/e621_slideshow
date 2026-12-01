@@ -16,7 +16,7 @@ import { ago, artistLabel, artists, cardTags, compact } from "@/lib/feed/format"
 import { getNav } from "@/nav/history";
 import { CARD_CHROME } from "@/lib/feed/layout";
 import { displayUrl } from "@/lib/slideshow/media";
-import { favCountOf, favedOf, getFavs } from "@/state/favs";
+import { favCountOf, favedOf, getFavs, heartPops } from "@/state/favs";
 import { getGoo } from "@/state/goo";
 import { getSession } from "@/state/session";
 import { liveGoo, livePool } from "@/shell/gooLive";
@@ -90,7 +90,7 @@ function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef: RefObject<HTML
       data-testid="card-fav"
       onClick={() => {
         // an Inkbunny heart can't land yet (UX §9): no pop, no celebration
-        if (!faved && siteOf(post.id) === "e6") {
+        if (!faved && heartPops(post)) {
           setPop((p) => p + 1);
           onFaved();
         }
@@ -124,7 +124,7 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
     if (t - lastTap.current < DOUBLE_TAP_MS) {
       clearTimeout(single.current);
       lastTap.current = 0;
-      if (siteOf(post.id) === "e6") setBurst((b) => b + 1);
+      if (heartPops(post)) setBurst((b) => b + 1);
       // A double tap favorites; it never un-favorites.
       if (!favedOf(favs.store.get(), post)) {
         onFaved();

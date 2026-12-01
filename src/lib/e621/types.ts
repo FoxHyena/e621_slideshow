@@ -92,6 +92,8 @@ export interface IbPostExtra {
   md5?: IbHashes;
   /** the e621 post this page's file matched, once bridged (PLAN P10, S3): what the e621 heart acts on */
   e6Id?: E6Id;
+  /** what e621 says of that post, so the heart (which does e621 on a bridged post) shows its state and count (S3a) */
+  e6Stats?: { faved: boolean; favs: number };
   /** Inkbunny types the submission as a Comic (`type_name`): its card's well says "Comic · 12 pages" */
   comic?: boolean;
   /** every page, the first post of a submission only (page 0 included, without its own `pages`) */

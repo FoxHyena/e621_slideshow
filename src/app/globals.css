@@ -8234,3 +8234,27 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   height: 20px;
   color: var(--color-heart);
 }
+
+/* An Inkbunny artist's e621 side (src/screens/ib/ArtistBridge.tsx, UX §17): a row under the name; the question carries its answers beside it */
+.ib-bridge {
+  margin: 12px 16px 0;
+}
+.post-page-side .ib-bridge {
+  margin: 0 0 16px;
+}
+.ib-bridge-ask {
+  flex-wrap: wrap;
+}
+.ib-bridge-ask .row-text {
+  flex: 1 1 12rem;
+}
+.ib-bridge-ask .row-text :is(b, small) {
+  white-space: normal;
+}
+.ib-bridge-btns {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}

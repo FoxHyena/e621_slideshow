@@ -37,6 +37,8 @@ export const ibCore = () => import("@/lib/ib");
 export const IbArtistScreen = lazy(() => ibCore().then((m) => ({ default: m.IbArtistScreen })));
 export const IbResultsScreen = lazy(() => ibCore().then((m) => ({ default: m.IbResultsScreen })));
 export const IbSearchPane = lazy(() => ibCore().then((m) => ({ default: m.IbSearchPane })));
+/** An Inkbunny artist's e621 side: "Also on e621 as x", or the question (S3a). */
+export const IbArtistBridge = lazy(() => ibCore().then((m) => ({ default: m.IbArtistBridge })));
 /** A multi-page submission as a comic (S1g). */
 export const IbComicScreen = lazy(() => ibCore().then((m) => ({ default: m.IbComicScreen })));
 

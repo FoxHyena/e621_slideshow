@@ -123,7 +123,9 @@ function merge(ibPost: Post, e621Post: Post): Post {
     const merged = [...new Set([...(ibPost.tags[cat] ?? []), ...(e621Post.tags?.[cat] ?? [])])];
     if (merged.length) tags[cat] = merged;
   }
-  return { ...ibPost, tags, rating: stricter(ibPost.rating, e621Post.rating), ib: { ...ibPost.ib!, e6Id: e621Post.id as E6Id } };
+  const favs = e621Post.stats?.fav_count;
+  const e6Stats = { faved: e621Post.stats?.is_favorited === true, favs: typeof favs === "number" && Number.isFinite(favs) && favs >= 0 ? Math.floor(favs) : 0 };
+  return { ...ibPost, tags, rating: stricter(ibPost.rating, e621Post.rating), ib: { ...ibPost.ib!, e6Id: e621Post.id as E6Id, e6Stats } };
 }
 
 /**
