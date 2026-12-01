@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mockE621 } from "./mock";
 
 /**
- * What search engines read (docs/path-a/research/seo.md): `/` and `/features` may be indexed and
+ * What search engines read (DECISIONS.md "Built: search engines may index"): `/` and `/features` may be indexed and
  * carry their own title, description and canonical; every other page stays `noindex`; robots.txt and
  * the sitemap; the plain HTML a visitor without scripts gets; and the tab's title once you move on.
  */

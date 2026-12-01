@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: SITE_NAME,
   description: "Follow artists on e621 and play their new posts. An unofficial browser for e621.",
   // Every page is hidden from search by default: the app's screens show e621's posts, not ours.
-  // `/` and `/features` opt in (docs/path-a/research/seo.md); a page's `robots` replaces this one.
+  // `/` and `/features` opt in (DECISIONS.md "Built: search engines may index"); a page's `robots` replaces this one.
   robots: { index: false, follow: false },
   applicationName: "eLicks21",
   icons: {
