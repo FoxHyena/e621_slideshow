@@ -188,3 +188,11 @@ Not in S2b (so not to check): watched artists, your Inkbunny favorites, the hear
 |---|---|
 | L1–L2 | **fail**: "Something went wrong. Try again." twice. The server saw two `POST /ib/api/login.php` → 200 and no website step, so the app refused Inkbunny's answer. Cause: a member's sid is longer than the 64 characters the app allowed (Inkbunny's documented example sid is 86 letters and digits; guest sids are shorter, which is why guest mode worked). Fixed: `IB_SID` allows 1–256 word characters, in the guest and member sign-in and in the kept sign-in; the e2e mock's member sid is now 86 characters, and the sign-in e2e fails with the old limit. The two sids Inkbunny made then were never used and expire on their own. |
 | L3–L11, F1–F10 | not yet (retry after the fix) |
+
+### S2a owner walk, second and third tries (2026-11-30, localhost:3630)
+
+| # | Result |
+|---|---|
+| L1–L2, 6f95bd8 | **fail** again: "Something went wrong. Try again.", one `POST /ib/api/login.php` → 200, no website step. Cause: an Inkbunny sid is a PHP session id (letters, digits, `-`, `,`) and most have a comma, which `IB_SID` refused. Fixed in 0f6cbfd (`[\w,-]`), and a sign-in error other than 0 now shows Inkbunny's code. |
+| L1–L2, 0f6cbfd | **pass**: the row reads "SmellyYeen · Signed in", no Reading only (both sessions made). |
+| L4 | n/a: the owner's name is letters only. |
