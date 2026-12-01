@@ -36,7 +36,7 @@ import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
 import { idNumber, siteOf, type PostId } from "@/lib/ib/ids";
-import { cardId, moveTarget, ownerIndex, slidesOf } from "@/lib/slideshow/pages";
+import { capOnce, cardId, moveTarget, ownerIndex, slidesOf } from "@/lib/slideshow/pages";
 import { ibStateWords } from "@/components/StatePanels";
 import { postLabel, sitePostUrl } from "@/nav/postLinks";
 
@@ -111,7 +111,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   /** the cap ended the show: the slide on screen was the last (UX §12) */
   const [capped, setCapped] = useState(false);
   /** set the moment the cap is found, so two moves that meet it together (the timer and a tap) say it once */
-  const cappedNow = useRef(false);
+  const cappedNow = useRef(capOnce()).current;
 
   // opened under the reader (a reload of its link): paused, as closing the reader leaves it
   const [paused, setPaused] = useState(() => takePaused() || reading);
@@ -139,7 +139,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     const p = list[i];
     if (!p) return;
     setCapped(false);
-    cappedNow.current = false;
+    cappedNow.reset();
     if (current) setLeft({ post: current, to: p.id, back: i < index });
     if (current && trail[0]?.id === p.id) setTrail(trail.slice(1));
     else if (current) setTrail([current, ...trail.filter((t) => t.id !== current.id)].slice(0, TRAIL_MAX));
@@ -191,7 +191,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   };
   const next = async (by: "page" | "post" = "page") => {
     // the cap has ended the show: Play does not run the end again, nor say it twice
-    if (!queue || capped || cappedNow.current) return;
+    if (!queue || capped || cappedNow.seen()) return;
     const here = moveTarget(slides, index, 1, by);
     if (here !== null) return show(here);
     await queue.ensure(postAt);
@@ -204,8 +204,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       // finished, and no loop (it would only replay what was seen).
       // TODO(S4): in a Both feed the show plays on with e621's posts (UX §12); until then Inkbunny alone has it.
       if (queue.cause === "cap") {
-        if (cappedNow.current) return;
-        cappedNow.current = true;
+        if (!cappedNow.hit()) return;
         setPaused(true);
         setCapped(true);
         toast(ibStateWords("cap").head);

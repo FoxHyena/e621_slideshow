@@ -834,3 +834,9 @@ One reviewer: confirmed round 1's #4-#9, the lane, submission and cap logic, the
 Round 2 results: unit 816; `tsc` and `eslint` clean; full e2e (`E6_PORT=3651`) 342 passed, 6 skipped, 1 failed (`comics.spec.ts:264`, on the machine-only list);
 `ib-chunk.spec.ts` passes; `ib-player.spec.ts` 28. Mutation checks: the centre made clickable (e2e fails), the self re-ask off (both busy e2e fail), both restored.
 Budget (3652, test Worker, server stopped): first load 195.5 KB (unchanged), with idle prefetch 403.6 KB.
+
+## Phase 4, S1g review round 3 (clean)
+
+Nothing important. Four nits, all fixed: the busy-run count is per submission; `askError` stores `until || null`; the viewer's `ibPausedUntil` read can't
+strand the panel; `BUSY_AUTO_MAX`, the retry timer and the cap-once guard are tested (`ib-busy.test.ts`, 4; mutation-checked: the constant and `capOnce` broken
+fail it). Two concurrent `next()` calls in the player itself stay untested (DECISIONS). Unit 820; `tsc` and `eslint` clean; `ib-player.spec.ts` 28 passed.

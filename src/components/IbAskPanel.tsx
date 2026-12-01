@@ -27,13 +27,26 @@ export interface IbAskError {
 
 /** Busy answers in a row a screen asks again by itself for; then it waits for Try now. */
 export const BUSY_AUTO_MAX = 5;
+/** Whether a screen that has had `runs` busy answers in a row still asks again by itself. */
+export const autoAllowed = (runs: number) => runs < BUSY_AUTO_MAX;
+
+/**
+ * After a busy answer, ask again when the lane's wait is up (a second at least; 30 s when it isn't known), if
+ * the screen still does so by itself (`auto`). Nothing for any other cause. Returns what stops the timer.
+ */
+export function scheduleBusyRetry(error: IbAskError, auto: boolean, retry: () => void, now = Date.now()): () => void {
+  if (error.cause !== "busy" || !auto) return () => {};
+  const t = setTimeout(retry, error.until ? Math.max(1000, error.until - now) : BUSY_MS);
+  return () => clearTimeout(t);
+}
 let answers = 0;
 
 /** An error thrown by the lane as the cause a panel picks its words by. */
 export function askError(e: unknown, until?: number | null): IbAskError {
   const kind = (e as { kind?: unknown } | null)?.kind;
   const cause: QueueCause = kind === "busy" || kind === "off" || kind === "unreachable" || kind === "signed-out" ? kind : "bug";
-  return { message: e instanceof Error ? e.message : "Something went wrong", cause, until, n: ++answers };
+  // a lane that isn't paused says 0: no wait to count to
+  return { message: e instanceof Error ? e.message : "Something went wrong", cause, until: until || null, n: ++answers };
 }
 
 export function OpenOnInkbunny({ sub }: { sub: number }) {
@@ -47,13 +60,8 @@ export function OpenOnInkbunny({ sub }: { sub: number }) {
 /** The ask failed: the words for its cause (off has no button; busy counts down with Try now), and Open on Inkbunny. */
 export function IbAskFailed({ sub, error, auto = true, onRetry, onNow }: { sub: number; error: IbAskError; auto?: boolean; onRetry: () => void; onNow: () => void }) {
   // busy: ask again by itself when the lane's wait is up (as a feed does), unless the screen has had enough of them
-  const busy = error.cause === "busy";
-  useEffect(() => {
-    if (!busy || !auto) return;
-    const t = setTimeout(onRetry, error.until ? Math.max(1000, error.until - Date.now()) : BUSY_MS);
-    return () => clearTimeout(t);
-    // one timer per answer
-  }, [error.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  // one timer per answer
+  useEffect(() => scheduleBusyRetry(error, auto, onRetry), [error.n]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="ib-ask ib-ask-hit" data-testid="ib-ask-failed">
       {/* keyed by the answer: a second busy answer counts its own wait */}

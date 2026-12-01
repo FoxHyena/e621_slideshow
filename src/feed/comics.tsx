@@ -30,7 +30,7 @@ import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
 import { e6Number, idFrom, idNumber, siteOf } from "@/lib/ib/ids";
 import { ownerOf } from "@/lib/slideshow/pages";
-import { askError, BUSY_AUTO_MAX, type IbAskError } from "@/components/IbAskPanel";
+import { askError, autoAllowed, type IbAskError } from "@/components/IbAskPanel";
 import { ibCore } from "@/shell/lazy";
 import { postScreen } from "@/nav/postLinks";
 
@@ -346,7 +346,8 @@ export function useIbSubmission(sub: number | null): { post: Post | null | undef
   const [got, setGot] = useState<{ sub: number; post: Post | null; error: IbAskError | null } | null>(null);
   const [tries, setTries] = useState(0);
   // busy answers in a row: the panel asks again by itself for BUSY_AUTO_MAX of them, then leaves Try now
-  const [busyRuns, setBusyRuns] = useState(0);
+  const [busy, setBusy] = useState<{ sub: number | null; n: number }>({ sub, n: 0 });
+  const busyRuns = busy.sub === sub ? busy.n : 0;
   const known = sub === null ? undefined : ownerOf(sub);
   useEffect(() => {
     if (sub === null || known) return;
@@ -356,15 +357,16 @@ export function useIbSubmission(sub: number | null): { post: Post | null | undef
       .then((m) => m.ibSubmission(sub, { fresh: tries > 0 }))
       .then((post) => {
         if (!live) return;
-        setBusyRuns(0);
+        setBusy({ sub, n: 0 });
         setGot({ sub, post, error: null });
       })
       .catch(async (e: unknown) => {
         if (!live || (e instanceof DOMException && e.name === "AbortError")) return;
-        const until = await ibCore().then((m) => m.ibPausedUntil());
+        // a chunk that won't load must not leave the panel on its loader
+        const until = await ibCore().then((m) => m.ibPausedUntil()).catch(() => null);
         if (!live) return;
         const error = askError(e, until);
-        setBusyRuns((n) => (error.cause === "busy" ? n + 1 : 0));
+        setBusy((b) => ({ sub, n: error.cause === "busy" && b.sub === sub ? b.n + 1 : error.cause === "busy" ? 1 : 0 }));
         setGot({ sub, post: null, error });
       });
     return () => {
@@ -376,7 +378,7 @@ export function useIbSubmission(sub: number | null): { post: Post | null | undef
     setTries((t) => t + 1);
   };
   const retryNow = () => void ibCore().then((m) => m.skipIbBackOff()).finally(retry);
-  const auto = busyRuns < BUSY_AUTO_MAX;
+  const auto = autoAllowed(busyRuns);
   if (sub === null) return { post: undefined, error: null, auto, retry, retryNow };
   if (known) return { post: known, error: null, auto, retry, retryNow };
   return got?.sub === sub ? { post: got.post, error: got.error, auto, retry, retryNow } : { post: undefined, error: null, auto, retry, retryNow };

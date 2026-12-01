@@ -11,7 +11,7 @@
 import { Ban, BookOpen, ChevronRight, ExternalLink, Lock, MoreHorizontal, Play, RefreshCw, Share } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
-import { askError, BUSY_AUTO_MAX, IbAskFailed, IbBlocked, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
+import { askError, autoAllowed, IbAskFailed, IbBlocked, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
 import { InlineLoader } from "@/components/Loader";
 import { ibComicOf, thumbOf, usePlace } from "@/feed/comics";
 import type { Post } from "@/lib/e621/types";
@@ -48,7 +48,8 @@ function useSubmission(sub: number): [Found, () => void, boolean] {
   const [got, setGot] = useState<{ sub: number; f: Found } | null>(null);
   const [tries, setTries] = useState(0);
   // busy answers in a row (after BUSY_AUTO_MAX the screen stops asking by itself and leaves Try now)
-  const [busyRuns, setBusyRuns] = useState(0);
+  const [busy, setBusy] = useState({ sub, n: 0 });
+  const busyRuns = busy.sub === sub ? busy.n : 0;
   const seen = ownerOf(sub);
   useEffect(() => {
     // not cancelled on leaving: the answer is kept for the next screen that wants it, and an aborted call
@@ -57,13 +58,13 @@ function useSubmission(sub: number): [Found, () => void, boolean] {
     ibSubmission(sub, { describe: true, fresh: tries > 0 })
       .then((post) => {
         if (!live) return;
-        setBusyRuns(0);
+        setBusy({ sub, n: 0 });
         setGot({ sub, f: post ? { status: "ready", post } : { status: "missing" } });
       })
       .catch((e: unknown) => {
         if (!live || isIbAbort(e)) return;
         const error = askError(e, ibPausedUntil());
-        setBusyRuns((n) => (error.cause === "busy" ? n + 1 : 0));
+        setBusy((b) => ({ sub, n: error.cause === "busy" && b.sub === sub ? b.n + 1 : error.cause === "busy" ? 1 : 0 }));
         setGot({ sub, f: { status: "error", error } });
       });
     return () => {
@@ -72,7 +73,7 @@ function useSubmission(sub: number): [Found, () => void, boolean] {
   }, [sub, tries]);
   const f = got?.sub === sub ? got.f : seen ? ({ status: "ready", post: seen } as const) : ({ status: "loading" } as const);
   // an error with a post already in hand (a feed's) keeps showing the post
-  return [f.status === "error" && seen ? { status: "ready", post: seen } : f, () => (setGot(null), setTries((t) => t + 1)), busyRuns < BUSY_AUTO_MAX];
+  return [f.status === "error" && seen ? { status: "ready", post: seen } : f, () => (setGot(null), setTries((t) => t + 1)), autoAllowed(busyRuns)];
 }
 
 export function IbComicScreen({ sub }: { sub: number }) {

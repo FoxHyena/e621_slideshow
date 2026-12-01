@@ -24,6 +24,19 @@ export function slidesOf(posts: Post[]): Post[] {
   return posts.flatMap((p) => p.ib?.pages ?? [p]);
 }
 
+/**
+ * The cap ends the show once: moves that meet it together (the slide timer and a tap) all ask `hit()`, and only
+ * the first is told so (it says the end, pauses, toasts). `reset()` when the show moves off the end.
+ */
+export function capOnce() {
+  let said = false;
+  return {
+    seen: () => said,
+    hit: () => (said ? false : (said = true)),
+    reset: () => void (said = false),
+  };
+}
+
 // ---- the submissions this visit has seen -------------------------------------------------
 
 /**

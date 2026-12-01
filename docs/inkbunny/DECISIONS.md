@@ -414,3 +414,13 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   up to 3 times, then rejects `IbError("unreachable")`. One shared in-flight ask per submission and `describe`; kept for the visit and
   the account; `rememberSubmission` lets a feed hand its posts over.
 - **Two moves meeting the cap say it once** (`cappedNow`, a ref set the moment it is found).
+
+## 2026-11-30 — S1g review round 3 nits
+
+- The busy-run count is kept with the submission it counted (`{ sub, n }`), so a hook that stays mounted while the number changes starts at 0.
+  `askError` stores `until: until || null` (a lane that isn't paused says 0: the panel counts its own 30 s, as the timer does). The viewer's
+  `ibPausedUntil()` read has its own `.catch(() => null)`, so a chunk that won't load can't leave the panel on its loader.
+- **Tested**: `BUSY_AUTO_MAX` and the timer (`autoAllowed`, `scheduleBusyRetry`: once at the wait, never with auto off or another cause, stopped by
+  its cleanup, 30 s unknown, 1 s past) and the cap said once (`capOnce`) are pure and in `ib-busy.test.ts`; breaking the constant or `hit()` fails it.
+  **Not tested**: `Player.next()` itself with two calls in one tick (it needs the whole player and a 600-post feed; the one-toast cap e2e covers a
+  single path). The rule lives in `capOnce` and `next()` only calls it.

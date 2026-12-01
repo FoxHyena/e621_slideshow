@@ -61,3 +61,4 @@ Owner check: Inkbunny's `type_name` is "Comic" for a comic (read from the API do
 
 S1g review round 1 (two reviewers, 5 important, 5 nits): all fixed; the new unit file is `ib-submission.test.ts` (5), e2e `ib-player.spec.ts` now 25. See REVIEWS "S1g review round 1". The compact Sign in on a blocked post waits for S2.
 S1g review round 2 (1 reviewer, 3 important, 3 nits): all fixed; see REVIEWS "S1g review round 2" and DECISIONS. `ibSubmission`'s API is documented in DECISIONS for S1h to unify onto.
+S1g review round 3: clean (4 nits fixed); `ib-busy.test.ts` added. Ready to merge.
