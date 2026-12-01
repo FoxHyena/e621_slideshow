@@ -1672,3 +1672,6 @@ Nits left: keyboard order Settings, Goo, switch opens the secret; the lit pill s
 
 ## S5 arrival follow-up (code review, fresh agent)
 No race left the app broken or `fading` stuck (off then on, Undo, a second off, reduced motion all hold). Fixed: (1) the sidebar's sweep ended at 1500 px, short on windows over about 1440 wide: it now ends at 250vw; (2) the sidebar row said `aria-haspopup="menu"` over a dialog: now "dialog" on a computer; (3) the switch's chunk waited for idle with no limit, so a cold load could show the app's mark in Inkbunny's colours for long: idle now has a 300 ms timeout; (4) the sidebar row stayed clickable during the 160 ms fade: it ignores the pointer then. Left: the Dropdown is not a history entry (Back doesn't close it; the bubbles weren't either); the fade has no fade-back if a turn-on cancels it (cosmetic); a flick within 2 s of arrival replays the grow (cosmetic); no unit test of the fade timers (the e2e covers the sequence and its mutants). Not a regression, found on the way: `video.spec` "the buttons leave" raced the same on `26f591e`; see DECISIONS ("the viewer's controls could stay up"): a stale `hovering` flag; fixed in `Viewer.tsx`, 12/12.
+
+## S5 goo beside the switch (code review, fresh agent)
+(pending)

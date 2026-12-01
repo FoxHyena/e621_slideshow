@@ -19,7 +19,8 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
 import { Menu, MenuRow } from "@/components/Menu";
-import { SiteMark, SiteName, SITE_LABEL } from "@/components/SiteMark";
+import { HEX, TRI } from "@/components/Avatar";
+import { SiteMark, SiteName, SITE_LABEL, type MarkSite } from "@/components/SiteMark";
 import { runTransition } from "@/nav/transition";
 import { getPrefs } from "@/state/prefs";
 import { currentSite, useSwitch } from "@/state/site";
@@ -63,6 +64,30 @@ function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }
     getPrefs().setSite(next);
     done?.();
   });
+}
+
+/**
+ * Where goo covers the switch it shows through in Goo Ink, as a tab's icon and name do (DESIGN.md "Goo beside the switch"): the mark as
+ * one-colour hexagon with the Play cut out, and the name. Drawn in the tab bar's masked goo group, at the switch's place, and never
+ * scrolled with the tabs. Here, not in the bar, so the first load does not carry it (the JS budget).
+ */
+export function CapInk({ uid, x, transform, site }: { uid: string; x: number; transform: string; site: MarkSite }) {
+  return (
+    <g className="goo-ink-cap" transform={transform}>
+      <defs>
+        <mask id={`goo-play-${uid}`} maskUnits="userSpaceOnUse" x={-1.2} y={-1.2} width={2.4} height={2.4}>
+          <rect x={-1.2} y={-1.2} width={2.4} height={2.4} fill="#fff" />
+          <path d={TRI} transform="translate(.034 0)" fill="#000" />
+        </mask>
+      </defs>
+      <g transform={`translate(${x} 23) scale(12)`}>
+        <path d={HEX} mask={`url(#goo-play-${uid})`} />
+      </g>
+      <text x={x} y={49} textAnchor="middle">
+        {SITE_LABEL[site]}
+      </text>
+    </g>
+  );
 }
 
 /** `geo`: the tab bar's geometry (the bar variant stands at its right end, after a divider); none in the sidebar. */

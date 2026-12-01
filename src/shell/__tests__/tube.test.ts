@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BEND, capAngle, edgeAt, gooColor, gooEdge, gooGeo, gooTarget, tabAngle, TUBE, tubeGeo } from "../tube";
+import { BEND, capAngle, trackPath, edgeAt, gooColor, gooEdge, gooGeo, gooTarget, tabAngle, TUBE, tubeGeo } from "../tube";
 
 describe("the tab bar tube", () => {
   it("is 343 × 64 on a phone, its middle 10 higher: a bend of radius about 978", () => {
@@ -85,9 +85,16 @@ describe("the switch's room on the bar (S5)", () => {
     const lastRight = tabAngle(g, 3) * g.R + g.tw / 2;
     expect(capAngle(g, "divider") * g.R - lastRight).toBeCloseTo(6);
   });
-  it("the switch is 66 and ends at the track's end; the secret tab starts there and comes to tab 3's place when scrolled", () => {
+  it("the switch is 66 and ends at the track's end; the secret tab is one tab past Settings, so one tab's scroll brings it to Settings' place", () => {
     expect(capAngle(g, "cap") * g.R + 33).toBeCloseTo(lc / 2);
-    expect(tabAngle(g, 4) * g.R - g.tw / 2).toBeCloseTo(lc / 2);
-    expect(tabAngle(g, 4) * g.R - (g.tw + g.cap)).toBeCloseTo(tabAngle(g, 3) * g.R);
+    expect(tabAngle(g, 4) * g.R - g.tw).toBeCloseTo(tabAngle(g, 3) * g.R);
+  });
+  it("the track ends 3 before the divider, cut along the radius; without the switch it is the round-ended track", () => {
+    expect(trackPath(tubeGeo(343))).toBe(tubeGeo(343).di);
+    const d = trackPath(g);
+    expect(d).not.toBe(g.di);
+    // one straight cut (an L) and one round cap, not two
+    expect(d.match(/L/g)).toHaveLength(1);
+    expect(d.match(/A27 27/g)).toHaveLength(1);
   });
 });

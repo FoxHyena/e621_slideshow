@@ -1619,6 +1619,10 @@ html {
   overflow: visible;
   pointer-events: none;
 }
+/* what shows through goo on Inkbunny's grey bar: its dark grey, not e621's navy (S5, goo beside the switch) */
+[data-site="ib"] .tube-goo {
+  --color-goo-ink: #3b4245;
+}
 .goo-ink {
   transform: rotate(var(--sc, 0rad));
 }
@@ -1631,6 +1635,17 @@ html {
   font-size: var(--text-tab);
   font-weight: 500;
   word-spacing: 0.08em;
+  --ls-footnote: normal;
+  letter-spacing: normal;
+}
+.goo-ink-cap path {
+  fill: var(--color-goo-ink);
+}
+.goo-ink-cap text {
+  fill: var(--color-goo-ink);
+  font-family: var(--font-rounded);
+  font-size: var(--text-tab);
+  font-weight: 500;
   --ls-footnote: normal;
   letter-spacing: normal;
 }

@@ -7,9 +7,9 @@ import { calm } from "@/feed/motion";
 import { getGoo } from "@/state/goo";
 import { useSwitch } from "@/state/site";
 import { liveGoo, type GooBar } from "./gooLive";
-import { LazySiteSwitch } from "./LazySiteSwitch";
+import { LazyCapInk, LazySiteSwitch } from "./LazySiteSwitch";
 import { useRail } from "./rail";
-import { CAP, TAB_COUNT, tabAngle, tabTransform, tubeGeo, type TubeGeo } from "./tube";
+import { CAP, TAB_COUNT, capAngle, tabAngle, tabTransform, trackPath, tubeGeo, type TubeGeo } from "./tube";
 
 const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "following", label: "Following", Icon: Rss },
@@ -156,7 +156,8 @@ function Tube({ current, onTab, hidden }: Props) {
     const el = nav.current;
     if (!el) return;
     const o = sc.current;
-    const max = g.tw + g.cap;
+    // one tab: Following out at the left, Goo into Settings' place (the switch does not move)
+    const max = g.tw;
     // the switch arrived or went while the bar was open: keep it open to the new end
     o.s = o.to = o.to ? max : 0;
     o.v = 0;
@@ -242,6 +243,8 @@ function Tube({ current, onTab, hidden }: Props) {
     };
     const wheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      // a scroll that starts on the switch does nothing to the tabs
+      if ((e.target as Element).closest?.(".tube-cap, .tube-div")) return;
       e.preventDefault();
       if (!o.wheel) {
         hold();
@@ -285,6 +288,8 @@ function Tube({ current, onTab, hidden }: Props) {
     };
   }, [g]);
 
+  const track = trackPath(g);
+  const capRot = `rotate(${((capAngle(g, "cap") * 180) / Math.PI).toFixed(3)} ${W / 2} ${(32 + g.R).toFixed(2)})`;
   const clip = (d: string) => ({ clipPath: `path('${d}')`, WebkitClipPath: `path('${d}')` });
   const box = { width: W, height: g.H, viewBox: `0 0 ${W} ${g.H}`, "aria-hidden": true } as const;
   const cy = 32 + g.R;
@@ -304,7 +309,7 @@ function Tube({ current, onTab, hidden }: Props) {
         <path d={g.d} />
       </svg>
       <span className="tube-bg" style={clip(g.d)}>
-        <span className="tube-clip" style={clip(g.di)}>
+        <span className="tube-clip" style={clip(track)}>
           <span className="tube-rail">
             <span className="tube-ind" style={{ transform: tabTransform(g, idx) }} />
           </span>
@@ -315,7 +320,7 @@ function Tube({ current, onTab, hidden }: Props) {
         <path className="ring" d={g.d} />
         <path d={g.hi} transform="translate(0 .5)" />
       </svg>
-      <span className="tube-clip" style={clip(g.di)}>
+      <span className="tube-clip" style={clip(track)}>
         <span className="tube-rail">
           {tabs.map(({ tab, label, Icon }, k) => {
             const on = tab === current;
@@ -369,20 +374,27 @@ function Tube({ current, onTab, hidden }: Props) {
           <mask id={`goo-mask-${uid}`} style={{ maskType: "alpha" }} maskUnits="userSpaceOnUse" x={-40} y={-40} width={W + 80} height={190}>
             <use href={`#goo-body-${uid}`} />
           </mask>
+          <clipPath id={`goo-track-${uid}`}>
+            <path d={track} />
+          </clipPath>
         </defs>
         <g ref={gg} id={`goo-body-${uid}`} className="goo-body" filter={`url(#goo-bar-${uid})`} fill="#fff" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" />
         {/* where goo covers a tab, an ink copy of its icon and label shows through */}
         <g mask={`url(#goo-mask-${uid})`}>
-          <g className="goo-ink" style={{ transformOrigin: `${W / 2}px ${cy.toFixed(2)}px` }}>
-            {copies.map(({ key, label, Icon }, k) => (
-              <g key={key} className="goo-ink-tab" data-on={key === current || undefined} transform={rot(k)}>
-                <Icon x={W / 2 - 12 + (INK_NUDGE[key]?.[0] ?? 0)} y={12.5 + (INK_NUDGE[key]?.[1] ?? 0)} width={24} height={24} strokeWidth={key === current ? 2.4 : 2} />
-                <text x={W / 2} y={49} textAnchor="middle">
-                  {label}
-                </text>
-              </g>
-            ))}
+          <g clipPath={`url(#goo-track-${uid})`}>
+            <g className="goo-ink" style={{ transformOrigin: `${W / 2}px ${cy.toFixed(2)}px` }}>
+              {copies.map(({ key, label, Icon }, k) => (
+                <g key={key} className="goo-ink-tab" data-on={key === current || undefined} transform={rot(k)}>
+                  <Icon x={W / 2 - 12 + (INK_NUDGE[key]?.[0] ?? 0)} y={12.5 + (INK_NUDGE[key]?.[1] ?? 0)} width={24} height={24} strokeWidth={key === current ? 2.4 : 2} />
+                  <text x={W / 2} y={49} textAnchor="middle">
+                    {label}
+                  </text>
+                </g>
+              ))}
+            </g>
           </g>
+          {/* the switch shows through where goo covers it, as a tab does: it never scrolls with the tabs */}
+          {sw && <LazyCapInk uid={uid} x={W / 2} transform={capRot} site={choice} />}
         </g>
       </svg>
       <span ref={blade} className="tube-blade" />
