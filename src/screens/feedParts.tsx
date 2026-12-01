@@ -9,10 +9,9 @@
 import { postParam } from "@/nav/routes";
 import { ChevronLeft, LayoutGrid, Play, Rows3 } from "lucide-react";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { Post, TagCategoryName } from "@/lib/e621/types";
+import type { Post } from "@/lib/e621/types";
 import { OfflineBanner, QuietButton, StateBlock } from "@/components/State";
 import { type SearchSettings } from "@/lib/settings";
-import type { TagAction } from "@/components/TagActions";
 import { FeedView, type FeedViewProps } from "@/feed/FeedView";
 import { getNav } from "@/nav/history";
 import type { Route } from "@/nav/routes";
@@ -215,7 +214,7 @@ export function FeedBody({
   grid: boolean;
   route: Route;
   empty: FeedViewProps["empty"];
-  onTag: (tag: string, action: TagAction, category?: TagCategoryName) => void;
+  onTag: FeedViewProps["onTag"];
   /** where the reading place is kept; tab roots name the tab, since their entry changes per visit */
   anchorKey?: string;
   recommended?: boolean;

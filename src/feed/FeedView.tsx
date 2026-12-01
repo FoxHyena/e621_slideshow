@@ -145,7 +145,7 @@ export interface FeedViewProps {
   onList?: () => void;
   /** a card's ⋯, or a held or right-clicked tile (`tile`) */
   onMenu: (post: Post, tile?: boolean) => void;
-  onTag: (tag: string, action: TagAction, category?: TagCategoryName) => void;
+  onTag: (tag: string, action: TagAction, category?: TagCategoryName, id?: Post["id"]) => void;
 }
 
 export function FeedView({

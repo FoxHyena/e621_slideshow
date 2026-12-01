@@ -17,6 +17,12 @@ export const IB_SEEDS_WAIT_MS = 3000;
 export function useIbSeedsWait(): boolean {
   const wants = useStore(getIbFlags().store, (f) => f.on && f.user !== null);
   const [done, setDone] = useState(false);
+  // signed out or off: the next sign-in waits again
+  const [was, setWas] = useState(wants);
+  if (was !== wants) {
+    setWas(wants);
+    if (!wants) setDone(false);
+  }
   useEffect(() => {
     if (!wants) return;
     let live = true;

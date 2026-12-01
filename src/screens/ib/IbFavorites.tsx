@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
-import { onFeedTag, openIbSignIn } from "@/screens/actions";
+import { openIbSignIn } from "@/screens/actions";
+import { onIbTag } from "./tags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { getFavs } from "@/state/favs";
@@ -34,7 +35,7 @@ export function IbFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
   // Coming back after favoriting or unfavoriting anywhere: read the list again (as e621's does)
   useEffect(() => {
     if (!visible || !feed) return;
-    const changed = getFavs().store.get().changed;
+    const changed = getFavs().store.get().changedIb;
     if (seenChanged !== null && seenChanged !== changed) getFeeds().drop(feed.key);
     seenChanged = changed;
   }, [visible, feed]);
@@ -75,7 +76,7 @@ export function IbFavoritesScreen({ siteChip }: { siteChip?: ReactNode }) {
                   <StateBlock mood="snooze" screen head="No Inkbunny favorites yet" text="Tap ♡ on a post to add one." testId="favorites-empty" />
                 )
               }
-              onTag={onFeedTag}
+              onTag={onIbTag}
             />
             <PlayFab feed={feed} route={route} />
             {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}
