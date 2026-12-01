@@ -15,7 +15,7 @@ import type { ArtistSuggestion, KeywordSuggestion } from "./suggest";
 
 const list = (items: string[]) => (items.length <= 2 ? items.join(" and ") : `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`);
 /** At most this many words are named; the rest are counted ("and 2 more"), so a long query keeps the line short. */
-const NAMED = 3;
+const NAMED = 4;
 
 /**
  * Which of your words only e621 understands, and what is not used, in one or two short lines (the designer's wording:
@@ -27,11 +27,11 @@ export function mixedNote(tokens: MixedToken[]): string | null {
   const noText = tokens.length > 0 && ibWords(tokens) === "";
   const out: string[] = [];
   if (e6.length) {
-    const shown = e6.length > NAMED ? [...e6.slice(0, NAMED), `${e6.length - NAMED} more`] : e6;
+    const shown = e6.length > NAMED + 1 ? [...e6.slice(0, NAMED), `${e6.length - NAMED} more`] : e6;
     out.push(`${list(shown)} ${e6.length === 1 ? "narrows" : "narrow"} e621 only.`);
     out.push(e6.some((w) => /^-?score:/i.test(w)) ? "Inkbunny has no score." : `Inkbunny doesn't read ${e6.length === 1 ? "it" : "them"}.`);
   }
-  if (order.length) out.push(`${list(order.length > NAMED ? [...order.slice(0, NAMED), `${order.length - NAMED} more`] : order)} ${order.length === 1 ? "isn't" : "aren't"} used on Both: the Order chip sorts both sites.`);
+  if (order.length) out.push(`${list(order.length > NAMED + 1 ? [...order.slice(0, NAMED), `${order.length - NAMED} more`] : order)} ${order.length === 1 ? "isn't" : "aren't"} used on Both: the Order chip sorts both sites.`);
   // nothing for Inkbunny to look for (only minus and e621 words): its half is empty, which the line says rather than leaving the feed to look half-broken
   if (noText) out.push("Inkbunny needs a plain word to search.");
   return out.length ? out.join(" ") : null;
@@ -94,7 +94,7 @@ export type MixedRow = WordRow | ArtistRow;
 export const WORD_ROWS = 6;
 /** The list shows seven rows before it scrolls: the artists keep their places, so the words give way to them */
 const VISIBLE_ROWS = 7;
-export const ARTISTS_PER_SITE = 2;
+export const ARTISTS_PER_SITE = 1;
 
 const slug = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "_");
 

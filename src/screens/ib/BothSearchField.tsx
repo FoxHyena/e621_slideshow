@@ -35,6 +35,9 @@ function remember(key: string, rows: MixedRow[]) {
 }
 
 /** The words only e621 reads are not asked of Inkbunny: a `~` word, and the words with a colon, a bracket or a star (e621's own syntax). */
+const rowKey = (r: MixedRow) => (r.kind === "artist" ? `artist:${r.site}:${r.name}` : `word:${r.name}`);
+
+/** The words only e621 reads are not asked of Inkbunny: a `~` word, and the words with a colon, a bracket or a star (e621's own syntax). */
 const searchable = (term: string) => term.length >= 3 && !/[:(*]/.test(term);
 
 export function BothSearchField({
@@ -62,7 +65,8 @@ export function BothSearchField({
   const creds = useStore(getSession().store, (s) => s.creds);
   const [query, setQuery] = useState<ReturnType<typeof tokenAt> | null>(null);
   const [found, setFound] = useState<Found | null>(null);
-  const [active, setActive] = useState(-1);
+  // the row you moved to is held by what it is, not by its place: a later site's answer re-ranks the rows
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const blur = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(blur.current), []);
@@ -83,7 +87,7 @@ export function BothSearchField({
       async () => {
         if (hit) {
           setFound({ term, rows: hit });
-          setActive(-1);
+          setActiveKey(null);
           return;
         }
         let e6: AutocompleteTag[] = [];
@@ -93,7 +97,7 @@ export function BothSearchField({
         const show = () => {
           setFound({ term, rows: mergeSuggestions(e6, words, artists) });
         };
-        setActive(-1);
+        setActiveKey(null);
         const opts = { signal: ctrl.signal };
         // each site's answer is shown as it comes; one that fails leaves the other's rows
         await Promise.all([
@@ -122,7 +126,7 @@ export function BothSearchField({
         ]);
         if (!ctrl.signal.aborted && !failed) {
           const rows = mergeSuggestions(e6, words, artists);
-          if (rows.length) remember(key, rows);
+          remember(key, rows);
         }
       },
       hit ? 0 : SUGGEST_DEBOUNCE_MS,
@@ -136,6 +140,7 @@ export function BothSearchField({
   // only the rows for the word being typed, never stale ones
   const rows = found && found.term === term && ready ? found.rows : [];
   const showList = open && rows.length > 0;
+  const active = activeKey === null ? -1 : rows.findIndex((r) => rowKey(r) === activeKey);
 
   const update = (el: HTMLInputElement) => {
     setQuery(tokenAt(el.value, el.selectionStart ?? el.value.length));
@@ -170,12 +175,12 @@ export function BothSearchField({
     if (showList) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setActive((a) => (a + 1) % rows.length);
+        setActiveKey(rowKey(rows[(active + 1) % rows.length]));
         return;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        setActive((a) => (a <= 0 ? rows.length - 1 : a - 1));
+        setActiveKey(rowKey(rows[active <= 0 ? rows.length - 1 : active - 1]));
         return;
       }
       if (e.key === "Escape") {
@@ -247,7 +252,7 @@ export function BothSearchField({
         <ul id={listId} role="listbox" data-testid="both-suggest" className="suggest">
           {rows.map((row, i) => (
             <li
-              key={row.kind === "artist" ? `artist:${row.site}:${row.name}` : `word:${row.name}`}
+              key={rowKey(row)}
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
@@ -257,7 +262,7 @@ export function BothSearchField({
                 e.preventDefault();
                 choose(row);
               }}
-              onMouseEnter={() => setActive(i)}
+              onMouseEnter={() => setActiveKey(rowKey(row))}
             >
               {row.kind === "word" ? (
                 <>

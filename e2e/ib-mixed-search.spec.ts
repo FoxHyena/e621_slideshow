@@ -72,12 +72,12 @@ test("plain words go to both sites: e621 reads them as tags, Inkbunny as keyword
   await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
 });
 
-test("two plain words are both asked of both sites; Inkbunny turns `_` into a space itself, so e621's red_fox is sent as typed", async ({ page }) => {
+test("two plain words are both asked of both sites; e621 gets red_fox as typed, Inkbunny the space it stands for", async ({ page }) => {
   const { e6, ib } = await setup(page);
   await search(page, "red_fox otter");
   await expect.poll(() => ibSearches(ib).length).toBeGreaterThan(0);
   expect(e6Tags(e6)).toContain("red_fox otter");
-  expect(ibSearches(ib)[0].text).toBe("red_fox otter");
+  expect(ibSearches(ib)[0].text).toBe("red fox otter");
 });
 
 test("a minus hides on both: e621 gets it in the query, Inkbunny's posts that carry the keyword are hidden by the app", async ({ page }) => {

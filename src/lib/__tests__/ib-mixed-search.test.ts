@@ -18,7 +18,7 @@ describe("splitting a Both query into words", () => {
   it("plain words go to both sites; a minus hides on both", () => {
     expect(kinds("red_fox -comic otter")).toEqual(["plain:red_fox", "minus:-comic", "plain:otter"]);
     const t = splitMixed("red_fox -comic otter");
-    expect(ibWords(t)).toBe("red_fox otter");
+    expect(ibWords(t)).toBe("red fox otter");
     expect(e6Words(t)).toBe("red_fox -comic otter");
   });
 
@@ -66,7 +66,7 @@ describe("the line under the chips names the words typed (the designer's wording
   });
   it("two or more name them all (a long list is counted); a word that isn't a score says it isn't read", () => {
     expect(mixedNote(splitMixed("fox rating:s fav:me"))).toBe("rating:s and fav:me narrow e621 only. Inkbunny doesn't read them.");
-    expect(mixedNote(splitMixed("fox ~a ~b ~c ~d ~e"))).toBe("~a, ~b, ~c, and 2 more narrow e621 only. Inkbunny doesn't read them.");
+    expect(mixedNote(splitMixed("fox ~a ~b ~c ~d ~e ~f"))).toBe("~a, ~b, ~c, ~d, and 2 more narrow e621 only. Inkbunny doesn't read them.");
     expect(mixedNote(splitMixed("fox rating:s"))).toBe("rating:s narrows e621 only. Inkbunny doesn't read it.");
   });
   it("a typed order: is said not to be used", () => {
@@ -234,7 +234,7 @@ describe("one list of suggestions for both sites", () => {
 
   it("an artist row says which site: e621's from its tags, Inkbunny's from its names, one of each in turn", () => {
     const rows = mergeSuggestions([tag("red_fern", 40, 1), tag("red_moss", 30, 1), tag("red_fox", 9)], [kw("redmoss", 3)], [{ name: "redmoss", icon: "x" }, { name: "red_otter", icon: null }]);
-    expect(rows.map((r) => (r.kind === "artist" ? `${r.site}:${r.name}` : r.name))).toEqual(["red_fox", "redmoss", "e6:red_fern", "ib:redmoss", "e6:red_moss", "ib:red_otter"]);
+    expect(rows.map((r) => (r.kind === "artist" ? `${r.site}:${r.name}` : r.name))).toEqual(["red_fox", "redmoss", "e6:red_fern", "ib:redmoss"]);
   });
 
   it("a site that failed or was not asked leaves the other's rows; both empty is no list", () => {
@@ -243,11 +243,11 @@ describe("one list of suggestions for both sites", () => {
     expect(mergeSuggestions([], [], [])).toEqual([]);
   });
 
-  it("the artists keep their places in the seven rows the list shows: the words give way", () => {
+  it("one artist a site, as drawn, and the words fill the rest up to six", () => {
     const e6 = [...Array.from({ length: 10 }, (_, i) => tag(`w${i}`, 10 - i)), tag("a1", 3, 1), tag("a2", 2, 1)];
     const rows = mergeSuggestions(e6, [], [{ name: "ib1", icon: null }, { name: "ib2", icon: null }]);
     expect(rows).toHaveLength(7);
-    expect(rows.filter((r) => r.kind === "artist")).toHaveLength(4);
+    expect(rows.filter((r) => r.kind === "artist")).toHaveLength(2);
   });
 
   it("no more than six words", () => {
