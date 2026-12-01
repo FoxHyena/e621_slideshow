@@ -1415,6 +1415,19 @@ i.vfr { background-size: 118% 118% !important; background-position: calc(var(--v
 .vfail6 { background: #000; }
 .vfail6 .fr { position: relative; aspect-ratio: 16 / 9; }
 .vfail6 .fr i { position: absolute; inset: 0; opacity: .5; }
+.vfail6 .vfb { padding: 4px 16px 12px; }
+/* 2026-11-30, after the owner tried the build: play is in the bar; nothing in the middle of the video is a button. */
+.vdisc6 { pointer-events: none; }
+.vdisc6.flash { opacity: 0; }
+.vdisc6.flash.go { animation: vflash6 .7s ease-out; }
+@keyframes vflash6 { 0% { opacity: 0; scale: .8; } 14% { opacity: 1; scale: 1; } 57% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
+@keyframes vflash6r { 0%, 57% { opacity: 1; } 100% { opacity: 0; } }
+#root[data-vtime="under"] .vbar6.pl { position: relative; margin-bottom: 22px; }
+#root[data-vtime="under"] .vbar6.pl .vt { position: absolute; top: calc(100% + 4px); left: 56px; }
+#root[data-vtime="under"] .vbar6.pl .vt.end { left: auto; right: 56px; }
+#root:not([data-vdbl="play"]) .vd-a, #root:not([data-vdbl="zoom"]) .vd-b { display: none; }
+#root:not([data-vtime="line"]) .vt-a, #root:not([data-vtime="under"]) .vt-b { display: none; }
+@media (prefers-reduced-motion: reduce) { .vdisc6.flash.go { animation-name: vflash6r; } }
 .vsl6 .vbar6 { display: none; }
 #root[data-vslide="paused"] .vsl6.paused .vbar6, #root[data-vslide="always"] .vsl6 .vbar6 { display: flex; }
 #root[data-vslide="paused"] .vsl6.paused .pbar6, #root[data-vslide="always"] .vsl6 .pbar6 { display: none; }
@@ -1446,10 +1459,16 @@ i.vfr { background-size: 118% 118% !important; background-position: calc(var(--v
     <p class="pg-p dimtxt"><span class="prop6">Locked by you: "Lock my picks"</span>You said: "we have no built in video player support, so it's impossible to open a video and scrub through it and whatnot." So a video opens in the picture viewer, the room a picture already opens in, and gets one new row: a bar you can drag. Nothing else is new: the disc is the feed's, the track is the slideshow timer's, the buttons are the viewer's. Three things were yours to pick. You locked the three I had picked; each switch still shows what was not picked. The rest is my call and is listed at the end. The pictures are stand-ins; a stand-in drifts sideways as its time moves, so you can see a scrub.</p>
 
     <h2 class="pg-h2" style="margin-top:32px">1. A video in the viewer</h2>
-    <p class="pg-p dimtxt">The viewer as it is for a picture, with two additions. The play disc from the feed stands in the middle of the video and is now a button. Under the four buttons is the video bar: the time, a track you can drag, the length, and mute. The first phone is live and starts paused. Press the disc, drag the track, tap the video. The other two are still pictures.</p>
+    <p class="pg-p dimtxt"><span class="prop6">Locked by you: "Play / pause"</span>You tried the build and said: "I think play should be on the bottom so that tapping the screen dismisses the controls like it might in youtube, maybe with double tapping pressing play/pause". So nothing in the middle of the video is a button any more. Play and pause is a glass button at the left end of the bar, facing mute at the right end. A tap anywhere on the video shows or hides the buttons. The first phone is live and starts paused: press Play, drag the track, tap the video, double tap it. The other two are still pictures.</p>
+    <div class="optrow" style="margin:16px 0 0"><div class="optg"><span>Double tap</span><div class="pick" data-opt="vdbl"><button type="button" data-v="play" aria-pressed="true">Play / pause (locked)</button><button type="button" data-v="zoom" aria-pressed="false">Zoom</button></div></div></div>
+    <p class="vnote6 vd-a"><b>Locked by you: a double tap plays or pauses,</b> with the buttons shown or hidden. The feed's disc flashes in the middle to say which: it is a sign, not a button. Zooming a video is by pinch only. On a picture a double tap still zooms.</p>
+    <p class="vnote6 vd-b"><b>Not picked: a double tap zooms, as on a picture.</b> Play and pause is the button in the bar and nothing else.</p>
+    <div class="optrow" style="margin:16px 0 0"><div class="optg"><span>Times</span><div class="pick" data-opt="vtime"><button type="button" data-v="line" aria-pressed="true">In the line</button><button type="button" data-v="under" aria-pressed="false">Under the track</button></div></div></div>
+    <p class="vnote6 vt-a"><b>Mine, one line:</b> Play, the time, the track, the length, mute. With Play in it, the track is 151 wide on this phone; it was 207.</p>
+    <p class="vnote6 vt-b"><b>Not picked: the times under the track's ends,</b> one line lower. The track is 231 wide, longer than before, and the bar is 22 taller.</p>
     <div class="cols" style="margin-top:24px">
       <section class="col" aria-label="A video in the viewer">
-        <div class="col-head"><h2 class="pg-h3">Live: open, paused</h2><p>While it plays, the buttons leave after 2.5 seconds, as in the slideshow. A tap brings them back. Paused, they stay. A double tap zooms, as on a picture.</p></div>
+        <div class="col-head"><h2 class="pg-h3">Live: open, paused</h2><p>While it plays, the buttons leave after 2.5 seconds, as in the slideshow. A tap anywhere on the video brings them back or sends them away. A double tap does what the first switch says.</p></div>
         <div class="phone-holder" id="s-vid"></div>
         <div class="under" id="u-vid"></div>
       </section>
@@ -1458,13 +1477,13 @@ i.vfr { background-size: 118% 118% !important; background-position: calc(var(--v
         <div class="phone-holder" id="s-vdrag"></div>
       </section>
       <section class="col" aria-label="Waiting for the video">
-        <div class="col-head"><h2 class="pg-h3">Waiting for the video</h2><p>If the video stops for more than 400 ms to load, the disc holds the app's spinner. The lighter part of the track is what has loaded. The spinner shows by itself when the buttons are hidden.</p></div>
+        <div class="col-head"><h2 class="pg-h3">Waiting for the video</h2><p>If the video stops for more than 400 ms to load, the feed's disc shows in the middle with the app's spinner. It is a sign, not a button. The lighter part of the track is what has loaded.</p></div>
         <div class="phone-holder" id="s-vwait"></div>
         <div class="under" id="u-vwait"></div>
       </section>
     </div>
     <div class="dframes6" style="margin-top:48px">
-      <figure class="dfig6"><figcaption><h2 class="pg-h3">On a computer</h2><p>The same bar, across the picture's width, over the row the viewer already has. With the pointer over the track, a pill shows the time under the pointer before you click. A click on the video plays or pauses it.</p></figcaption><div class="desk-holder" id="d-vid"></div></figure>
+      <figure class="dfig6"><figcaption><h2 class="pg-h3">On a computer</h2><p>The same bar, across the picture's width, over the row the viewer already has. With the pointer over the track, a pill shows the time under the pointer before you click. Play is at the bar's left end here too. A click on the video still plays or pauses it.</p></figcaption><div class="desk-holder" id="d-vid"></div></figure>
     </div>
 
     <h2 class="pg-h2" style="margin-top:48px">2. How a video opens from the feed</h2>
@@ -1497,20 +1516,20 @@ i.vfr { background-size: 118% 118% !important; background-position: calc(var(--v
       <thead><tr><th>Part</th><th>Drawn</th><th>Why, and the other option</th></tr></thead>
       <tbody>
         <tr><th>Where a video opens</th><td>The picture viewer. No new screen: ✕, the artist's row, Favorite, Post info, Share, Save, all as for a picture.</td><td>One room for one post, whatever it is. Other option: a screen of its own for videos.</td></tr>
-        <tr><th>Play and pause</th><td>The feed's 56 glass disc, in the middle of the video, now a button: it holds Pause while the video plays and Play while it is paused. It shows and leaves with the other buttons.</td><td>It is the part a video already wears in the feed, and the largest target for the thing you press most. Glass, not gold: gold stays the slideshow's Play. Other option: a play button at the left end of the bar, which leaves a track of 155 on a phone in place of 207.</td></tr>
-        <tr><th>The bar</th><td>One row, 44 tall, 16 under the four buttons, where the slideshow has its timer. From the left, 12 apart: the time now (white), the track, the length (74% white), mute. Both times are footnote-rounded with tabular figures.</td><td>The slideshow's bar stands in that place with a time beside it, so this is that bar grown, not a new part.</td></tr>
+        <tr><th>Play and pause</th><td><b>Yours: play at the bottom.</b> A 44 glass button with a 22 glyph at the bar's left end, centred under Favorite. It holds Pause while the video plays and Play while it is paused. Nothing in the middle of the video is a button.</td><td>You: "play should be on the bottom so that tapping the screen dismisses the controls". As locked, the disc in the middle was the button, so a tap there played or paused. Glass, not gold: gold stays the slideshow's Play.</td></tr>
+        <tr><th>The bar</th><td>One row, 44 tall, 16 under the four buttons, where the slideshow has its timer. From the left, 12 apart: Play or Pause, the time now (white), the track, the length (74% white), mute. Both times are footnote-rounded with tabular figures. The track is 151 wide on a 375 phone. Other option, on the second switch: the two times under the track's ends, 4 below the row, which makes the track 231.</td><td>The slideshow's bar stands in that place with a time beside it, so this is that bar grown, not a new part. One line keeps every part on one centre line; the cost is the shorter track.</td></tr>
         <tr><th>Mute</th><td>A 44 glass button with a 20 glyph, at the bar's right end, so it sits centred under Save. It is the feed card's mute: one setting for the whole app.</td><td>On the card it is 28 because it sits on the picture. Here it is in a row of 44 buttons.</td></tr>
         <tr><th>The track</th><td>4 tall, white on 18% white, the slideshow timer's track. The part that has loaded is 38% white. A 14 white thumb that stays inside the track's ends.</td><td>The Tune slider is for panels (a blue fill, a 28 thumb, a well). On a picture the app uses white and glass.</td></tr>
-        <tr><th>Touch</th><td>The bar's touch area is 44 tall. A drag that starts there belongs to the bar: it never closes the viewer, never turns a comic's page and never changes the slide. The track begins 56 from the screen's left edge, clear of the swipe that goes back.</td><td>The builder asked that a drag on the bar must not turn the page.</td></tr>
-        <tr><th>While you drag</th><td>The thumb grows to 20 over 120 ms. A 28 glass pill, the player's count pill, holds the time; its bottom edge is 34 above the track. ✕, the artist's row, the four buttons and the disc fade out over 200 ms and come back when you let go. The video shows the frame under the thumb as you move.</td><td>Photos and YouTube clear the screen the same way. The pill is high enough to clear a thumb.</td></tr>
-        <tr><th>A tap, a double tap</th><td>A tap shows or hides the buttons. A double tap zooms. Both are the viewer's rules for a picture. Neither seeks.</td><td>The builder noted UX.md's rule that a double tap never seeks. It stands.</td></tr>
-        <tr><th>The buttons leave</th><td>2.5 seconds after the video starts playing. They stay while it is paused, while you drag, and while the keyboard's focus is on one of them.</td><td>2.5 seconds is the slideshow's number.</td></tr>
+        <tr><th>Touch</th><td>The bar's touch area is 44 tall. A drag that starts on the track belongs to the bar: it never closes the viewer, never turns a comic's page and never changes the slide. The track begins 112 from the screen's left edge (72 with the times under it), clear of the swipe that goes back.</td><td>The builder asked that a drag on the bar must not turn the page.</td></tr>
+        <tr><th>While you drag</th><td>The thumb grows to 20 over 120 ms. A 28 glass pill, the player's count pill, holds the time; its bottom edge is 34 above the track. ✕, the artist's row and the four buttons fade out over 200 ms and come back when you let go. The bar stays whole, Play included. The video shows the frame under the thumb as you move.</td><td>Photos and YouTube clear the screen the same way. The pill is high enough to clear a thumb.</td></tr>
+        <tr><th>A tap, a double tap</th><td><b>Yours: "Play / pause".</b> A tap anywhere on the video shows or hides the buttons; nothing is in its way now. A double tap plays or pauses. The feed's 56 glass disc flashes in the middle for 0.7 s, with Play when the video starts and Pause when it stops; the buttons stay as they were. A video zooms by pinch only. No tap seeks.</td><td>You: "maybe with double tapping pressing play/pause"; asked which, "Play / pause". It replaces, for a video, the double tap that zooms; a picture keeps it. The flash, its length and that it works with the buttons hidden are mine.</td></tr>
+        <tr><th>The buttons leave</th><td>2.5 seconds after the video starts playing. They do not leave by themselves while it is paused, while you drag, and while the keyboard's focus is on one of them.</td><td>2.5 seconds is the slideshow's number.</td></tr>
         <tr><th>How it starts</th><td>Playing, from the moment it had reached in the feed, with sound as the card's mute says. It loops, as in the feed.</td><td>You opened it to watch it.</td></tr>
-        <tr><th>Waiting</th><td>After 400 ms without data the disc holds the checklist's spinner at 26 (a 2.5 ring, 0.8 s a turn). It shows by itself when the buttons are hidden.</td><td>400 ms so a quick seek does not flash it. The spinner is the app's one.</td></tr>
-        <tr><th>A video that will not load</th><td>The sample picture stays, dimmed. The disc holds the refresh glyph and tries again. A toast in the viewer's place: "Couldn't play this video", "Open it on e621 instead", with Open.</td><td>It is the failed Save's toast with other words.</td></tr>
-        <tr><th>On a computer</th><td>The bar spans the picture's width, 12 over the viewer's row. The pointer over the track shows the time under it in the same pill, 14 above the track, with a 2 by 12 mark on the track. A click on the video plays or pauses. Space plays and pauses, M mutes, and with focus on the track the arrows move it 5 seconds, as any slider does.</td><td>These are what every video player on a computer does. M is free today.</td></tr>
-        <tr><th>Reduced motion</th><td>The thumb and the pill change at once. The spinner holds still. The buttons still fade. The video still plays when you open it.</td><td>You asked for the video by opening it. In feeds, videos still do not start by themselves.</td></tr>
-        <tr><th>Save</th><td><b>Yours: "save stays".</b> A video keeps Save, labelled "Save video", in the row of four. Mute sits under it.</td><td>You told the builder "Build, with Save" and told me "save goes"; asked which stands, you said "save stays". The builder widened Save's pass-through to carry video files. What it costs: a video is often 10 to 100 MB through the app's server, and nobody has handed a file that large to a phone's share sheet.</td></tr>
+        <tr><th>Waiting</th><td>After 400 ms without data the feed's 56 glass disc shows in the middle of the video with the checklist's spinner at 26 (a 2.5 ring, 0.8 s a turn), with the buttons shown or hidden. It is a sign, not a button: a tap on it is a tap on the video.</td><td>400 ms so a quick seek does not flash it. The spinner is the app's one.</td></tr>
+        <tr><th>A video that will not load</th><td>The sample picture stays, dimmed. The play button holds the refresh glyph and tries again. A toast in the viewer's place: "Couldn't play this video", "Open it on e621 instead", with Open.</td><td>It is the failed Save's toast with other words. Trying again is where Play is, so the middle stays free.</td></tr>
+        <tr><th>On a computer</th><td>The bar spans the picture's width, 12 over the viewer's row, with Play at its left end. The pointer over the track shows the time under it in the same pill, 14 above the track, with a 2 by 12 mark on the track. A click on the video still plays or pauses, and so does Space, both with the flash. M mutes, and with focus on the track the arrows move it 5 seconds, as any slider does.</td><td>These are what every video player on a computer does. M is free today.</td></tr>
+        <tr><th>Reduced motion</th><td>The thumb and the pill change at once. The spinner holds still. The flash appears at once and fades. The buttons still fade. The video still plays when you open it.</td><td>You asked for the video by opening it. In feeds, videos still do not start by themselves.</td></tr>
+        <tr><th>Save</th><td><b>Yours: "save stays".</b> A video keeps Save, labelled "Save video", in the row of four. Mute sits under it. Its two toasts say "The video is ready" and "Open the full video instead" (the builder's words; you: "Yes, write them").</td><td>You told the builder "Build, with Save" and told me "save goes"; asked which stands, you said "save stays". The builder widened Save's pass-through to carry video files. What it costs: a video is often 10 to 100 MB through the app's server, and nobody has handed a file that large to a phone's share sheet.</td></tr>
         <tr><th>Answered by the builder</th><td colspan="2">A video keeps looping while the slideshow is paused, so the slideshow rule holds as drawn. The numbers 400 ms and "5 seconds" are mine. Nothing here has been tried with a real video.</td></tr>
       </tbody>
     </table></div>
@@ -4165,30 +4184,35 @@ i.vfr { background-size: 118% 118% !important; background-position: calc(var(--v
   /* ================= A video you can open and scrub (2026-11-30, locked by the owner) ================= */
   {
     Object.assign(P, { volon: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>' });
-    rootEl.dataset.vopen = 'tap'; rootEl.dataset.vslide = 'paused'; rootEl.dataset.vkeys = 'shift';
+    rootEl.dataset.vopen = 'tap'; rootEl.dataset.vslide = 'paused'; rootEl.dataset.vkeys = 'shift'; rootEl.dataset.vdbl = 'play'; rootEl.dataset.vtime = 'line';
     const VLEN = 14, VART = art('mossy otter', 2), VP = { ...P3, isNew: false };
     const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    // Play in the bar (the viewer). The slideshow's bar has none: gold is its only play button.
+    const vplay = st => `<button class="gl6 vplay6" type="button" aria-label="${{ play: 'Play', pause: 'Pause', retry: 'Try again' }[st]}">${st === 'retry' ? ic('refresh', 20, 2.2) : ic(st, 22, 0, 'solid')}</button>`;
     const vbar = (o = {}) => { const t = o.t == null ? 5 : o.t;
-      return `<div class="vbar6" style="--p:${t / VLEN};--l:${o.loaded == null ? 1 : o.loaded}"><span class="vt" data-vnow>${fmt(t)}</span>
+      return `<div class="vbar6 ${o.play ? 'pl' : ''}" style="--p:${t / VLEN};--l:${o.loaded == null ? 1 : o.loaded}">${o.play ? vplay(o.play) : ''}<span class="vt" data-vnow>${fmt(t)}</span>
         <div class="vscrub6" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="${VLEN}" aria-valuenow="${t}" aria-valuetext="${fmt(t)} of ${fmt(VLEN)}"><i class="trk"><i class="ld"></i><i class="pl"></i></i>${o.hover != null ? `<i class="hv" style="--hp:${o.hover / VLEN}"></i>` : ''}<i class="th"></i><span class="pcount6 vbub6" data-vbub>${fmt(t)}</span>${o.hover != null ? `<span class="pcount6 vbub6 hov" style="--hp:${o.hover / VLEN}">${fmt(o.hover)}</span>` : ''}</div>
         <span class="vt end">${fmt(VLEN)}</span><button class="gl6 vmute6" type="button" aria-label="${o.sound ? 'Mute' : 'Unmute'}">${ic(o.sound ? 'volon' : 'vol', 20, 2.2)}</button></div>`; };
-    const vdisc = (st = 'play') => `<button class="vdisc6 ${st}" type="button" aria-label="${{ play: 'Play', pause: 'Pause', wait: 'Loading', retry: 'Try again' }[st]}">${st === 'wait' ? '<i class="spin6"></i>' : st === 'retry' ? ic('refresh', 24, 2.4) : ic(st, 26, 0, 'solid')}</button>`;
+    // The disc in the middle is a sign, never a button: the spinner while waiting, and a flash after a double tap.
+    const vdisc = (st = '') => st === 'wait' ? '<div class="vdisc6 wait" role="status" aria-label="Loading"><i class="spin6"></i></div>' : st === 'flash' ? '<div class="vdisc6 flash" aria-hidden="true"></div>' : '';
     const vframe = t => `<i class="vfr" style="--art:${VART};--ar:16/9;--vt:${t / VLEN}"></i>`;
     const vview = (o = {}) => viewer(vpage(vframe(o.t == null ? 5 : o.t)), '', `<div class="pbot6">${vwho('mossy otter', '3h ago · #4512288')}<div class="prow6">${vacts().replace('Save picture', 'Save video')}</div>${vbar(o)}</div>`, '', vdisc(o.disc))
       .replace('view6"', `view6 vid6 ${o.cls || ''}"`);
 
-    $('s-vid').innerHTML = vview({ t: 5, disc: 'play' });
-    $('s-vdrag').innerHTML = vview({ t: 9, disc: 'pause', cls: 'scrub' });
-    $('s-vwait').innerHTML = vview({ t: 9, loaded: .7, disc: 'wait' });
+    $('s-vid').innerHTML = vview({ t: 5, play: 'play', disc: 'flash' });
+    $('s-vdrag').innerHTML = vview({ t: 9, play: 'pause', cls: 'scrub' });
+    $('s-vwait').innerHTML = vview({ t: 9, loaded: .7, play: 'pause', disc: 'wait' });
     $('u-vid').innerHTML = strip('The bar, by itself', 'Playing, with part of the video loaded. Then under a finger: a thumb of 20 and the time above it. Then at the end of the video.',
-      `<div class="strip p6 vbars6"><small>Playing</small>${vbar({ t: 5, loaded: .7, sound: true })}<small class="up">Under a finger</small><div class="scrub">${vbar({ t: 9, sound: true })}</div><small>At the end</small>${vbar({ t: VLEN, sound: true })}</div>`);
-    $('u-vwait').innerHTML = strip('A video that will not load', 'The sample picture stays, dimmed. The disc tries again. The toast is the one a failed Save shows, with other words; Open goes to e621.',
-      `<div class="strip p6 vfail6"><div class="fr"><i style="background:${VART}"></i>${vdisc('retry')}</div></div>` + vtoasts({ kind: 'bad', icon: 'alert', title: "Couldn't play this video", sub: 'Open it on e621 instead', action: 'Open' }));
+      `<div class="strip p6 vbars6"><small>Playing</small>${vbar({ t: 5, loaded: .7, sound: true, play: 'pause' })}<small class="up">Under a finger</small><div class="scrub">${vbar({ t: 9, sound: true, play: 'pause' })}</div><small>At the end</small>${vbar({ t: VLEN, sound: true, play: 'play' })}</div>`);
+    $('u-vwait').innerHTML = strip('A video that will not load', 'The sample picture stays, dimmed. The play button turns into Try again. The toast is the one a failed Save shows, with other words; Open goes to e621.',
+      `<div class="strip p6 vfail6"><div class="fr"><i style="background:${VART}"></i></div><div class="vfb">${vbar({ t: 0, loaded: 0, play: 'retry' })}</div></div>` + vtoasts({ kind: 'bad', icon: 'alert', title: "Couldn't play this video", sub: 'Open it on e621 instead', action: 'Open' }))
+      + strip('Save video, when it cannot finish in one tap', 'The picture\'s two Save toasts with "video" in place of "picture". The builder wrote the words; you approved them.',
+        vtoasts({ icon: 'down', title: 'The video is ready', sub: 'Tap Save again' }, { kind: 'bad', icon: 'alert', title: "Couldn't save it here", sub: 'Open the full video instead', action: 'Open' }));
 
     // On a computer
     $('d-vid').innerHTML = desk(`<div class="stage">${vframe(5)}</div><div class="ts"></div><div class="bs"></div>
-      <div class="dptop6"><button class="gl6" type="button" aria-label="Close">${ic('x', 22, 2.4)}</button><span class="r"><button class="gl6" type="button" aria-label="Full screen">${ic('full', 20, 2.2)}</button></span></div>${vdisc('pause')}
-      <div class="dpbot6">${vbar({ t: 5, loaded: .8, hover: 11, sound: true })}<div class="dpctl6">${vwho('mossy otter', '3h ago · #4512288')}<span></span><div class="acts">${vacts(true).replace('Save picture', 'Save video')}</div></div></div>
+      <div class="dptop6"><button class="gl6" type="button" aria-label="Close">${ic('x', 22, 2.4)}</button><span class="r"><button class="gl6" type="button" aria-label="Full screen">${ic('full', 20, 2.2)}</button></span></div>
+      <div class="dpbot6">${vbar({ t: 5, loaded: .8, hover: 11, sound: true, play: 'pause' })}<div class="dpctl6">${vwho('mossy otter', '3h ago · #4512288')}<span></span><div class="acts">${vacts(true).replace('Save picture', 'Save video')}</div></div></div>
       <aside class="sheet6 ipanel6" aria-label="Post info">${sinfo.replace(/<p class="why6">[\s\S]*?<\/p>/, '').replace('#4512290', '#4512288').replace(/1536 × 2048 · PNG · 2\.1 MB/, '1920 × 1080 · WebM · 8.4 MB')}</aside>`, 'dplayer6 dview6 dvid6');
     dfit();
 
@@ -4209,15 +4233,16 @@ i.vfr { background-size: 118% 118% !important; background-position: calc(var(--v
     $('u-vkeys').innerHTML = `<div class="vk-a">${strip('Keys in the viewer, on a video', 'Shift with an arrow seeks. The arrows alone are unchanged.', keys(kb1('Shift ←', 'Back 5 seconds') + kb1('Shift →', 'Forward 5 seconds') + kb1('← →', 'Previous and next post') + both))}</div>
       <div class="vk-b">${strip('Keys in the viewer, on a video', 'The arrows seek on a video. Up and down change the post there.', keys(kb1('←', 'Back 5 seconds') + kb1('→', 'Forward 5 seconds') + kb1('↑ ↓', 'Previous and next post') + both))}</div>`;
 
-    // The live phone: the disc plays and pauses, the track drags, mute flips, and the buttons leave 2.5 s after it starts playing.
-    const live = $('s-vid').firstElementChild, bar = live.querySelector('.vbar6'), sc = live.querySelector('.vscrub6'), disc = live.querySelector('.vdisc6'), mute = live.querySelector('.vmute6');
+    // The live phone: Play is in the bar, the track drags, mute flips, a double tap plays or pauses (or zooms: the switch), and the buttons leave 2.5 s after it starts playing.
+    const live = $('s-vid').firstElementChild, bar = live.querySelector('.vbar6'), sc = live.querySelector('.vscrub6'), play = live.querySelector('.vplay6'), flash = live.querySelector('.vdisc6.flash'), mute = live.querySelector('.vmute6');
     const fr = live.querySelector('.vfr'), nowEl = live.querySelector('[data-vnow]'), bub = live.querySelector('[data-vbub]');
     let t = 5, playing = false, sound = false, raf = 0, last = 0, hide = 0, drag = false;
     const paint = () => { bar.style.setProperty('--p', t / VLEN); nowEl.textContent = bub.textContent = fmt(t); fr.style.setProperty('--vt', t / VLEN); sc.setAttribute('aria-valuenow', Math.round(t)); sc.setAttribute('aria-valuetext', `${fmt(t)} of ${fmt(VLEN)}`); };
     const arm = () => { clearTimeout(hide); if (playing && !drag && live.dataset.chrome === '1') hide = setTimeout(() => { if (playing && !drag && !live.matches(':focus-within')) live.dataset.chrome = '0'; }, 2500); };
     const tick = ts => { if (!playing) return; const dt = Math.min(.1, (ts - last) / 1000); last = ts; if (!drag) { t = (t + dt) % VLEN; paint(); } raf = requestAnimationFrame(tick); };
-    const setPlay = on => { playing = on; disc.innerHTML = ic(on ? 'pause' : 'play', 26, 0, 'solid'); disc.setAttribute('aria-label', on ? 'Pause' : 'Play'); cancelAnimationFrame(raf); if (on) { last = performance.now(); raf = requestAnimationFrame(tick); } disc.blur(); arm(); };
-    disc.addEventListener('click', () => setPlay(!playing));
+    const setPlay = on => { playing = on; play.innerHTML = ic(on ? 'pause' : 'play', 22, 0, 'solid'); play.setAttribute('aria-label', on ? 'Pause' : 'Play'); cancelAnimationFrame(raf); if (on) { last = performance.now(); raf = requestAnimationFrame(tick); } play.blur(); arm(); };
+    play.addEventListener('click', () => setPlay(!playing));
+    live.addEventListener('vdbl', () => { setPlay(!playing); flash.innerHTML = ic(playing ? 'play' : 'pause', 26, 0, 'solid'); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); });
     mute.addEventListener('click', () => { sound = !sound; mute.innerHTML = ic(sound ? 'volon' : 'vol', 20, 2.2); mute.setAttribute('aria-label', sound ? 'Mute' : 'Unmute'); mute.blur(); arm(); });
     const seek = e => { const r = sc.getBoundingClientRect(), z = r.width / sc.offsetWidth; t = Math.min(VLEN - .01, clamp((e.clientX - r.left - 7 * z) / (r.width - 14 * z), 0, 1) * VLEN); paint(); };
     sc.addEventListener('pointerdown', e => { drag = true; sc.setPointerCapture(e.pointerId); live.classList.add('scrub'); clearTimeout(hide); seek(e); e.preventDefault(); });
@@ -4243,6 +4268,7 @@ i.vfr { background-size: 118% 118% !important; background-position: calc(var(--v
       if (Math.abs(dx) > 8 || Math.abs(dy) > 8) return;
       const now = performance.now(), pic = track.children[page - 1].querySelector('.vpic');
       if (now - last < 300) { clearTimeout(timer); last = 0;
+        if (v.classList.contains('vid6') && rootEl.dataset.vdbl === 'play' && !zoomed) return void v.dispatchEvent(new CustomEvent('vdbl'));
         if (zoomed) { v.classList.remove('zoomed'); pic.style.transform = ''; v.dataset.chrome = '1'; }
         else { const r = pic.getBoundingClientRect(); pic.style.transformOrigin = `${clamp((e.clientX - r.left) / r.width * 100, 0, 100)}% ${clamp((e.clientY - r.top) / r.height * 100, 0, 100)}%`; pic.style.transform = 'scale(2.5)'; v.classList.add('zoomed'); v.dataset.chrome = '0'; }
         return; }

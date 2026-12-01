@@ -3059,3 +3059,38 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   slideshow paused on a video). Rewritten for the new rule: `e2e/viewer.spec.ts` (a video plays in
   the viewer; a video's link before its feed answers), `e2e/post-page.spec.ts` (a video with no
   feed behind it).
+
+## 2026-11-30 — Save video's two toasts (owner: "Yes, write them")
+- Save's two toasts for a save that cannot finish in one tap said "picture". The designer raised
+  that a video needs its own words. Before they were drawn, the builder shipped them in its build
+  with one word changed: "The video is ready" / "Tap Save again", and "Couldn't save it here" /
+  "Open the full video instead", with Open.
+- Asked "Use the builder's two video toasts as they are, and have me write them into the spec?",
+  the owner: "Yes, write them".
+- The words are the builder's. Everything else is the picture's toast, unchanged: the marks, the
+  action slot, 4 s and 6 s, and the place in the viewer.
+- Drawn in the mock under "A video that will not load".
+
+## 2026-11-30 — A video's Play is in the bar; a double tap plays or pauses (owner: "Play / pause")
+- The owner tried the builder's draft (PR 70) and told the builder, who sent it on at the owner's
+  "send to designer": "I think play should be on the bottom so that tapping the screen dismisses
+  the controls like it might in youtube, maybe with double tapping pressing play/pause".
+- Drawn first in the mock, then shown. The builder had handed the question to the designer.
+  Asked "A double tap on a video: play/pause, or zoom?", the owner: "Play / pause".
+- The owner's: Play at the bottom; a tap anywhere on the video shows or hides the controls; a
+  double tap plays or pauses.
+- What it replaces. The feed's disc in the middle as the play button (the designer's pick inside
+  "Lock my picks"). And, for a video only, the viewer's double tap that zooms (owner, 2026-11-27:
+  "Zoom"); a picture keeps it. A video zooms by pinch only.
+- The designer's: Play as a 44 glass button with a 22 glyph at the bar's left end, under Favorite;
+  the two times staying in the one line (the track is 151 wide on a 375 phone and starts 112 from
+  the left; it was 207 and 56); the disc kept as a sign that never takes a tap, for the spinner and
+  for a 0.7 s flash after a double tap, a click or Space; the double tap working with the controls
+  hidden and leaving them as they were; Try again in Play's place when a video will not load.
+- Offered and not picked: the two times under the track's ends (track 231, bar 22 taller). The
+  owner was told that the answer about the double tap locks the one line unless they said "under".
+- The builder's questions, answered: the spinner stays centred and Try again moves to the play
+  button; the slideshow paused on a video is unchanged, with no Play in its bar; on a computer a
+  click on the video still plays or pauses; Space is unchanged; the track's inset is 112.
+- Checked in the mock in a browser: a tap, a double tap, the drag and mute. Not tried with a real
+  video or a finger, and not against the builder's PR.

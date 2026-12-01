@@ -200,7 +200,11 @@ Every feed screen shares one layout: **header** (title, actions on the right), *
   - **Videos, changed 2026-11-30 (owner: "Lock my picks"; DESIGN.md "A video: the viewer, the bar, the
     slideshow"):** a single tap on a video in a feed opens it in the viewer, playing from the same
     moment. It no longer plays or pauses in place. The mute button on the card is unchanged. In the
-    viewer the disc plays and pauses, and a bar under the buttons seeks.
+    viewer a bar under the buttons holds Play, the track that seeks, and mute.
+  - **Videos in the viewer, changed again 2026-11-30 after the owner tried the build (owner: "Play /
+    pause"):** nothing in the middle of the video is a button. A tap anywhere on it shows or hides
+    the controls. A double tap plays or pauses, and the disc flashes to say which. A video zooms by
+    pinch only; a picture keeps the double tap that zooms.
   - **Double tap** favorites (never unfavorites) with one big heart over the picture.
   - Videos: one live `<video>` at a time (the card nearest the middle, muted, `playsinline`); others are
     posters with a ▶ glyph. A mute button sits bottom-right. If autoplay is blocked (Low Power Mode) the
@@ -578,6 +582,8 @@ A grouped list; on phone each group is a sub-page, on desktop all on one page.
 | Single tap image | Cards, grid tiles | Player, paused on it |
 | Single tap video | Cards | Opens the viewer, playing (since 2026-11-30; before: play / pause) |
 | Drag on the video bar | Viewer; player paused on a video | Seeks. Never closes, turns a page or changes the slide |
+| Single tap video | Viewer | Shows or hides the controls |
+| Double tap video | Viewer | Plays or pauses; the disc flashes. Never seeks, never zooms (since 2026-11-30) |
 | Double tap media | Cards, player | Favorite (never unfavorites) + big heart |
 | Hold a tag (450 ms) | Tag strips | Targets: Search/Pin, Blacklist (drag or tap) |
 | Long-press tile | Grid | Tile menu |
