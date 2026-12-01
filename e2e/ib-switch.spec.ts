@@ -602,11 +602,12 @@ test.describe("on a phone narrower than 360 (owner: A. Mark only)", () => {
       const cap = document.querySelector<HTMLElement>('[data-testid="site-switch"]')!;
       const box = (e: Element) => e.getBoundingClientRect();
       const c = box(cap);
-      const m = box(cap.querySelector(".sitemark")!);
+      const mk = cap.querySelector<HTMLElement>(".sitemark")!;
+      const m = box(mk);
       const tab = document.querySelector<HTMLElement>('[data-testid="tab-following"]')!;
       const t = box(tab);
       const name = box(tab.querySelector("span")!);
-      return { w: cap.offsetWidth, text: cap.innerText.trim(), dx: m.left + m.width / 2 - (c.left + c.width / 2), dy: m.top + m.height / 2 - (c.top + c.height / 2), mark: m.width, tab: tab.offsetWidth, gap: t.right - name.right };
+      return { w: cap.offsetWidth, text: cap.innerText.trim(), dx: m.left + m.width / 2 - (c.left + c.width / 2), dy: m.top + m.height / 2 - (c.top + c.height / 2), mark: mk.offsetWidth, tab: tab.offsetWidth, gap: t.right - name.right };
     });
 
   for (const width of [320, 359]) {
@@ -624,7 +625,8 @@ test.describe("on a phone narrower than 360 (owner: A. Mark only)", () => {
       const m = await measure(page);
       expect(m.w).toBe(46);
       expect(m.text).toBe("");
-      expect(m.mark).toBeCloseTo(24, 0);
+      // its layout width: the bar's end is turned, so its on-screen box is a little wider
+      expect(m.mark).toBe(24);
       expect(Math.abs(m.dx)).toBeLessThan(1.5);
       expect(Math.abs(m.dy)).toBeLessThan(1.5);
       if (width === 320) {
