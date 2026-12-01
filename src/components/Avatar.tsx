@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { popMark } from "@/feed/motion";
 import { arcPath, bendsFor, BENDS_GEOMETRY as G } from "@/lib/bends";
+import { IbPhotoMark } from "@/shell/lazy";
 
 /**
  * An artist's mark: Bends on a raised navy disc (DESIGN.md "Avatars"). The svg turns when you
@@ -11,27 +12,9 @@ import { arcPath, bendsFor, BENDS_GEOMETRY as G } from "@/lib/bends";
  */
 export default function Avatar({ seed, className, fresh = false, photo }: { seed: string; className?: string; fresh?: boolean; photo?: string | null }) {
   const b = useMemo(() => bendsFor(seed), [seed]);
-  // an Inkbunny artist's own avatar (UX §0.3); the Bends mark when there's none or it won't load
+  // an Inkbunny artist's own avatar (UX §0.3), from the Inkbunny chunk; the Bends mark stands in until it comes, and when there's none or it won't load
   const [broken, setBroken] = useState<string | null>(null);
-  if (photo && broken !== photo)
-    return (
-      <span className={`mark mark-photo ${className ?? ""}`} data-new={fresh || undefined} data-testid="avatar" data-seed={seed} aria-hidden>
-        {/* eslint-disable-next-line @next/next/no-img-element -- through the Worker, no Next image optimization */}
-        <img
-          ref={(el) => {
-            // one that failed before React could listen (a cached 404) falls back too
-            if (el?.complete && el.naturalWidth === 0) setBroken(photo);
-          }}
-          src={photo}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          onError={() => setBroken(photo)}
-        />
-      </span>
-    );
-  return (
+  const mark = (
     <span className={`mark ${className ?? ""}`} data-new={fresh || undefined} data-testid="avatar" data-seed={seed} aria-hidden>
       <svg viewBox="-1 -1 2 2">
         <path d={arcPath(G.outer, b.a[0], b.w[0])} fill="none" stroke={b.colors[0]} strokeWidth={G.stroke} strokeLinecap="round" />
@@ -40,6 +23,13 @@ export default function Avatar({ seed, className, fresh = false, photo }: { seed
       </svg>
     </span>
   );
+  if (photo && broken !== photo)
+    return (
+      <Suspense fallback={mark}>
+        <IbPhotoMark photo={photo} seed={seed} className={className} fresh={fresh} onBroken={() => setBroken(photo)} />
+      </Suspense>
+    );
+  return mark;
 }
 
 /** The app mark's shapes (docs/path-a/icons/app-mark.svg): the rounded point-up hexagon and Play. */

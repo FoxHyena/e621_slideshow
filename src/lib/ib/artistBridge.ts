@@ -1,5 +1,6 @@
 import { bigStorage } from "@/lib/bigStorage";
-import { getArtistsByUrl, isAbort, type ArtistRow as E621ArtistRow } from "@/lib/e621/client";
+import { getArtistsByUrl, type ArtistRow as E621ArtistRow } from "@/lib/e621/artists";
+import { isAbort } from "@/lib/e621/client";
 
 /**
  * Inkbunny artist → e621 artist (PLAN P11, O11.1). One request per artist, by the link e621 keeps on

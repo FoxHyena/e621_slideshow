@@ -5,7 +5,7 @@
  * /following stays inside the JS budget (ENGINEERING.md §5). They're fetched when the browser is
  * idle after boot, so a tap rarely waits.
  */
-import { lazy } from "react";
+import { lazy, type ComponentType } from "react";
 import { getIbFlags } from "@/state/ibFlags";
 
 const feedScreens = () => import("@/screens/FeedScreens");
@@ -33,26 +33,48 @@ const shellScreens = () => import("@/shell/screens");
  */
 export const ibCore = () => import("@/lib/ib");
 
+/**
+ * Following's inbox and the small pieces that show with it come in a chunk of their own (`@/lib/ib/inbox`), so a cold load of a
+ * signed-in Inkbunny user needn't carry the artist, search, comic and sign-in screens; the idle prefetch brings the core after.
+ */
+const ibInbox = () => import("@/lib/ib/inbox");
+
+type IbCore = typeof import("@/lib/ib");
+type IbInbox = typeof import("@/lib/ib/inbox");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any props: each screen keeps its own
+type ScreensOf<M> = { [K in keyof M]: M[K] extends ComponentType<any> ? K : never }[keyof M];
+/** One of the core's screens, lazily (the same few bytes for each, not a copy of the call per screen). */
+const ibPart = <K extends ScreensOf<IbCore>>(name: K) => lazy(() => ibCore().then((m) => ({ default: m[name] as IbCore[K] })));
+/** One of the inbox chunk's. */
+const ibInboxPart = <K extends ScreensOf<IbInbox>>(name: K) => lazy(() => ibInbox().then((m) => ({ default: m[name] as IbInbox[K] })));
+
 /** The Inkbunny screens ride in the core's chunk (src/screens/ib, re-exported by `@/lib/ib`). */
-export const IbArtistScreen = lazy(() => ibCore().then((m) => ({ default: m.IbArtistScreen })));
+export const IbArtistScreen = ibPart("IbArtistScreen");
 /** Following's Inkbunny inbox (S2b, UX §7). */
-export const IbFollowingScreen = lazy(() => ibCore().then((m) => ({ default: m.IbFollowingScreen })));
+export const IbFollowingScreen = ibInboxPart("IbFollowingScreen");
 /** The artists you watch on Inkbunny, in Artists › Following (S2c, UX §7). */
-export const IbWatchRows = lazy(() => ibCore().then((m) => ({ default: m.IbWatchRows })));
+export const IbWatchRows = ibPart("IbWatchRows");
 /** Favorites on Inkbunny's chip (S2c, UX §8). */
-export const IbFavoritesScreen = lazy(() => ibCore().then((m) => ({ default: m.IbFavoritesScreen })));
+export const IbFavoritesScreen = ibPart("IbFavoritesScreen");
 /** Favorites on Both's chip (S4a, UX §8, §10). */
-export const BothFavoritesScreen = lazy(() => ibCore().then((m) => ({ default: m.BothFavoritesScreen })));
+export const BothFavoritesScreen = ibPart("BothFavoritesScreen");
 /** Following on Both's chip (S4b, UX §7, §10). */
-export const BothFollowingScreen = lazy(() => ibCore().then((m) => ({ default: m.BothFollowingScreen })));
-export const IbResultsScreen = lazy(() => ibCore().then((m) => ({ default: m.IbResultsScreen })));
-export const IbSearchPane = lazy(() => ibCore().then((m) => ({ default: m.IbSearchPane })));
+export const BothFollowingScreen = ibPart("BothFollowingScreen");
+/** Following's "Sign in to Inkbunny" rows (UX §16): small, and only while Inkbunny is on. */
+export const IbNag = ibInboxPart("IbNag");
+export const SignInE621Row = ibInboxPart("SignInE621Row");
+/** A heart pill's Reading only form: a link out to the post on Inkbunny (UX §9). */
+export const IbOpenPill = ibInboxPart("IbOpenPill");
+/** An Inkbunny artist's own avatar over the Bends mark (UX §0.3). */
+export const IbPhotoMark = ibInboxPart("IbPhotoMark");
+export const IbResultsScreen = ibPart("IbResultsScreen");
+export const IbSearchPane = ibPart("IbSearchPane");
 /** An Inkbunny artist's e621 side: "Also on e621 as x", or the question (S3a). */
-export const IbArtistBridge = lazy(() => ibCore().then((m) => ({ default: m.IbArtistBridge })));
+export const IbArtistBridge = ibPart("IbArtistBridge");
 /** A multi-page submission as a comic (S1g). */
-export const IbComicScreen = lazy(() => ibCore().then((m) => ({ default: m.IbComicScreen })));
+export const IbComicScreen = ibPart("IbComicScreen");
 /** Inkbunny's sign-in sheet (S2a, UX §2). */
-export const IbSignInSheet = lazy(() => ibCore().then((m) => ({ default: m.IbSignInSheet })));
+export const IbSignInSheet = ibPart("IbSignInSheet");
 
 export const ResultsScreen = lazy(() => feedScreens().then((m) => ({ default: m.ResultsScreen })));
 export const FavoritesScreen = lazy(() => feedScreens().then((m) => ({ default: m.FavoritesScreen })));

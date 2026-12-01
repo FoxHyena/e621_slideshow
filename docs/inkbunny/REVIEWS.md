@@ -1581,3 +1581,38 @@ Full e2e ran under a load of 30–65 (system daemons), 18 min: 493 passed; the f
 **Results**: `tsc` and `eslint` clean; unit 1133 (86 files; three tests' toast mocks gained `act`, `ib-cold` reads the glyph button's name). E2E full run (3 workers, load 20 to 90): 548 passed, 11 failed, 119 skipped; on a rerun of the 11 with 2 workers, 7 pass, and the rest are: following:315 (fails the same on `origin/main` itself in this environment: the sidebar link is named "Following, 10 new"), ib-screens:153 (failed the same before this merge; REVIEWS S4 round 4), and phase5:371 at 375 and 1280, which asserted that an Inkbunny video does not open the viewer and now asserts that it does, with its bar (fixed, passes). Tests changed for the new rules: ib-following (dots clear after a mark; newer posts waiting are marked, with the toast and the pill, then "1 new"), and three that open ⋯ › Mark all as seen or Refresh on a short list now turn a filter on first, because at 0.5 s at rest the list marked itself before the menu opened.
 
 **Budget** (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`): first load **201.1 KB** e621-only (limit 200; the branch alone was 199.5, **`origin/main` alone is 192.2**), **264.2 KB** with Inkbunny on and signed in (ceiling 263; was 262.7). Both rise by about 1.5 KB, which is what main's own new first-load code (Back to top, the wider toasts, the video hand-off in the card, the viewer's bar wiring in the shell, the features and artist-card changes) adds on top of the branch's Inkbunny share; the merge's own additions are the "Sign in again" glyph and three `act` calls, a few hundred bytes. Not trimmed and the ceilings not raised: for the owner.
+
+## Budget trim after the main merge (2026-12-01)
+
+After the merge of `origin/main` two budgets were over: the e621-only first load at **201.1 KB** (limit 200; `origin/main` alone is 192.2) and Inkbunny on and signed in at **264.2 KB** (ceiling 263). Neither limit was touched and nothing behaves differently; Inkbunny code that rode in the first load moved behind `src/shell/lazy.ts`, and one chunk was split. Production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, `e2e/budgets.spec.ts`.
+
+| Budget | Before | After |
+|---|---|---|
+| First load, e621 only (limit 200) | 201.1 KB | **199.8 KB** |
+| Inkbunny on and signed in (ceiling 263) | 264.2 KB | **226.1 KB** |
+
+**What moved, and where it went**
+
+| Was in the first load | Now |
+|---|---|
+| `getArtistsByUrl` and its row types (e621 client, only the artist bridge asks) | `src/lib/e621/artists.ts` (`request` is exported from the client for it) |
+| `plainDescription` and the BBCode scanner (`postLinks.ts`; only the post page, the comic and Post info read it) | `src/nav/description.ts` |
+| `resultsScreen`, `sitePostUrl`, `siteArtistUrl` (only lazy screens write them) | `src/nav/siteLinks.ts` |
+| `seedKey` and `withSeeds` (For You's profile, `profile.ts` is first load) | `src/lib/recommend/seeds.ts` |
+| Following's "Sign in to Inkbunny" row and the "Sign in with e621" row | `src/screens/ib/Nags.tsx`, `IbNag` / `SignInE621Row` in `lazy.ts` (`<Suspense fallback={null}>`) |
+| The Reading only heart pill (an outlined link) | `src/screens/ib/OpenPill.tsx`, `IbOpenPill` |
+| The artist's own avatar photo markup | `src/screens/ib/PhotoMark.tsx`; the Bends mark is the Suspense fallback and what a failed photo falls back to, as before |
+| The heart's sign-in toast, its long-line split, "Sign in again"'s glyph (`LogIn` in `toastLook.tsx`) | `heartSignInOffer`, `heartNote` in `src/lib/ib/heart.ts`, `src/lib/ib/toastAct.ts` (`act` takes a glyph for a word it doesn't know) |
+| `getFavs()`'s Inkbunny wiring: an account change resets Inkbunny's hearts, a sign-in that a heart asked for does that heart (`pending`) | `src/lib/ib/heartWire.ts`, started by `src/lib/ib/boot.ts` as any Inkbunny chunk loads, before the session is made (only the chunk changes the account) |
+| `heartLabelCount` (viewer and player only) | `src/player/heartLabel.ts` |
+| `matchesParam` (only a test called it) | removed; the test reads `paramId` |
+| `dropKept` and `dropWhere` (two copies of one loop) | one `dropMatching` |
+| The 14 `lazy(() => ibCore().then(...))` lines | `ibPart(name)`, typed by the core's exports |
+
+**The chunk split (the Inkbunny-on number)**: Following's inbox no longer drags the whole core. `src/lib/ib/inbox.ts` (`IbFollowingScreen`, the two rows, the heart pill, the avatar photo, each from its own file, not the screens' barrel) is its own entry, `ibInbox()` in `lazy.ts`; the core (`index.ts`, with the artist, search, comic and sign-in screens) still comes with the idle prefetch and for anything else Inkbunny. Both entries start the same things as they load (`boot.ts`: the heart wiring, the session, the seeds). With Inkbunny off nothing changed (OR.1: neither entry is fetched).
+
+Tests changed for the moves: imports in `e621-artists`, `foryou-seeds`, `ib-post-modules`, `ib-routes` (the `matchesParam` lines), and `favs-reset`, which wires the chunk's `wireHearts()` itself, since `getFavs()` no longer does; `ib-post-modules`' card test renders once, lets the inbox chunk load, and renders again (the avatar photo is a lazy part now).
+
+**Checks**: `tsc`, `eslint` clean; unit 1133 pass; e2e on a dev server (3742): ib-chunk, ib-heart, ib-signin, ib-following, ib-both, ib-bridge, ib-foryou, ib-round-*, ib-player, ib-post, ib-screens, ib-theme, phase5 (244 pass), and following, foryou, goo, toast, feeds, post-panel, artists, post-page, nav (119 pass, 1 fail: following:315, the known environment failure).
+
+For the owner: the Inkbunny-on ceiling of 263 now sits 37 KB above what is measured, so it no longer guards anything; it could come down to about 228.

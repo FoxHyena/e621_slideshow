@@ -20,7 +20,8 @@ import {
   type Learned,
   type Negatives,
 } from "@/lib/recommend/model";
-import { seedKey, withSeeds, type Profile, type Seed } from "@/lib/recommend/profile";
+import type { Profile, Seed } from "@/lib/recommend/profile";
+import { seedKey, withSeeds } from "@/lib/recommend/seeds";
 import { e6Id } from "@/lib/ib/ids";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
 import { computeWeights, coveredTags, NO_OVERRIDES, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";

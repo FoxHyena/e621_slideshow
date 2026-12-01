@@ -1,6 +1,7 @@
 import type { Post } from "../e621/types";
 import { features, learnWeightsAsync } from "./learn";
-import { seedKey, type Profile } from "./profile";
+import type { Profile } from "./profile";
+import { seedKey } from "./seeds";
 import type { Progress } from "./sync";
 import { notTaste, type Overrides } from "./weights";
 import { e6Number } from "@/lib/ib/ids";

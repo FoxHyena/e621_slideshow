@@ -26,9 +26,9 @@ import { AlsoWords, hasAlso, PostIdWords, SiteWord } from "@/components/PostFoot
 import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
-import { ComicWell, ibCore, motionFx } from "@/shell/lazy";
+import { ComicWell, IbOpenPill, motionFx } from "@/shell/lazy";
 import { handVideo } from "@/player/intent";
-import { ibPageUrl, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
+import { siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { artistScreen, isPostScreen, postRef, postScreen, postShareUrl } from "@/nav/postLinks";
 import { getIbFlags, pictureLoaded } from "@/state/ibFlags";
 
@@ -90,23 +90,9 @@ function FavPill({ post, btnRef, onFaved }: { post: Post; btnRef?: RefObject<HTM
   const [pop, setPop] = useState(0);
   if (readingOnly && siteOf(post.id) === "ib")
     return (
-      <a
-        className="fav-pill fav-pill-out"
-        href={ibPageUrl(submissionOf(post.id))}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-faved={faved || undefined}
-        data-open
-        aria-label={`Open on Inkbunny (opens in a new tab), ${compact(count)} favorites${faved ? ", favorited" : ""}`}
-        data-testid="card-fav"
-        onClick={() => void ibCore().then((m) => m.readingOnlyTap())}
-      >
-        <Heart aria-hidden />
-        <span>{compact(count)}</span>
-        <span className="fav-open">
-          Open<span className="fav-open-on"> on Inkbunny</span> ↗
-        </span>
-      </a>
+      <Suspense fallback={null}>
+        <IbOpenPill sub={submissionOf(post.id)} faved={faved} count={count} />
+      </Suspense>
     );
   return (
     <button

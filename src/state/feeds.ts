@@ -128,6 +128,17 @@ export function createRegistry(
     feeds.delete(f.key);
     f.queue.cancel?.();
   };
+  /** Stop and drop the feeds that match (the account changed: what one account saw is not served to the next). Screens ask again. */
+  const dropMatching = (test: (f: Feed) => boolean) => {
+    let any = false;
+    for (const f of [...feeds.values()]) {
+      if (!test(f)) continue;
+      f.queue.dispose?.();
+      drop(f);
+      any = true;
+    }
+    if (any) generation.set((g) => g + 1);
+  };
   const add = (key: string, spec: FeedSpec | null, make: (onChange: () => void) => SlideQueue, keep = false): Feed => {
     let f = feeds.get(key);
     if (!f) {
@@ -180,26 +191,8 @@ export function createRegistry(
       if (f) drop(f);
       generation.set((g) => g + 1);
     },
-    dropKept() {
-      let any = false;
-      for (const f of [...feeds.values()]) {
-        if (!f.keep) continue;
-        f.queue.dispose?.();
-        drop(f);
-        any = true;
-      }
-      if (any) generation.set((g) => g + 1);
-    },
-    dropWhere(prefix) {
-      let any = false;
-      for (const f of [...feeds.values()]) {
-        if (!f.key.startsWith(prefix)) continue;
-        f.queue.dispose?.();
-        drop(f);
-        any = true;
-      }
-      if (any) generation.set((g) => g + 1);
-    },
+    dropKept: () => dropMatching((f) => f.keep),
+    dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix)),
     peek: (key) => feeds.get(key),
     size: () => feeds.size,
     setBlacklist(text) {

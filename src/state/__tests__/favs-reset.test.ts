@@ -22,6 +22,7 @@ describe("getFavs and the Inkbunny account", () => {
   it("signing out of Inkbunny forgets its hearts", async () => {
     const { getIbFlags } = await import("@/state/ibFlags");
     const { getFavs, favedOf } = await import("@/state/favs");
+    (await import("@/lib/ib/heartWire")).wireHearts();
     const flags = getIbFlags();
     flags.signedIn("me", "ok");
     const favs = getFavs();
@@ -37,6 +38,7 @@ describe("getFavs and the Inkbunny account", () => {
   it("another Inkbunny account starts clean too", async () => {
     const { getIbFlags } = await import("@/state/ibFlags");
     const { getFavs, favedOf } = await import("@/state/favs");
+    (await import("@/lib/ib/heartWire")).wireHearts();
     const flags = getIbFlags();
     flags.signedIn("me", "ok");
     const favs = getFavs();

@@ -3,7 +3,9 @@ import { webQueue } from "./webQueue";
 import { getNav } from "@/nav/history";
 import { IB_SIGN_IN_SHEET } from "@/nav/routes";
 import { toast } from "@/shell/toast";
-import { act, actionLook } from "@/shell/toastLook";
+import { actionLook } from "@/shell/toastLook";
+import { holdHeart } from "./heartWire";
+import { signInAgain } from "./toastAct";
 import type { IbHeartOutcome } from "@/state/favs";
 import { getIbSession, type ReadingOnly } from "@/state/ib";
 
@@ -33,7 +35,7 @@ function readingToast(cause: ReadingOnly) {
     ...look,
     classNames: { ...look.classNames, toast: "toast6-long" },
     duration: 9000,
-    action: act("Sign in again", () => getNav().openSheet(IB_SIGN_IN_SHEET)),
+    action: signInAgain(),
   });
 }
 
@@ -85,4 +87,27 @@ export async function ibHeart(submission: number, add: boolean): Promise<IbHeart
     toast.error(heartFailure(e));
     return "failed";
   }
+}
+
+/**
+ * The toast that offers the sign-in a heart needs (UX §2, §9): "Sign in" opens Inkbunny's sheet and tells `favs` (first load)
+ * which heart to do once it gets a website session. Here, in the chunk, so the first load carries none of its words.
+ */
+export function heartSignInOffer(again: boolean, retry: () => void): void {
+  toast.error(again ? "Sign in to Inkbunny again to favorite" : "Sign in to Inkbunny to favorite", {
+    ...actionLook(),
+    action: {
+      label: "Sign in",
+      onClick: () => {
+        holdHeart(retry);
+        getNav().openSheet(IB_SIGN_IN_SHEET);
+      },
+    },
+  });
+}
+
+/** A long line is two (DESIGN "Toast": the message, then a footnote in Link Blue), so a phone doesn't cut the way back (S4 round 1). */
+export function heartNote(m: string): void {
+  const half = m.indexOf(": ");
+  toast.error(m.slice(0, half), { description: m.charAt(half + 2).toUpperCase() + m.slice(half + 3) });
 }

@@ -85,10 +85,12 @@ const plain = (head: string, act: string): { default: Panel } => ({
     </div>
   ),
 });
-const LazyError = lazy(() => panels().then((m) => ({ default: m.ErrorPanel as Panel }), () => plain("e621 didn't answer", "Try again")));
-const LazySlowPanel = lazy(() => panels().then((m) => ({ default: m.SlowDownPanel as Panel }), () => plain("e621 asked us to slow down", "Try now")));
-const LazySite = lazy(() => panels().then((m) => ({ default: m.SitePanel as Panel }), () => plain("Couldn't load this", "Try again")));
-const LazySlowRow = lazy(() => panels().then((m) => ({ default: m.SlowDownRow as Panel }), () => plain("e621 asked us to slow down", "Try now")));
+const panel = (name: "ErrorPanel" | "SlowDownPanel" | "SitePanel" | "SlowDownRow", head: string, act: string) =>
+  lazy(() => panels().then((m) => ({ default: m[name] as Panel }), () => plain(head, act)));
+const LazyError = panel("ErrorPanel", "e621 didn't answer", "Try again");
+const LazySlowPanel = panel("SlowDownPanel", "e621 asked us to slow down", "Try now");
+const LazySite = panel("SitePanel", "Couldn't load this", "Try again");
+const LazySlowRow = panel("SlowDownRow", "e621 asked us to slow down", "Try now");
 
 /**
  * A load that failed, in a panel where the first post would be: Goo says oops, what e621 said sits
