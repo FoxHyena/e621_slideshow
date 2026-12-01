@@ -1058,3 +1058,50 @@ Three fresh reviewers: UX (mobile critique), design (DESIGN.md + UX §0, §14), 
 
 Round 4 ends with code and UX clean and the one design important fixed in place, so S1's review rounds are
 closed (GOAL §4: at most four).
+
+## S2a review round 1
+
+Build before the round: unit 899, e2e (port 3642) 401 passed, 22 skipped, 9 failed: the 7 environment-only ones, `desktop.spec.ts:315` (a flake, passes alone) and
+`screens-v6.spec.ts:25` (mine: Settings now has the Sources row; the test now expects 5 rows). Budget on a production build with
+`NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`: first load 196.5 KB of 200 (S1 left it at 196.3), 411.2 KB with idle prefetch; server stopped.
+Reviewers (fresh general agents): code and obligations; security (attacker on the sign-in path). Neither found anything material.
+
+| # | Finding | Outcome |
+|---|---|---|
+| C1 | `useIbSubmission` returned the old account's answer until the re-ask landed (a blocked gate lingering after sign-in, a member-only post after sign-out) | fixed: the answer carries its account and is ignored for another |
+| C2 | O3.2's tests didn't prove "once" or the epoch gate | declined in part: the hook fires per dead call by design, the store's `sid` guard makes it one event; the epoch gate has its own lane test (a call queued before an account change is refused). Added: a sign-in over a sign-in ends the old web session and sid; another tab's newer sign-in is not removed |
+| C3 | Two tabs with Remember: tab B's sign-out erased tab A's newer `ib-creds` | fixed: only the sign-in being left is removed from the device |
+| C4 | A sign-in waits out the lane's 30 s back-off with the sheet locked | declined: bounded at 30 s, the "can take a little while" line shows at 5 s, Back leaves; a sign-in jumping the pause would be the one request sent while Inkbunny asked for quiet |
+| C5 | A login that times out after Inkbunny accepted it leaks a session | declined: not fixable client-side (the sid is never seen); it expires on Inkbunny |
+| C6 | `loadIbUser` has no callers | fixed: removed |
+| C7 | Focus isn't returned to the password field after a refusal | declined: the error is a `role=alert`; revisit with the UX round |
+| S1 | Remember starts on for a first Inkbunny sign-in when e621 is signed out | declined: UX §2 says it starts as e621's, whose sheet starts on; the switch is in the sheet. Logged in DECISIONS |
+| S2 | Scroll places (`e6ss:anchor:ib:…`) named the account's queries and outlived an Inkbunny sign-out | fixed: `forget()` calls `dropAnchors()` as e621's sign-out does |
+| S3 | A tab closed without Remember leaves sessions on Inkbunny | declined: nothing secret stays; they expire; a `pagehide` beacon was not asked for |
+| S4 | The sign-in form has no `method` | fixed: `method="post"`, so a regression could never put the password in a URL (the scan test forbids `action` and `method="get"`) |
+| S5 | `signOut` of a signed-out store doesn't cancel a sign-in | declined: unreachable from the UI (Sign out shows only with a sign-in held) |
+| S6 | "Show" stays on after a refusal | fixed: it turns off |
+| S1 + C8 | the Remember default, as above | one entry |
+
+## S2a review round 2 (clean: nothing material)
+
+Fresh code and security reviewers again. No material findings. Minor and nit findings, all checked against the code:
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | A sign-in without Remember in one tab removed another tab's remembered sign-in (the round 1 fix covered only sign-out) | fixed: `persist` removes only the sign-in this tab held (or none) |
+| 2 | Sign-out ended the website session, then the API sid: a hung website delayed `api_logout` | fixed: both at once (`Promise.allSettled`); the test proves the API logout goes out while the website never answers |
+| 3 | `WEB_TIMEOUT_MS` (120 s) contradicted its comment ("longer than the server's 270 s") | fixed: the comment says what it is; a session sealed after the client gave up is left to expire |
+| 4 | Every `bug` at sign-in read "Check the username and password" (a ban code, a reply without a sid) | fixed: a new `error` reason, "Something went wrong. Try again."; `check` is only the pre-send check |
+| 5 | A sheet closed with Back while Inkbunny answered: success toasted, failure was silent | fixed: the failure is toasted |
+| 6 | The password field lacked `autoCapitalize`/`autoCorrect` off (Show makes it text) | fixed |
+| 7 | Two "Sign out" buttons share a name on the computer's one-page Settings | fixed: `aria-label="Sign out of Inkbunny"` |
+| 8 | `Sheet`'s lock ref was set after paint | fixed: a layout effect |
+| 9 | Focus after a refusal, the Tab trap with a disabled submit, `role=status` that appears and goes | declined for S2a (the e621 sheet has the same pattern); on the list for the UX round |
+| 10 | The signed-out hook's `sid` guard is nearly unreachable (a second call is already epoch-gated); O3.2's "once" test proves it by the epoch | kept: the guard is cheap; the epoch gate has its own lane test |
+| 11 | "Sign in again" opens an empty username after a dead session | declined: the name is forgotten with the session on purpose; prefill is a UX-round question |
+| 12 | `readGuest` doesn't validate the stored guest sid; the Sources "Couldn't sign out" toast is unreachable | declined (S1 code, same-origin storage; harmless) |
+| 13 | A busy answer after the website form posted can leave a session no one holds; two-tab and closed-tab orphans | declined: not fixable in the client (the server could end it; a Worker/route change is outside S2a) |
+| 14 | Device-wide `comicPlaces` and the artist-bridge cache | noted for S2b/S2c: nothing S2a stores names an account |
+
+Final tree: unit 902; `tsc` and `eslint` clean; the Inkbunny e2e specs (ib-signin 14, ib-post, ib-chunk) pass.

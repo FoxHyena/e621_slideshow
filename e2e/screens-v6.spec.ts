@@ -30,9 +30,10 @@ test("Settings: rows in groups, icon wells, row ends 16 in from the panel's edge
   await expect(page.getByTestId("settings-account")).toContainText("tester");
   const group = page.getByRole("list", { name: "Settings" });
   const rows = group.locator(".list-row");
-  await expect(rows).toHaveCount(4);
+  // Content, Sources (a build with Inkbunny, which e2e is), Slideshow, For You, App
+  await expect(rows).toHaveCount(5);
   const g = await box(group);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const r = await box(rows.nth(i));
     expect(r.height).toBeGreaterThanOrEqual(56);
     // the well's left edge is 16 in; the chevron's ink ends 16 from the right edge (its box 5 past)
@@ -42,7 +43,8 @@ test("Settings: rows in groups, icon wells, row ends 16 in from the panel's edge
     const chev = await box(rows.nth(i).locator(".row-chev"));
     expect(Math.round(g.x + g.width - (chev.x + chev.width))).toBe(11);
   }
-  await expect(rows.nth(1)).toContainText("6 s");
+  await expect(rows.nth(1)).toContainText("e621");
+  await expect(rows.nth(2)).toContainText("6 s");
   // 8 between the title row and the account group (mock)
   const title = await box(page.locator(".title-row"));
   const account = await box(page.getByRole("list", { name: "Account" }));

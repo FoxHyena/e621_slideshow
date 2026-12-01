@@ -391,9 +391,11 @@ test.describe("round 3", () => {
     const guests = page.getByTestId("ib-artist-guests");
     await expect(guests).toContainText("signed\u2011in members");
     await expect(page.getByTestId("chip-media")).toHaveCount(0);
-    // its lone way out is the shared tonal Open on Inkbunny, with the leaving-the-app glyph (design round 4, #1)
+    // its way out is the shared Open on Inkbunny, with the leaving-the-app glyph (design round 4, #1); signed out it
+    // sits quiet under the gold Sign in (S2a), never alone as a quiet button
+    await expect(guests.getByTestId("ib-artist-sign-in")).toHaveClass(/btn-gold/);
     const out = guests.getByTestId("open-on-inkbunny");
-    await expect(out).toHaveClass(/btn-tonal/);
+    await expect(out).toHaveClass(/btn-quiet/);
     await expect(out.locator("svg")).toHaveCount(1);
   });
 

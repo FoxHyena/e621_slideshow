@@ -33,6 +33,16 @@ describe("Inkbunny routes (ENGINEERING §5, O6.4)", () => {
     expect(off("/following", "?view=ib1.0")).toEqual({ screen: { kind: "tab", tab: "following" }, play: null });
   });
 
+  it("/settings/sources is a section of a build with Inkbunny, and isn't there without it (S2a, UX §1)", () => {
+    expect(ib("/settings/sources").screen).toEqual({ kind: "settings", section: "sources" });
+    expect(screenPath(ib("/settings/sources").screen)).toBe("/settings/sources");
+    expect(off("/settings/sources").screen.kind).toBe("notFound");
+    // e621's own sections parse alike with and without it
+    for (const s of ["account", "content", "slideshow", "for-you", "app"]) {
+      expect(off(`/settings/${s}`).screen).toEqual(ib(`/settings/${s}`).screen);
+    }
+  });
+
   it("Inkbunny search results: site=ib and text", () => {
     expect(ib("/search", "?site=ib&text=fox").screen).toEqual({ kind: "results", params: "site=ib&text=fox" });
     expect(ib("/search", "?site=ib").screen).toEqual({ kind: "search" });

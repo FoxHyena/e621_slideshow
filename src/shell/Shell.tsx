@@ -27,8 +27,8 @@ import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
-import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbComicScreen, IbResultsScreen, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
-import { SIGN_IN_SHEET } from "@/nav/routes";
+import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbComicScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
 
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
 const rootOf = (e: Entry): Tab | null => tabRoot(e.route.screen) ?? (e.route.screen.kind === "root" ? "following" : null);
@@ -312,6 +312,11 @@ export default function Shell() {
       {overlay?.sheet === SIGN_IN_SHEET && (
         <Suspense fallback={null}>
           <SignInSheet />
+        </Suspense>
+      )}
+      {overlay?.sheet === IB_SIGN_IN_SHEET && IB_WORKER !== null && (
+        <Suspense fallback={null}>
+          <IbSignInSheet />
         </Suspense>
       )}
       {overlay?.route.play != null && (

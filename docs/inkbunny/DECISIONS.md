@@ -572,3 +572,52 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   `503 {result:"off"}` (`IB_OFF`, or production before `IB_ON`). Why: "turned off" read like the user's own
   "Show Inkbunny in the app" switch, which can sit on the same screen (S1 UX round 4, nit 2). The user's own
   switch keeps its words. UX §7 and §12 and ENGINEERING's error table are updated to match.
+
+## 2026-11-30 - S2 split (GOAL §4: one context per review)
+
+- **S2a: sign-in, sessions, sign-out.** The Inkbunny sign-in sheet on its own Settings row (Q3), both sessions (the API sid and the website session the
+  server seals), Remember, PRODUCT.md principle 4 in the same commit, sign-out (`api_logout` and the website's), "Inkbunny signed you out", and the compact
+  Sign in on the guest-blocked wells (`TODO(S2)`).
+- **S2b: the Following inbox.** Marker M, threshold T, New, Updated, the divider, rid expiry, the per-site `isNew`/`dividerIndex`/`feedRows`, the budget case
+  with Inkbunny on and a kept sign-in (ENGINEERING §3).
+- **S2c: watched artists, your favorites with stars, the heart** with every fallback (friends-only, signed out, refused, Reading only's "Open on Inkbunny"),
+  the Inkbunny favorites overlay and `favs.reset()`, and `webQueue` (the serial queue the heart needs).
+- Why this cut: S2a is the one that handles credentials, so it gets the security rounds alone; S2b and S2c both read what S2a leaves in the store
+  (`getIbSession()`, the `ibFlags` user and hearts, the lane's account).
+
+## 2026-11-30 - S2a: what was built, and what the docs left open
+
+- **Settings › Sources is built here, not in S4.** The sign-in row has no other home (Q3: its own row; UX §1 puts it on the Sources page), so S2a
+  builds the page: the e621 row ("Always on"), the Inkbunny switch (the S1h `ensureInkbunnyOn`), the account group by state, and the Reading only row.
+  Settings gets the "Sources" row after Content (phone) or the group (computer), only in a build with the Worker; `/settings/sources` is not found without it.
+  S4 adds what depends on Both. Not built: UX §1's "Inkbunny asked us to slow down / is turned off" footnote under the switch (it needs a store of what the
+  last turn-on, sign-in or feed was answered); S2c or the Sources polish takes it.
+- **Signing in with Inkbunny off is allowed and doesn't turn it on.** The compact Sign in on a cold `/ib-post` link opens the sheet; turning the switch on
+  from a sign-in would be a second thing done by surprise. The result is UX §1's "off but still signed in" state. Rejected: a sign-in that flips the switch.
+- **Remember off is memory only, not the tab's `sessionStorage`.** ENGINEERING §6 and UX §2 say so ("a reload signs you out"); S1b's `loadIbUser` also read
+  `sessionStorage`, which nothing writes. `loadIbCreds` reads `localStorage` only, and requires a sid (a name alone is no sign-in): `ibFlags.test.ts` changed to say so.
+  `ib-creds` gains `userId` (the number `api_login` returns; S2c's watchlist asks by it).
+- **A member's ratings are the account's own.** The guest bootstrap turns Adult on through `api_userrating`; a member's sign-in never calls it (it would change
+  a setting on their real account). The queue still drops what the app's own rating chips turn off.
+- **A website that is busy or unreachable after the API said yes undoes the sign-in** (the new sid is ended; the sheet says the §12 words) instead of
+  becoming Reading only. Reading only is for what the website *answered* (robot, refused, changed) or `off` (the server can't keep a session): there is a
+  known reason and a way to try again. Rejected: Reading only on a timeout, which would tell the owner the website refused when it never answered.
+- **Sign-out forgets first, then asks Inkbunny.** ENGINEERING §2 said "then forgets both whatever they answer"; here the state, storage, flags, lane and
+  `ib:` feeds are cleared at once and the two logouts (website first, then `api_logout`, each whatever the other says) run from what the call held. Why: a slow or
+  unreachable Inkbunny can't leave the app looking signed in. Cost: a tab closed mid-sign-out leaves a session on Inkbunny to expire on its own.
+- **The lane's sign-in and sign-out calls are `own` tasks** (`ibOwn` in client.ts): through the lane (the second between calls holds), not dropped by the
+  account change they make, and exempt from the epoch check. A dead member sid (error 1/2, current epoch) calls `onIbSignedOut(sid)` once per sid; the session
+  store forgets, ends the website session best effort, and toasts "Inkbunny signed you out" with "Sign in again".
+- **No `webQueue` yet.** S2a has only a sign-in and a sign-out on the website, one at a time by their own state; the serial queue with epochs is for hearts (S2c).
+- **A sign-in re-asks what was asked as another account.** `useIbSubmission` (comics.tsx) gains the account as a dependency, so a post page opened as a guest
+  shows its picture after a sign-in (S1h kept the answer per epoch but nothing re-rendered on a change). The feeds drop with `registry.dropWhere("ib:")`.
+- **The sheet's lock is the shared Sheet's.** `Sheet` gains `locked`: the dim, Esc, the ✕ and the swipe do nothing while a sign-in is under way; Back still
+  closes it and the sign-in finishes behind it (the store, not the component, owns it).
+- **Long toasts wrap.** The two Reading only toasts and the rest are sentences the UX wrote at length; `toast6-long` lets that title wrap (9 s), the others keep
+  one line.
+- **Copy changed from UX §1**: the Reading only row reads "Sign in again" / "Hearts open Inkbunny until you do" with a chevron (the written "Hearts open Inkbunny
+  instead · Sign in again" was cut off at 375). The account row wears the Bends mark seeded by the name, not an avatar: the real one needs a lookup, and S1's rule
+  is that the avatar comes from the artist's own posts (follow-up).
+- **Names the client takes**: `^[\w-]{1,64}$` and not "guest", a password of 1 to 256 characters; anything else is "Check the username and password" with
+  nothing sent. Assumption (owner check): Inkbunny usernames are letters, digits and underscores.
+- **Not persisted: the cause of Reading only.** A reload knows only that there is no website session, so the cause line is for the visit that met it.

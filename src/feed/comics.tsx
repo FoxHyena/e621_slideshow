@@ -26,6 +26,7 @@ import type { Route } from "@/nav/routes";
 import { useShownFeed } from "@/screens/feedParts";
 import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getFeeds, type Feed } from "@/state/feeds";
+import { getIbFlags } from "@/state/ibFlags";
 import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
 import { e6Number, idFrom, idNumber, siteOf } from "@/lib/ib/ids";
@@ -343,12 +344,14 @@ function useThumbs(list: Page[] | null) {
  * so an e621 visit never loads it.
  */
 export function useIbSubmission(sub: number | null, { describe = false }: { describe?: boolean } = {}): { post: Post | null | undefined; error: IbAskError | null; auto: boolean; retry: () => void; retryNow: () => void } {
-  const [got, setGot] = useState<{ sub: number; post: Post | null; error: IbAskError | null } | null>(null);
+  const [got, setGot] = useState<{ sub: number; account: string | null; post: Post | null; error: IbAskError | null } | null>(null);
   const [tries, setTries] = useState(0);
   // busy answers in a row: the panel asks again by itself for BUSY_AUTO_MAX of them, then leaves Try now
   const [busy, setBusy] = useState<{ sub: number | null; n: number }>({ sub, n: 0 });
   const busyRuns = busy.sub === sub ? busy.n : 0;
   // a feed's post has no description (feeds ask for none): a screen that shows it asks, and `ibSubmission` keeps the answer
+  // who Inkbunny is asked as: a sign-in or sign-out changes what a submission is (a guest-blocked one shows), so it is asked again
+  const account = useStore(getIbFlags().store, (f) => f.user);
   const owned = sub === null ? undefined : ownerOf(sub);
   const known = owned && (!describe || owned.ib?.description) ? owned : undefined;
   useEffect(() => {
@@ -360,7 +363,7 @@ export function useIbSubmission(sub: number | null, { describe = false }: { desc
       .then((post) => {
         if (!live) return;
         setBusy({ sub, n: 0 });
-        setGot({ sub, post, error: null });
+        setGot({ sub, account, post, error: null });
       })
       .catch(async (e: unknown) => {
         if (!live || (e instanceof DOMException && e.name === "AbortError")) return;
@@ -369,12 +372,12 @@ export function useIbSubmission(sub: number | null, { describe = false }: { desc
         if (!live) return;
         const error = askError(e, until);
         setBusy((b) => ({ sub, n: error.cause === "busy" && b.sub === sub ? b.n + 1 : error.cause === "busy" ? 1 : 0 }));
-        setGot({ sub, post: null, error });
+        setGot({ sub, account, post: null, error });
       });
     return () => {
       live = false;
     };
-  }, [sub, known, tries, describe]);
+  }, [sub, known, tries, describe, account]);
   const retry = () => {
     setGot(null);
     setTries((t) => t + 1);
@@ -383,7 +386,8 @@ export function useIbSubmission(sub: number | null, { describe = false }: { desc
   const auto = autoAllowed(busyRuns);
   if (sub === null) return { post: undefined, error: null, auto, retry, retryNow };
   if (known) return { post: known, error: null, auto, retry, retryNow };
-  return got?.sub === sub ? { post: got.post, error: got.error, auto, retry, retryNow } : { post: undefined, error: null, auto, retry, retryNow };
+  // an answer given to another account isn't this one's (a sign-in or sign-out since): wait for the new ask
+  return got?.sub === sub && got.account === account ? { post: got.post, error: got.error, auto, retry, retryNow } : { post: undefined, error: null, auto, retry, retryNow };
 }
 
 // ---- on a feed card --------------------------------------------------------------

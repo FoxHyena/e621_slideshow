@@ -55,7 +55,7 @@ value "e621" / "e621, Inkbunny". The page:
   time they show, with no toast (the switch you just turned explains it).
 - **Signed in but hearts can't work** (Reading only: the website refused the sign-in, asked for a robot
   check, or changed shape; or this site's server can't keep a website session, `off` on hearts): the account row reads
-  "someone · Reading only" and a row under it, "Hearts open Inkbunny instead · Sign in again", opens the
+  "someone · Reading only" and a row under it, "Sign in again" with the line "Hearts open Inkbunny until you do" (built S2a; the longer wording was cut off at 375), opens the
   sign-in sheet (the website sign-in needs the password, which is never kept). Reading only lasts while
   there's no website session, so it survives a reload and a new visit until a sign-in gets one.
 - Inkbunny not set up on this site (`NEXT_PUBLIC_IB_WORKER` unset, as in production before launch):

@@ -27,7 +27,8 @@ import { Sheet } from "@/shell/Sheet";
 import { getFeeds } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
-import { copyText } from "@/screens/actions";
+import { copyText, openIbSignIn } from "@/screens/actions";
+import { getIbFlags } from "@/state/ibFlags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { IbChips } from "./IbChips";
 import { replaceScreen } from "./nav";
@@ -77,6 +78,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   const feed = useIbFeed(NAME.test(name) ? spec : null, view.media);
   const reg = getFeeds();
   useStore(feed?.version ?? reg.generation, (v) => v);
+  const signedOut = useStore(getIbFlags().store, (f) => f.user === null);
   const [grid, setGrid] = useState(false);
   const route = entry.route;
   const q = feed?.queue;
@@ -165,8 +167,15 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
             text="Their submissions are for signed‑in members."
             testId="ib-artist-guests"
             actions={
-              // TODO(S2): Sign in (gold) beside this, once Inkbunny sign-in exists
-              siteHref && <OpenOnInkbunny href={siteHref} tonal />
+              // Sign in (gold) while signed out, the way out quiet under it; tonal where it stands alone
+              <>
+                {signedOut && (
+                  <button type="button" className="btn-gold" onClick={openIbSignIn} data-testid="ib-artist-sign-in">
+                    Sign in
+                  </button>
+                )}
+                {siteHref && <OpenOnInkbunny href={siteHref} tonal={!signedOut} />}
+              </>
             }
           />
         );

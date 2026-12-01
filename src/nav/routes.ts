@@ -9,11 +9,13 @@ const IB_BUILD = IB_WORKER !== null;
 
 /** The sign-in sheet's name (nav.openSheet): the shell shows it over any screen. */
 export const SIGN_IN_SHEET = "sign-in";
+/** Inkbunny's sign-in sheet (docs/inkbunny/UX.md §2): its own name, its own site's colours. */
+export const IB_SIGN_IN_SHEET = "ib-sign-in";
 
 export type Tab = "following" | "for-you" | "artists" | "settings";
 export const TABS: Tab[] = ["following", "for-you", "artists", "settings"];
 
-export const SETTINGS_SECTIONS = ["account", "content", "slideshow", "for-you", "app"] as const;
+export const SETTINGS_SECTIONS = ["account", "content", "sources", "slideshow", "for-you", "app"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 const ALL_SECTIONS: readonly string[] = SETTINGS_SECTIONS;
 
@@ -147,7 +149,8 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
     case "settings": {
       if (parts.length === 1) return { kind: "settings", section: null };
       const section = parts[1] as SettingsSection;
-      return parts.length === 2 && ALL_SECTIONS.includes(section) ? { kind: "settings", section } : notFound(path);
+      // Sources is Inkbunny's page: in a build without Inkbunny it isn't there
+      return parts.length === 2 && ALL_SECTIONS.includes(section) && (section !== "sources" || ib) ? { kind: "settings", section } : notFound(path);
     }
     case "features":
       return parts.length === 1 ? { kind: "features" } : notFound(path);

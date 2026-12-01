@@ -39,6 +39,8 @@ export const IbResultsScreen = lazy(() => ibCore().then((m) => ({ default: m.IbR
 export const IbSearchPane = lazy(() => ibCore().then((m) => ({ default: m.IbSearchPane })));
 /** A multi-page submission as a comic (S1g). */
 export const IbComicScreen = lazy(() => ibCore().then((m) => ({ default: m.IbComicScreen })));
+/** Inkbunny's sign-in sheet (S2a, UX §2). */
+export const IbSignInSheet = lazy(() => ibCore().then((m) => ({ default: m.IbSignInSheet })));
 
 export const ResultsScreen = lazy(() => feedScreens().then((m) => ({ default: m.ResultsScreen })));
 export const FavoritesScreen = lazy(() => feedScreens().then((m) => ({ default: m.FavoritesScreen })));

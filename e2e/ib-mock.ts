@@ -49,12 +49,26 @@ export interface IbMock {
   images: string[];
   /** a picture path (substring) the fake Worker refuses with a 500, until cleared (S1h) */
   failImage: string | null;
+  /** the members `login` knows, by name: their (made-up) password (S2a) */
+  accounts: Record<string, string>;
+  /** what `/ib/web/login` answers: `ok` (a session), a website cause, `busy`, or `off` (S2a) */
+  web: "ok" | "robot" | "refused" | "changed" | "busy" | "off";
+  /** every call to `/ib/web/*`: its path and fields (S2a) */
+  webCalls: { path: string; fields: Record<string, string> }[];
+  /** member sids Inkbunny holds: `search` and the rest answer error 2 to a member sid not in it (S2a) */
+  live: Set<string>;
+  /** milliseconds a login waits before it answers (the sheet's busy state, S2a) */
+  loginDelay: number;
 }
+
+/** The made-up member the mock signs in, and its made-up password (S2a). Never a real one. */
+export const IB_TEST_USER = "some_one";
+export const IB_TEST_PASSWORD = "test-password-not-real";
 
 /** Inkbunny's time format, `ageDays` ago. */
 const when = (ageDays: number) => new Date(Date.now() - ageDays * 86_400_000 - 60_000).toISOString().replace("T", " ").replace("Z", "+00");
 
-function submission(s: IbMockSub, describe = false) {
+function submission(s: IbMockSub, describe = false, member = false) {
   const files = Array.from({ length: s.pages ?? 1 }, (_, n) => ({
     file_url_screen: `${M}/files/screen/1/${s.id}_${n}.png`,
     file_url_full: `${M}/files/full/1/${s.id}_${n}.png`,
@@ -82,7 +96,7 @@ function submission(s: IbMockSub, describe = false) {
     favorites_count: String(s.favs ?? 3),
     hidden: s.hidden ? "t" : "f",
     friends_only: s.blocked === "friends" ? "t" : "f",
-    guest_block: s.blocked === "guest" ? "t" : "f",
+    guest_block: s.blocked === "guest" && !member ? "t" : "f",
     pagecount: String(files.length),
     keywords: (s.keywords ?? ["red fox"]).map((keyword_name) => ({ keyword_name })),
     files,
@@ -93,7 +107,21 @@ function submission(s: IbMockSub, describe = false) {
 export const ibSubs = (n: number, from = 9000): IbMockSub[] => Array.from({ length: n }, (_, i) => ({ id: from - i }));
 
 export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): Promise<IbMock> {
-  const mock: IbMock = { calls: [], override: null, users: null, keywords: [], favorites: {}, images: [], failImage: null };
+  const mock: IbMock = {
+    calls: [],
+    override: null,
+    users: null,
+    keywords: [],
+    favorites: {},
+    images: [],
+    failImage: null,
+    accounts: { [IB_TEST_USER]: IB_TEST_PASSWORD },
+    web: "ok",
+    webCalls: [],
+    live: new Set(),
+    loginDelay: 0,
+  };
+  let members = 0;
   const png = readFileSync(join(__dirname, "fixtures/img.png"));
   const webm = readFileSync(join(__dirname, "fixtures/clip.webm"));
   const fields = (r: Request) => Object.fromEntries(new URLSearchParams(r.postData() ?? ""));
@@ -106,7 +134,20 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     // an undefined body is an empty reply: the app's own server refusing (ENGINEERING §7)
     if (o) return route.fulfill({ status: o.status, contentType: "application/json", body: o.body === undefined ? "" : JSON.stringify(o.body) });
     const reply = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-    if (script === "login") return reply({ sid: "guest-sid", user_id: "0" });
+    if (script === "login") {
+      if (mock.loginDelay) await new Promise((r) => setTimeout(r, mock.loginDelay));
+      if (f.username === "guest") return reply({ sid: "guest-sid", user_id: "0" });
+      if (!f.password || mock.accounts[f.username] !== f.password) return reply({ error_code: 0, error_message: "Incorrect username or password" });
+      const sid = `member-sid-${++members}`;
+      mock.live.add(sid);
+      return reply({ sid, user_id: "4242", ratingsmask: "11111" });
+    }
+    if (script === "logout") {
+      mock.live.delete(f.sid);
+      return reply({ sid: f.sid, logout: "success" });
+    }
+    // a member sid Inkbunny doesn't hold any more: a session that died
+    if (f.sid?.startsWith("member-sid-") && !mock.live.has(f.sid)) return reply({ error_code: 2, error_message: "Invalid Session ID" });
     if (script === "userrating") return reply({ sid: f.sid });
     if (script === "username_autosuggest") {
       const t = (f.username ?? "").toLowerCase();
@@ -139,9 +180,21 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     }
     if (script === "submissions") {
       const want = new Set((f.submission_ids ?? "").split(","));
-      return reply({ sid: f.sid, submissions: subs.filter((s) => want.has(String(s.id))).map((s) => submission(s, f.show_description === "yes")) });
+      return reply({ sid: f.sid, submissions: subs.filter((s) => want.has(String(s.id))).map((s) => submission(s, f.show_description === "yes", !!f.sid?.startsWith("member-sid-"))) });
     }
     return route.fulfill({ status: 404, body: "" });
+  });
+  // the website half of a sign-in (S2a): the name and password in, `{ result }` and a sealed session out
+  await page.route(/\/ib\/web\/(login|fav|logout)$/, async (route) => {
+    const path = /\/web\/(\w+)$/.exec(route.request().url())![1];
+    const f = fields(route.request());
+    mock.webCalls.push({ path, fields: f });
+    const reply = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (path !== "login") return reply({ result: "ok" });
+    if (mock.loginDelay) await new Promise((r) => setTimeout(r, mock.loginDelay));
+    if (!f.password || mock.accounts[f.username] !== f.password) return reply({ result: "refused" });
+    if (mock.web === "ok") return reply({ result: "ok", session: "sealed-session-1" });
+    return mock.web === "off" ? reply({ result: "off" }, 503) : reply({ result: mock.web });
   });
   await page.route(`${IB_WORKER}/img/**`, (route) => {
     const url = route.request().url();

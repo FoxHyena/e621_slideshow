@@ -7357,6 +7357,12 @@ li[data-state="done"] .first-step-n svg,
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* a toast that says a sentence, not a name (Inkbunny's Reading only causes, UX §2): it wraps */
+.toast6-long .toast6-title {
+  white-space: normal;
+  text-overflow: clip;
+  font-weight: 500;
+}
 .toast6-sub {
   overflow: hidden;
   font-size: var(--text-footnote);

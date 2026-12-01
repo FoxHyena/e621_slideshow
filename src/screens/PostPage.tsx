@@ -34,7 +34,8 @@ import { blacklistOf, getPrefs } from "@/state/prefs";
 import { getRec } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
-import { blacklistLine, openArtist, openResults, openSignIn, sharePost } from "./actions";
+import { blacklistLine, openArtist, openIbSignIn, openResults, openSignIn, sharePost } from "./actions";
+import { getIbFlags } from "@/state/ibFlags";
 import { PostMenu, Toolbar } from "./feedParts";
 import { ComicGroup } from "@/feed/comics";
 import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
@@ -330,19 +331,25 @@ const blockedWell = (post: Post): boolean => !!post.ib && !post.files.original.u
 
 function IbGate({ post, now }: { post: Post; now: number }) {
   const why = post.ib?.blocked;
-  // the way out is in the well, the state's only action, and the links row under the info panel isn't drawn for it (`blockedWell`)
-  const open = <OpenOnInkbunny sub={post.ib?.sub ?? submissionOf(post.id)} tonal />;
+  const signedOut = useStore(getIbFlags().store, (f) => f.user === null);
+  // the way out is in the well and the links row under the info panel isn't drawn for it (`blockedWell`); quiet under
+  // Sign in, tonal where it stands alone (DESIGN.md "Buttons", Quiet)
+  const open = (alone: boolean) => <OpenOnInkbunny sub={post.ib?.sub ?? submissionOf(post.id)} tonal={alone} />;
   if (why === "guest")
     return (
       <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Sign in to Inkbunny to see this post" text="Inkbunny hides it from guests.">
-        {/* TODO(S2): the compact Sign in; the sign-in sheet arrives with S2 */}
-        {open}
+        {signedOut && (
+          <button type="button" className="btn-tonal" data-size="compact" onClick={openIbSignIn} data-testid="post-gate-ib-sign-in">
+            Sign in
+          </button>
+        )}
+        {open(!signedOut)}
       </Gate>
     );
   if (why === "friends")
     return (
       <Gate post={post} now={now} icon={<Lock aria-hidden />} head="Only the artist's friends can see this" text="Inkbunny shows it to their friends only.">
-        {open}
+        {open(true)}
       </Gate>
     );
   return <Gate post={post} now={now} icon={<Ban aria-hidden />} head="This post can't be shown here" text="Inkbunny didn't send a picture for it." />;

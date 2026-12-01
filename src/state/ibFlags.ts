@@ -38,8 +38,9 @@ interface Flags {
 
 function createFlags(): Flags {
   const prefs = getPrefs().store;
-  const user = storage.loadIbUser();
-  const store = createStore<IbFlags>({ on: IB_WORKER !== null && prefs.get().ib.on, user, hearts: "ok" });
+  const kept = storage.loadIbCreds();
+  // a kept sign-in with no website session is Reading only (UX §1): hearts open Inkbunny until a sign-in gets one
+  const store = createStore<IbFlags>({ on: IB_WORKER !== null && prefs.get().ib.on, user: kept?.username ?? null, hearts: kept && !kept.session ? "open" : "ok" });
   // the Sources switch
   prefs.subscribe(() => {
     const on = IB_WORKER !== null && prefs.get().ib.on;
