@@ -6,7 +6,7 @@ import { decodeResults } from "@/lib/feed/filters";
 import { encodeShare, encodeShareCreds } from "@/lib/share";
 import { DEFAULT_SEARCH } from "@/lib/settings";
 import type { Entry } from "@/nav/history";
-import { isIbResults, screenPath } from "@/nav/routes";
+import { isBothResults, isIbResults, screenPath } from "@/nav/routes";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 
@@ -15,7 +15,7 @@ export function shareUrlFor(base: Entry): { href: string; withSignIn: boolean } 
   const screen = base.route.screen;
   if (screen.kind !== "results") return null;
   // Inkbunny's results are not e621 tags: the link is the page's own address (chips included), no sign-in
-  if (isIbResults(screen.params)) return { href: `${location.origin}${screenPath(screen)}`, withSignIn: false };
+  if (isIbResults(screen.params) || isBothResults(screen.params)) return { href: `${location.origin}${screenPath(screen)}`, withSignIn: false };
   const r = decodeResults(screen.params);
   const { search, playback } = getPrefs().store.get();
   const { creds, user, link, shareSignIn } = getSession().store.get();

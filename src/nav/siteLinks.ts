@@ -13,6 +13,11 @@ export function resultsScreen(site: Site, q: string): Screen {
   return { kind: "results", params: params.toString() };
 }
 
+/** A search on Both (S6): one text, read by both sites. `site=both&text=…`, then the chips that aren't the default (screens/ib/params.ts). */
+export function bothResultsScreen(text: string): Screen {
+  return { kind: "results", params: new URLSearchParams({ site: "both", text }).toString() };
+}
+
 /** The post on its own site (Open on e621 / Open on Inkbunny). */
 export function sitePostUrl(id: PostId): string {
   return siteOf(id) === "ib" ? ibPageUrl(submissionOf(id)) : `${E621}/posts/${e6Number(id)}`;

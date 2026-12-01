@@ -111,19 +111,26 @@ describe("ibFlags: what the first load knows about Inkbunny (ENGINEERING §2)", 
   });
 });
 
-describe("prefs: the switch and Search's site (UX §16, ENGINEERING §6, S5)", () => {
-  it("the pick and the search site come back on a cold load; junk reads as unset", async () => {
+describe("prefs: the switch and Both's recent searches (UX §16, ENGINEERING §6, S5, S6)", () => {
+  it("the pick and Both's recent searches come back on a cold load; junk reads as unset", async () => {
     const { prefs } = await load("https://ib-worker.test");
-    expect(prefs.store.get().ib).toEqual({ on: false, site: null, searchSite: "e6", history: [] });
+    expect(prefs.store.get().ib).toEqual({ on: false, site: null, history: [], bothHistory: [] });
     prefs.setSite("both");
-    prefs.setSearchSite("ib");
+    prefs.addBothHistory("red_fox -comic");
+    prefs.addIbHistory("red fox");
     vi.resetModules();
     ls.set("e6ss:v1:feed-chip:following", JSON.stringify("nope"));
     const again = (await load("https://ib-worker.test")).prefs.store.get().ib;
-    expect(again).toEqual({ on: false, site: "both", searchSite: "ib", history: [] });
-    // back to e621 removes the key
-    (await import("../prefs")).getPrefs().setSearchSite("e6");
-    expect(ls.has("e6ss:v1:search-site")).toBe(false);
+    expect(again).toMatchObject({ on: false, site: "both" });
+    // each site's Recent and Both's are three lists: a Both search is in neither site's
+    expect(again.bothHistory.map((h) => h.tags)).toEqual(["red_fox -comic"]);
+    expect(again.history.map((h) => h.tags)).toEqual(["red fox"]);
+    // clearing Both's removes its key and leaves the others
+    (await import("../prefs")).getPrefs().clearBothHistory();
+    expect(ls.has("e6ss:v1:both-history")).toBe(false);
+    expect(ls.has("e6ss:v1:ib-history")).toBe(true);
+    // the old Search-site question is retired: a key an older build left is neither read nor removed (a downgrade finds it)
+    expect(Object.keys(again)).not.toContain("searchSite");
   });
 
   it("an older build's chips become the pick until one is made: Following's first, then Favorites'; the pick then wins", async () => {

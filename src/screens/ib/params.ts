@@ -73,6 +73,17 @@ export function encodeIbResults(v: IbResultsView): string {
   return q.toString();
 }
 
+/** `site=both&text=…` first (`bothResultsScreen`), then the chips that aren't the default (S6: Search on Both reads the same two chips). */
+export function encodeBothResults(v: IbResultsView): string {
+  const q = new URLSearchParams({ site: "both", text: v.text.trim().replace(/\s+/g, " ") });
+  writeMedia(q, v.media);
+  if (v.order === "pop") q.set("o", "pop");
+  return q.toString();
+}
+
+/** The order chip's words on Both: no score order, and Inkbunny's "Popular" is "Most favorited" (the one count both sites have). */
+export const BOTH_ORDER_LABEL: Record<IbOrder, string> = { new: "Newest", pop: "Most favorited" };
+
 /** The segment's words for "nothing here" and the count line. */
 export const NOUN: Record<Segment, [one: string, many: string]> = {
   gallery: ["submission", "submissions"],

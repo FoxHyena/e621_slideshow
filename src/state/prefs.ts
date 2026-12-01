@@ -33,10 +33,10 @@ export interface IbPrefs {
   on: boolean;
   /** The app-wide switch's saved pick (S5), or null until one is made; `siteChoice` (src/state/sources.ts) decides what's shown */
   site: FeedSite | null;
-  /** Search home's site: asked only while the switch is on Both */
-  searchSite: "e6" | "ib";
   /** Recent searches on Inkbunny: keywords, apart from e621's tags (UX §5) */
   history: HistoryEntry[];
+  /** Recent searches on Both (S6): a Both query means plain words on both sites, so it is its own list, apart from each site's */
+  bothHistory: HistoryEntry[];
 }
 
 export interface PrefsApi {
@@ -54,6 +54,8 @@ export interface PrefsApi {
   clearHistory(): void;
   addIbHistory(text: string): void;
   clearIbHistory(): void;
+  addBothHistory(text: string): void;
+  clearBothHistory(): void;
   /**
    * Replace the previous account lines with the account's current blacklist. A link's sign-in
    * applies it for this visit without saving. Returns the account's rule count.
@@ -66,7 +68,6 @@ export interface PrefsApi {
   setIbOn(on: boolean): void;
   /** The switch (eLicks21, stInkBunny, Both): one saved choice for the whole app. */
   setSite(site: FeedSite): void;
-  setSearchSite(site: "e6" | "ib"): void;
 }
 
 /** Saved For You filters over the defaults; anything malformed is the default. */
@@ -112,8 +113,8 @@ export function createPrefs(): PrefsApi {
     ib: {
       on: storage.loadIbOn(),
       site: storage.loadSite(),
-      searchSite: storage.loadSearchSite(),
       history: storage.loadIbHistory(),
+      bothHistory: storage.loadBothHistory(),
     },
   });
   const setIb = (edit: (ib: IbPrefs) => IbPrefs) => store.set((p) => ({ ...p, ib: edit(p.ib) }));
@@ -158,6 +159,16 @@ export function createPrefs(): PrefsApi {
       storage.saveIbHistory([]);
       setIb((ib) => ({ ...ib, history: [] }));
     },
+    addBothHistory(text) {
+      const h = pushHistory(store.get().ib.bothHistory, text.trim().slice(0, 256), Date.now());
+      if (h === store.get().ib.bothHistory) return;
+      storage.saveBothHistory(h);
+      setIb((ib) => ({ ...ib, bothHistory: h }));
+    },
+    clearBothHistory() {
+      storage.saveBothHistory([]);
+      setIb((ib) => ({ ...ib, bothHistory: [] }));
+    },
     syncAccount(account, visit) {
       const p = store.get();
       const blacklist = syncAccountBlacklist(p.search.blacklist, storage.loadAccountBlacklist(), account);
@@ -186,10 +197,6 @@ export function createPrefs(): PrefsApi {
     setSite(site) {
       storage.saveSite(site);
       setIb((ib) => ({ ...ib, site }));
-    },
-    setSearchSite(site) {
-      storage.saveSearchSite(site);
-      setIb((ib) => ({ ...ib, searchSite: site }));
     },
     endVisit() {
       store.set((p) => (p.visitBlacklist === null ? p : { ...p, visitBlacklist: null }));

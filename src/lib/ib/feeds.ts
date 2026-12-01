@@ -116,11 +116,12 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
 }
 
 /** A spec's queue, not in the registry: the feed's own (`ibFeed`), or a child of Both's (`bothFeeds.ts`). */
-export function ibQueue(spec: IbFeedSpec, env: IbFeedEnv, rules: BlacklistRule[], onChange: () => void, call: IbCall = ibCall): IbQueue {
+export function ibQueue(spec: IbFeedSpec, env: IbFeedEnv, rules: BlacklistRule[], onChange: () => void, call: IbCall = ibCall, extraRules: BlacklistRule[] = []): IbQueue {
   return new IbQueue(describe(spec), searchFields(spec, call), {
     ratings: env.ratings,
     media: env.media,
     rules,
+    extraRules,
     onChange,
     call,
     inbox: spec.kind === "inbox",

@@ -151,6 +151,15 @@ function writeAccount(key: string, value: unknown, remember: boolean): void {
   });
 }
 
+/** A saved list of recent text searches (Inkbunny's, Both's): entries that are not text, or too long, or undated are dropped; capped like e621's. */
+function readSearchHistory(key: string): HistoryEntry[] {
+  const v = read<unknown>(key, []);
+  if (!Array.isArray(v)) return [];
+  const ok = (e: unknown): e is HistoryEntry =>
+    !!e && typeof e === "object" && typeof (e as HistoryEntry).tags === "string" && (e as HistoryEntry).tags.trim() !== "" && (e as HistoryEntry).tags.length <= 256 && Number.isFinite((e as HistoryEntry).at);
+  return v.filter(ok).slice(0, HISTORY_MAX);
+}
+
 export const storage = {
   loadSearch: (): SearchSettings => {
     const s = read("search", DEFAULT_SEARCH);
@@ -193,14 +202,11 @@ export const storage = {
   loadHistory: (): HistoryEntry[] => read<HistoryEntry[]>("history", []),
   saveHistory: (h: HistoryEntry[]) => write("history", h),
   /** Recent searches on Inkbunny (UX §5: per site, so e621's list never holds a keyword); validated, capped like e621's. */
-  loadIbHistory: (): HistoryEntry[] => {
-    const v = read<unknown>("ib-history", []);
-    if (!Array.isArray(v)) return [];
-    const ok = (e: unknown): e is HistoryEntry =>
-      !!e && typeof e === "object" && typeof (e as HistoryEntry).tags === "string" && (e as HistoryEntry).tags.trim() !== "" && (e as HistoryEntry).tags.length <= 256 && Number.isFinite((e as HistoryEntry).at);
-    return v.filter(ok).slice(0, HISTORY_MAX);
-  },
+  loadIbHistory: (): HistoryEntry[] => readSearchHistory("ib-history"),
   saveIbHistory: (h: HistoryEntry[]) => write("ib-history", h.length ? h : null),
+  /** Recent searches on Both (S6): their own list, validated like Inkbunny's. */
+  loadBothHistory: (): HistoryEntry[] => readSearchHistory("both-history"),
+  saveBothHistory: (h: HistoryEntry[]) => write("both-history", h.length ? h : null),
   /** The account blacklist as of the last sync, so the next sync can tell its lines from local ones. */
   loadAccountBlacklist: (): string => read("accountBlacklist", ""),
   saveAccountBlacklist: (t: string) => write("accountBlacklist", t),
@@ -236,9 +242,6 @@ export const storage = {
   loadSite: (): "e6" | "ib" | "both" | null =>
     (["site", "feed-chip:following", "feed-chip:favorites"].map((k) => read<unknown>(k, null)).find((v) => v === "e6" || v === "ib" || v === "both") as "e6" | "ib" | "both" | undefined) ?? null,
   saveSite: (v: "e6" | "ib" | "both") => write("site", v),
-  /** Search home's site (UX §5), asked only while the switch is on Both; e621 unless set. */
-  loadSearchSite: (): "e6" | "ib" => (read<unknown>("search-site", null) === "ib" ? "ib" : "e6"),
-  saveSearchSite: (site: "e6" | "ib") => write("search-site", site === "ib" ? "ib" : null),
   /**
    * The Inkbunny sign-in kept on this device (`ib-creds`, only with Remember: docs/inkbunny/ENGINEERING.md
    * §6), or null: the first paint knows "signed in" from it (§2 `ibFlags`). It holds the API sid and the

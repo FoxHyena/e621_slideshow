@@ -39,7 +39,7 @@ export function IbSearchPane() {
             <ChevronLeft aria-hidden />
           </button>
           <div className="grow">
-            <IbSearchField value={text} onChange={setText} onSubmit={search} onArtist={(name, favorites) => openIbArtist(name, favorites ? "favs" : "gallery")} autoFocus />
+            <IbSearchField value={text} onChange={setText} onSubmit={search} onArtist={(name, favorites) => openIbArtist(name, favorites ? "favs" : "gallery")} autoFocus mark />
           </div>
           {typing && (
             <button type="submit" className="btn-gold" data-size="compact" data-testid="search-submit">

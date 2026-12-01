@@ -7,10 +7,13 @@ import type { SearchSettings } from "@/lib/settings";
 import { PostQueue, type SlideQueue } from "@/lib/slideshow/queue";
 import { storage, type FeedHead } from "@/lib/storage";
 import { feedKey, feedSearch, type Feed, type FeedSpec, type Registry } from "@/state/feeds";
-import { ibQueue, type IbFeedEnv, type IbFeedSpec } from "./feeds";
+import { ibCall } from "./client";
+import { ibQueue, type IbFeedEnv, type IbFeedSpec, type IbOrder } from "./feeds";
 import { isNewIb, normTime } from "./following";
 import { e6Number } from "./ids";
 import { emptyQueue, failedQueue, MergedQueue, NO_KEY, type MergeChild } from "./merge";
+import { minusRules, turnKeys } from "./mixed";
+import { e6Words, ibWords, normMixed, splitMixed } from "@/lib/query/mixed";
 
 /**
  * Both's feeds (docs/inkbunny/PLAN.md P8, UX §10, ENGINEERING §10): one e621 queue and one Inkbunny queue, merged
@@ -68,6 +71,50 @@ export function bothFavorites(registry: Registry, env: BothEnv): Feed {
       (changed): MergeChild[] => [
         { site: "e6", queue: e621Queue(e6Spec, env, rules, changed), key: (p: Post) => timeKey(p.created_at) },
         { site: "ib", queue: ibQueue(ibSpec, ibEnv, rules, changed), key: (p: Post) => timeKey(p.ib?.created) },
+      ],
+      { onChange, restart: () => registry.drop(key) },
+    );
+  });
+}
+
+/** What Search on Both is made of (S6): the text and the order chip, the two accounts (both optional: Search works signed out), the account-wide ratings and the Media chip. */
+export interface BothSearchEnv {
+  text: string;
+  order: IbOrder;
+  ratings: Record<Rating, boolean>;
+  media: SearchSettings["media"];
+  e6: { creds: Credentials | null; user: { name: string; tag_query_limit?: number } | null };
+  /** the Inkbunny account, or null: read as the guest */
+  ib: { user: string | null };
+}
+
+export function bothSearchKey(env: BothSearchEnv): string {
+  return `both:${JSON.stringify(["search", normMixed(env.text), env.order, env.e6.user?.name ?? null, env.e6.creds?.username ?? null, env.ib.user?.toLowerCase() ?? "guest", env.ratings, env.media])}`;
+}
+
+/**
+ * One query on both sites (UX §5, §18). e621 gets every word but `order:`; Inkbunny gets the plain words, and the minus words hide
+ * its posts by keyword. "Newest" merges by upload time across both; "Most favorited" has the sites take turns, each in its own
+ * order (e621's `order:favcount`, Inkbunny's `orderby=favs`). A side with nothing to search for is an empty side, not the firehose.
+ */
+export function bothSearch(registry: Registry, env: BothSearchEnv): Feed {
+  const key = bothSearchKey(env);
+  return registry.custom(key, (onChange, rules) => {
+    const tokens = splitMixed(env.text);
+    const e6Tags = normMixed(e6Words(tokens));
+    const iText = ibWords(tokens);
+    const e6Spec: FeedSpec = { kind: "search", tags: e6Tags, filters: { ...DEFAULT_FILTERS, media: env.media, order: env.order === "pop" ? "favcount" : "newest" } };
+    const ibEnv: IbFeedEnv = { ratings: env.ratings, media: env.media, user: env.ib.user };
+    const turns = turnKeys();
+    return new MergedQueue(
+      "both:search",
+      (changed): MergeChild[] => [
+        { site: "e6", queue: e6Tags ? e621Queue(e6Spec, env, rules, changed) : emptyQueue(), key: env.order === "pop" ? turns.e6 : (p: Post) => timeKey(p.created_at) },
+        {
+          site: "ib",
+          queue: iText ? ibQueue({ kind: "search", text: iText, order: env.order }, ibEnv, rules, changed, ibCall, minusRules(tokens)) : emptyQueue(),
+          key: env.order === "pop" ? turns.ib : (p: Post) => timeKey(p.ib?.created),
+        },
       ],
       { onChange, restart: () => registry.drop(key) },
     );

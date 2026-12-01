@@ -12,7 +12,7 @@ import { focusScreen, restoreFocus, trackOpeners } from "@/nav/focus";
 import { baseIndex, getNav, isOverlay, type Entry, type NavState } from "@/nav/history";
 import { lockScroll, restoreOffset, saveOffset, unlockScroll } from "@/nav/scroll";
 import { runTransition, type NavDirection } from "@/nav/transition";
-import { activeTab, isIbResults, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
+import { activeTab, isBothResults, isIbResults, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
@@ -20,12 +20,13 @@ import { THEME_COLOR, themeFor } from "@/nav/theme";
 import { ibLinkOut } from "@/nav/postLinks";
 import { IB_WORKER } from "@/lib/ib/worker";
 import { useSwitch } from "@/state/site";
+import { e6ParamsOfBoth } from "@/lib/query/mixed";
 import { onToastWanted, toast } from "./toast";
 import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
 import { BackToTop } from "./BackToTop";
-import { ArtistScreen, ArtistsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { ArtistScreen, ArtistsScreen, BothResultsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
 import { SITE_NAME } from "@/lib/site";
 
@@ -368,6 +369,7 @@ function useSite(top: Entry, { saved, mode }: ReturnType<typeof useSwitch>): "e6
 
 function PushedScreen({ e }: { e: Entry }) {
   const nav = getNav();
+  const { shown: ibOn } = useSwitch();
   const screen = e.route.screen;
   // a build without Inkbunny: its three links say so, with the way out to Inkbunny itself (UX §13)
   const out = IB_WORKER ? undefined : ibLinkOut(screen);
@@ -379,6 +381,8 @@ function PushedScreen({ e }: { e: Entry }) {
       return <SearchScreen />;
     case "results":
       if (isIbResults(screen.params)) return <IbResultsScreen params={screen.params} />;
+      // Search on Both (S6); with Inkbunny turned off a link to it opens e621's half
+      if (isBothResults(screen.params)) return ibOn ? <BothResultsScreen params={screen.params} /> : <ResultsScreen params={e6ParamsOfBoth(screen.params)} />;
       return <ResultsScreen params={screen.params} />;
     case "favorites":
       return <FavoritesScreen params={screen.params} />;
