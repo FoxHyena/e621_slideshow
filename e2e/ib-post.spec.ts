@@ -65,7 +65,7 @@ test("the post page: Open on Inkbunny, the description as plain text, keywords a
   await expect(page.locator('a[href*="example.test"]')).toHaveCount(0);
   // keywords, in the muted colour of Inkbunny's "general"
   const tags = page.getByTestId("post-tag");
-  await expect(tags).toHaveText(["fox_painter", "red fox", "digital art"].map((t) => t.replaceAll("_", " ")));
+  await expect(tags).toHaveText(["Fox Painter", "red fox", "digital art"]);
   const color = (n: number) => tags.nth(n).evaluate((el) => getComputedStyle(el).color);
   expect(await color(1)).toBe(await color(2));
   expect(await color(1)).not.toBe(await color(0));

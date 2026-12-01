@@ -33,7 +33,7 @@ export function ShowInkbunny() {
 
   return (
     <div data-testid="ib-show-row">
-      <div className="list-group post-links">
+      <div className="list-group post-links ib-show">
         <SwitchRow
           icon={
             <span className="row-well" aria-hidden>
@@ -41,7 +41,7 @@ export function ShowInkbunny() {
             </span>
           }
           title="Show Inkbunny in the app"
-          line="Its posts, artists and search join your feeds."
+          line="Its posts and search join your feeds."
           on={on || busy}
           disabled={busy}
           set={(v) => (v ? void ensureInkbunnyOn() : getPrefs().setIbOn(false))}

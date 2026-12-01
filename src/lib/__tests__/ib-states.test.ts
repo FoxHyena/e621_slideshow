@@ -43,6 +43,17 @@ describe("the words by cause", () => {
     for (const c of ["off", "cap"] as const) expect(await panel(c), c).not.toContain("<button");
   });
 
+  it("an extra way out sits in the panel's own actions, 4 under the main one, or alone where there's none; the unreachable sentence doesn't claim the feed is fine", async () => {
+    const { SitePanel } = await import("@/components/StatePanels");
+    const withExtra = (cause: QueueCause) =>
+      renderToStaticMarkup(createElement(SitePanel, { cause, waitMs: 30_000, onNow: () => {}, onRetry: () => {}, row: false, extra: createElement("a", { id: "out" }, "Out") }));
+    const again = await withExtra("unreachable");
+    expect(again).toMatch(/<div class="state-acts"><button[^>]*>.*Try again.*<\/button><a id="out">Out<\/a><\/div>/);
+    expect(again).toContain("Inkbunny didn&#x27;t answer.");
+    expect(again).not.toContain("Your feed is fine");
+    expect(await withExtra("off")).toMatch(/<div class="state-acts"><a id="out">Out<\/a><\/div>/);
+  });
+
   it("only busy ticks: its countdown runs to the lane's own end of pause", async () => {
     const { SitePanel } = await import("@/components/StatePanels");
     const at = (until: number) => renderToStaticMarkup(createElement(SitePanel, { cause: "busy", waitMs: 30_000, until, onNow: () => {}, onRetry: () => {}, row: false }));

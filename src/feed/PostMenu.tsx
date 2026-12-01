@@ -8,7 +8,7 @@
 import { postParam } from "@/nav/routes";
 import { Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
 import { OnE621, SheetContext } from "@/components/SheetParts";
-import { artists } from "@/lib/feed/format";
+import { artistLabel, artists } from "@/lib/feed/format";
 import { getNav } from "@/nav/history";
 import { openPaused } from "@/player/intent";
 import { blacklistLine, sharePost } from "@/screens/actions";
@@ -32,7 +32,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
   const tile = sheet?.startsWith("tile:") ?? false;
   const artist = artists(post)[0];
   const close = () => getNav().back();
-  const name = artist?.replaceAll("_", " ");
+  const name = artist ? artistLabel(post, artist) : undefined;
   const site = siteOf(post.id);
   const label = postLabel(post);
   const onSite = <OnE621 href={sitePostUrl(post.id)} close={close} site={site} />;

@@ -202,7 +202,7 @@ test("Search on Inkbunny: autocomplete rows, a keyword search, Recent, and Resul
   await expect(rows.getByTestId("ib-suggest-artist")).toHaveCount(2);
   await expect(rows.getByTestId("ib-suggest-artist").first()).toContainText("Artist");
   await expect(rows.getByTestId("ib-suggest-artist").first().locator("img")).toHaveAttribute("src", "https://ib-worker.test/img/usericons/small/1/fox.png");
-  await expect(rows.getByTestId("ib-suggest-favs")).toContainText("Favorites of Fox_Painter");
+  await expect(rows.getByTestId("ib-suggest-favs")).toContainText("Favorites of Fox Painter");
   // the lane's pace: at least a second between calls, one search of each kind for this term
   expect(mock.calls.filter((c) => c.script === "search_autosuggest").map((c) => c.fields.keyword)).toEqual(["fox"]);
   expect(mock.calls.filter((c) => c.script === "username_autosuggest").map((c) => c.fields.username)).toEqual(["fox"]);

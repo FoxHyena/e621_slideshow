@@ -60,11 +60,20 @@ export function postShareUrl(origin: string, id: PostId): string {
   return `${origin}/ib-post/${submissionOf(id)}${page ? `/${page + 1}` : ""}`;
 }
 
-/** A post's name where the app shows its id: `#4512345`, or `#3812345` and its page of a multi-page one. */
-export function postLabel(post: Pick<Post, "id" | "ib">): string {
-  if (siteOf(post.id) === "e6") return `#${e6Number(post.id)}`;
+/**
+ * A post's name where the app shows its id, in two parts: the id (`#4512345`, `#3812345`), which the footnote sets in mono, and
+ * the words about its page (`page 2 of 3`, a multi-page Inkbunny submission's only), which are plain footnote text.
+ */
+export function postLabelParts(post: Pick<Post, "id" | "ib">): { id: string; page: string | null } {
+  if (siteOf(post.id) === "e6") return { id: `#${e6Number(post.id)}`, page: null };
   const n = post.ib?.pageCount ?? 1;
-  return `#${submissionOf(post.id)}${n > 1 ? ` · page ${pageOf(post.id) + 1} of ${n}` : ""}`;
+  return { id: `#${submissionOf(post.id)}`, page: n > 1 ? `page ${pageOf(post.id) + 1} of ${n}` : null };
+}
+
+/** The same as one string, where nothing is set apart: `#4512345`, or `#3812345 · page 1 of 3`. */
+export function postLabel(post: Pick<Post, "id" | "ib">): string {
+  const { id, page } = postLabelParts(post);
+  return page ? `${id} · ${page}` : id;
 }
 
 /** The same without the `#`, where e621's names read `Post 4512345` (aria-labels, sheet titles). */

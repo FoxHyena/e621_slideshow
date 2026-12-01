@@ -15,12 +15,13 @@ import { Seg, Stepper, SwitchRow } from "@/components/v6";
 import { DText } from "@/lib/e621/dtext";
 import { TAG_CATEGORY_COLORS, type Post, type Rating, type TagCategoryName } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";
-import { ago, artists, compact } from "@/lib/feed/format";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
+import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import type { PlaybackSettings } from "@/lib/settings";
 import { getNav, type Entry } from "@/nav/history";
 import { blacklistLine } from "@/screens/actions";
 import { ensureInkbunnyOn } from "@/screens/ibTurnOn";
-import { artistScreen, plainDescription, postLabel, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
+import { artistScreen, plainDescription, postRef, postScreen, resultsScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
@@ -235,6 +236,21 @@ function useWhy(post: Post, forYou: boolean): string[] {
 
 export const fileSize = (bytes: number) => (bytes >= 1 << 20 ? `${(bytes / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
+/**
+ * Post info's line under the name: the site (an Inkbunny post's always, e621's while Inkbunny is on), the number and when. An
+ * e621 post's is mono throughout, as it was; an Inkbunny post's is plain footnote text with only its number in mono
+ * (DESIGN.md "The Two Voices Rule").
+ */
+function InfoLine({ post, now }: { post: Post; now: number }) {
+  const ib = siteOf(post.id) === "ib";
+  return (
+    <small data-site={ib ? "ib" : undefined} data-testid="info-line">
+      <SiteWord post={post} />
+      <PostIdWords post={post} mono={ib} /> · {ago(post.created_at, now)}
+    </small>
+  );
+}
+
 /** Who, three stats, why For You picked it, every tag by kind, and the file. Tap a tag for its targets. */
 export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const screen = base.route.screen;
@@ -242,14 +258,13 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
   const signedIn = useStore(getSession().store, (s) => !!s.creds && !!s.user && !s.link);
   const forYou = signedIn && screen.kind === "tab" && screen.tab === "for-you";
   const by = artists(post)[0];
-  const name = by?.replaceAll("_", " ");
+  const name = by ? artistLabel(post, by) : undefined;
   const site = siteOf(post.id);
-  const label = postLabel(post);
   const why = useWhy(post, forYou);
   const act = async (tag: string, action: TagAction) => {
     if (action === "blacklist") {
       // an Inkbunny artist's line is `ib:<name>`, as the ⋯ menu's (UX §15; S1e round 3, #6)
-      if (site === "ib" && artists(post).includes(tag)) return blacklistLine(`ib:${tag}`, `${tag.replaceAll("_", " ")} (Inkbunny)`);
+      if (site === "ib" && artists(post).includes(tag)) return blacklistLine(`ib:${tag}`, `${artistLabel(post, tag)} (Inkbunny)`);
       return blacklistLine(tag);
     }
     if (action === "pin") {
@@ -295,9 +310,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
                   {name}
                   <ChevronRight aria-hidden />
                 </b>
-                <small>
-                  {label} · {ago(post.created_at, now)}
-                </small>
+                <InfoLine post={post} now={now} />
               </span>
             </button>
           ) : (
@@ -305,9 +318,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
               <Avatar seed={`post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
               <span className="row-text">
                 <b>unknown artist</b>
-                <small>
-                  {label} · {ago(post.created_at, now)}
-                </small>
+                <InfoLine post={post} now={now} />
               </span>
             </span>
           )}
@@ -368,9 +379,11 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
           <InfoDesc key={String(post.id)} text={plainDescription(post.ib?.description)} plain />
         </section>
       )}
-      {KINDS.map(([c, label]) => {
+      {KINDS.map(([c, kind]) => {
         const tags = c === "artist" ? (multi ? credited : []) : (post.tags[c] ?? []);
         if (!tags.length) return null;
+        // Inkbunny has no tag categories: its keywords are one group, named as the post page names it
+        const label = site === "ib" && c === "general" ? "Keywords" : kind;
         return (
           <section key={c} className="info-kind" aria-label={label}>
             <h3 className="info-label">
@@ -401,7 +414,8 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
       })}
       <div className="info-foot">
         <small>
-          {f.original.width} × {f.original.height} · {f.meta.ext.toUpperCase()}
+          {/* an Inkbunny post's file is the full one, as on its page (`files.original` is the screen file) */}
+          {post.ib ? post.ib.full.width : f.original.width} × {post.ib ? post.ib.full.height : f.original.height} · {f.meta.ext.toUpperCase()}
           {/* Inkbunny sends no file size */}
           {site === "e6" && ` · ${fileSize(f.meta.size)}`}
         </small>

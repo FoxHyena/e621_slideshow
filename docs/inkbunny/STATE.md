@@ -9,7 +9,7 @@ Gate 0 is met for everything but production: from a Vercel preview, the guest ch
 owner's sign-in, heart, un-heart and sign-out (O1–O7) all pass through the app's `/ib` routes
 (TESTING). P7 is settled: the inbox time field is `unread_datetime`. Phase 3: drafts v2 of
 ENGINEERING.md and UX.md (09baedc; new: UX §14, the Inkbunny theme, the owner's ask) went through the four
-allowed rounds (now UX v7, ENGINEERING v6). The owner OK'd the screens page (no public notice on hearts). **Phase 3 is done. Phase 4 (S1 Guest) is under way**: the Worker is stripped to pictures, reviewed clean in two rounds, deployed (6d3e1003) and checked live. `connect-src` now allows the Worker (9ba0456). First load measured on a production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`: 190.7 KB of 200 (9.3 KB room; S1's first-load parts target < 2 KB), so no trimming. S1 is split (DECISIONS "S1 split"): S1a (the id brand, `ids.ts`, `sources.ts`) is done: committed (ccbc0ad), two clean review rounds, first load 191.1 KB. S1b (`ibFlags` and prefs, `theme.ts`, the `/ib-*` routes and `postParam`, the import rule) is done: three review rounds, the last clean; first load 192.1 KB. S1c–S1f are done (Checklist). S1g and S1h ran in parallel worktrees; both are merged. Next: the S1 UX/design rounds and the manual checks at 375×812 and 1280.
+allowed rounds (now UX v7, ENGINEERING v6). The owner OK'd the screens page (no public notice on hearts). **Phase 3 is done. Phase 4 (S1 Guest) is under way**: the Worker is stripped to pictures, reviewed clean in two rounds, deployed (6d3e1003) and checked live. `connect-src` now allows the Worker (9ba0456). First load measured on a production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`: 190.7 KB of 200 (9.3 KB room; S1's first-load parts target < 2 KB), so no trimming. S1 is split (DECISIONS "S1 split"): S1a (the id brand, `ids.ts`, `sources.ts`) is done: committed (ccbc0ad), two clean review rounds, first load 191.1 KB. S1b (`ibFlags` and prefs, `theme.ts`, the `/ib-*` routes and `postParam`, the import rule) is done: three review rounds, the last clean; first load 192.1 KB. S1c–S1f are done (Checklist). S1g and S1h ran in parallel worktrees; both are merged. The S1 UX and design round 1 is done (REVIEWS "S1 UX and design round 1": 12 fixed, 3 declined). Next: the manual checks at 375×812 and 1280, and further UX/design rounds if the owner wants them.
 
 Lessons from the live run, already in the code: Inkbunny's own `general-loggedin` input tells signed
 in from out (the sign-out is a script, not a link); picture hosts are regional mirrors (`va.` from
@@ -68,3 +68,11 @@ Owner check: Inkbunny's `type_name` is "Comic" for a comic (read from the API do
 S1g review round 1 (two reviewers, 5 important, 5 nits): all fixed; the new unit file is `ib-submission.test.ts` (5), e2e `ib-player.spec.ts` now 25. See REVIEWS "S1g review round 1". The compact Sign in on a blocked post waits for S2.
 S1g review round 2 (1 reviewer, 3 important, 3 nits): all fixed; see REVIEWS "S1g review round 2" and DECISIONS. `ibSubmission`'s API is documented in DECISIONS for S1h to unify onto.
 S1g review round 3: clean (4 nits fixed); `ib-busy.test.ts` added. Ready to merge.
+
+## S1 UX and design round 1 (results)
+
+12 findings fixed, 3 declined (REVIEWS, DECISIONS 2026-11-30). On the final tree: unit 850; `tsc` and `eslint` clean; full e2e 379 passed, 18 skipped,
+8 failed: exactly the 7 environment-only ones (comics :143 and :264, desktop :130, screens-v6 :164 and :464, viewer :185 and :212) plus `ib-post.spec.ts:53`,
+which expected the artist keyword in lower case and was updated (the file passes, 64/64 with `ib-screens` and the new `ib-round1.spec.ts`, 16 tests).
+Budget (production build, `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, port 3632, server stopped): first load 196.2 KB of 200 (was 195.9), 407.7 KB with idle prefetch.
+Screenshots retaken (28 a size) in the session's `shots-s1-r2`.

@@ -1697,6 +1697,15 @@ html {
   --ls-footnote: normal;
   letter-spacing: normal;
 }
+/* which site, quietly (UX §0.3): bold in the footnote's own face and colour */
+.nowrap {
+  white-space: nowrap;
+}
+.post-site {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  word-spacing: normal;
+}
 .post-id {
   font-family: var(--font-mono);
   font-size: 12px;
@@ -5369,6 +5378,15 @@ button.field6:focus-visible {
   word-spacing: normal;
   letter-spacing: normal;
 }
+/* an Inkbunny post's line: footnote text, with only the number in mono (DESIGN.md "The Two Voices Rule") */
+.info-who .row-text > small[data-site="ib"] {
+  font-family: var(--font-sans);
+  font-size: var(--text-footnote);
+}
+.info-who .row-text > small .post-site {
+  font-family: var(--font-sans);
+  font-size: var(--text-footnote);
+}
 .info-who:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
@@ -5705,6 +5723,13 @@ button.field6:focus-visible {
   word-spacing: 0.08em;
   --ls-footnote: normal;
   letter-spacing: normal;
+}
+/* as a link (Open on Inkbunny): the button's centred inline layout, its 18 icon beside the words */
+a.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .btn-quiet:active {
   background: rgba(255, 255, 255, 0.04);
@@ -6691,6 +6716,24 @@ li[data-state="done"] .first-step-n svg,
 .post-page-main .post {
   margin-bottom: 16px;
 }
+/* the switch row's line may take two lines on a phone rather than end in an ellipsis */
+.post-links.ib-show .row-text small {
+  white-space: normal;
+}
+/* An Inkbunny post opened cold with Inkbunny off: on a phone the "Show Inkbunny" row comes straight under the picture, before the tags */
+.post-page-cols:has([data-testid="ib-show-row"]) {
+  display: flex;
+  flex-direction: column;
+}
+.post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side {
+  display: contents;
+}
+.post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side > * {
+  order: 2;
+}
+.post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side > [data-testid="ib-show-row"] {
+  order: 1;
+}
 .post-page-wait {
   display: grid;
   place-items: center;
@@ -6728,9 +6771,11 @@ li[data-state="done"] .first-step-n svg,
   word-spacing: 0.08em;
   --ls-footnote: normal;
   letter-spacing: normal;
+  text-wrap: balance;
 }
 .post-gate small {
   max-width: 26ch;
+  text-wrap: balance;
   font-size: var(--text-footnote);
   line-height: var(--text-footnote--line-height);
   color: var(--color-muted);
@@ -6921,11 +6966,24 @@ li[data-state="done"] .first-step-n svg,
   .screen-frame.post-page {
     max-width: calc(600px + 24px + 344px + 2 * var(--spacing-inset));
   }
-  .post-page-cols {
+  .post-page-cols,
+  .post-page-cols:has([data-testid="ib-show-row"]) {
     display: grid;
     grid-template-columns: 600px 344px;
     column-gap: 24px;
     align-items: start;
+  }
+  .post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side {
+    display: block;
+  }
+  .post-page-cols:has([data-testid="ib-show-row"]) > .post-page-side > * {
+    order: 0;
+  }
+  /* an Inkbunny ask's failure or missing state stands in the main column, as the artist feed's panel does, not across both */
+  .post-page > .ib-ask,
+  .post-page > .ib-ask-hit,
+  .comic-page > .comic-state {
+    max-width: 600px;
   }
 }
 
@@ -7700,6 +7758,20 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
   color: rgba(255, 255, 255, 0.74);
   font-variant-numeric: tabular-nums;
 }
+/* An Inkbunny comic's capsule: the title has the room, the hint gives way first (it ends in an ellipsis before the title does) */
+.viewer-comic[data-site="ib"] b {
+  flex: 0 0 auto;
+  /* what's left of the capsule after its icon, chevron and gaps: a long title ends in an ellipsis, a short one never does */
+  max-width: calc(100% - 18px - 16px - 3 * 10px);
+}
+.viewer-comic[data-site="ib"] small {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .viewer-comic > .viewer-comic-chev {
   width: 16px;
   height: 16px;
@@ -7862,6 +7934,11 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
     height: 28px;
     margin-top: 0;
   }
+  /* an Inkbunny comic: the artist's card starts level with the first row of pages, under the "Pages" label (36: its 28 and 8);
+     a locked comic's state block starts the column, so the card starts level with it */
+  .comic-page[data-site="ib"]:not([data-locked]) .comic-side {
+    margin-top: 36px;
+  }
 }
 .comic-tile {
   display: flex;
@@ -7925,6 +8002,11 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 }
 .comic-links {
   margin-bottom: 0;
+}
+/* a locked comic says why where its pages would start: a state block with room above and below */
+.comic-main > .state {
+  margin: 8px 0 24px;
+  padding: 0;
 }
 /* the reader's end: on Player Black, Goo waving, "The end", and two glass buttons */
 .comic-end {

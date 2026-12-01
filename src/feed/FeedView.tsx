@@ -118,6 +118,8 @@ export interface FeedViewProps {
   empty: ReactNode | ((stats: QueueStats) => ReactNode);
   /** For You: holding a tag offers Pin in place of Search */
   recommended?: boolean;
+  /** an Inkbunny feed's way out to its page on Inkbunny, in the busy, off and unreachable panels' own actions (UX §0.5) */
+  siteOut?: ReactNode;
   /** cards offer Follow for artists you don't follow (For You, Results, Favorites) */
   follow?: boolean;
   /** For You: the tags it picked each post for, marked and first in the card's tag row (same array per post, for memo) */
@@ -155,6 +157,7 @@ export function FeedView({
   onMenu,
   onTag,
   recommended = false,
+  siteOut,
   follow = false,
   marks,
   rowsFor,
@@ -538,7 +541,7 @@ export function FeedView({
       <div className="feed-foot" data-testid="feed-state">
         {ib && q.cause && (q.error || (q.exhausted && q.cause === "cap")) ? (
           // Inkbunny's words, by cause (UX §12); the cap's, too, ends a feed that still shows posts
-          <SitePanel cause={q.cause} waitMs={waitMs} until={resumeAt} onNow={retryNow} onRetry={retryNow} row={posts.length > 0} />
+          <SitePanel cause={q.cause} waitMs={waitMs} until={resumeAt} onNow={retryNow} onRetry={retryNow} row={posts.length > 0} extra={siteOut} />
         ) : q.error && posts.length === 0 ? (
           limited ? (
             <SlowDownPanel waitMs={waitMs} onNow={retryNow} />

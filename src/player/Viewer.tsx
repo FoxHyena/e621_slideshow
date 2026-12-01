@@ -14,7 +14,7 @@ import { toast } from "@/shell/toast";
 import { turnMark } from "@/feed/motion";
 import { searchPosts } from "@/lib/e621/client";
 import { mediaKind, type Post } from "@/lib/e621/types";
-import { ago, artists, compact } from "@/lib/feed/format";
+import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import { displayUrl } from "@/lib/slideshow/media";
 import { blacklistedBy, parseBlacklist } from "@/lib/query/blacklist";
 import { revealed } from "@/feed/revealed";
@@ -41,7 +41,8 @@ import { Goo } from "@/components/Goo";
 import { idFrom, idNumber, siteOf, submissionOf } from "@/lib/ib/ids";
 import { IbAskFailed, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
 import { cardId, pageInFeed, pageOfOwner } from "@/lib/slideshow/pages";
-import { artistScreen, postLabel, postScreen, siteName } from "@/nav/postLinks";
+import { artistScreen, postScreen, siteName } from "@/nav/postLinks";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 250;
@@ -854,9 +855,10 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
               <div className="player-who">
                 <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
                 <span className="player-idn">
-                  <span className="post-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
+                  <span className="post-name">{by && post ? artistLabel(post, by) : "unknown artist"}</span>
                   <span className="post-time">
-                    {ago(post.created_at, now)} · {postLabel(post)}
+                    <SiteWord post={post} />
+                    {ago(post.created_at, now)} · <PostIdWords post={post} />
                   </span>
                 </span>
                 {/* no Follow pill on an Inkbunny post (UX §15) */}
@@ -932,11 +934,12 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
               <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
               <span className="player-idn">
                 <span className="post-name">
-                  <span className="viewer-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
+                  <span className="viewer-name">{by && post ? artistLabel(post, by) : "unknown artist"}</span>
                   {by && <ChevronRight aria-hidden className="viewer-chev" />}
                 </span>
                 <span className="post-time">
-                  {ago(post.created_at, now)} · {postLabel(post)}
+                  <SiteWord post={post} />
+                  {ago(post.created_at, now)} · <PostIdWords post={post} />
                 </span>
               </span>
             </button>

@@ -71,15 +71,25 @@ for (const { tag, viewport } of SIZES) {
       await shot(page, tag, "03-favorites-by-name");
       await page.goto(`/ib-artist/${LONG}`);
       await shot(page, tag, "04-artist-long-name");
+      // a user Inkbunny knows with nothing posted, and a name it doesn't know
+      await page.goto("/ib-artist/Foxglove");
+      await page.getByTestId("ib-artist-empty").waitFor();
+      await shot(page, tag, "25-artist-empty");
+      await page.goto("/ib-artist/Nobody_Here");
+      await page.getByTestId("ib-artist-missing").waitFor();
+      await shot(page, tag, "26-artist-not-found");
     });
 
     test("search, autocomplete, popular, results", async ({ page }) => {
       await setup(page);
       await page.addInitScript(() => localStorage.setItem("e6ss:v1:search-site", '"ib"'));
       await page.goto("/search");
+      await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "05-popular");
       await page.getByTestId("ib-search-text").fill("fox");
-      await shot(page, tag, "06-autocomplete", 2500);
+      // the keyword ask comes first, the artist ask about a second after it (the lane's pace)
+      await page.getByTestId("ib-suggest-favs").waitFor({ timeout: 10_000 });
+      await shot(page, tag, "06-autocomplete");
       await page.goto("/search?site=ib&text=red%20fox");
       await shot(page, tag, "07-results");
       await page.goto("/search?site=ib&text=zzzzzz");
@@ -90,6 +100,9 @@ for (const { tag, viewport } of SIZES) {
       await setup(page);
       await page.goto("/ib-post/9000/2");
       await shot(page, tag, "09-post-page");
+      await page.getByTestId("post-more").click();
+      await page.getByTestId("sheet-post").waitFor();
+      await shot(page, tag, "27-post-page-menu");
       await page.goto("/ib-post/8000");
       await shot(page, tag, "10-post-guest-blocked");
       await page.goto("/ib-post/8001");
@@ -135,6 +148,8 @@ for (const { tag, viewport } of SIZES) {
       await setup(page, false);
       await page.goto("/ib-post/9000");
       await shot(page, tag, "23-cold-link-inkbunny-off");
+      await page.getByTestId("ib-show-row").scrollIntoViewIfNeeded();
+      await shot(page, tag, "28-cold-link-switch-row");
       await page.goto("/settings");
       await shot(page, tag, "24-settings");
     });

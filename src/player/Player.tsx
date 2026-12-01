@@ -12,7 +12,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState }
 import { toast } from "@/shell/toast";
 import { mediaKind, type Post } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";
-import { ago, artists, compact } from "@/lib/feed/format";
+import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import { FollowPill } from "@/feed/FollowPill";
 import { DEFAULT_PLAYBACK, type PlaybackSettings } from "@/lib/settings";
 import { displayUrl, Preloader } from "@/lib/slideshow/media";
@@ -39,6 +39,7 @@ import { idNumber, siteOf, type PostId } from "@/lib/ib/ids";
 import { capOnce, cardId, moveTarget, ownerIndex, slidesOf } from "@/lib/slideshow/pages";
 import { ibStateWords } from "@/components/StatePanels";
 import { postLabel, sitePostUrl } from "@/nav/postLinks";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
 
 export { Viewer } from "./Viewer";
 
@@ -572,9 +573,10 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
               <div className="player-who">
                 <Avatar seed={by ?? `post:${current.id}`} photo={current.ib?.icon} className="post-avatar" />
                 <span className="player-idn">
-                  <span className="post-name">{by?.replaceAll("_", " ") ?? "unknown artist"}</span>
+                  <span className="post-name">{by ? artistLabel(current, by) : "unknown artist"}</span>
                   <span className="post-time">
-                    {ago(current.created_at, now)} · {postLabel(current)}
+                    <SiteWord post={current} />
+                    {ago(current.created_at, now)} · <PostIdWords post={current} />
                   </span>
                 </span>
                 {/* no Follow pill on an Inkbunny post (UX §15) */}

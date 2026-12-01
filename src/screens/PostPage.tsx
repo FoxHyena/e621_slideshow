@@ -23,7 +23,7 @@ import TagActionsOverlay from "@/components/TagTargets";
 import { PostCard } from "@/feed/PostCard";
 import { searchPosts } from "@/lib/e621/client";
 import { TAG_CATEGORY_COLORS, type Post, type TagCategoryName } from "@/lib/e621/types";
-import { ago, artists, compact } from "@/lib/feed/format";
+import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import { mediaHeight, tallCap } from "@/lib/feed/layout";
 import { blacklistedBy, parseBlacklist } from "@/lib/query/blacklist";
 import { getNav } from "@/nav/history";
@@ -40,6 +40,7 @@ import { ComicGroup } from "@/feed/comics";
 import { e6Id, e6Number, ibKey, idFrom, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { plainDescription, postLabel, postRef, postScreen, sitePostUrl, siteName } from "@/nav/postLinks";
 import { ibCore } from "@/shell/lazy";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import { IbAskFailed, IbMissing, OpenOnInkbunny } from "@/components/IbAskPanel";
 import { useIbSubmission } from "@/feed/comics";
 import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
@@ -351,16 +352,17 @@ function IbGate({ post, now }: { post: Post; now: number }) {
 function Gate({ post, now, icon, head, text, children }: { post: Post; now: number; icon: React.ReactNode; head: string; text: string; children?: React.ReactNode }) {
   const by = artists(post)[0];
   return (
-    <article className="post post-gated" aria-label={`Post ${postRef(post)}${by ? ` by ${label(by)}` : ""}`} data-testid="post-gate">
+    <article className="post post-gated" aria-label={`Post ${postRef(post)}${by ? ` by ${artistLabel(post, by)}` : ""}`} data-testid="post-gate">
       <header className="post-head">
         <div className="post-who">
           <Avatar seed={by ?? `post:${post.id}`} photo={post.ib?.icon} className="post-avatar" />
           <div className="post-idn">
             <span className="post-name">
-              <span>{by ? label(by) : "unknown artist"}</span>
+              <span>{by ? artistLabel(post, by) : "unknown artist"}</span>
             </span>
             <span className="post-when">
-              {ago(post.created_at, now)} · <span className="post-id">{postLabel(post)}</span>
+              <SiteWord post={post} />
+              {ago(post.created_at, now)} · <PostIdWords post={post} mono />
             </span>
           </div>
         </div>
@@ -433,7 +435,7 @@ function TagsPanel({ post, hold }: { post: Post; hold: ReturnType<typeof useTagH
                   data-testid="post-tag"
                   data-tag={t}
                 >
-                  {label(t)}
+                  {c === "artist" ? artistLabel(post, t) : label(t)}
                 </button>
               ))}
             </div>

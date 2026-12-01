@@ -1,0 +1,44 @@
+"use client";
+
+/**
+ * The two parts of a post's footnote line that name it (docs/inkbunny/UX.md §0.3, DESIGN.md "The Two Voices Rule"):
+ * which site it's from, and its number. First load: every post panel, bar and sheet shares them.
+ */
+import type { Post } from "@/lib/e621/types";
+import { siteOf } from "@/lib/ib/ids";
+import { postLabelParts, siteName } from "@/nav/postLinks";
+import { getIbFlags } from "@/state/ibFlags";
+import { useStore } from "@/state/store";
+
+/**
+ * "**Inkbunny** · ": the site, bold and quiet, first on the line (after any New or Updated badge). An Inkbunny post always
+ * says so; an e621 post only while Inkbunny is on, so with it off the footnote is exactly as it was.
+ */
+export function SiteWord({ post, after = " · " }: { post: Pick<Post, "id">; after?: string }) {
+  const ibOn = useStore(getIbFlags().store, (f) => f.on);
+  const site = siteOf(post.id);
+  if (site === "e6" && !ibOn) return null;
+  return (
+    <>
+      <b className="post-site" data-testid="post-site">
+        {siteName(site)}
+      </b>
+      {after}
+    </>
+  );
+}
+
+/**
+ * The post's number, and the words about its page after it in the footnote's own face. `mono` sets the number in mono
+ * (the card and the post page); the bars and Post info already are one face or the other as a whole.
+ */
+export function PostIdWords({ post, mono = false }: { post: Pick<Post, "id" | "ib">; mono?: boolean }) {
+  const { id, page } = postLabelParts(post);
+  return (
+    <>
+      {mono ? <span className="post-id">{id}</span> : id}
+      {/* where a line wraps (the bars), "page 2 of 3" stays together */}
+      {page && (mono ? ` · ${page}` : <> · <span className="nowrap">{page}</span></>)}
+    </>
+  );
+}

@@ -511,6 +511,7 @@ export function ComicBar({ comic, onRead, up }: { comic: Comic; onRead?: () => v
       className="viewer-comic"
       data-go={onRead ? "" : undefined}
       data-up={up || undefined}
+      data-site={isIbPool(comic.pool.id) ? "ib" : undefined}
       aria-label={`${comic.name}. ${onRead ? words : "Show all pages"}`}
       onClick={onRead ?? (() => getNav().openSheet("comic-pages"))}
       data-testid={onRead ? "slide-comic" : "viewer-comic"}

@@ -92,6 +92,7 @@ export function IbComicScreen({ sub }: { sub: number }) {
 
   const place = usePlace(-sub);
   const pages = comic?.posts ?? [];
+  const locked = pages.length > 0 && pages.every((p) => p.files.original.url === null);
   const blacklist = useStore(getPrefs().store, blacklistOf);
   const username = useStore(getSession().store, (s) => s.user?.name);
   const rules = parseBlacklist(blacklist);
@@ -122,7 +123,7 @@ export function IbComicScreen({ sub }: { sub: number }) {
   };
 
   return (
-    <div className="screen-frame comic-page" data-testid="comic-page" data-ib-sub={sub}>
+    <div className="screen-frame comic-page" data-testid="comic-page" data-ib-sub={sub} data-site="ib" data-locked={locked || undefined}>
       <Toolbar>
         {comic && (
           <button type="button" className="toolbar-circle" aria-label="Share comic" onClick={() => void share()} data-testid="comic-share">
@@ -142,7 +143,7 @@ export function IbComicScreen({ sub }: { sub: number }) {
       )}
       {found.status === "missing" && <IbMissing sub={sub} testId="comic-missing" />}
       {found.status === "error" && (
-        <div data-testid="comic-error">
+        <div className="comic-state" data-testid="comic-error">
           <IbAskFailed
             sub={sub}
             error={found.error}
@@ -162,11 +163,11 @@ export function IbComicScreen({ sub }: { sub: number }) {
               {comic.name}
             </h1>
             <p className="comic-sub" data-testid="comic-sub">
-              {post.ib?.comic ? "A comic" : "A series"} · {comic.total} pages · posted {ago(post.created_at, now)} ago
+              {/* UX §6's words: "Comic" when Inkbunny types it so, else just the count */}
+              {post.ib?.comic && "Comic · "}
+              {comic.total} pages · posted {ago(post.created_at, now)} ago
             </p>
           </div>
-          {/* every page locked: say why, rather than a wall of locks (UX §11) */}
-          {pages.length > 0 && pages.every((p) => p.files.original.url === null) && <IbBlocked sub={sub} kind={post.ib?.blocked} />}
           <div className="comic-cols">
             <div className="comic-side">
               {by && (
@@ -190,6 +191,8 @@ export function IbComicScreen({ sub }: { sub: number }) {
               )}
             </div>
             <div className="comic-main">
+              {/* every page locked: say why, rather than a wall of locks (UX §11), where the pages would start */}
+              {locked && <IbBlocked sub={sub} kind={post.ib?.blocked} />}
               <div className="list-label">
                 <span>Pages</span>
                 {placeAt >= 0 && <span data-testid="comic-place">You are on page {placeAt + 1}</span>}
@@ -207,18 +210,21 @@ export function IbComicScreen({ sub }: { sub: number }) {
                 ))}
               </div>
             </div>
-            <div className="list-group comic-links">
-              <a className="list-row" href={sitePostUrl(post.id)} target="_blank" rel="noopener" data-testid="comic-ib">
-                <span className="row-well" aria-hidden>
-                  <ExternalLink />
-                </span>
-                <span className="row-text">
-                  <b>Open on Inkbunny</b>
-                  <small>Submission #{sub}</small>
-                </span>
-                <ChevronRight aria-hidden className="row-chev" />
-              </a>
-            </div>
+            {/* a locked comic's state block has its way out: one Open on Inkbunny, not two */}
+            {!locked && (
+              <div className="list-group comic-links">
+                <a className="list-row" href={sitePostUrl(post.id)} target="_blank" rel="noopener" data-testid="comic-ib">
+                  <span className="row-well" aria-hidden>
+                    <ExternalLink />
+                  </span>
+                  <span className="row-text">
+                    <b>Open on Inkbunny</b>
+                    <small>Submission #{sub}</small>
+                  </span>
+                  <ChevronRight aria-hidden className="row-chev" />
+                </a>
+              </div>
+            )}
           </div>
           {startAt >= 0 && (
             <button type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onClick={() => read(startAt)} data-testid="comic-play">

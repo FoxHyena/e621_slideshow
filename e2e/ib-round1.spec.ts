@@ -1,0 +1,233 @@
+import { test as plain, type Page } from "@playwright/test";
+import { expect, ibOn, mockInkbunny, test, type IbMockSub } from "./ib-mock";
+import { mockE621 } from "./mock";
+
+/**
+ * The S1 UX and design round 1 fixes (docs/inkbunny/REVIEWS.md "S1 UX and design round 1"): which site the footnote
+ * says (UX §0.3), the number alone in mono (DESIGN "The Two Voices Rule"), Post info's keywords and file, the failure
+ * and blocked blocks (DESIGN "States"), the comic page's words and columns, the cold link's row and the player's
+ * comic capsule. Synthetic data only; every Inkbunny test runs under the host check of `./ib-mock`.
+ */
+const A = "Fox_Painter";
+const subs = (): IbMockSub[] => [
+  { id: 9000, artist: A, pages: 3, comic: true, title: "Made-up Tale", description: "A made-up story.", keywords: ["red fox", "digital art"] },
+  { id: 8999, artist: A, title: "Quiet Set", pages: 2 },
+  { id: 8001, artist: "Close_Artist", blocked: "friends", pages: 2, comic: true },
+  { id: 8000, artist: "Shy_Artist", blocked: "guest" },
+  ...Array.from({ length: 5 }, (_, i) => ({ id: 8990 - i, artist: A })),
+];
+
+async function setup(page: Page, on = true) {
+  await mockE621(page);
+  const mock = await mockInkbunny(page, subs());
+  if (on) await ibOn(page);
+  return mock;
+}
+const cards = (page: Page) => page.getByTestId("post-card");
+
+test.describe("which site, quietly (UX §0.3)", () => {
+  test("an Inkbunny card's footnote starts with a bold Inkbunny, and only the number is mono", async ({ page }) => {
+    await setup(page);
+    await page.goto(`/ib-artist/${A}`);
+    const when = cards(page).first().locator(".post-when");
+    await expect(when).toBeVisible();
+    await expect(when).toContainText(/^Inkbunny · .+ · #9000 · page 1 of 3$/);
+    await expect(when.getByTestId("post-site")).toHaveText("Inkbunny");
+    expect(await when.getByTestId("post-site").evaluate((n) => getComputedStyle(n).fontWeight)).toBe("600");
+    // the number is the mono span; "page 1 of 3" is the footnote's own face
+    await expect(when.locator(".post-id")).toHaveText("#9000");
+    expect(await when.locator(".post-id").evaluate((n) => getComputedStyle(n).fontFamily)).toMatch(/mono|Menlo/i);
+    expect(await when.evaluate((n) => getComputedStyle(n).fontFamily)).not.toMatch(/mono|Menlo/i);
+  });
+
+  test("the post page's header says Inkbunny too, and its artist is in the username's own case", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/9000/2");
+    const when = cards(page).first().locator(".post-when");
+    await expect(when).toContainText(/^Inkbunny · .+ · #9000 · page 2 of 3$/);
+    await expect(cards(page).first().getByTestId("card-artist")).toHaveText("Fox Painter");
+    await expect(page.getByTestId("post-tag").filter({ hasText: "Fox Painter" })).toHaveCount(1);
+  });
+
+  test("the viewer's bar and Post info say Inkbunny; keywords are 'Keywords'; the file is the full one, as on the page", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/9000?view=ib9000.1");
+    const viewer = page.getByTestId("viewer");
+    await expect(viewer.locator(".post-time")).toContainText(/^Inkbunny · .+ · #9000 · page 2 of 3$/);
+    await expect(viewer.locator(".post-name").first()).toContainText("Fox Painter");
+    await viewer.getByTestId("info-button").click();
+    const info = page.getByTestId("sheet-info");
+    await expect(info.getByTestId("info-line")).toContainText(/^Inkbunny · #9000 · page 2 of 3 · /);
+    await expect(info.getByTestId("info-line").locator(".post-id")).toHaveText("#9000");
+    await expect(info.getByRole("region", { name: "Keywords" })).toBeVisible();
+    await expect(info.getByRole("region", { name: "General" })).toHaveCount(0);
+    await expect(info.locator(".info-foot small")).toContainText("1600 × 1200 · PNG");
+  });
+
+  test("the player's bar says Inkbunny", async ({ page }) => {
+    await setup(page);
+    await page.goto(`/ib-artist/${A}?play=ib9000.0`);
+    await expect(page.getByTestId("player").locator(".post-time")).toContainText(/^Inkbunny · .+ · #9000 · page 1 of 3$/);
+  });
+
+  test("a Pictures-only Inkbunny post's footnote has no page words", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/8990");
+    await expect(cards(page).first().locator(".post-when")).toContainText(/^Inkbunny · .+ · #8990$/);
+  });
+});
+
+plain.describe("an e621 card names its site only while Inkbunny is on (UX §0.3)", () => {
+  const feed = async (page: Page, on: boolean) => {
+    const mock = await mockE621(page, Array.from({ length: 4 }, (_, i) => ({ id: 900 - i, artist: "fox_artist" })));
+    mock.subscriptions = ["fox_artist"];
+    await page.addInitScript(() => localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "tester", apiKey: "goodkey" })));
+    if (on) await ibOn(page);
+    await page.goto("/following");
+    await expect(cards(page).first()).toBeVisible();
+  };
+
+  plain("with Inkbunny off the footnote is exactly as before: no 'e621 ·'", async ({ page }) => {
+    await feed(page, false);
+    const when = cards(page).first().locator(".post-when");
+    await expect(when).toContainText(/#900$/);
+    await expect(when).not.toContainText("e621");
+    await expect(when.getByTestId("post-site")).toHaveCount(0);
+  });
+
+  plain("with Inkbunny on it says e621 · ", async ({ page }) => {
+    await feed(page, true);
+    await expect(cards(page).first().locator(".post-when")).toContainText(/e621 · .+ · #900$/);
+  });
+});
+
+test.describe("the failure and blocked blocks (DESIGN 'States')", () => {
+  test("Open on Inkbunny is a quiet 44 button with its 18 icon inline, in the panel's actions, 4 under Try again", async ({ page }) => {
+    const mock = await setup(page);
+    mock.override = (s) => (s === "submissions" ? { status: 502, body: { result: "upstream" } } : null);
+    await page.goto("/ib-post/9001");
+    const err = page.getByTestId("ib-ask-failed");
+    await expect(err).toContainText("Couldn't reach Inkbunny");
+    await expect(err).toContainText("Inkbunny didn't answer.");
+    await expect(err).not.toContainText("Your feed is fine");
+    const acts = err.locator(".state-acts");
+    const out = acts.getByTestId("open-on-inkbunny");
+    const retry = acts.getByTestId("state-retry");
+    const [o, r, i] = [(await out.boundingBox())!, (await retry.boundingBox())!, (await out.locator("svg").boundingBox())!];
+    expect(o.height).toBe(44);
+    // 4 under the main action (its lip is part of its look, not its box)
+    expect(Math.round(o.y - (r.y + r.height))).toBe(4);
+    expect([i.width, i.height]).toEqual([18, 18]);
+    // the icon is inline with the words, not stacked over them
+    const t = await out.evaluate((n) => {
+      const range = document.createRange();
+      range.selectNodeContents(n.lastChild!);
+      return range.getBoundingClientRect().y;
+    });
+    expect(Math.abs(t + 8 - (i.y + 9))).toBeLessThan(10);
+    await expect(out).toHaveCSS("align-items", "center");
+  });
+
+  test("with Inkbunny off it is the only action", async ({ page }) => {
+    const mock = await setup(page);
+    mock.override = () => ({ status: 503, body: { result: "off" } });
+    await page.goto("/ib-post/9001");
+    const acts = page.getByTestId("ib-ask-failed").locator(".state-acts");
+    await expect(acts.locator("a, button")).toHaveCount(1);
+    await expect(acts.getByTestId("open-on-inkbunny")).toHaveAttribute("href", "https://inkbunny.net/s/9001");
+  });
+
+  test("at 1280 the post page's and the comic page's failure panel stay in the 600 column", async ({ page }) => {
+    const mock = await setup(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    mock.override = (s) => (s === "submissions" ? { status: 502, body: { result: "upstream" } } : null);
+    for (const url of ["/ib-post/9001", "/ib-comic/9000"]) {
+      await page.goto(url);
+      const panel = page.getByTestId("ib-ask-failed").locator(".state-panel");
+      await expect(panel).toBeVisible();
+      expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(600);
+    }
+  });
+
+  test("the artist page's busy, unreachable and off panels offer Open on Inkbunny: the artist's page", async ({ page }) => {
+    const mock = await setup(page);
+    for (const [status, body, testId] of [
+      [429, { result: "busy" }, "ib-state-busy"],
+      [502, { result: "upstream" }, "ib-state-unreachable"],
+      [503, { result: "off" }, "ib-state-off"],
+    ] as const) {
+      mock.override = (s) => (s === "search" ? { status, body } : null);
+      await page.goto(`/ib-artist/${A}`);
+      const panel = page.getByTestId(testId);
+      await expect(panel).toBeVisible();
+      await expect(panel.locator(".state-acts").getByTestId("open-on-inkbunny")).toHaveAttribute("href", "https://inkbunny.net/Fox_Painter");
+    }
+  });
+});
+
+test.describe("the comic page", () => {
+  test("its words: 'Comic · N pages' when Inkbunny types it a Comic, else 'N pages'; no invented Read button", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-comic/9000");
+    await expect(page.getByTestId("comic-sub")).toHaveText(/^Comic · 3 pages · posted .+ ago$/);
+    await expect(page.getByTestId("comic-artist")).toContainText("Fox Painter");
+    await page.goto("/ib-comic/8999");
+    await expect(page.getByTestId("comic-sub")).toHaveText(/^2 pages · posted .+ ago$/);
+    await expect(page.getByTestId("comic-sub")).not.toContainText("series");
+  });
+
+  test("friends-only: one state block at the top of the pages column, one Open on Inkbunny, spaced from the artist", async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/ib-comic/8001");
+    const blocked = page.getByTestId("ib-blocked");
+    await expect(blocked).toContainText("Only the artist's friends can see this");
+    await expect(page.getByTestId("open-on-inkbunny")).toHaveCount(1);
+    await expect(page.getByTestId("comic-ib")).toHaveCount(0);
+    const [b, pages, side] = [(await blocked.boundingBox())!, (await page.getByTestId("comic-pages").boundingBox())!, (await page.getByTestId("comic-artist").boundingBox())!];
+    // in the left (main) column, above where the pages start, clear of the side column
+    expect(b.x + b.width).toBeLessThanOrEqual(side.x);
+    expect(b.y + b.height).toBeLessThanOrEqual(pages.y - 16);
+    // and on a phone it is spaced from the artist card above it
+    await page.setViewportSize({ width: 375, height: 812 });
+    const [b2, s2] = [(await blocked.boundingBox())!, (await page.getByTestId("comic-artist").boundingBox())!];
+    expect(b2.y - (s2.y + s2.height)).toBeGreaterThanOrEqual(16);
+  });
+
+  test("at 1280 the side column's top lines up with the first row of pages", async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/ib-comic/9000");
+    await expect(page.getByTestId("comic-tile").first()).toBeVisible();
+    const [tile, artist] = [(await page.getByTestId("comic-tile").first().boundingBox())!, (await page.getByTestId("comic-artist").locator("xpath=ancestor::div[contains(@class,'comic-artist')]").boundingBox())!];
+    expect(Math.abs(tile.y - artist.y)).toBeLessThanOrEqual(1);
+  });
+
+  test("at 1280 the player's comic capsule keeps its title; the hint gives way", async ({ page }) => {
+    await setup(page, true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/ib-artist/${A}?play=ib9000.0`);
+    const pill = page.getByTestId("slide-comic");
+    await expect(pill).toBeVisible();
+    const clipped = await pill.locator("b").evaluate((n) => n.scrollWidth > n.clientWidth);
+    expect(clipped).toBe(false);
+  });
+});
+
+test.describe("a cold link (UX §13)", () => {
+  test("on a phone the Show Inkbunny row is straight under the picture, with the short line", async ({ page }) => {
+    await setup(page, false);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/ib-post/9000");
+    const row = page.getByTestId("ib-show-row");
+    await expect(row).toContainText("Its posts and search join your feeds.");
+    const [card, r] = [(await cards(page).first().boundingBox())!, (await row.boundingBox())!];
+    expect(r.y - (card.y + card.height)).toBeLessThanOrEqual(24);
+    expect(r.y).toBeLessThan(812);
+    // a computer keeps it in the side column
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const side = (await page.locator(".post-page-side").boundingBox())!;
+    const r2 = (await row.boundingBox())!;
+    expect(r2.x).toBeGreaterThanOrEqual(side.x);
+  });
+});

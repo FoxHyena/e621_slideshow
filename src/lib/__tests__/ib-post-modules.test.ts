@@ -50,6 +50,9 @@ describe("links, shares and names by the post's site (O6.7)", () => {
     expect(links.postLabel(ib)).toBe("#3812345 · page 1 of 3");
     expect(links.postLabel(ib3)).toBe("#3812345 · page 3 of 3");
     expect(links.postLabel(e6)).toBe("#4512345");
+    // the number and the page words apart, so the footnote can set only the number in mono (DESIGN "The Two Voices Rule")
+    expect(links.postLabelParts(ib3)).toEqual({ id: "#3812345", page: "page 3 of 3" });
+    expect(links.postLabelParts(e6)).toEqual({ id: "#4512345", page: null });
     expect(links.siteArtistUrl("ib", "some_artist")).toBe("https://inkbunny.net/some_artist");
     expect(links.siteArtistUrl("ib", "a b")).toBeNull();
   });
@@ -164,8 +167,11 @@ describe("the card and the slide (UX §0.3, §15; O12.2)", () => {
 
   it("an Inkbunny card: its label, the artist's own avatar, no score, no Follow pill", async () => {
     const html = await card(ib);
-    expect(html).toContain("#3812345 · page 1 of 3");
-    expect(html).toContain('aria-label="Post 3812345 · page 1 of 3 by Some Artist"'.replace("Some Artist", "some artist"));
+    // which site, bold and first; the number alone in mono, the page words in the footnote's face (UX §0.3)
+    expect(html).toContain('<b class="post-site" data-testid="post-site">Inkbunny</b> · <time');
+    expect(html).toContain('<span class="post-id">#3812345</span> · page 1 of 3');
+    // the artist in the username's own case
+    expect(html).toContain('aria-label="Post 3812345 · page 1 of 3 by Some Artist"');
     expect(html).toContain(`src="${W}/img/usericons/large/1/someone.png"`);
     expect(html).not.toContain("post-score");
     expect(html).not.toContain("follow-pill");
@@ -175,7 +181,9 @@ describe("the card and the slide (UX §0.3, §15; O12.2)", () => {
 
   it("an e621 card keeps its score, its Bends mark and its Follow pill", async () => {
     const html = await card(e6);
-    expect(html).toContain("#4512345");
+    expect(html).toContain('<span class="post-id">#4512345</span></span>');
+    // Inkbunny off (the default here): e621's footnote is exactly as it was, no site word
+    expect(html).not.toContain("post-site");
     // e621's names read as they always did: "Post 4512345", no "#"
     expect(html).toContain('aria-label="Post 4512345 by some artist"');
     expect(html).toContain('aria-label="Open post 4512345"');

@@ -49,10 +49,15 @@ export function askError(e: unknown, until?: number | null): IbAskError {
   return { message: e instanceof Error ? e.message : "Something went wrong", cause, until: until || null, n: ++answers };
 }
 
-export function OpenOnInkbunny({ sub }: { sub: number }) {
+/**
+ * The quiet way out (DESIGN.md "States"): a 44 button with its 18 icon inline, to a submission (`sub`) or any Inkbunny page
+ * (`href`, an artist's). It stands in a state's `.state-acts`, 4 under the main action or alone where there is none.
+ */
+export function OpenOnInkbunny({ sub, href }: { sub?: number; href?: string }) {
   return (
-    <a className="btn-quiet" href={ibPageUrl(sub)} target="_blank" rel="noopener" data-testid="open-on-inkbunny">
-      <ExternalLink aria-hidden /> Open on Inkbunny
+    <a className="btn-quiet" href={href ?? ibPageUrl(sub ?? 0)} target="_blank" rel="noopener" data-testid="open-on-inkbunny">
+      <ExternalLink aria-hidden className="state-icon" />
+      Open on Inkbunny
     </a>
   );
 }
@@ -65,10 +70,7 @@ export function IbAskFailed({ sub, error, auto = true, onRetry, onNow }: { sub: 
   return (
     <div className="ib-ask ib-ask-hit" data-testid="ib-ask-failed">
       {/* keyed by the answer: a second busy answer counts its own wait */}
-      <SitePanel key={error.n} cause={error.cause} waitMs={BUSY_MS} until={error.until} onNow={onNow} onRetry={onRetry} row={false} />
-      <div className="state-acts">
-        <OpenOnInkbunny sub={sub} />
-      </div>
+      <SitePanel key={error.n} cause={error.cause} waitMs={BUSY_MS} until={error.until} onNow={onNow} onRetry={onRetry} row={false} extra={<OpenOnInkbunny sub={sub} />} />
     </div>
   );
 }
@@ -92,5 +94,6 @@ export function ibBlockedWords(kind: "guest" | "friends" | "hidden" | undefined,
 
 /** Where a blocked post stands, for the comic page: the words and Open on Inkbunny. The compact Sign in comes with S2's sign-in. */
 export function IbBlocked({ sub, kind }: { sub: number; kind: "guest" | "friends" | "hidden" | undefined }) {
-  return <StateBlock mood="look" size={96} head={ibBlockedWords(kind)} text="" testId="ib-blocked" actions={<OpenOnInkbunny sub={sub} />} />;
+  const text = kind === "guest" ? "Inkbunny hides it from guests." : kind === "friends" ? "Inkbunny shows it to their friends only." : "";
+  return <StateBlock mood="look" size={96} head={ibBlockedWords(kind)} text={text} testId="ib-blocked" actions={<OpenOnInkbunny sub={sub} />} />;
 }

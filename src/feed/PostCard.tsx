@@ -12,7 +12,7 @@ import { toast } from "@/shell/toast";
 import { memo, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import type { Post } from "@/lib/e621/types";
 import { mediaKind, TAG_CATEGORY_COLORS } from "@/lib/e621/types";
-import { ago, artists, cardTags, compact } from "@/lib/feed/format";
+import { ago, artistLabel, artists, cardTags, compact } from "@/lib/feed/format";
 import { getNav } from "@/nav/history";
 import { CARD_CHROME } from "@/lib/feed/layout";
 import { displayUrl } from "@/lib/slideshow/media";
@@ -22,12 +22,13 @@ import { getSession } from "@/state/session";
 import { liveGoo, livePool } from "@/shell/gooLive";
 import { useStore } from "@/state/store";
 import Avatar from "@/components/Avatar";
+import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
 import { ComicWell, motionFx } from "@/shell/lazy";
 import { siteOf, type PostId } from "@/lib/ib/ids";
-import { artistScreen, isPostScreen, postLabel, postRef, postScreen, postShareUrl } from "@/nav/postLinks";
+import { artistScreen, isPostScreen, postRef, postScreen, postShareUrl } from "@/nav/postLinks";
 import { pictureLoaded } from "@/state/ibFlags";
 
 /** A second tap this soon is a double tap. */
@@ -218,10 +219,9 @@ function openPostPage(id: PostId) {
 
 function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh = false, follow = false, tagless, marked, onOpen, onMenu }: PostCardProps) {
   const by = artists(post);
-  const name = by[0]?.replaceAll("_", " ");
+  const name = by[0] ? artistLabel(post, by[0]) : undefined;
   const seed = by[0] ?? `post:${post.id}`;
   const ib = siteOf(post.id) === "ib";
-  const label = postLabel(post);
   const tags = cardTags(post, marked);
   // "+N" opens the rest in the same row (it scrolls sideways), so the card keeps its height
   const [allTags, setAllTags] = useState(false);
@@ -281,11 +281,12 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
                 </b>
               )}
               {fresh && " · "}
+              <SiteWord post={post} />
               <time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>
                 {ago(post.created_at, now)}
               </time>
               {" · "}
-              <span className="post-id">{label}</span>
+              <PostIdWords post={post} mono />
             </span>
           </div>
         </div>

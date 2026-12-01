@@ -152,7 +152,7 @@ test.describe("the card's well and the comic page (UX §6)", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/ib-comic/8997");
     await expect(page.getByTestId("comic-name")).toHaveText("Five Pages");
-    await expect(page.getByTestId("comic-sub")).toContainText("A comic · 5 pages");
+    await expect(page.getByTestId("comic-sub")).toContainText("Comic · 5 pages");
     await expect(page.getByTestId("comic-artist")).toContainText("Fox Painter");
     await expect(page.getByTestId("follow-pill")).toHaveCount(0);
     const tiles = page.getByTestId("comic-tile");

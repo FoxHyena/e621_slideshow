@@ -11,6 +11,15 @@ export function artists(post: Pick<Post, "tags">): string[] {
   return (post.tags.artist ?? []).filter((t) => !NOT_ARTISTS.has(t));
 }
 
+/**
+ * An artist as the app names them: e621's tag with spaces for underscores, an Inkbunny artist in the username's own case
+ * ("Fox_Painter" → "Fox Painter"; the tag is lower-cased for lookups, the post keeps the name as Inkbunny spells it).
+ */
+export function artistLabel(post: Pick<Post, "ib" | "uploader_name">, tag: string): string {
+  const own = post.ib && post.uploader_name && post.uploader_name.toLowerCase() === tag.toLowerCase() ? post.uploader_name : tag;
+  return own.replaceAll("_", " ");
+}
+
 /** "3h", "2d": how long ago, in the largest whole unit. */
 export function ago(iso: string, now: number): string {
   const sec = Math.max(0, (now - Date.parse(iso)) / 1000);

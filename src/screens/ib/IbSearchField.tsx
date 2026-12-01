@@ -229,7 +229,7 @@ export function IbSearchField({
                 <>
                   <span className="suggest-artist">
                     <Avatar seed={row.artist.name} photo={row.artist.icon} className="suggest-mark" />
-                    <span className="suggest-tag">{row.artist.name}</span>
+                    <span className="suggest-tag">{row.artist.name.replaceAll("_", " ")}</span>
                   </span>
                   <span className="row-value">Artist</span>
                 </>
@@ -237,7 +237,7 @@ export function IbSearchField({
                 <>
                   <span className="suggest-artist">
                     <Heart aria-hidden className="suggest-heart" />
-                    <span className="suggest-tag">Favorites of {row.artist.name}</span>
+                    <span className="suggest-tag">Favorites of {row.artist.name.replaceAll("_", " ")}</span>
                   </span>
                 </>
               )}

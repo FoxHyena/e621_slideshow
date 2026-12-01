@@ -531,3 +531,24 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
 - **Shell**: `ibLinkOut`'s guard stays ahead of the switch; `ibComic` is S1g's `IbComicScreen`, `ibPost` the post page; S1g's
   single-page `/ib-comic` replaces itself with `/ib-post/<sub>`.
 
+
+## 2026-11-30 - S1 UX and design round 1
+
+- **Which site is one component, `SiteWord`** (`src/components/PostFoot.tsx`, first load, a few hundred bytes): an Inkbunny post always says "Inkbunny",
+  an e621 post says "e621" only while `ibFlags.on`, so with Inkbunny off nothing about e621's footnote changes. It is bold and takes the footnote's colour.
+  The Post info line is "Inkbunny · #9000 · page 2 of 3 · 1m" (the site first, then its existing order).
+- **Mono for the number only** (`postLabelParts`): the card and the post page set `#id` in mono and "· page N of M" in the footnote's face. Post info's line is mono
+  for e621 as it always was (changing it would move e621), plain for Inkbunny with the number in mono. The bars were never mono.
+- **Post info's focus ring is the browser's**: a pointer open leaves the artist row `:focus` but not `:focus-visible`; only a keyboard open ("i") draws the ring. e621's Post info is
+  the same sheet and does the same, so no change.
+- **File line**: Post info and the post page both show the full file's dimensions for Inkbunny (`ib.full`); Inkbunny sends no byte size, so neither shows one.
+- **Open on Inkbunny stays quiet, even alone**: a quiet 44 button inside `.state-acts`, even where it is the only action (off, cap), rather than a tonal one. It is
+  one component (`OpenOnInkbunny`), and DESIGN says the quiet button is the lesser way out, not that it needs a main one.
+- **Feed panels' way out**: `FeedView` takes `siteOut`, passed to `SitePanel.extra`. Only the artist page has one (the artist's Inkbunny page); Search, Popular and
+  Results have no obvious Inkbunny URL (`search_process.php` is not a link a person knows), so they get none. The row variant (the cap, a busy line under posts) has no room for it.
+- **Locked comic**: the state block is the top of the pages column with its own Open on Inkbunny, and the links row (also an Open on Inkbunny) isn't drawn, so there is one.
+- **Comic header**: "Comic · N pages" when typed a Comic, else "N pages"; no Read action added (neither §6 nor e621's page has one but Play).
+- **Artist names**: the post's `uploader_name` is the username's own case; the artist tag stays lower-case (it is the key for lookups, `ib:<name>` blacklist lines and routes).
+  `artistLabel()` is the one place that turns one into the other for display.
+- **Cold-link row** goes under the picture with CSS (`:has` and `display: contents` on the side column, the row `order: 1`), not a second instance of the row, so its
+  turn-on state stays one.

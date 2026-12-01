@@ -6,7 +6,7 @@
  * load doesn't carry them; it is fetched when the page is idle.
  */
 import { RotateCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { QueueCause } from "@/lib/slideshow/queue";
 import type { GooMood } from "./Goo";
 import { StateBlock } from "./State";
@@ -104,7 +104,7 @@ export function ibStateWords(cause: QueueCause): SiteWords {
     case "busy":
       return { head: "Inkbunny asked us to slow down", text: null, mood: "snooze", action: "now" };
     case "unreachable":
-      return { head: "Couldn't reach Inkbunny", text: "Your feed is fine. Inkbunny didn't answer.", mood: "oops", action: "again" };
+      return { head: "Couldn't reach Inkbunny", text: "Inkbunny didn't answer.", mood: "oops", action: "again" };
     case "off":
       return { head: "Inkbunny is turned off for now", text: "", mood: "snooze", action: null };
     case "cap":
@@ -123,9 +123,10 @@ function Countdown({ waitMs, until }: { waitMs: number; until?: number | null })
 
 /**
  * An Inkbunny feed's state: a panel where the first post would be, or (`row`) a line under the posts
- * shown. e621's panels above are untouched; this one picks words by cause.
+ * shown. e621's panels above are untouched; this one picks words by cause. `extra` is a lesser way out in the panel's own
+ * actions, 4 under the main one (Open on Inkbunny, UX §0.5), or the only one where the cause has none (off).
  */
-export function SitePanel({ cause, waitMs, until, onNow, onRetry, row }: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean }) {
+export function SitePanel({ cause, waitMs, until, onNow, onRetry, row, extra }: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode }) {
   const words = ibStateWords(cause);
   const text = words.text === null ? <Countdown waitMs={waitMs} until={until} /> : words.text;
   const label = words.action === "now" ? "Try now" : "Try again";
@@ -145,7 +146,15 @@ export function SitePanel({ cause, waitMs, until, onNow, onRetry, row }: { cause
     );
   return (
     <div className="state-panel" role={cause === "cap" ? "status" : "alert"} data-testid={`ib-state-${cause}`}>
-      <StateBlock mood={words.mood} size={96} head={words.head} text={text} actions={words.action && <TryAgain label={label} onClick={act} testId="state-retry" />} />
+      <StateBlock mood={words.mood} size={96} head={words.head} text={text} actions={
+          (words.action || extra) && (
+            <>
+              {words.action && <TryAgain label={label} onClick={act} testId="state-retry" />}
+              {extra}
+            </>
+          )
+        }
+      />
     </div>
   );
 }

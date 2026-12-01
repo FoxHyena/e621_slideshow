@@ -11,6 +11,7 @@ import { Link2, MoreHorizontal, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { Seg } from "@/components/v6";
+import { OpenOnInkbunny } from "@/components/IbAskPanel";
 import { OnE621, SheetContext } from "@/components/SheetParts";
 import { StateBlock } from "@/components/State";
 import type { QueueStats } from "@/lib/slideshow/queue";
@@ -219,7 +220,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
           order={view.segment === "favs" ? undefined : view.order}
           onOrder={(order) => go({ ...view, order })}
         />
-        <FeedBody feed={feed} grid={grid} route={route} empty={emptyState} onTag={onIbTag} />
+        <FeedBody feed={feed} grid={grid} route={route} empty={emptyState} onTag={onIbTag} siteOut={siteHref ? <OpenOnInkbunny href={siteHref} /> : undefined} />
         <PlayFab feed={feed} route={route} />
         {sheet === MENU && <ArtistMenu name={name} shown={shown} icon={who?.icon ?? null} />}
         {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}
