@@ -1,4 +1,5 @@
 export { BothFavoritesScreen } from "./BothFavorites";
+export { BothFollowingScreen } from "./BothFollowing";
 export { IbArtistBridge } from "./ArtistBridge";
 export { IbArtistScreen } from "./IbArtist";
 export { IbComicScreen } from "./IbComic";

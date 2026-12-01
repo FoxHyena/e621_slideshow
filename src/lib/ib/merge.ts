@@ -82,8 +82,11 @@ export interface MergedOpts {
 async function within(p: Promise<void>, ms: number | undefined): Promise<void> {
   if (ms === undefined) return p;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([p, new Promise<void>((r) => (timer = setTimeout(r, ms)))]);
-  clearTimeout(timer);
+  try {
+    await Promise.race([p, new Promise<void>((r) => (timer = setTimeout(r, ms)))]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export class MergedQueue implements SlideQueue {
@@ -93,14 +96,14 @@ export class MergedQueue implements SlideQueue {
   /** Twin posts dropped (P9), for tests and the footnote */
   dropped = 0;
 
-  private lanes: Lane[];
+  private lanes: Lane[] = [];
   private inflight: Promise<void> | null = null;
   /** bumps on cancel/dispose: a fill that started before it leaves the queue alone */
   private run = 0;
   private first = true;
-  private readonly shown = new ShownMd5s();
+  private shown = new ShownMd5s();
   /** the e621 post that holds a dropped Inkbunny post's file → that Inkbunny post (the survivor's "Also on Inkbunny") */
-  private readonly twinsOf = new Map<E6Id, Post>();
+  private readonly twinsOf = new Map<E6Id, PostId>();
   /** each emitted post's id → the child's own post it was made from (a child's change is seen by comparing with it) */
   private readonly origin = new Map<PostId, Post>();
   private readonly onChange: () => void;
@@ -114,6 +117,8 @@ export class MergedQueue implements SlideQueue {
     this.onChange = opts.onChange ?? (() => {});
     this.restart = opts.restart ?? (() => {});
     this.lanes = children(() => {
+      // a child may announce itself (a seeded first page) while the children are still being made
+      if (this.lanes.length === 0) return;
       this.sync();
       this.onChange();
     }).map((child) => ({ child, taken: new Set(), at: 0, dead: null, late: false }));
@@ -240,7 +245,8 @@ export class MergedQueue implements SlideQueue {
 
   /** The Inkbunny post that was dropped for this e621 post (P9), if any: its twin, for "Also on Inkbunny" */
   twinOf(id: E6Id): Post | undefined {
-    return this.twinsOf.get(id);
+    const t = this.twinsOf.get(id);
+    return t === undefined ? undefined : this.child("ib")?.posts.find((p) => p.id === t);
   }
 
   // ---- the merge -----------------------------------------------------------------------------------------
@@ -267,6 +273,11 @@ export class MergedQueue implements SlideQueue {
       if (l.dead || q.error === null) continue;
       l.dead = { site: l.child.site, cause: q.cause ?? "unreachable", message: q.error };
     }
+  }
+
+  /** A slow child is left out only when something else can fill the feed meanwhile: posts are shown, or another child holds a head. Otherwise we wait for it. */
+  private othersCanFill(l: Lane): boolean {
+    return this.posts.length > 0 || this.lanes.some((o) => o !== l && !o.late && this.head(o) !== null);
   }
 
   private live(l: Lane): boolean {
@@ -310,7 +321,7 @@ export class MergedQueue implements SlideQueue {
     if (isTwin(post, seen)) {
       this.dropped++;
       for (const e of e621Copies(post, seen)) {
-        this.twinsOf.set(e, post);
+        this.twinsOf.set(e, post.id);
         // the e621 post may have been shown already: it learns of its twin now
         const i = this.posts.findIndex((p) => p.id === e);
         if (i >= 0) this.posts[i] = this.decorate(this.origin.get(e) ?? this.posts[i]);
@@ -336,7 +347,7 @@ export class MergedQueue implements SlideQueue {
       if (!e) return post;
       return { ...post, both: { id: e, faved: !!st && st.faved && st.reader === e621User(), favs: st?.favs ?? 0 } };
     }
-    const twin = this.twinsOf.get(post.id as E6Id);
+    const twin = this.twinOf(post.id as E6Id);
     if (!twin?.ib) return post;
     return { ...post, both: { id: ibKey(twin.ib.sub, 0), faved: twin.stats.is_favorited, favs: twin.stats.fav_count } };
   }
@@ -387,7 +398,7 @@ export class MergedQueue implements SlideQueue {
               l.dead ??= { site: l.child.site, cause: "bug", message: "Something went wrong" };
               return;
             }
-            if (run === this.run && patience && l.child.firstWaitMs !== undefined && this.head(l) === null && this.live(l) && l.child.queue.error === null) l.late = true;
+            if (run === this.run && patience && l.child.firstWaitMs !== undefined && this.head(l) === null && this.live(l) && l.child.queue.error === null && this.othersCanFill(l)) l.late = true;
           }),
         );
         if (run !== this.run) return;
@@ -398,7 +409,9 @@ export class MergedQueue implements SlideQueue {
       // read ahead: a child close to running out asks for its next page now, so the merge doesn't wait for it later
       for (const l of this.lanes) {
         const q = l.child.queue;
-        if (this.live(l) && q.posts.length - l.at <= REFILL_THRESHOLD) void q.ensure(q.posts.length);
+        if (this.live(l) && q.posts.length - l.at <= REFILL_THRESHOLD) void Promise.resolve()
+          .then(() => q.ensure(q.posts.length))
+          .catch(() => {});
       }
     } finally {
       if (run === this.run) {
@@ -414,17 +427,29 @@ export class MergedQueue implements SlideQueue {
     const latest = new Map<PostId, Post>();
     for (const l of this.lanes) for (const p of l.child.queue.posts) latest.set(p.id, p);
     let changed = false;
+    let lostE6 = false;
     const next: Post[] = [];
     for (const p of this.posts) {
       const q = latest.get(p.id);
       if (!q) {
         changed = true;
+        if (siteOf(p.id) === "e6") lostE6 = true;
         this.origin.delete(p.id);
       } else if (q !== this.origin.get(p.id)) {
         changed = true;
         this.origin.set(p.id, q);
         next.push(this.decorate(q));
+      } else if (this.twinsOf.has(p.id as E6Id)) {
+        // the survivor's Inkbunny twin may have changed (a heart): its `both` is read again
+        const d = this.decorate(q);
+        if (d.both?.faved !== p.both?.faved || d.both?.favs !== p.both?.favs) changed = true;
+        next.push(d);
       } else next.push(p);
+    }
+    // an e621 post that left (a media failure, a new rule) no longer stands for its file: its copy isn't dropped for it from now on
+    if (lostE6) {
+      this.shown = new ShownMd5s();
+      for (const p of next) if (siteOf(p.id) === "e6") this.shown.add(this.origin.get(p.id) ?? p);
     }
     if (changed) this.posts = next;
   }

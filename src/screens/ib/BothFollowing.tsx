@@ -1,0 +1,465 @@
+"use client";
+
+/**
+ * Following on Both (`/following`, docs/inkbunny/UX.md §7, §10, §16; PLAN P8): the tags you follow on e621 and the artists
+ * you watch on Inkbunny in one feed. New is measured by each site's own marker (e621's number, Inkbunny's inbox time),
+ * so every New post of either site is on top, in time order, above one "You're caught up" divider. e621 paints first
+ * (its saved first page is instant); Inkbunny is waited for 1.5 s, and past that it arrives behind the new-posts pill,
+ * never into the list being read. Marking seen moves both markers in one go, with one toast. In the Inkbunny chunk
+ * (`src/shell/lazy.ts`): only a Following on Both's chip loads it.
+ */
+import { ArrowUp, Eye, MoreHorizontal, Search } from "lucide-react";
+import { createElement, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { StateBlock } from "@/components/State";
+import type { Post } from "@/lib/e621/types";
+import { DEFAULT_FILTERS, isDefaultFilters } from "@/lib/feed/filters";
+import { dividerIndex, feedRows, newCountLabel } from "@/lib/following/feed";
+import { scrolledPast, SEEN_IDLE_MS, shouldMarkSeen } from "@/lib/following/marker";
+import { bothFollowing, bothFollowingEnv, type BothFollowingEnv } from "@/lib/ib/bothFeeds";
+import { isNewIb } from "@/lib/ib/following";
+import { e6Number, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
+import { MergedQueue } from "@/lib/ib/merge";
+import { FEED_HEAD_POSTS, storage } from "@/lib/storage";
+import { getNav } from "@/nav/history";
+import { paramId } from "@/nav/routes";
+import { isLocked, setLockedY } from "@/nav/scroll";
+import { ChipsRow } from "@/feed/Chips";
+import { onFeedTag } from "@/screens/actions";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useShownFeed } from "@/screens/feedParts";
+import { useScreen } from "@/shell/context";
+import { TitleRow } from "@/shell/TitleRow";
+import { toast } from "@/shell/toast";
+import { favCountOf, favedOf, getFavs } from "@/state/favs";
+import { feedQuery, getFeeds, type FeedSpec } from "@/state/feeds";
+import { getFollowing, newOnFollowing, RETRY_FAILED_MS } from "@/state/following";
+import { getIbFlags } from "@/state/ibFlags";
+import { getIbFollowing } from "@/state/ibFollowing";
+import { getPrefs } from "@/state/prefs";
+import { getSession } from "@/state/session";
+import { shallow, useStore } from "@/state/store";
+import { BothRow } from "./BothRow";
+import { EmptyInbox } from "./EmptyInbox";
+
+const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
+const FollowingSheets = lazy(() => import("@/screens/FollowingSheets"));
+
+const NO_POSTS: Post[] = [];
+/** A screen coming back checks for new posts at most this often (as each site's own screen does). */
+const RECHECK_MS = 15_000;
+/** e621's marker, the half of both thresholds that needs a request, waits this long before e621 counts as failed (P8). */
+const THRESHOLD_WAIT_MS = 10_000;
+/** "+N more" runs opened this session */
+const expandedRuns = new Set<PostId>();
+/** Feeds already started from their saved first page (once each). */
+const seededFeeds = new WeakSet<object>();
+
+const CHIPS = ["media", "hideFaved"] as const;
+
+function toTop(visible: boolean) {
+  if (!visible) return;
+  if (isLocked()) setLockedY(0);
+  else window.scrollTo(0, 0);
+}
+
+function scrollUpThen(then: () => void) {
+  if (isLocked() || window.scrollY <= 0) return then();
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  const started = performance.now();
+  const wait = () => {
+    if (window.scrollY <= 1 || performance.now() - started > 900) then();
+    else requestAnimationFrame(wait);
+  };
+  requestAnimationFrame(wait);
+}
+
+/** The pill's words, as each site's: "6 new posts", "30+ new posts", "New posts" before a count. */
+const pillLabel = (n: { count: number; more: boolean } | null) => (!n || n.count === 0 ? "New posts" : `${n.count}${n.more ? "+" : ""} new post${n.count === 1 && !n.more ? "" : "s"}`);
+
+export function BothFollowingScreen({ siteChip }: { siteChip?: ReactNode }) {
+  const session = useStore(getSession().store, (s) => s);
+  const ibUser = useStore(getIbFlags().store, (f) => f.user);
+  const following = getFollowing();
+  const fs = useStore(following.store, (s) => s, shallow);
+  const fol = getIbFollowing();
+  const e6 = !!session.creds && !!session.user && !session.link;
+  // Inkbunny's threshold is read (and made, on a first sign-in) before the feed is shown
+  useLayoutEffect(() => {
+    if (ibUser) fol.open(ibUser);
+  }, [ibUser, fol]);
+  const ibOpen = useStore(fol.store, (s) => !!ibUser && s.user === ibUser.toLowerCase() && s.threshold !== null);
+  useEffect(() => {
+    if (e6 && fs.user && fs.status === "idle") void following.load();
+  }, [e6, fs.user, fs.status, following]);
+  // e621's marker is a request: 10 s without it and e621 is a failed side (the other's posts still show)
+  const [late, setLate] = useState<string | null>(null);
+  const waiting = e6 && fs.status !== "ready" && fs.status !== "error";
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => setLate(fs.user), THRESHOLD_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [waiting, fs.user]);
+  const e6Known = fs.status === "ready" || fs.status === "error" || (late !== null && late === fs.user);
+  const [grid, setGrid] = useState(false);
+  const { sheet } = useScreen();
+  const head = (count: string | null, tools: ReactNode) => (
+    <TitleRow title="Following" count={count}>
+      {tools}
+    </TitleRow>
+  );
+  return (
+    <GridSet value={setGrid}>
+      <div className="screen-frame" data-grid={grid || undefined}>
+        {ibUser && ibOpen && e6Known && session.user ? (
+          <BothFeed key={`${session.user.name}|${ibUser}`} e6User={session.user.name} ibUser={ibUser} grid={grid} setGrid={setGrid} sheet={sheet} head={head} siteChip={siteChip} e6Failed={fs.status === "error" ? (fs.error ?? "e621 didn't answer") : fs.status !== "ready" ? "e621 didn't answer" : null} />
+        ) : (
+          <>
+            {head(null, null)}
+            <div className="feed-list" data-testid="feed-waiting" />
+          </>
+        )}
+      </div>
+    </GridSet>
+  );
+}
+
+function BothFeed({
+  e6User,
+  ibUser,
+  grid,
+  setGrid,
+  sheet,
+  head,
+  siteChip,
+  e6Failed: e6FailedAtStart,
+}: {
+  e6User: string;
+  ibUser: string;
+  grid: boolean;
+  setGrid: (g: boolean) => void;
+  sheet: string | null;
+  head: (count: string | null, tools: ReactNode) => ReactNode;
+  siteChip?: ReactNode;
+  e6Failed: string | null;
+}) {
+  const { entry, visible, play } = useScreen();
+  const following = getFollowing();
+  const fol = getIbFollowing();
+  const fs = useStore(following.store, (s) => s, shallow);
+  const ibs = useStore(fol.store, (s) => s, shallow);
+  const session = useStore(getSession().store, (s) => s);
+  const filters = useStore(getPrefs().store, (p) => p.following);
+  const ratings = useStore(getPrefs().store, (p) => p.search.ratings);
+  const route = entry.route;
+  // the thresholds and e621's failure are the session's, as this feed began: a marker that arrives late must not swap the feed under the reader
+  const [{ e6T, ibT, e6Failed }] = useState(() => ({ e6T: following.store.get().threshold, ibT: fol.store.get().threshold, e6Failed: e6FailedAtStart }));
+  const [patient, setPatient] = useState(false);
+  const reg = getFeeds();
+  const generation = useStore(reg.generation, (g) => g);
+
+  const env = useMemo<BothFollowingEnv | null>(() => {
+    if (ibT === null || !session.creds || !session.user) return null;
+    return bothFollowingEnv({ ratings, filters, e6: { creds: session.creds, user: session.user }, ib: { user: ibUser }, e6Threshold: e6T, ibThreshold: ibT, e6Failed, patient, remember: session.remember });
+  }, [ratings, filters, session.creds, session.user, session.remember, ibUser, e6T, ibT, e6Failed, patient]);
+  const feed = useMemo(
+    () => (env ? bothFollowing(reg, env) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `generation` re-asks after the registry dropped feeds; the env names the rest
+    [reg, env, generation],
+  );
+  useShownFeed(feed);
+  useStore(feed?.version ?? reg.generation, (v) => v);
+  const q = feed?.queue instanceof MergedQueue ? feed.queue : null;
+  const posts = q?.posts ?? NO_POSTS;
+  const [expanded, setExpanded] = useState<ReadonlySet<PostId>>(() => new Set(expandedRuns));
+
+  // New is each site's own: e621's number above its marker, Inkbunny's inbox time after its threshold (P8)
+  const fresh = useCallback((p: Post) => (siteOf(p.id) === "ib" ? isNewIb(p, ibT) : e6T !== null && e6Number(p.id) > e6T), [e6T, ibT]);
+  const newCount = useMemo(() => posts.filter(fresh).length, [posts, posts.length, fresh]); // eslint-disable-line react-hooks/exhaustive-deps -- the queue grows in place
+  const last = posts[posts.length - 1];
+  const more = !!q && !q.exhausted && (!last || fresh(last));
+  const failures = q?.failures ?? [];
+  const live = (site: "e6" | "ib") => !failures.some((f) => f.site === site);
+  // seen: every side that is giving posts has been marked (a failed side can't be)
+  const seen = (!live("e6") || fs.marked !== null || e6T === null) && (!live("ib") || ibs.marked) && (fs.marked !== null || ibs.marked);
+  const unseen = seen ? 0 : newCount;
+  const label = newCountLabel(unseen, more && !seen);
+  useEffect(() => newOnFollowing.set({ user: e6User, count: unseen, more: more && !seen }), [e6User, unseen, more, seen]);
+  const filtered = !isDefaultFilters(filters);
+
+  const rowsFor = useCallback((list: Post[], exhausted: boolean) => feedRows(list, fresh, dividerIndex(list, fresh, exhausted), expanded), [fresh, expanded]);
+
+  // ---- instant paint: e621's saved first page is in the feed already (`bothFollowingEnv` reads it); check for newer behind it ----
+  const [counted, setCounted] = useState<{ q: object; n: { count: number; more: boolean } } | null>(null);
+  const newer = counted && counted.q === q ? counted.n : null;
+  const lastCheck = useRef(0);
+  const checkNewer = useRef<(force: boolean) => Promise<void>>(async () => {});
+  useLayoutEffect(() => {
+    checkNewer.current = async (force: boolean) => {
+      if (!q || (!force && Date.now() - lastCheck.current < RECHECK_MS)) return;
+      lastCheck.current = Date.now();
+      try {
+        const n = await q.countNewer();
+        if (n.count > 0) setCounted({ q, n });
+      } catch {
+        // offline or busy: the next return asks again
+      }
+    };
+  });
+  const e6q = q?.child("e6");
+  useEffect(() => {
+    if (!q || !e6q || !(e6q as { seeded?: boolean }).seeded || seededFeeds.has(q)) return;
+    seededFeeds.add(q);
+    void checkNewer.current(true);
+  }, [q, e6q]);
+
+  // Save e621's first posts once it sent them, as e621's own Following does (hearts given since folded in): the next visit paints from them
+  const favState = useStore(getFavs().store, (s) => s);
+  const headAt = useRef<{ q: object; at: number } | null>(null);
+  const headSig = useRef("");
+  useEffect(() => {
+    if (!e6q || !session.user || !env || e6q.posts.length === 0) return;
+    if (e6q.posts.length < FEED_HEAD_POSTS && !e6q.exhausted) return;
+    if (headAt.current?.q !== e6q) {
+      if (e6q.seeded) return;
+      headAt.current = { q: e6q, at: Date.now() };
+      headSig.current = "";
+    }
+    const list = e6q.posts.slice(0, FEED_HEAD_POSTS).map((p) => (favState.overlay.has(p.id) ? { ...p, stats: { ...p.stats, is_favorited: favedOf(favState, p), fav_count: favCountOf(favState, p) } } : p));
+    const sig = list.map((p) => `${p.id}${p.stats.is_favorited ? "f" : ""}`).join();
+    if (sig === headSig.current) return;
+    headSig.current = sig;
+    storage.saveFeedHead(session.user.name, { key: env.e6Key, at: headAt.current.at, posts: list, rawMax: e6q.rawMax ?? 0 }, session.remember);
+  });
+
+  const shownBefore = useRef(false);
+  useEffect(() => {
+    if (shownBefore.current && visible) void checkNewer.current(false);
+    shownBefore.current = true;
+  }, [visible]);
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState === "visible" && visible) void checkNewer.current(false);
+    };
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, [visible]);
+  useEffect(() => {
+    if (fs.newer || ibs.newer) void checkNewer.current(true);
+  }, [fs.newer, ibs.newer]);
+
+  // ---- marking seen: both markers, one toast ----
+  const marking = useRef(false);
+  const failedAt = useRef<number | null>(null);
+  const attempt = useRef<(force: boolean) => void>(() => {});
+  const markIfDue = (force: boolean) => {
+    if (!q || marking.current) return;
+    const s = following.store.get();
+    const b = fol.store.get();
+    const e6Due = live("e6") && !!s.anchor && s.marked === null && !s.marking;
+    const ibDue = live("ib") && !b.marked && b.threshold !== null;
+    if (!e6Due && !ibDue) return;
+    // newer posts are known to be waiting (the pill is up): no point asking again until a refresh
+    if ((s.newer || b.newer) && !force) return;
+    if (!force && failedAt.current !== null && Date.now() - failedAt.current < RETRY_FAILED_MS) return;
+    // with a filter on, some new posts were never shown (rule 2); a mark you asked for skips that
+    if (!force && filtered) return;
+    const rawMax = q.rawMax ?? 0;
+    const e6Step = e6Due ? shouldMarkSeen({ threshold: s.threshold, rawMax, seenPast: true, filtered, force, newer: null, done: false }) : "wait";
+    const top = (q.child("ib") as { inboxTop?: string | null } | undefined)?.inboxTop ?? null;
+    const ibMoves = ibDue && top !== null && top > (b.marker ?? b.threshold ?? "");
+    if (e6Step !== "check" && !ibMoves) {
+      if (force) toast("Nothing newer to mark as seen");
+      return;
+    }
+    marking.current = true;
+    const env = { ratings: getPrefs().store.get().search.ratings, creds: session.creds, user: session.user };
+    const spec: FeedSpec = { kind: "search", tags: "", filters };
+    const query = (above: number) => feedQuery({ ...spec, tags: `search:subscriptions id:>${above}` }, env);
+    const markIb = async (): Promise<"marked" | "newer" | "skipped"> => {
+      if (!ibMoves || top === null) return "skipped";
+      const n = await q.child("ib")!.countNewer!();
+      if (n.count > 0) {
+        fol.setNewer(true);
+        return "newer";
+      }
+      fol.mark(top, ibUser);
+      return "marked";
+    };
+    void Promise.all([e6Step === "check" ? following.markSeen(rawMax, query, force, true) : Promise.resolve("skipped" as const), markIb().catch((e: unknown) => e)])
+      .then(([e6r, ibr]) => {
+        const ibErr = ibr instanceof Error ? ibr : null;
+        if (e6r === "failed" || ibErr) {
+          failedAt.current = Date.now();
+          if (ibErr && force) toast.error(`Couldn't mark as seen: ${ibErr.message}`);
+        }
+        if (e6r === "newer" || ibr === "newer") {
+          if (force) toast("New posts came in, so nothing was marked. Refresh to see them.");
+          return;
+        }
+        const where = [e6r === "marked" ? "on e621" : null, e6r === "local" || ibr === "marked" ? "on this device" : null].filter(Boolean);
+        if (where.length > 0) toast(`Marked as seen ${where.join(" and ")}`, { icon: createElement(Eye) });
+      })
+      .finally(() => {
+        marking.current = false;
+      });
+  };
+  useLayoutEffect(() => {
+    attempt.current = markIfDue;
+  });
+
+  // Rule 1, scrolling: a screen past the divider, then at rest.
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const onView = useCallback(
+    (v: { top: number; height: number; dividerTop: number | null; total: number }) => {
+      clearTimeout(idle.current);
+      if (!visible || !scrolledPast(v.dividerTop, v, v.total)) return;
+      idle.current = setTimeout(() => attempt.current(false), SEEN_IDLE_MS);
+    },
+    [visible],
+  );
+  useEffect(() => () => clearTimeout(idle.current), []);
+  useEffect(() => {
+    if (!visible) clearTimeout(idle.current);
+  }, [visible]);
+
+  // Rule 1, playing: the player went past the last new post (to an old one).
+  const playedNew = useRef(false);
+  useEffect(() => {
+    const pid = paramId(play);
+    const sub = pid !== null && siteOf(pid) === "ib" ? submissionOf(pid) : null;
+    const at = pid === null ? undefined : sub === null ? posts.find((p) => p.id === pid) : posts.find((p) => p.ib?.sub === sub);
+    if (!play || !at) {
+      playedNew.current = false;
+      return;
+    }
+    if (fresh(at)) {
+      playedNew.current = true;
+      return;
+    }
+    if (playedNew.current) attempt.current(false);
+  }, [play, posts, fresh]);
+
+  const refresh = () => {
+    if (!feed) return;
+    following.clearNewer();
+    fol.setNewer(false);
+    setCounted(null);
+    lastCheck.current = 0;
+    failedAt.current = null;
+    // the saved first page is now old: the new feed starts from e621, not from it
+    if (session.user) storage.saveFeedHead(session.user.name, null, session.remember);
+    setPatient(true);
+    getFeeds().drop(feed.key);
+    toTop(visible);
+  };
+  const showNewer = () => scrollUpThen(refresh);
+  const pull = async () => {
+    void following.reread();
+    refresh();
+  };
+  const change = (f: typeof filters) => {
+    getPrefs().setFollowing(f);
+    toTop(visible);
+  };
+
+  const caughtNote = ibs.marked ? "Inkbunny still shows them as unread" : fs.marked === "e621" ? "Marked as seen on e621" : fs.marked === "local" ? "Marked as seen on this device" : ibs.olderNote ? "Older unread posts from Inkbunny are below." : undefined;
+  const lateIb = q?.late.find((l) => l.site === "ib");
+  const followCount = fs.anchor?.tag_count ?? null;
+
+  const tools = (
+    <div className="tools">
+      <button type="button" className="toolbar-circle tool-search" aria-label="Search" onClick={() => getNav().push({ screen: { kind: "search" }, play: null }, { from: "following" })}>
+        <Search aria-hidden />
+      </button>
+      <GridToggle grid={grid} setGrid={setGrid} />
+      <button data-pop-end type="button" className="toolbar-circle" aria-label="More" aria-haspopup="dialog" data-menu="menu" onClick={() => getNav().openSheet("menu")} data-testid="following-more">
+        <MoreHorizontal aria-hidden />
+      </button>
+    </div>
+  );
+
+  return (
+    <>
+      {head(unseen > 0 ? label : null, tools)}
+      <Suspense fallback={null}>
+        <PullToRefresh enabled={visible && !sheet && !play} onRefresh={pull} />
+      </Suspense>
+      <p className="screen-sub" aria-live="polite" data-testid="following-status">
+        {label && unseen > 0 ? (
+          <>
+            <b>{label}</b> since your last visit
+          </>
+        ) : (
+          label
+        )}
+      </p>
+      {siteChip}
+      <ChipsRow filters={filters} chips={[...CHIPS]} onChange={change} />
+      {q && <BothRow failures={failures} retry={() => q.retry()} />}
+      {lateIb && !lateIb.ready && (
+        <div className="feed-more-row both-row" role="status" data-testid="both-loading-ib">
+          <span>Loading Inkbunny…</span>
+        </div>
+      )}
+      {(fs.newer || fs.stale || ibs.newer || newer || lateIb?.ready) && (
+        <div className="top-pill-row">
+          <button type="button" className="top-pill" onClick={showNewer} data-testid="new-posts-pill">
+            <ArrowUp aria-hidden /> {pillLabel(newer)}
+          </button>
+        </div>
+      )}
+      {fs.anchor === null && fs.status === "ready" && live("e6") && (
+        <div className="ib-nag" data-testid="both-e6-none">
+          <span>You don&rsquo;t follow anyone on e621 yet</span>
+          <button type="button" className="ib-nag-go" onClick={() => getNav().push({ screen: { kind: "search" }, play: null })}>
+            Find artists
+          </button>
+        </div>
+      )}
+      <FeedBody
+        feed={feed}
+        grid={grid}
+        route={route}
+        anchorKey={feed ? `following:${feed.key}` : undefined}
+        empty={(stats) =>
+          filtered || stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 ? (
+            <StateBlock
+              mood="look"
+              screen
+              head="No posts match"
+              text="Your filters, ratings or blacklist hide everything new."
+              testId="following-empty"
+              actions={
+                filtered && (
+                  <button type="button" className="btn-tonal" onClick={() => change({ ...filters, media: DEFAULT_FILTERS.media, hideFaved: false })}>
+                    Reset filters
+                  </button>
+                )
+              }
+            />
+          ) : followCount === null || followCount === 0 ? (
+            <EmptyInbox />
+          ) : (
+            <StateBlock mood="snooze" screen head="No posts yet" text="None of the artists you follow or watch has posted since you looked." testId="following-empty" />
+          )
+        }
+        onTag={onFeedTag}
+        rowsFor={rowsFor}
+        fresh={fresh}
+        caughtNote={caughtNote}
+        onExpand={(run) => {
+          expandedRuns.add(run);
+          setExpanded(new Set(expandedRuns));
+        }}
+        onView={onView}
+      />
+      <PlayFab feed={feed} route={route} count={unseen} />
+      {(sheet === "menu" || sheet === "mark-all") && (
+        <Suspense fallback={null}>
+          <FollowingSheets sheet={sheet} count={{ n: newCount, more }} canMark={newCount > 0 && !seen} onRefresh={refresh} onMark={() => attempt.current(true)} where="on e621 and on this device" />
+        </Suspense>
+      )}
+      {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}
+    </>
+  );
+}

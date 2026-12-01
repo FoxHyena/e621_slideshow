@@ -55,7 +55,7 @@ export interface Following {
    * `query` is the feed's own search with `id:>N` in its tag box.
    */
   /** `force`: Mark all as seen, which says why when it can't. */
-  markSeen(rawMax: number, query: (above: number) => string, force?: boolean): Promise<MarkResult>;
+  markSeen(rawMax: number, query: (above: number) => string, force?: boolean, quiet?: boolean): Promise<MarkResult>;
   /** Read e621's anchor row again (pull to refresh): what you follow may have changed. The threshold stays. */
   reread(): Promise<void>;
   /** The new-posts pill was used, or the feed started over: the next check runs fresh. */
@@ -142,7 +142,7 @@ export function createFollowing(
     }
   };
 
-  const markSeen = async (rawMax: number, query: (above: number) => string, force = false): Promise<MarkResult> => {
+  const markSeen = async (rawMax: number, query: (above: number) => string, force = false, quiet = false): Promise<MarkResult> => {
     const s = store.get();
     if (!creds || !s.user || !s.anchor || s.marking || s.marked) return "skipped";
     const mine = epoch;
@@ -179,14 +179,15 @@ export function createFollowing(
       if (saved) storage.saveMarker(user, { ...saved, marked: true }, remember);
       if (moved) {
         done({ marked: "e621", newer: false, failedAt: null });
-        notify("Marked as seen on e621");
+        // quiet: Both says one thing for both markers
+        if (!quiet) notify("Marked as seen on e621");
         return "marked";
       }
       console.warn(`Following: kept the seen marker on this device (${why})`);
       storage.saveLocalSeen(user, Math.max(rawMax, storage.loadLocalSeen(user)), remember);
       done({ marked: "local", newer: false, failedAt: null });
       // The visit went through but the read-back didn't: e621 most likely took it, we just can't tell.
-      notify(visited && !why.startsWith("e621") ? "Marked as seen. Couldn't confirm it with e621." : "Marked as seen on this device. e621 didn't take it.");
+      if (!quiet) notify(visited && !why.startsWith("e621") ? "Marked as seen. Couldn't confirm it with e621." : "Marked as seen on this device. e621 didn't take it.");
       return "local";
     } catch (e) {
       done({ failedAt: now() });

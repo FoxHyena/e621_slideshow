@@ -47,6 +47,7 @@ const shown = (page: Page) =>
     }),
   );
 const chip = (page: Page) => page.getByTestId("favorites-site");
+const chipOf = (page: Page, feed: string) => page.getByTestId(`${feed}-site`);
 
 test("both signed in: the chip offers e621 · Inkbunny · Both, Both by default (UX §16)", async ({ page, hosts }) => {
   hosts.allowE621();
@@ -115,4 +116,113 @@ test("e621 can't be reached: Inkbunny's favorites show with an e621 row (O8.2)",
   await page.goto("/favorites");
   await expect.poll(() => shown(page)).toEqual(["ib9001", "ib9002", "ib9003", "ib9004"]);
   await expect(page.getByTestId("both-row-e6")).toContainText("e621 posts are missing");
+});
+
+// ---- Following on Both (S4b; UX §7, §10; P8; O8.2) ------------------------------------------------------------------
+
+/** e621 follows fox_artist: 2003 (7 h) and 2002 (2 d) are above its marker (2001), 2001 (4 d) is below. Inkbunny's inbox: 9100 (2.4 h), 9101 (1 d) New, 9102 (10 d) older. */
+async function followingSetup(page: Page, o: { ib?: IbMockSub[]; e6?: MockPostSpec[] } = {}) {
+  const e6Specs = o.e6 ?? [
+    { id: 2003, created_at: ago(0.3), artist: "fox_artist", tags: ["solo"] },
+    { id: 2002, created_at: ago(2), artist: "fox_artist", tags: ["solo"] },
+    { id: 2001, created_at: ago(4), artist: "fox_artist", tags: ["solo"] },
+  ];
+  const e6 = await mockE621(page, e6Specs);
+  e6.subscriptions = ["fox_artist"];
+  e6.lastSeen = 2001;
+  const subs = o.ib ?? [
+    { id: 9100, artist: "Fox_Painter", unread: 0.1 },
+    { id: 9101, artist: "Fox_Painter", unread: 1 },
+    { id: 9102, artist: "Fox_Painter", unread: 10, ageDays: 10 },
+  ];
+  const ib = await mockInkbunny(page, subs);
+  await ibSignedIn(page, ib);
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "tester", apiKey: "goodkey" })));
+  return { e6, ib };
+}
+/** Inkbunny's first page may miss the 1.5 s first paint (a cold dev server): then it waits behind the new-posts pill, which this takes (UX §10). */
+async function inkbunnyIn(page: Page) {
+  const pill = page.getByTestId("new-posts-pill");
+  await expect.poll(async () => ((await shown(page)).some((s) => s.startsWith("ib")) ? "in" : (await pill.count()) ? "pill" : "wait"), { timeout: 15_000 }).not.toBe("wait");
+  if (await pill.count()) await pill.click();
+}
+const toasts = (page: Page) => page.locator("[data-sonner-toast]");
+
+test("Following on Both: New posts of both sites on top in time order, one divider, the rest below (P8, UX §10)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await followingSetup(page);
+  await page.goto("/following");
+  await expect(chipOf(page, "following").getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
+  // New: ib9100 (2.4 h), e2003 (7 h), ib9101 (1 d), e2002 (2 d); then the divider; then e2001 (4 d), ib9102 (10 d)
+  await expect.poll(() => shown(page)).toEqual(["ib9100", "e2003", "ib9101", "e2002", "e2001", "ib9102"]);
+  await expect(page.getByTestId("card-new")).toHaveCount(4);
+  await expect(page.getByTestId("caught-up")).toHaveCount(1);
+  await expect(page.getByTestId("following-status")).toContainText("4 new");
+});
+
+test("marking seen moves both markers in one go, with one toast (UX §7)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const { e6 } = await followingSetup(page);
+  await page.goto("/following");
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  await page.getByTestId("following-more").click();
+  await page.getByTestId("following-mark-all").click();
+  await page.getByTestId("mark-all-confirm").click();
+  await expect(toasts(page)).toHaveCount(1);
+  await expect(toasts(page).first()).toContainText("Marked as seen on e621 and on this device");
+  expect(e6.visits).toBe(1);
+  const m = await page.evaluate(() => localStorage.getItem("e6ss:v1:ib-seen:some_one"));
+  expect(JSON.parse(m!)).toMatch(/^\d{4}-\d\d-\d\d /);
+});
+
+test("Inkbunny's inbox can't be read: e621's Following shows with one row, Retry starts over (O8.2)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const { ib } = await followingSetup(page);
+  ib.override = (script) => (script === "search" ? { status: 502, body: undefined } : null);
+  await page.goto("/following");
+  await expect.poll(() => shown(page)).toEqual(["e2003", "e2002", "e2001"]);
+  await expect(page.getByTestId("both-row-ib")).toContainText("Inkbunny posts are missing");
+  ib.override = null;
+  await page.getByTestId("both-retry").click();
+  await expect.poll(() => shown(page)).toContain("ib9100");
+});
+
+test("e621 couldn't give its marker: Inkbunny's inbox shows with an e621 row (P8: a failed side)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const { e6 } = await followingSetup(page);
+  e6.subscriptions = ["fox_artist"];
+  await page.route("https://e621.net/saved_searches**", (r) => r.fulfill({ status: 500, body: "" }));
+  await page.route("https://e621.net/tag_subscriptions.json**", (r) => r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "{}" }));
+  await page.goto("/following");
+  await expect.poll(() => shown(page)).toContain("ib9100");
+  await expect(page.getByTestId("both-row-e6")).toContainText("e621 posts are missing");
+});
+
+test("one heart favorites both sites on a matched post in Both (owner, 2026-11-30)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  // 2003 is followed on e621 and also on Inkbunny as 9101 (same file): shown once, as the e621 post
+  const { e6, ib } = await followingSetup(page, {
+    e6: [
+      { id: 2003, created_at: ago(0.3), artist: "fox_artist", md5: H(5001) },
+      { id: 2001, created_at: ago(4), artist: "fox_artist" },
+    ],
+    ib: [
+      { id: 9101, artist: "Fox_Painter", unread: 1, md5: [H(5001)] },
+      // on e621 too (3001, not followed), so a bridged Inkbunny post in Both
+      { id: 9100, artist: "Fox_Painter", unread: 0.1, md5: [H(5002)] },
+    ],
+  });
+  e6.posts.push(mockPost({ id: 3001, md5: H(5002), artist: "someone_else", tags: ["solo"] }));
+  await page.goto("/following");
+  await inkbunnyIn(page);
+  await expect.poll(() => shown(page)).toEqual(["ib9100", "e2003", "e2001"]);
+  // the survivor says where else it is
+  await expect(page.locator('[data-testid="post-card"][data-post-id="2003"]').getByTestId("post-also-ib")).toHaveText("Also on Inkbunny");
+  await page.locator('[data-testid="post-card"][data-post-id="2003"]').getByTestId("card-fav").click();
+  await expect.poll(() => e6.favorites).toEqual([{ method: "POST", postId: 2003 }]);
+  await expect.poll(() => ib.webCalls.filter((c) => c.path === "fav").map((c) => c.fields.submission_id)).toEqual(["9101"]);
+  // an Inkbunny post that is on e621: its heart favorites Inkbunny and e621's copy
+  await page.locator(`[data-testid="post-card"][data-post-id="${-(9100 * 10_000)}"]`).getByTestId("card-fav").click();
+  await expect.poll(() => e6.favorites.map((f) => f.postId)).toEqual([2003, 3001]);
+  await expect.poll(() => ib.webCalls.filter((c) => c.path === "fav").map((c) => c.fields.submission_id)).toEqual(["9101", "9100"]);
 });

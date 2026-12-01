@@ -1337,3 +1337,23 @@ Two fresh reviewers in parallel: the `code-review` skill at `high`, and a genera
 | 12 | note: the bridge's e621 lookups run per Inkbunny page in Both | accepted: the lane bounds them; they feed the blacklist and hearts |
 
 Unit 1105; typecheck and lint clean. Round 2 below.
+
+## S4a review round 2 (2026-11-30, bf12b00)
+
+Two fresh reviewers again (the `code-review` skill at `high`; a general agent proving or breaking the obligations). Both read the S4b scaffolding that rode in bf12b00 too.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **material** (both): the 1.5 s patience marked Inkbunny late even when nothing else could fill the feed (e621 empty, exhausted or failed), leaving an empty "exhausted" feed | fixed: a child is late only when posts are shown or another child holds a head (`othersCanFill`); else the feed waits; test |
+| 2 | **material** (S4b path): `MergedQueue`'s constructor threw when a child announced itself while the children were being made (a seeded e621 head calls `onChange`) | fixed: lanes start empty, the callback is a no-op until they exist; test |
+| 3 | **material** (S4b path): `bothFollowingKey` left out the e621 query's order/date/score filters | fixed: the e621 feed key (the query) is in it |
+| 4 | **material**: a cross-post whose e621 copy is not loaded yet shows twice | declined again: the recorded limit (DECISIONS "S4 split") |
+| 5 | **material**: a dropped Inkbunny twin is lost when the e621 copy that justified it later leaves (a media failure, a new rule); its MD5 stayed in `shown` | partly fixed: `shown` is rebuilt from the e621 posts still in the feed whenever one leaves, so later copies are not dropped for it; the already-dropped one stays dropped (principle 2: nothing slots in) and is recorded as a limit |
+| 6 | nit: read-ahead `ensure` unguarded; `within` leaked its timer when the child rejected | fixed (`finally`, a caught promise) |
+| 7 | nit: a dropped twin's heart state on its e621 survivor went stale | fixed: `twinsOf` keeps the Inkbunny post's id; the survivor's `both` is read from the Inkbunny child's latest post at every sync; test |
+| 8 | nit: `seenWith` rescans the e621 buffer per Inkbunny post | accepted: at most a few hundred posts per take, off the render path |
+| 9 | nit: row words differ from UX §12's Both column ("Inkbunny asked us to slow down · Retry", the cap's words) | accepted: the same words the Inkbunny feeds use (§12's table); UX §10 names no other |
+| 10 | nit: a stale queue's late `retry()` could drop a fresh feed under the same key | not reachable (the screen passes the current queue) |
+| 11 | nit: Following showed the Both chip over e621's feed | fixed by S4b |
+
+Unit 1119 after the S4b work below.

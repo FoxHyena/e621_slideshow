@@ -30,7 +30,7 @@ import { shallow, useStore } from "@/state/store";
 import { Goo } from "@/components/Goo";
 import { getIbFlags } from "@/state/ibFlags";
 import { chipSites, feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";
-import { IbFollowingScreen } from "@/shell/lazy";
+import { BothFollowingScreen, IbFollowingScreen } from "@/shell/lazy";
 import { SiteChip } from "./SiteChip";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openIbSignIn, openSignIn } from "./actions";
@@ -157,6 +157,12 @@ export function FollowingScreen() {
   const browsing = signedIn && browsingAs !== null && browsingAs === session.user?.name;
   const first = noOne || browsing;
 
+  if (chip === "both")
+    return (
+      <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
+        <BothFollowingScreen siteChip={sites ? <SiteChip site={chip} sites={sites} /> : undefined} />
+      </Suspense>
+    );
   if (site === "ib")
     return (
       <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>

@@ -265,3 +265,79 @@ describe("the merged list follows its children", () => {
     expect(e.asked).toBe(asked);
   });
 });
+
+describe("S4b: a slow child on the first paint, a seeded child, a survivor's twin", () => {
+  const slow = (i: Fake, ms: number) => {
+    const ensure = i.ensure.bind(i);
+    i.ensure = async (n) => {
+      await new Promise((r) => setTimeout(r, ms));
+      return ensure(n);
+    };
+  };
+  const withPatience = (e: SlideQueue, i: SlideQueue, ms: number) =>
+    new MergedQueue("both:test", (): MergeChild[] => [
+      { site: "e6", queue: e, key: keyOf },
+      { site: "ib", queue: i, key: keyOf, firstWaitMs: ms },
+    ]);
+
+  it("Inkbunny past its patience is left out of the first paint, then offered when it arrives (UX §10)", async () => {
+    const i = new Fake([ibAt(9, 9)]);
+    slow(i, 80);
+    const q = withPatience(new Fake([e6At(5, 3)]), i, 10);
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(5)]);
+    expect(q.late).toEqual([{ site: "ib", ready: false }]);
+    expect(q.exhausted).toBe(true);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(q.late).toEqual([{ site: "ib", ready: true }]);
+    // nothing slotted into what was shown
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(5)]);
+  });
+
+  it("with nothing else to show, it waits for the slow side instead of reading as empty", async () => {
+    const i = new Fake([ibAt(9, 9)]);
+    slow(i, 60);
+    const q = withPatience(new Fake([]), i, 10);
+    await drain(q);
+    expect(q.late).toEqual([]);
+    expect(q.posts.map((p) => p.ib?.sub)).toEqual([9]);
+  });
+
+  it("a child that announces itself while the children are being made does not break the constructor", () => {
+    expect(
+      () =>
+        new MergedQueue("both:test", (changed): MergeChild[] => {
+          changed();
+          return [{ site: "e6", queue: new Fake([]), key: keyOf }];
+        }),
+    ).not.toThrow();
+  });
+
+  it("a post in Both on both sites carries the other's heart; an Inkbunny post bridged to e621, and an e621 survivor with its twin", async () => {
+    const ibp = ibAt(1, 8);
+    ibp.ib = { ...ibp.ib!, e6Id: e6Id(77), e6Stats: { faved: false, favs: 4 } };
+    let changed = () => {};
+    const ibq = new Fake([ibp]);
+    const q = new MergedQueue("both:test", (c): MergeChild[] => {
+      changed = c;
+      return [
+        { site: "e6", queue: new Fake([e6At(10, 9, hex(100))]), key: keyOf },
+        { site: "ib", queue: ibq, key: keyOf },
+      ];
+    });
+    await drain(q);
+    // hex(100) is the Inkbunny post's full hash: it was dropped, and the survivor knows it
+    expect(q.posts).toHaveLength(1);
+    expect(q.posts[0].both).toEqual({ id: ibKey(1, 0), faved: false, favs: ibp.stats.fav_count });
+    // a heart given on the Inkbunny twin shows on the survivor after a sync
+    q.patch(ibKey(1, 0), { stats: { ...ibp.stats, is_favorited: true } });
+    changed(); // the child's own change callback, as IbQueue.patch fires it
+    expect(q.posts[0].both?.faved).toBe(true);
+    // an Inkbunny post that stays, bridged: its `both` is the e621 post
+    const solo = ibAt(2, 7, {});
+    solo.ib = { ...solo.ib!, e6Id: e6Id(88), e6Stats: { faved: false, favs: 6 } };
+    const r = merged(new Fake([]), new Fake([solo]));
+    await drain(r);
+    expect(r.posts[0].both).toEqual({ id: e6Id(88), faved: false, favs: 6 });
+  });
+});

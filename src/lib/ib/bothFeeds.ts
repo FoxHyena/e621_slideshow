@@ -103,7 +103,7 @@ export function bothFollowingEnv(o: Omit<BothFollowingEnv, "e6Key" | "e6Head"> &
 }
 
 export function bothFollowingKey(env: BothFollowingEnv): string {
-  return `both:${JSON.stringify(["following", env.e6.user?.name ?? null, env.e6.creds?.username ?? null, env.ib.user.toLowerCase(), env.ratings, env.filters.media, env.filters.hideFaved, env.e6Threshold, env.ibThreshold, env.e6Failed !== null])}`;
+  return `both:${JSON.stringify(["following", env.e6.user?.name ?? null, env.e6.creds?.username ?? null, env.ib.user.toLowerCase(), env.ratings, env.e6Key, env.filters.media, env.filters.hideFaved, env.e6Threshold, env.ibThreshold, env.e6Failed !== null])}`;
 }
 
 /** Following on both sites: New of each on top (by that site's own marker), then the rest, each in time order. Not fetched until a screen asks. */

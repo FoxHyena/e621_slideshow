@@ -33,7 +33,7 @@ export function SiteWord({ post, after = " · " }: { post: Pick<Post, "id">; aft
  * (the card and the post page); the bars and Post info already are one face or the other as a whole. `pageWords` off leaves
  * them to the pill that already says it (the card's "3 pages", the viewer's counter).
  */
-export function PostIdWords({ post, mono = false, pageWords = true }: { post: Pick<Post, "id" | "ib">; mono?: boolean; pageWords?: boolean }) {
+export function PostIdWords({ post, mono = false, pageWords = true }: { post: Pick<Post, "id" | "ib" | "both">; mono?: boolean; pageWords?: boolean }) {
   const { id, page } = postLabelParts(post);
   return (
     <>
@@ -45,6 +45,13 @@ export function PostIdWords({ post, mono = false, pageWords = true }: { post: Pi
         <>
           {" · "}
           <span className="nowrap" data-testid="post-also">Also on e621</span>
+        </>
+      )}
+      {/* an e621 post in Both whose Inkbunny copy was dropped (S4b, UX §10) */}
+      {!post.ib && post.both && (
+        <>
+          {" · "}
+          <span className="nowrap" data-testid="post-also-ib">Also on Inkbunny</span>
         </>
       )}
     </>
