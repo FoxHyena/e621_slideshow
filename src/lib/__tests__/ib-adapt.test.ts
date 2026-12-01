@@ -57,9 +57,13 @@ describe("adaptSubmission: one field at a time (PLAN P5, O5.1)", () => {
     expect(["application/x-shockwave-flash", "audio/mpeg", "text/plain", ""].map(ext)).toEqual(["other", "other", "other", "other"]);
   });
 
-  it("a video's sample is a still, so a card's poster is a picture", () => {
-    const p = one({ files: [file(0, { mimetype: "video/mp4", file_url_screen: `${M}/files/full/1/0_clip.mp4`, file_url_full: `${M}/files/full/1/0_clip.mp4` })] });
+  it("a video plays its full file (Inkbunny names a screen file it never made); its sample is a still, so a card's poster is a picture", () => {
+    // the shape Inkbunny sends for a video (3995381, live): a screen URL that answers 404
+    const p = one({
+      files: [file(0, { mimetype: "video/mp4", file_url_screen: `${M}/files/screen/1/0_clip.mp4`, file_url_full: `${M}/files/full/1/0_clip.mp4` })],
+    });
     expect(p.files.original.url).toBe(`${W}/img/files/full/1/0_clip.mp4`);
+    expect(p.ib?.full.url).toBe(`${W}/img/files/full/1/0_clip.mp4`);
     expect(p.files.sample.jpg).toBe(`${W}/img/thumbnails/huge/1/0_x_noncustom.jpg`);
   });
 

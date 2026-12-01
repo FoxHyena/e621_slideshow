@@ -114,7 +114,9 @@ function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: numb
   const why = yes(sub.friends_only) ? "friends" : yes(sub.hidden) ? "hidden" : yes(sub.guest_block) ? "guest" : null;
   const ext = EXT[(file?.mimetype ?? "").toLowerCase()] ?? "other";
   const video = ext === "mp4" || ext === "webm";
-  const screen = blocked ? null : ibImage(file?.file_url_screen || file?.file_url_full);
+  // A video's "screen" and "preview" URLs name files Inkbunny never made (404, seen live on 3995381): only the
+  // full file plays. A picture's screen file is the smaller one the player shows.
+  const screen = blocked ? null : ibImage(video ? file?.file_url_full || file?.file_url_screen : file?.file_url_screen || file?.file_url_full);
   const full = blocked ? null : ibImage(file?.file_url_full || file?.file_url_screen);
   const [sw, sh] = [int(file?.screen_size_x), int(file?.screen_size_y)];
   const [fw, fh] = [int(file?.full_size_x), int(file?.full_size_y)];
