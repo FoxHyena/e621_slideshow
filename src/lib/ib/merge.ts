@@ -408,6 +408,8 @@ export class MergedQueue implements SlideQueue {
               // patience ran out but nothing else can fill the feed: wait as long as it takes (never an empty, idle feed)
               if (run === this.run && patience && l.child.firstWaitMs !== undefined && this.head(l) === null && this.live(l) && l.child.queue.error === null && !this.othersCanFill(l)) await asked;
             } catch {
+              // cancelled or disposed meanwhile (an abort that surfaced as a throw): not this run's failure
+              if (run !== this.run) return;
               // a child that throws outside its own error handling is a failed child, not a failed feed
               l.dead ??= { site: l.child.site, cause: "bug", message: "Something went wrong" };
               return;

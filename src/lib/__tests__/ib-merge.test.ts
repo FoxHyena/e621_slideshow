@@ -180,6 +180,19 @@ describe("a failing site is a row, not an empty feed (O8.2)", () => {
     expect(q.failures).toEqual([{ site: "e6", cause: "bug", message: "Something went wrong" }]);
   });
 
+  it("a child that throws after the feed was cancelled is not a failed child (S4 merge review)", async () => {
+    const slow = new Fake([e6At(1, 1)]);
+    let reject!: (e: Error) => void;
+    slow.ensure = () => new Promise<void>((_, r) => (reject = r));
+    const q = merged(slow, new Fake([ibAt(9, 8)]));
+    const asked = q.ensure(0);
+    await Promise.resolve();
+    q.cancel();
+    reject(new Error("aborted"));
+    await asked;
+    expect(q.failures).toEqual([]);
+  });
+
   it("Inkbunny's cap is a row too, with no error", async () => {
     const i = new Fake([ibAt(9, 8)], 1);
     i.cause = "cap";

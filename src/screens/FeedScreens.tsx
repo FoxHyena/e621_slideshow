@@ -285,10 +285,11 @@ const FAVORITES_CHIPS: ChipId[] = ["media", "sort", "score"];
  * Inkbunny side and Both are their own screens, in Inkbunny's chunk.
  */
 export function FavoritesScreen({ params }: { params: string }) {
-  const e6 = useStore(getSession().store, (s) => !!s.creds && !!s.user && !s.link);
+  const e6 = useStore(getSession().store, (s) => !!s.creds && !!s.user);
+  const link = useStore(getSession().store, (s) => s.link);
   const flags = useStore(getIbFlags().store, (f) => f);
   const saved = useStore(getPrefs().store, (p) => p.ib.chips.favorites);
-  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null });
+  const mode = sourcesMode({ e6, ibOn: flags.on, ibSignedIn: flags.user !== null, link });
   const sites = chipSites("favorites", mode);
   const site = feedSite("favorites", mode, saved);
   if (site === "ib" || site === "both") {

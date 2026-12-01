@@ -103,10 +103,9 @@ export function BothFollowingScreen({ siteChip }: { siteChip?: ReactNode }) {
   // e621's marker never came (or came too late): read it again where it failed, and build the feed afresh with what is known now
   const startRetry = () => {
     setTries((n) => n + 1);
-    if (fs.status === "error") {
-      setLate(null);
-      void following.load();
-    }
+    // the marker failed: read it again; it was only slow: wait for it again (the 10 s start over), so the feed is rebuilt with it
+    setLate(null);
+    if (fs.status === "error") void following.load();
   };
   const e6Known = fs.status === "ready" || fs.status === "error" || (late !== null && late === fs.user);
   const [grid, setGrid] = useState(false);
@@ -436,7 +435,7 @@ function BothFeed({
           </button>
         </div>
       )}
-      {fs.anchor === null && fs.status === "ready" && live("e6") && (
+      {!e6Follows && e6Failed === null && fs.status === "ready" && (
         <div className="ib-nag" data-testid="both-e6-none">
           <span>You don&rsquo;t follow anyone on e621 yet</span>
           <button type="button" className="ib-nag-go" onClick={() => getNav().push({ screen: { kind: "search" }, play: null })}>
@@ -484,7 +483,7 @@ function BothFeed({
       <PlayFab feed={feed} route={route} count={unseen} />
       {(sheet === "menu" || sheet === "mark-all") && (
         <Suspense fallback={null}>
-          <FollowingSheets sheet={sheet} count={{ n: newCount, more }} canMark={newCount > 0 && !seen} onRefresh={refresh} onMark={() => attempt.current(true)} where="on e621 and on this device" />
+          <FollowingSheets sheet={sheet} count={{ n: newCount, more }} canMark={newCount > 0 && !seen} onRefresh={refresh} onMark={() => attempt.current(true)} where={live("e6") ? (live("ib") ? "on e621 and on this device" : "on e621") : "on this device"} />
         </Suspense>
       )}
       {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}

@@ -11,9 +11,11 @@ export type SourcesMode = 1 | 2 | 3 | 4 | 5 | 6;
 export type FeedSite = "e6" | "ib" | "both";
 export type ChipFeed = "following" | "favorites";
 
-export function sourcesMode({ e6, ibOn, ibSignedIn }: { e6: boolean; ibOn: boolean; ibSignedIn: boolean }): SourcesMode {
+export function sourcesMode({ e6, ibOn, ibSignedIn, link = false }: { e6: boolean; ibOn: boolean; ibSignedIn: boolean; link?: boolean }): SourcesMode {
   // off but still signed in (UX §1) counts as off
   const ib = !ibOn ? 0 : ibSignedIn ? 2 : 1;
+  // a share link's e621 account is someone else's: it is never half of Both (its Inkbunny side shows as a choice, as before S4)
+  if (link && e6 && ib === 2) return 5;
   return ((e6 ? 4 : 1) + ib) as SourcesMode;
 }
 

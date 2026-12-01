@@ -205,6 +205,21 @@ test("e621 couldn't give its marker: Inkbunny's inbox shows with an e621 row (P8
   await expect.poll(() => shown(page)).toContain("e2003");
 });
 
+test("e621 follows no one: Inkbunny's inbox shows with the 'You don't follow anyone on e621 yet' row, and marking says this device only (S4 merge review)", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const { e6 } = await followingSetup(page);
+  e6.subscriptions = null;
+  await page.goto("/following");
+  await inkbunnyIn(page);
+  await expect.poll(() => shown(page)).toContain("ib9100");
+  await expect(page.getByTestId("both-e6-none")).toContainText("You don’t follow anyone on e621 yet");
+  await expect(page.getByTestId("both-row-e6")).toHaveCount(0);
+  await page.getByTestId("following-more").click();
+  await page.getByTestId("following-mark-all").click();
+  await expect(page.getByText(/as seen on this device\?/)).toBeVisible();
+  await expect(page.getByText(/on e621 and on this device/)).toHaveCount(0);
+});
+
 test("one heart favorites both sites on a matched post in Both (owner, 2026-11-30)", async ({ page, hosts }) => {
   hosts.allowE621();
   // 2003 is followed on e621 and also on Inkbunny as 9101 (same file): shown once, as the e621 post
