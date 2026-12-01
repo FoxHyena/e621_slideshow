@@ -29,7 +29,8 @@ import { getFeeds, type Feed } from "@/state/feeds";
 import { getSession } from "@/state/session";
 import { createStore, useStore } from "@/state/store";
 import { e6Number, idFrom, idNumber, siteOf } from "@/lib/ib/ids";
-import { ownerOf, setOwner } from "@/lib/slideshow/pages";
+import { ownerOf } from "@/lib/slideshow/pages";
+import { askError, type IbAskError } from "@/components/IbAskPanel";
 import { ibCore } from "@/shell/lazy";
 import { postScreen } from "@/nav/postLinks";
 
@@ -337,33 +338,37 @@ function useThumbs(list: Page[] | null) {
 /**
  * An Inkbunny submission's first page (it carries every page) by its number, for the viewer and the reader
  * when no feed on screen holds it (a link, a reload): the post, null when Inkbunny has none or won't show
- * it, undefined until known; `error` is the lane's own words when the ask failed. The Inkbunny code comes
- * in by its door (`ibCore`), so an e621 visit never loads it.
+ * it, undefined until known. A failed ask is `error` (the lane's words and cause), with `retry` to ask
+ * again and `retryNow` to lift the lane's back-off first. The Inkbunny code comes in by its door (`ibCore`),
+ * so an e621 visit never loads it.
  */
-export function useIbSubmission(sub: number | null): { post: Post | null | undefined; error: string | null } {
-  const [got, setGot] = useState<{ sub: number; post: Post | null; error: string | null } | null>(null);
+export function useIbSubmission(sub: number | null): { post: Post | null | undefined; error: IbAskError | null; retry: () => void; retryNow: () => void } {
+  const [got, setGot] = useState<{ sub: number; post: Post | null; error: IbAskError | null } | null>(null);
+  const [tries, setTries] = useState(0);
   const known = sub === null ? undefined : ownerOf(sub);
   useEffect(() => {
     if (sub === null || known) return;
     // not cancelled on leaving: an aborted call takes a guest sign-in being made with it, and the answer is kept
     let live = true;
     ibCore()
-      .then((m) => m.ibSubmission(sub))
-      .then((post) => {
-        if (post) setOwner(post);
-        if (live) setGot({ sub, post, error: null });
-      })
+      .then((m) => m.ibSubmission(sub, { fresh: tries > 0 }))
+      .then((post) => live && setGot({ sub, post, error: null }))
       .catch((e: unknown) => {
         if (!live || (e instanceof DOMException && e.name === "AbortError")) return;
-        setGot({ sub, post: null, error: e instanceof Error ? e.message : "Couldn't reach Inkbunny" });
+        setGot({ sub, post: null, error: askError(e) });
       });
     return () => {
       live = false;
     };
-  }, [sub, known]);
-  if (sub === null) return { post: undefined, error: null };
-  if (known) return { post: known, error: null };
-  return got?.sub === sub ? { post: got.post, error: got.error } : { post: undefined, error: null };
+  }, [sub, known, tries]);
+  const retry = () => {
+    setGot(null);
+    setTries((t) => t + 1);
+  };
+  const retryNow = () => void ibCore().then((m) => m.skipIbBackOff()).finally(retry);
+  if (sub === null) return { post: undefined, error: null, retry, retryNow };
+  if (known) return { post: known, error: null, retry, retryNow };
+  return got?.sub === sub ? { post: got.post, error: got.error, retry, retryNow } : { post: undefined, error: null, retry, retryNow };
 }
 
 // ---- on a feed card --------------------------------------------------------------

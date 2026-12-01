@@ -373,3 +373,24 @@ and, on 3: "Don't need notice for 3 though, users will already be familiar with 
   feed with Inkbunny on stays e621 (Both isn't built), a sheet over an Inkbunny screen takes Inkbunny's colours, the Bends
   fallback colours. The e621 sign-in sheet's colours over an Inkbunny screen stay open: nothing on an Inkbunny screen opens it yet.
 - **Not done here**: Zoom and Save through the Worker, the post page, cold `/ib-post` links, the kill switch (S1h).
+
+## 2026-11-30 — S1g review round 1
+
+- **A failed ask has the feed's words, from one place** (`src/components/IbAskPanel.tsx`): `IbAskFailed` is `SitePanel` by cause
+  (off: no button; busy: Snooze, the countdown to the lane's `pausedUntil`, Try now lifting the back-off; unreachable and the
+  rest: Try again) plus Open on Inkbunny, always. `IbMissing` is UX §11's "This post isn't on Inkbunny" with Open on Inkbunny.
+  `ibBlockedWords` is §11's blocked words by `ib.blocked`. The comic page and the viewer/reader cold link both use them, so a
+  502 or a slow-down is never shown as "missing", and a busy comic page asks again by itself when the wait is up.
+- **The compact Sign in of a guest-blocked post waits for S2**: Inkbunny has no sign-in until then. The words and Open on
+  Inkbunny are there; S1f's guest-blocked artist state waits the same way.
+- **An account change mid-ask is asked again** (`ibSubmission`, up to 3 times): the lane drops the call with an AbortError nobody
+  asked for, and a screen waiting on it would sit on its loader. A caller's own `signal` stops only its own wait; the shared ask
+  is never cancelled (so a second caller keeps its answer), and its lane is the first caller's. `fresh` skips what is kept
+  (Refresh, Try again), and a described ask is kept as described even when the description is empty.
+- **Owners follow the account**: `setIbAccount` and `resetIbLane` clear them; a fetch or a feed that finishes in an older epoch
+  is neither kept nor remembered.
+- **At the cap, Next on the last post with pages left goes straight to the block** (the skip leaves the rest of that post's
+  pages): accepted, a skip is a skip. Once capped the show stays paused: Play, Space and a stray timer do nothing, and the toast is
+  said once; Previous or a swipe back leaves the block.
+- **The cap's toast is the skip's, not a timer's**: the e2e reaches it by Next (a timer-driven 600 would take hours of slides);
+  the timer reaches the same `next()`.

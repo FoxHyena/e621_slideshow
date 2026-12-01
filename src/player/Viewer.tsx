@@ -39,6 +39,7 @@ import { ComicBar, PagesSheet, setPlace, useComic, useIbSubmission, usePages, us
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 import { idFrom, idNumber, siteOf, submissionOf } from "@/lib/ib/ids";
+import { IbAskFailed, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
 import { cardId, pageInFeed, pageOfOwner } from "@/lib/slideshow/pages";
 import { artistScreen, postLabel, postScreen, siteName } from "@/nav/postLinks";
 
@@ -74,7 +75,7 @@ const FIT: View = { s: 1, x: 0, y: 0 };
 const FEED_WAIT_MS = 2000;
 
 /** The post: from the screen's feed when it is there, else asked of e621 (a reload, a link). */
-function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean; error: string | null } {
+function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; inFeed: boolean; feedAnswered: boolean; ibAsk: { sub: number; error: IbAskError; retry: () => void; retryNow: () => void } | null } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   const feed = reg.bound(base.key);
@@ -118,8 +119,11 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
   }, [waiting]);
   const q = feed?.queue;
   const feedAnswered = ready && ((!!q && (q.posts.length > 0 || q.exhausted || q.error !== null)) || late);
-  const missing = !inFeed && (isIb ? ibPost === null || ibSub.error !== null : got !== null ? got.post === null : !onE621);
-  return { post, missing, inFeed: inFeed !== null, feedAnswered, error: isIb ? ibSub.error : null };
+  // a failed ask (a 502, a slow-down) is not a missing post: it has its words and a retry (UX §12)
+  const failed = isIb && !inFeed && ibSub.error !== null;
+  const missing = !inFeed && !failed && (isIb ? ibPost === null : got !== null ? got.post === null : !onE621);
+  const ibAsk = failed && viewedId !== null ? { sub: submissionOf(viewedId), error: ibSub.error!, retry: ibSub.retry, retryNow: ibSub.retryNow } : null;
+  return { post, missing, inFeed: inFeed !== null, feedAnswered, ibAsk };
 }
 
 /** The viewer, or the comic reader when the route names one (it shares the viewer's place in the shell). */
@@ -184,7 +188,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const readId = reading ? idFrom(top.route.read!.page) : null;
   const id = reading ? (readId !== null ? postParam(readId) : String(top.route.read!.page)) : (top.route.view ?? "");
   const sheet = top.sheet;
-  const { post, missing, inFeed, feedAnswered, error } = useViewedPost(base, id);
+  const { post, missing, inFeed, feedAnswered, ibAsk } = useViewedPost(base, id);
   const [now] = useState(() => Date.now());
   const [controls, setControlsState] = useState(chromeShown);
   const setControls = (f: (c: boolean) => boolean) =>
@@ -774,14 +778,22 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         <div className="player-center">
           <p className="player-note" data-testid="reader-hidden">
             <EyeOff aria-hidden />
-            {displayUrl(post, "sample") === null ? `${siteName(siteOf(post.id))} doesn't show this page here` : "This page is on your blacklist"}
+            {displayUrl(post, "sample") !== null
+              ? "This page is on your blacklist"
+              : siteOf(post.id) === "ib"
+                ? ibBlockedWords(post.ib?.blocked, "page")
+                : `${siteName(siteOf(post.id))} doesn't show this page here`}
           </p>
         </div>
       )}
       {!post && (
-        <div className="player-center">
-          {missing ? (
-            <p className="player-note">{error ?? (id.startsWith("ib") ? "Inkbunny has no such post" : `No post #${id} on e621`)}</p>
+        <div className="player-center" style={ibAsk || missing ? { pointerEvents: "auto" } : undefined}>
+          {ibAsk ? (
+            <IbAskFailed sub={ibAsk.sub} error={ibAsk.error} onRetry={ibAsk.retry} onNow={ibAsk.retryNow} />
+          ) : missing && paramId(id) !== null && siteOf(paramId(id)!) === "ib" ? (
+            <IbMissing sub={submissionOf(paramId(id)!)} />
+          ) : missing ? (
+            <p className="player-note">No post #{id} on e621</p>
           ) : (
             <Loader step={null} label="Finding the post" detail={`#${id}`} />
           )}

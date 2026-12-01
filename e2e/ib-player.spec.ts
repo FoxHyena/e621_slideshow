@@ -173,14 +173,30 @@ test.describe("the card's well and the comic page (UX §6)", () => {
     await setup(page);
     await page.goto("/ib-comic/8999");
     await expect(page).toHaveURL(/\/ib-post\/8999$/);
-    // and Back doesn't come back to the comic
     await expect(page.getByTestId("comic-page")).toHaveCount(0);
   });
 
-  test("a submission Inkbunny doesn't have says so", async ({ page }) => {
+  test("a submission Inkbunny doesn't have says so (UX §11), with Open on Inkbunny", async ({ page }) => {
     await setup(page);
     await page.goto("/ib-comic/1234");
-    await expect(page.getByTestId("comic-missing")).toContainText("No submission #1234 on Inkbunny");
+    await expect(page.getByTestId("comic-missing")).toContainText("This post isn't on Inkbunny");
+    await expect(page.getByTestId("comic-missing").getByTestId("open-on-inkbunny")).toHaveAttribute("href", "https://inkbunny.net/s/1234");
+  });
+
+  test("no pool is asked of e621 for a submission's comic or its reader (O6.10)", async ({ page }) => {
+    await setup(page);
+    const pools: string[] = [];
+    page.on("request", (r) => void (/pools\.json/.test(r.url()) && pools.push(r.url())));
+    await page.goto("/ib-comic/8997?read=ib8997.1");
+    await expect(page.getByTestId("reader")).toBeVisible();
+    await expect(page.getByTestId("viewer-count")).toHaveText("2 / 5");
+    await page.getByTestId("viewer-close").click();
+    await expect(page.getByTestId("comic-pages")).toBeVisible();
+    await page.goto("/ib-comic/8997?view=ib8997.2");
+    await expect(page.getByTestId("viewer-count")).toHaveText("3 / 5");
+    await page.getByTestId("viewer-comic").click();
+    await expect(page.getByTestId("sheet-pages")).toBeVisible();
+    expect(pools).toEqual([]);
   });
 
   test("Play reads from page 1; the reader pages and remembers where you stopped", async ({ page }) => {
@@ -233,6 +249,84 @@ test.describe("the card's well and the comic page (UX §6)", () => {
   });
 });
 
+test.describe("the comic page when the ask fails (UX §12)", () => {
+  const only = (script: string, status: number, body: unknown) => (s: string) => (s === script ? { status, body } : null);
+
+  test("busy: Snooze, the slow-down words, a countdown, Try now; Open on Inkbunny is offered", async ({ page }) => {
+    const mock = await setup(page);
+    mock.override = only("submissions", 429, { result: "busy" });
+    await page.goto("/ib-comic/8997");
+    const panel = page.getByTestId("ib-state-busy");
+    await expect(panel).toContainText("Inkbunny asked us to slow down");
+    await expect(panel).toContainText(/Trying again in (30|29) s\./);
+    await expect(page.getByTestId("comic-error").getByTestId("open-on-inkbunny")).toHaveAttribute("href", "https://inkbunny.net/s/8997");
+    mock.override = null;
+    await panel.getByTestId("state-retry").click();
+    await expect(page.getByTestId("comic-name")).toHaveText("Five Pages", { timeout: 10_000 });
+  });
+
+  test("unreachable: Couldn't reach Inkbunny, Try again", async ({ page }) => {
+    const mock = await setup(page);
+    mock.override = only("submissions", 502, { result: "upstream" });
+    await page.goto("/ib-comic/8997");
+    const panel = page.getByTestId("ib-state-unreachable");
+    await expect(panel).toContainText("Couldn't reach Inkbunny");
+    mock.override = null;
+    await panel.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("comic-name")).toHaveText("Five Pages");
+  });
+
+  test("off: Inkbunny is turned off for now, no button, Open on Inkbunny", async ({ page }) => {
+    const mock = await setup(page);
+    mock.override = (s) => (s === "submissions" ? { status: 503, body: { result: "off" } } : null);
+    await page.goto("/ib-comic/8997");
+    const panel = page.getByTestId("ib-state-off");
+    await expect(panel).toContainText("Inkbunny is turned off for now");
+    await expect(panel.getByRole("button")).toHaveCount(0);
+    await expect(page.getByTestId("open-on-inkbunny")).toBeVisible();
+  });
+
+  test("a link to the viewer or the reader that fails says so, and Try again asks again; a missing post is not a failure", async ({ page }) => {
+    const mock = await setup(page);
+    mock.override = only("submissions", 502, { result: "upstream" });
+    await page.goto("/ib-comic/8997?view=ib8997.3");
+    const viewer = page.getByTestId("viewer");
+    await expect(viewer.getByTestId("ib-state-unreachable")).toContainText("Couldn't reach Inkbunny");
+    await expect(viewer.getByTestId("open-on-inkbunny")).toBeVisible();
+    mock.override = null;
+    await viewer.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByTestId("viewer-count")).toHaveText("4 / 5");
+    // a post that isn't there: its own words, no retry
+    await page.goto("/ib-comic/8997?view=ib1234.0");
+    await expect(page.getByTestId("viewer").getByTestId("ib-missing")).toContainText("This post isn't on Inkbunny");
+    await expect(page.getByTestId("viewer").getByRole("button", { name: "Try again" })).toHaveCount(0);
+  });
+});
+
+test.describe("a comic Inkbunny doesn't show a guest (UX §11)", () => {
+  const blocked = (blocked: "guest" | "friends") => [{ id: 7000, artist: A, pages: 3, comic: true, title: "Locked Tale", blocked }];
+
+  test("guest-blocked: the words say so, every tile says why, there is no Play, Open on Inkbunny stays", async ({ page }) => {
+    await setup(page, blocked("guest"));
+    await page.goto("/ib-comic/7000");
+    await expect(page.getByTestId("ib-blocked")).toContainText("Sign in to Inkbunny to see this post");
+    await expect(page.getByTestId("ib-blocked").getByTestId("open-on-inkbunny")).toHaveAttribute("href", "https://inkbunny.net/s/7000");
+    await expect(page.getByTestId("comic-tile").first()).toHaveAccessibleName("Page 1, Sign in to Inkbunny to see this page");
+    await expect(page.getByTestId("comic-play")).toHaveCount(0);
+    // the reader on a locked page says it too
+    await page.goto("/ib-comic/7000?read=ib7000.1");
+    await expect(page.getByTestId("reader-hidden")).toContainText("Sign in to Inkbunny to see this page");
+  });
+
+  test("friends-only: only the artist's friends can see it", async ({ page }) => {
+    await setup(page, blocked("friends"));
+    await page.goto("/ib-comic/7000");
+    await expect(page.getByTestId("ib-blocked")).toContainText("Only the artist's friends can see this");
+    await expect(page.getByTestId("comic-tile").first()).toHaveAccessibleName("Page 1, Only the artist's friends can see this");
+    await expect(page.getByTestId("comic-play")).toHaveCount(0);
+  });
+});
+
 test.describe("the viewer steps through the pages", () => {
   test("a multi-page card opens the viewer as a comic: Next and Previous go page by page, the picture is the screen file", async ({ page }) => {
     await setup(page);
@@ -266,7 +360,7 @@ test.describe("the viewer steps through the pages", () => {
 });
 
 test.describe("the player at the cap (UX §12, O12.4)", () => {
-  test("it finishes the last slide, then stops on the cap block with a toast; the counter counts posts", async ({ page }) => {
+  test("skipping past the last slide stops on the cap block, with one toast; Play doesn't run the end again; the counter counts posts", async ({ page }) => {
     test.setTimeout(240_000);
     await setup(
       page,
@@ -284,10 +378,18 @@ test.describe("the player at the cap (UX §12, O12.4)", () => {
     const block = page.getByTestId("player-cap");
     await expect(block).toContainText("You've seen a lot from Inkbunny this visit");
     await expect(block).toContainText("More next time.");
-    await expect(page.getByText("You've seen a lot from Inkbunny this visit").first()).toBeVisible();
+    // the toast itself (not the block): one
+    const toasts = page.locator("[data-sonner-toast]", { hasText: "You've seen a lot from Inkbunny this visit" });
+    await expect(toasts).toHaveCount(1);
     // 600 posts, a three-page one among them: posts are counted, not pages
     await expect(page.getByTestId("counter")).toHaveText("600 / 600");
-    // it did not loop, and it is paused
+    // it did not loop, and it is paused; Play doesn't run the end again, nor say it twice
+    await expect(page.getByTestId("pause-button")).toHaveAccessibleName("Play");
+    await page.getByTestId("pause-button").click();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1500);
+    await expect(toasts).toHaveCount(1);
+    await expect(page.getByTestId("counter")).toHaveText("600 / 600");
     await expect(page.getByTestId("pause-button")).toHaveAccessibleName("Play");
   });
 });

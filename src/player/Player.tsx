@@ -182,8 +182,13 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
    * Shift+→); for e621 they are the same step. At the end the feed is asked for more, then stops at the cap
    * (UX §12), loops, or says it is the end.
    */
+  /** Play and Pause; at the cap the show is over and stays paused */
+  const togglePause = () => {
+    if (!capped) setPaused((p) => !p);
+  };
   const next = async (by: "page" | "post" = "page") => {
-    if (!queue) return;
+    // the cap has ended the show: Play does not run the end again, nor say it twice
+    if (!queue || capped) return;
     const here = moveTarget(slides, index, 1, by);
     if (here !== null) return show(here);
     await queue.ensure(postAt);
@@ -250,7 +255,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   }, [current, ready, playback.intervalSec, playback.videoMaxSec]);
 
   // Opening a sheet pauses; closing it resumes.
-  const running = isReady && !paused && sheet === null && !reading;
+  const running = isReady && !paused && sheet === null && !reading && !capped;
   const timer = useRef<{ key: string; remaining: number }>({ key: "", remaining: 0 });
   const timerKey = `${current?.id}:${durationMs}`;
   const onTimerDone = useEffectEvent(() => void next());
@@ -400,7 +405,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         prev(e.shiftKey ? "post" : "page");
         break;
       case " ":
-        setPaused((p) => !p);
+        togglePause();
         break;
       case "f":
       case "F":
@@ -612,7 +617,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
               type="button"
               className="player-play"
               aria-label={paused ? "Play" : "Pause"}
-              onClick={() => setPaused((p) => !p)}
+              onClick={togglePause}
               data-testid="pause-button"
             >
               {paused ? <Play aria-hidden /> : <Pause aria-hidden />}

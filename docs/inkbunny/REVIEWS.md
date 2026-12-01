@@ -794,3 +794,26 @@ Built on 1dd9095, branch `s1g-player`. The parent runs the review rounds; none r
   195.5 KB (S1f 195.1-195.2; +0.3 KB: the `read=ib` parse and `idFromRead` in `routes.ts`, `idNumber`, the card's guard); with idle prefetch
   398.4 KB (S1f 394.3). The server was stopped after.
 - **Not verified against real Inkbunny** (no real requests): `type_name === "Comic"`.
+
+## Phase 4, S1g review round 1
+
+Two fresh reviewers read ea6e28f; no hard-rule break, no e621 regression.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | **important**: an account change mid-ask left the comic page and the viewer on their loader for good (the lane's AbortError was dropped) | fixed: `ibSubmission` asks again in the new account (3 times); unit tests `ib-submission.test.ts` (re-ask, give up, own abort); mutation-checked (re-ask removed: 2 tests fail). An e2e needs S2's sign-in |
+| 2 | **important**: the comic page's error state ignored UX §12 | fixed: `IbAskFailed` (`SitePanel` by cause, Try now, Open on Inkbunny always), busy asks again when the wait is up; e2e busy, unreachable, off |
+| 3 | **important**: the viewer/reader cold link treated an error as missing, no words or retry | fixed: error and missing kept apart; error: §12's panel with Try again (re-runs the ask), Open on Inkbunny; missing: §11's words; e2e; mutation-checked (error as missing: the e2e fails) |
+| 4 | **important**: a blocked comic gave no explanation; the tile label said "guests" for friends-only | fixed: `IbBlocked` by `ib.blocked`, tile and reader words by kind (`ibBlockedWords`); e2e guest and friends. The compact Sign in waits for S2 (DECISIONS) |
+| 5 | **important**: O6.10 had no test that could fail; a "Back" claim never pressed Back | fixed: e2e records `/pools.json` over the comic, the reader, the viewer and the Pages sheet and expects none; mutation-checked (the negative-pool guards in `usePool` and `useComic` removed: it fails); the Back claim is dropped; OBLIGATIONS rows say so |
+| 6 | nit: Refresh was a no-op after the first load; an empty description was asked again | fixed: `AskOpts.fresh`; kept as `described: describe` |
+| 7 | nit: `owned` cleared owners for any epoch; stale accounts' posts served | fixed: ignore an older epoch, clear on account change |
+| 8 | nit: the shared ask took the first caller's signal | fixed: the ask is never cancelled, each caller's signal stops its own wait; the lane is the first caller's (documented) |
+| 9 | nit: after the cap, Play re-ran the end and re-toasted; the e2e matched the block; Next jumps to the block | fixed: capped means paused (`togglePause`, `next`, `running`); the e2e counts the real `[data-sonner-toast]` and presses Play and → after; the Next jump noted in DECISIONS; the title says what it tests |
+| 10 | doubt on viewer 185/212 and screens-v6 164/464 | environmental on this machine (same on base 0dae98f) |
+
+Round 1 results: see the commit's report (unit, e2e, budget below).
+
+Round 1 results: unit 816 (`ib-submission.test.ts` adds 5); `tsc` and `eslint` clean; full e2e (`E6_PORT=3651`) 340 passed, 6 skipped,
+0 failed (`ib-player.spec.ts` 25); mutation checks for 1, 3 and 5 caught and restored. Budget (production build, test Worker,
+3652, server stopped): first load 195.5 KB (unchanged); with idle prefetch 403.0 KB.

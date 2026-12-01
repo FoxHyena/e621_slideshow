@@ -11,13 +11,13 @@
 import { Ban, BookOpen, ChevronRight, ExternalLink, Lock, MoreHorizontal, Play, RefreshCw, Share } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { askError, IbAskFailed, IbBlocked, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
 import { InlineLoader } from "@/components/Loader";
-import { StateBlock } from "@/components/State";
 import { ibComicOf, thumbOf, usePlace } from "@/feed/comics";
 import type { Post } from "@/lib/e621/types";
 import { ago, artists } from "@/lib/feed/format";
 import { parseBlacklist } from "@/lib/query/blacklist";
-import { IbError, isIbAbort } from "@/lib/ib/client";
+import { ibPausedUntil, isIbAbort, skipIbBackOff } from "@/lib/ib/client";
 import { idNumber } from "@/lib/ib/ids";
 import { ownerOf } from "@/lib/slideshow/pages";
 import { artistScreen, sitePostUrl } from "@/nav/postLinks";
@@ -37,11 +37,12 @@ type Found =
   | { status: "loading" }
   | { status: "ready"; post: Post }
   | { status: "missing" }
-  | { status: "error"; message: string; kind: IbError["kind"] | null };
+  | { status: "error"; error: IbAskError };
 
 /**
  * The submission: what a feed already fetched shows at once, and the description (feeds don't ask for it)
- * comes after. Try again asks once more.
+ * comes after. Try again and Refresh ask Inkbunny again (`fresh`); a busy answer is asked again by itself
+ * when the lane's wait is up.
  */
 function useSubmission(sub: number): [Found, () => void] {
   const [got, setGot] = useState<{ sub: number; f: Found } | null>(null);
@@ -51,14 +52,18 @@ function useSubmission(sub: number): [Found, () => void] {
     // not cancelled on leaving: the answer is kept for the next screen that wants it, and an aborted call
     // would take a guest sign-in being made with it (the effect runs twice in development)
     let live = true;
-    ibSubmission(sub, { describe: true })
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    ibSubmission(sub, { describe: true, fresh: tries > 0 })
       .then((post) => live && setGot({ sub, f: post ? { status: "ready", post } : { status: "missing" } }))
       .catch((e: unknown) => {
         if (!live || isIbAbort(e)) return;
-        setGot({ sub, f: { status: "error", message: e instanceof Error ? e.message : "Something went wrong", kind: e instanceof IbError ? e.kind : null } });
+        const error = askError(e);
+        setGot({ sub, f: { status: "error", error } });
+        if (error.cause === "busy") timer = setTimeout(() => setTries((t) => t + 1), Math.max(1000, ibPausedUntil() - Date.now()));
       });
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [sub, tries]);
   const f = got?.sub === sub ? got.f : seen ? ({ status: "ready", post: seen } as const) : ({ status: "loading" } as const);
@@ -130,22 +135,20 @@ export function IbComicScreen({ sub }: { sub: number }) {
           <InlineLoader label={`Finding submission #${sub}`} />
         </div>
       )}
-      {found.status === "missing" && <StateBlock mood="look" screen head={`No submission #${sub} on Inkbunny`} text="It was deleted, or the link is wrong." testId="comic-missing" />}
+      {found.status === "missing" && <IbMissing sub={sub} testId="comic-missing" />}
       {found.status === "error" && (
-        <StateBlock
-          mood="oops"
-          screen
-          head="Couldn't load the comic"
-          text={found.message}
-          testId="comic-error"
-          actions={
-            found.kind === "off" ? undefined : (
-              <button type="button" className="btn-tonal" onClick={retry}>
-                Try again
-              </button>
-            )
-          }
-        />
+        <div data-testid="comic-error">
+          <IbAskFailed
+            sub={sub}
+            error={found.error}
+            until={ibPausedUntil()}
+            onRetry={retry}
+            onNow={() => {
+              skipIbBackOff();
+              retry();
+            }}
+          />
+        </div>
       )}
       {post && comic && (
         <>
@@ -157,6 +160,8 @@ export function IbComicScreen({ sub }: { sub: number }) {
               {post.ib?.comic ? "A comic" : "A series"} · {comic.total} pages · posted {ago(post.created_at, now)} ago
             </p>
           </div>
+          {/* every page locked: say why, rather than a wall of locks (UX §11) */}
+          {pages.length > 0 && pages.every((p) => p.files.original.url === null) && <IbBlocked sub={sub} kind={post.ib?.blocked} />}
           <div className="comic-cols">
             <div className="comic-side">
               {by && (
@@ -262,7 +267,7 @@ function IbTile({ n, page, here, src, onOpen }: { n: number; page: Post; here: b
     <button
       type="button"
       className="comic-tile"
-      aria-label={locked ? `Page ${n}, not shown to guests` : hidden ? `Page ${n}, on your blacklist` : `Page ${n}`}
+      aria-label={locked ? `Page ${n}, ${ibBlockedWords(page.ib?.blocked, "page")}` : hidden ? `Page ${n}, on your blacklist` : `Page ${n}`}
       aria-current={here ? "page" : undefined}
       disabled={locked}
       onClick={onOpen}
