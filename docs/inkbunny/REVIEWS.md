@@ -1316,3 +1316,7 @@ The owner also answered the two copy questions left by round 1 (rows 12, 13).
 | 13 | owner (2026-11-30): the 1280 sidebar footer | done: "e621: Not signed in" only while Inkbunny is on; unchanged with it off; e2e both |
 
 Round 2 results: not clean (2 important, both fixed); a round 3 needs to find nothing important. See STATE. Unit 1012; typecheck and lint clean; full e2e (3691) 488 passed + the known flakes (following:283, ib-following:243/333 passed alone); first load 198.9 KB e621-only, 254.1 KB with Inkbunny on and signed in.
+
+## S2 UX round 2 merge (`e0254b4`, 2026-11-30)
+
+`s2-ux-r2` (`2335a0d`) merged onto the S3b merge (`fdafa2e`); DECISIONS and REVIEWS conflicted (both appended), both sides kept; no code conflicts. `tsc`, `eslint`, unit clean; full e2e (port 3633) 498 passed, 1 failed: ib-following:333 (a known flake; 3 of 3 passed alone). Budget on a fresh production build (port 3634): first load 199.0 KB e621-only, 255.7 KB Inkbunny on and signed in.
