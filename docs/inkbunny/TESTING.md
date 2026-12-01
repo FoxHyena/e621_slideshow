@@ -217,7 +217,6 @@ Use a submission you don't mind favoriting publicly (Inkbunny favorites are publ
 - [ ] **F1 Favorites.** Favorites has an e621 · Inkbunny chip; Inkbunny's side lists your favorites newest-favorited first (compare with Inkbunny's own list), no stars shown. Un-favoriting a post and coming back removes it.
 - [ ] **HF1 Hide favorited.** On the inbox, the chip hides the posts you have favorited on Inkbunny and shows them again when off.
 - [ ] **Shape check to report back:** the real `api_watchlist` reply (does it carry `watches` with `user_id` and `username`?). The app reads those two; if the list is empty on a real account that watches people, that is the first thing to look at.
-| L5 | not yet |
 
 ### S2b owner walk, first try (2026-11-30, localhost:3630 on 4b2dbb1)
 
