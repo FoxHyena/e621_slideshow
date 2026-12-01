@@ -207,7 +207,8 @@ test("Reading only from the start: a kept sign-in with no website session opens 
 test("a matched post has one heart, Inkbunny's: it favorites on Inkbunny only (UX §9; owner, 2026-11-30)", async ({ page, hosts }) => {
   hosts.allowE621();
   const e6Favs: string[] = [];
-  page.on("request", (r) => void (/\/favorites(\/\d+)?\.json/.test(r.url()) && e6Favs.push(r.url())));
+  // a heart on e621 is a POST or DELETE; a GET is For You's profile reading your e621 favorites (S3b), not a heart
+  page.on("request", (r) => void (/\/favorites(\/\d+)?\.json/.test(r.url()) && r.method() !== "GET" && e6Favs.push(`${r.method()} ${r.url()}`)));
   const mock = await setup(page, { signedIn: true, e621: true });
   await openArtist(page);
   const c = card(page, 9000);

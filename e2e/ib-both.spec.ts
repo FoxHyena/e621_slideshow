@@ -147,10 +147,27 @@ async function inkbunnyIn(page: Page) {
   if (await pill.count()) await pill.click();
 }
 const toasts = (page: Page) => page.locator("[data-sonner-toast]");
+/**
+ * Inkbunny's inbox takes more than one request on its 1 req/s lane, so it sits right at the 1.5 s first paint and may come
+ * late (behind the pill), while e621's posts are marked seen alone. Tests about the merged order hold e621's posts back
+ * 2.5 s (the first page only): with nothing else to show, the merge waits for Inkbunny (the "never an empty feed" rule), so both are in the first paint.
+ */
+async function e621Slow(page: Page) {
+  let first = true;
+  await page.route("https://e621.net/posts.json**", async (r) => {
+    // only the first page: marking seen reads posts too
+    if (first) {
+      first = false;
+      await new Promise((res) => setTimeout(res, 2500));
+    }
+    await r.fallback();
+  });
+}
 
 test("Following on Both: New posts of both sites on top in time order, one divider, the rest below (P8, UX §10)", async ({ page, hosts }) => {
   hosts.allowE621();
   await followingSetup(page);
+  await e621Slow(page);
   await page.goto("/following");
   await expect(chipOf(page, "following").getByRole("radio", { name: "Both" })).toHaveAttribute("aria-checked", "true");
   // New: ib9100 (2.4 h), e2003 (7 h), ib9101 (1 d), e2002 (2 d); then the divider; then e2001 (4 d), ib9102 (10 d)
@@ -163,6 +180,7 @@ test("Following on Both: New posts of both sites on top in time order, one divid
 test("marking seen moves both markers in one go, with one toast (UX §7)", async ({ page, hosts }) => {
   hosts.allowE621();
   const { e6 } = await followingSetup(page);
+  await e621Slow(page);
   await page.goto("/following");
   await expect(page.getByTestId("post-card").first()).toBeVisible();
   await page.getByTestId("following-more").click();
