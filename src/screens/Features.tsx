@@ -10,9 +10,10 @@ import { Ban, ChevronLeft, ChevronRight, Download, ExternalLink, Maximize, Play,
 import type { ComponentType } from "react";
 import { toast } from "@/shell/toast";
 import { getNav } from "@/nav/history";
-import type { Route, SettingsSection, Tab } from "@/nav/routes";
+import type { Route } from "@/nav/routes";
 import { openPaused } from "@/player/intent";
 import { getFeeds } from "@/state/feeds";
+import { FEATURE_GROUPS, type Go } from "./featuresData";
 
 /** The comic glyph (the mock's "frames", as on a card's comic well): a page with one behind it. */
 function Pages() {
@@ -24,44 +25,20 @@ function Pages() {
   );
 }
 
-type Go = { tab: Exclude<Tab, "settings"> } | { settings: SettingsSection } | { search: true } | { play: true };
-interface Row {
-  icon: LucideIcon | ComponentType;
-  title: string;
-  line: string;
-  /** where the row leads; none: the feature has no screen of its own, so the row is not a button */
-  go?: Go;
-  testId: string;
-}
-
-const GROUPS: [string, Row[]][] = [
-  [
-    "Feeds",
-    [
-      { icon: Rss, title: "Following", line: "New posts from the artists you follow", go: { tab: "following" }, testId: "feature-following" },
-      { icon: Sparkle, title: "For You", line: "Picked from your favorites, in your browser", go: { tab: "for-you" }, testId: "feature-for-you" },
-      { icon: Users, title: "Artists", line: "Finds artists you favorite but do not follow", go: { tab: "artists" }, testId: "feature-artists" },
-      { icon: Search, title: "Search", line: "Tags, saved searches and filters", go: { search: true }, testId: "feature-search" },
-    ],
-  ],
-  [
-    "Watch",
-    [
-      { icon: Play, title: "Play", line: "Any feed as a slideshow, in five styles", go: { play: true }, testId: "feature-play" },
-      { icon: Maximize, title: "Pictures", line: "Full screen, with zoom and save", testId: "feature-pictures" },
-      { icon: Pages, title: "Comics", line: "e621 pools, read page by page", testId: "feature-comics" },
-    ],
-  ],
-  [
-    "Yours",
-    [
-      { icon: ShieldCheck, title: "Private", line: "Your key and data stay in this browser", go: { settings: "account" }, testId: "feature-private" },
-      { icon: Ban, title: "Ratings and blacklist", line: "You decide what shows", go: { settings: "content" }, testId: "feature-content" },
-      { icon: Download, title: "Install", line: "Add it to your home screen", go: { settings: "app" }, testId: "feature-install" },
-      { icon: ExternalLink, title: "e621 button", line: "Adds an eLicks21 button to e621", go: { settings: "app" }, testId: "feature-e621-button" },
-    ],
-  ],
-];
+/** Each row's glyph, by its test id: the tabs' own glyphs, and Search's (the rows are in `featuresData.ts`). */
+const ICONS: Record<string, LucideIcon | ComponentType> = {
+  "feature-following": Rss,
+  "feature-for-you": Sparkle,
+  "feature-artists": Users,
+  "feature-search": Search,
+  "feature-play": Play,
+  "feature-pictures": Maximize,
+  "feature-comics": Pages,
+  "feature-private": ShieldCheck,
+  "feature-content": Ban,
+  "feature-install": Download,
+  "feature-e621-button": ExternalLink,
+};
 
 const FOLLOWING: Route = { screen: { kind: "tab", tab: "following" }, play: null };
 const WAIT_MS = 5000;
@@ -106,13 +83,14 @@ export function FeaturesScreen() {
         What&rsquo;s inside
       </h1>
       <p className="screen-lede">An unofficial browser for e621. This is what it does.</p>
-      {GROUPS.map(([label, rows]) => (
+      {FEATURE_GROUPS.map(([label, rows]) => (
         <section key={label} aria-labelledby={`features-${label}`}>
           <h2 id={`features-${label}`} className="list-label">
             <span>{label}</span>
           </h2>
           <ul className="list-group">
-            {rows.map(({ icon: Icon, title, line, go, testId }) => {
+            {rows.map(({ title, line, go, testId }) => {
+              const Icon = ICONS[testId];
               const inner = (
                 <>
                   <span className="row-well" aria-hidden>
