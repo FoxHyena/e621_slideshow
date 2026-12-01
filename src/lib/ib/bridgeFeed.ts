@@ -75,7 +75,7 @@ export async function lookupMatches(posts: Post[], opts: MatchOpts = {}): Promis
   const asked = e621User();
   const found = await lookupOnE621(unknown, { creds: getSession().store.get().creds, signal: opts.signal, lane: opts.lane ?? "page" });
   // another account signed in while it was out: this answer is for the old one
-  if (asked !== e621User()) return out;
+  if (asked !== e621User()) return new Map();
   for (const p of unknown) {
     const m = found.matches.get(p.id);
     if (m) {

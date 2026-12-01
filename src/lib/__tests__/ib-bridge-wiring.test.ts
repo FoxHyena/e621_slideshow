@@ -159,8 +159,8 @@ function inkbunny(posts: Post[]) {
 }
 import { submission, file } from "./ib-fixtures";
 const raw = (p: Post) => submission(p.ib!.sub, { files: [file(0, { full_file_md5: p.ib!.md5!.full })] });
-const queue = (call: ReturnType<typeof inkbunny>, bridge: IbQueueBridge | undefined, rules = parseBlacklist("")) =>
-  new IbQueue("q", async () => ({ username: "x" }), { ratings: ALL, media: MEDIA, rules, call: call as never, bridge });
+const queue = (call: ReturnType<typeof inkbunny>, bridge: IbQueueBridge | undefined, rules = parseBlacklist(""), ratings = ALL) =>
+  new IbQueue("q", async () => ({ username: "x" }), { ratings, media: MEDIA, rules, call: call as never, bridge });
 type IbQueueBridge = (posts: Post[], signal: AbortSignal) => Promise<ReadonlyMap<PostId, Post>>;
 
 describe("IbQueue with the bridge (matched posts gain e621's tags for the blacklist)", () => {
@@ -215,6 +215,20 @@ describe("IbQueue with the bridge (matched posts gain e621's tags for the blackl
     expect(q.posts.map((p) => p.ib!.sub)).toEqual([21, 23]);
     expect(q.posts.every((p) => p.ib!.e6Id === undefined || p.ib!.sub !== 22)).toBe(true);
     expect(q.stats.blacklisted).toBe(1);
+  });
+
+  it("a late match that e621 rates stricter is held to your ratings", async () => {
+    vi.useFakeTimers();
+    e621Has((h) => h === hex(2200), { general: ["fox"] }, { rating: "e" });
+    const slow: IbQueueBridge = (p) => new Promise((resolve, reject) => setTimeout(() => lookupMatches(p).then(resolve, reject), 6000));
+    const q = queue(inkbunny(posts), slow, parseBlacklist(""), { s: true, q: true, e: false });
+    const done = q.ensure(0);
+    await vi.advanceTimersByTimeAsync(4001);
+    await done;
+    expect(q.posts).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(q.posts.map((p) => p.ib!.sub)).toEqual([21, 23]);
+    expect(q.stats.rated).toBe(1);
   });
 
   it("a feed cancelled meanwhile doesn't adopt a late match", async () => {

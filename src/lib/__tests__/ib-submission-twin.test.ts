@@ -86,9 +86,11 @@ describe("a cold submission joins its e621 post", () => {
 
   it("a late twin never writes over a newer kept answer (a described ask kept meanwhile)", async () => {
     vi.useFakeTimers();
-    vi.spyOn(client, "searchPosts").mockImplementation(
-      (q) => new Promise((resolve) => setTimeout(() => resolve(md5Of(q).map((h, i) => e6Post(7200 + i, h))), sub.TWIN_WAIT_MS + 1000)),
+    // the first ask's twin comes after the second ask has kept its answer
+    vi.spyOn(client, "searchPosts").mockImplementationOnce(
+      (q) => new Promise((resolve) => setTimeout(() => resolve(md5Of(q).map((h, i) => e6Post(7200 + i, h))), sub.TWIN_WAIT_MS * 2 + 1000)),
     );
+    vi.spyOn(client, "searchPosts").mockImplementation(async () => []);
     const first = sub.ibSubmission(504);
     await vi.advanceTimersByTimeAsync(sub.TWIN_WAIT_MS + 1);
     await first;
@@ -99,7 +101,7 @@ describe("a cold submission joins its e621 post", () => {
     const second = sub.ibSubmission(504, { describe: true });
     await vi.advanceTimersByTimeAsync(sub.TWIN_WAIT_MS + 1);
     await second;
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(sub.TWIN_WAIT_MS * 2);
     expect(sub.cachedSubmission(504)!.post!.ib!.description).toBe("described");
   });
 

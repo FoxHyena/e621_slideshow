@@ -263,8 +263,12 @@ export class IbQueue implements SlideQueue {
   private adopt(matches: ReadonlyMap<PostId, Post>) {
     if (matches.size === 0) return;
     const joined = this.keepBridged(bridgePosts(this.posts, matches, e621User()));
-    const kept = joined.filter((p) => !blacklistedBy(this.rules, p, this.opts.ctx));
-    this.stats.blacklisted += joined.length - kept.length;
+    // e621 may rate it stricter than Inkbunny did: your ratings apply again
+    const hidden = joined.filter((p) => blacklistedBy(this.rules, p, this.opts.ctx));
+    const rated = joined.filter((p) => !hidden.includes(p) && !this.opts.ratings[p.rating]);
+    const kept = joined.filter((p) => !hidden.includes(p) && !rated.includes(p));
+    this.stats.blacklisted += hidden.length;
+    this.stats.rated = (this.stats.rated ?? 0) + rated.length;
     this.posts = kept;
     this.onChange();
   }
