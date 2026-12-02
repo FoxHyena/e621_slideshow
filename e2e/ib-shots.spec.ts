@@ -232,7 +232,7 @@ for (const { tag, viewport } of SIZES) {
       });
     const toastUp = (page: Page) => page.locator("[data-sonner-toast]").first().waitFor();
     const openSheet = async (page: Page) => {
-      await page.getByTestId("sources-ib-signin").click();
+      await page.getByTestId("account-ib-signin").click();
       await page.getByTestId("sheet-ib-sign-in").waitFor();
       await page.waitForTimeout(500);
     };
@@ -242,24 +242,24 @@ for (const { tag, viewport } of SIZES) {
       await page.goto("/settings/sources");
       await shot(page, tag, "40-sources-off", 600);
       await page.getByTestId("sources-ib-switch").check();
-      await page.getByTestId("sources-ib-signin").waitFor();
+      await page.getByTestId("sources-ib-account").waitFor();
       await shot(page, tag, "41-sources-on-signed-out", 600);
     });
     test("S2 Sources signed in", async ({ page }) => {
       const mock = await setup(page, false);
       await ibSignedIn(page, mock);
-      await page.goto("/settings/sources");
-      await page.getByTestId("sources-ib-account").waitFor();
+      await page.goto("/settings/account");
+      await page.getByTestId("account-ib").waitFor();
       await shot(page, tag, "42-sources-signed-in", 600);
-      await page.getByTestId("sources-ib-signout").click();
-      await page.getByTestId("sources-ib-signout-confirm").waitFor();
+      await page.getByTestId("account-ib-signout").click();
+      await page.getByTestId("sign-out-confirm-ib").waitFor();
       await shot(page, tag, "43-sources-sign-out-ask", 600);
     });
     test("S2 Sources Reading only", async ({ page }) => {
       const mock = await setup(page, false);
       await ibSignedIn(page, mock, IB_TEST_USER, null);
-      await page.goto("/settings/sources");
-      await page.getByTestId("sources-ib-reading").waitFor();
+      await page.goto("/settings/account");
+      await page.getByTestId("account-ib-reading").waitFor();
       await shot(page, tag, "44-sources-reading-only", 600);
     });
     test("S2 Sources off but still signed in", async ({ page }) => {
@@ -273,7 +273,7 @@ for (const { tag, viewport } of SIZES) {
     test("S2 sign-in sheet: empty, typing, busy and slow", async ({ page }) => {
       const mock = await setup(page);
       mock.loginDelay = 7500;
-      await page.goto("/settings/sources");
+      await page.goto("/settings/account");
       await openSheet(page);
       await shot(page, tag, "50-signin-empty", 300);
       await page.getByTestId("ib-sign-in-username").fill(IB_TEST_USER);
@@ -297,7 +297,7 @@ for (const { tag, viewport } of SIZES) {
       test(`S2 sign-in sheet failure ${name}`, async ({ page }) => {
         const mock = await setup(page);
         arrange(mock);
-        await page.goto("/settings/sources");
+        await page.goto("/settings/account");
         await openSheet(page);
         await page.getByTestId("ib-sign-in-username").fill(IB_TEST_USER);
         await page.getByTestId("ib-sign-in-password").fill(right ? IB_TEST_PASSWORD : "not-the-password");
@@ -308,7 +308,7 @@ for (const { tag, viewport } of SIZES) {
     }
     test("S2 sign-in: success toast", async ({ page }) => {
       await setup(page);
-      await page.goto("/settings/sources");
+      await page.goto("/settings/account");
       await openSheet(page);
       await page.getByTestId("ib-sign-in-username").fill(IB_TEST_USER);
       await page.getByTestId("ib-sign-in-password").fill(IB_TEST_PASSWORD);
@@ -319,7 +319,7 @@ for (const { tag, viewport } of SIZES) {
     test("S2 sign-in: the Reading only toast", async ({ page }) => {
       const mock = await setup(page);
       mock.web = "robot";
-      await page.goto("/settings/sources");
+      await page.goto("/settings/account");
       await openSheet(page);
       await page.getByTestId("ib-sign-in-username").fill(IB_TEST_USER);
       await page.getByTestId("ib-sign-in-password").fill(IB_TEST_PASSWORD);

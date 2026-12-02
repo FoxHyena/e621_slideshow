@@ -31,7 +31,7 @@ published page before Phase 4.
 ## 1. Settings › Sources (new row and page)
 
 Settings root gains one row in the main group, after Content: icon well (layers glyph), "Sources",
-value "e621" / "e621, Inkbunny". The page:
+value "e621" / "e621, Inkbunny", line "Inkbunny is on" / "Inkbunny is off". The page:
 
 ```
   ‹  Sources
@@ -39,23 +39,30 @@ value "e621" / "e621, Inkbunny". The page:
   ┌ e621                Always on ┐   a plain row, no switch (For You and the bridge need it)
   ┌ Inkbunny                  [off]┐
   └ Inkbunny is a separate art site. Its posts come through this app. e621 stays on: For You needs it. ┘
-  Inkbunny account
-  ┌ (ib) Sign in to Inkbunny        [Sign in] ┐    signed out
-  ┌ (avatar) someone · Signed in   Sign out › ┐    signed in
+  Inkbunny sign-in            (only while Inkbunny is on)
+  ┌ Inkbunny sign-in   someone / Not signed in   Account › ┐   opens Settings › Account
 ```
+
+The sign-in itself is on **Settings › Account** (owner, 2026-12-01: "A. One list"; DESIGN.md "Account holds
+both sign-ins"): one 60-tall row for each site, e621 then Inkbunny, each with its side's mark in the 32 well,
+the name, a muted line ("e621 · 42 follows", "Inkbunny") and a small raised Sign out, which asks in the titled
+sheet "Sign out of Inkbunny?" / "Your e621 sign-in stays." (or "You can sign in again at any time.") with one wide
+Sign out. A signed-out site is a row "Sign in to Inkbunny" / "Inbox, favorites and hearts" with a small raised
+(never gold) Sign in. Sources shows the two sites with the sides' marks, "Always on", the switch and its notes.
 
 - Turning Inkbunny on loads the Inkbunny chunk (a 200 ms busy dot on the switch), then shows the account
   group. Turning it off hides Inkbunny everywhere; a signed-in Inkbunny account stays signed in (off is
-  not sign-out): the row "Signed in as someone · Sign out" stays, with the footnote "Turning Inkbunny off
-  doesn't sign you out."
-- **Inkbunny sign-in is its own row here** (Q3), not under the e621 account row.
+  not sign-out): its row on Account stays, "Inkbunny is off · still signed in", and Sources keeps the footnote
+  "Turning Inkbunny off doesn't sign you out."
+- **Inkbunny's sign-in is on the Account page, with e621's** (owner, 2026-12-01; it was its own row on Sources,
+  Q3, 2026-11-29). Sources keeps one row, "Inkbunny sign-in", while Inkbunny is on.
 - **Turning Inkbunny on fails** (offline, or its code doesn't load): the switch slides back off and a
   footnote under it says "Couldn't load Inkbunny. Check your connection and try again."
 - **Turning Inkbunny off** while a chip or Search was on Inkbunny: those fall back to e621 the next
   time they show, with no toast (the switch you just turned explains it).
 - **Signed in but hearts can't work** (Reading only: the website refused the sign-in, asked for a robot
   check, or changed shape; or this site's server can't keep a website session, `off` on hearts): the account row reads
-  "someone · Reading only" and a row under it, "Sign in again" with the line "Hearts open Inkbunny until you do" (built S2a; the longer wording was cut off at 375), opens the
+  "Inkbunny · Reading only" on Account and a row under the group, "Sign in to Inkbunny again" / "Until then, hearts open Inkbunny", opens the
   sign-in sheet (the website sign-in needs the password, which is never kept). Reading only lasts while
   there's no website session, so it survives a reload and a new visit until a sign-in gets one.
 - Inkbunny not set up on this site (`NEXT_PUBLIC_IB_WORKER` unset, as in production before launch):
@@ -63,9 +70,9 @@ value "e621" / "e621, Inkbunny". The page:
 
 | State | Shows |
 |---|---|
-| Off | the e621 row and the Inkbunny switch; no account group, except when still signed in: one row "Signed in as someone · Sign out" under the switch |
-| On, guest | account group signed out; Inkbunny feeds browse as guest |
-| On, signed in | avatar, name, "Signed in"; Sign out (asks: "Sign out of Inkbunny? Your e621 sign-in stays.") |
+| Off | the e621 row and the Inkbunny switch; no "Inkbunny sign-in" row. On Account: no Inkbunny row, except when still signed in ("Inkbunny is off · still signed in") |
+| On, guest | "Inkbunny sign-in" / "Not signed in" / Account; on Account a "Sign in to Inkbunny" row; Inkbunny feeds browse as guest |
+| On, signed in | "Inkbunny sign-in" / the name; on Account the Inkbunny row with Sign out (asks in a sheet: "Sign out of Inkbunny? Your e621 sign-in stays.") |
 | Inkbunny slow or off (429, busy, off) | after a turn-on, sign-in or feed got that answer this visit (the page itself asks nothing): footnote under the switch, "Inkbunny asked us to slow down" or "Inkbunny isn't available right now". Switch still works |
 
 ## 2. Inkbunny sign-in sheet
@@ -109,7 +116,7 @@ A titled sheet (DESIGN "Sheets with a title"): "Sign in to Inkbunny".
 - One toast after sign-in: "Signed in to Inkbunny as someone", or one of the two Reading only toasts
   above. A sign-in started from a heart's toast also does that heart, with no second toast (§9).
 - **Remember off**: the Inkbunny sign-in lives in this tab's memory only, as e621's does; a reload
-  signs you out of Inkbunny (Sources shows "Sign in to Inkbunny", no Reading only).
+  signs you out of Inkbunny (Account shows "Sign in to Inkbunny", no Reading only).
 
 ## 3. Inkbunny artist page `/ib-artist/<name>`
 

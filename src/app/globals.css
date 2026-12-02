@@ -8447,16 +8447,24 @@ li[data-state="done"] .first-step-n svg,
   margin-left: auto;
   flex: none;
 }
-/* The sign-out question: the words keep the row, the two buttons wrap under them (at 375 they squeezed it to "Sig…") */
-.list-row[data-account][data-asking] {
-  flex-wrap: wrap;
-  padding-block: 8px;
+/* Account's site rows (owner, 2026-12-01: "A. One list"): 60 tall, the side's mark (20) in the 32 well, the name in headline, a small Sign out or Sign in. */
+.list-row[data-site-row] {
+  min-height: 60px;
 }
-.list-row[data-account][data-asking] .row-text {
-  flex: 1 1 180px;
+.list-row[data-site-row] .row-text > b {
+  font-size: var(--text-headline);
+  line-height: var(--text-headline--line-height);
 }
-.list-row[data-account][data-asking] .btn-tonal + .btn-tonal {
-  margin-left: 0;
+.list-row[data-site-row] .btn-tonal {
+  margin-left: auto;
+  flex: none;
+}
+.row-well .sitemark {
+  width: 20px;
+  height: 20px;
+}
+.row-well .sitemark svg {
+  translate: none;
 }
 
 /* Holding a grid tile: the picture sinks to 96% before its menu rises */

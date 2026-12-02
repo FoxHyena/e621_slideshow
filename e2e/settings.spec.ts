@@ -101,7 +101,7 @@ test("Account: who you are, Your favorites, Sign-in links with its warning, API 
   await signIn(page);
   await page.goto("/settings/account");
   await expect(page.getByTestId("account-name")).toHaveText("tester");
-  await expect(page.getByTestId("settings-page-account")).toContainText("Signed in to e621 · 2 follows");
+  await expect(page.getByTestId("settings-page-account")).toContainText("e621 · 2 follows");
   await expect(page.getByTestId("share-sign-in-warning")).toContainText("Anyone with such a link can use your e621 account");
   await expect(page.getByTestId("share-sign-in")).not.toBeChecked();
   await page.getByTestId("share-sign-in").check();
@@ -116,6 +116,7 @@ test("Account: who you are, Your favorites, Sign-in links with its warning, API 
   await expect(page.getByRole("heading", { name: "Your favorites" })).toBeVisible();
   await page.goBack();
   await page.getByTestId("sign-out").click();
+  await page.getByTestId("sign-out-confirm-e6").click();
   await expect(page.getByTestId("account-signed-out")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:creds"))).toBeNull();
 });
