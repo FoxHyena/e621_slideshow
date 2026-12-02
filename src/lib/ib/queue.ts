@@ -8,15 +8,11 @@ import { BRIDGE_WAIT_MS, e621User, within } from "./bridgeFeed";
 import { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
 import { isUpdated, LONG_AGO, laterTime, normTime } from "./following";
 import { ibKey, submissionOf, type PostId } from "./ids";
-import { rememberSubmission } from "./submission";
+import { freshSubmission, rememberSubmission } from "./submission";
+import { admit, ibResumeAt } from "./visit";
 
-/** Most submissions one visit shows across every Inkbunny feed (O12.4, UX §12). */
-export const IB_CAP = 600;
-let shown = 0;
-/** Tests: a new visit. */
-export function resetIbCap() {
-  shown = 0;
-}
+// the hour's limit lives in ./visit (O12.4, UX §12); re-exported for the tests and the barrel
+export { IB_CAP, resetIbCap } from "./visit";
 
 /** Pages pulled in one refill when the filters eat whole pages. */
 const MAX_PAGES_PER_REFILL = 5;
@@ -87,6 +83,12 @@ export class IbQueue implements SlideQueue {
   readonly site = "ib" as const;
 
   private seen = new Set<PostId>();
+  /** accepted posts the hour's limit kept back: the first ones shown when it lifts */
+  private held: Post[] = [];
+  /** submissions taken from memory: not kept again (a bridged copy would renew their age) */
+  private reused = new Set<number>();
+  /** the search has no more pages (`exhausted` is also the limit's) */
+  private pagesDone = false;
   private rid: string | null = null;
   private page = 1;
   private inflight: Promise<void> | null = null;
@@ -141,6 +143,8 @@ export class IbQueue implements SlideQueue {
   }
 
   retry() {
+    // the hour's limit has lifted: the feed goes on past what it held back
+    if (this.cause === "cap") this.exhausted = this.pagesDone && this.held.length === 0;
     this.error = null;
     this.cause = null;
     this.resumeAt = null;
@@ -204,10 +208,13 @@ export class IbQueue implements SlideQueue {
     let skipped = 0;
     try {
       for (let i = 0; i < MAX_PAGES_PER_REFILL && !this.exhausted; ) {
-        if (shown >= IB_CAP) {
-          this.exhausted = true;
-          this.cause = "cap";
-          break;
+        if (this.held.length > 0) {
+          // what the limit held back comes first
+          const take = this.budget(this.held);
+          this.posts.push(...take);
+          if (this.held.length === 0 && this.pagesDone) this.exhausted = true;
+          if (this.held.length > 0 || take.length > 0) break;
+          continue;
         }
         const lane: IbLane = this.posts.length === 0 ? "user" : "page";
         const call: IbCallOpts = { lane, signal, epoch: this.epoch };
@@ -241,10 +248,11 @@ export class IbQueue implements SlideQueue {
         // asks for the same page again (S1d round 1, #1)
         if (signal.aborted) return;
         this.page++;
-        if (ids.length === 0 || !Number.isFinite(pages) || this.page > pages) this.exhausted = true;
-        const take = fresh.filter((p) => this.accept(p)).slice(0, Math.max(0, IB_CAP - shown));
-        shown += take.length;
+        if (ids.length === 0 || !Number.isFinite(pages) || this.page > pages) this.exhausted = this.pagesDone = true;
+        const take = this.budget(fresh.filter((p) => this.accept(p)));
         this.posts.push(...take);
+        // the limit stopped the feed: no more pages until it lifts
+        if (this.held.length > 0) break;
         if (take.length > 0) break;
         if (researched && ids.length > 0 && unseen.length === 0 && skipped < MAX_SKIPPED) skipped++;
         else i++;
@@ -265,6 +273,28 @@ export class IbQueue implements SlideQueue {
   }
 
   /**
+   * The posts the hour's limit lets through, in order: each new submission counts once (`admit`), one counted
+   * already is free. The first that doesn't fit stops the feed ("cap", with when to come back) and it and what
+   * follows wait in `held`. The inbox never counts and is never stopped.
+   */
+  private budget(list: Post[]): Post[] {
+    if (this.opts.inbox) {
+      this.held = [];
+      return list;
+    }
+    const at = list.findIndex((p) => !admit(p.ib?.sub ?? submissionOf(p.id)));
+    if (at < 0) {
+      this.held = [];
+      return list;
+    }
+    this.held = list.slice(at);
+    this.exhausted = true;
+    this.cause = "cap";
+    this.resumeAt = ibResumeAt();
+    return list.slice(0, at);
+  }
+
+  /**
    * The page's posts joined with their e621 twins before they are filtered, so the blacklist sees e621's
    * tags. e621 is asked in its own lane and waited for only `BRIDGE_WAIT_MS`: a slow or failing e621 never
    * holds an Inkbunny feed back; a match that comes late joins the posts already shown (`adopt`).
@@ -279,7 +309,7 @@ export class IbQueue implements SlideQueue {
 
   /** Bridged posts are what the comic page and the viewer find when they open the submission. */
   private keepBridged(posts: Post[]): Post[] {
-    for (const p of posts) if (p.ib?.e6Id) rememberSubmission(p, this.epoch);
+    for (const p of posts) if (p.ib?.e6Id && !this.reused.has(p.ib.sub)) rememberSubmission(p, this.epoch);
     return posts;
   }
 
@@ -347,6 +377,28 @@ export class IbQueue implements SlideQueue {
 
   /** One `api_submissions` call for up to 100 ids, in the search's order. */
   private async details(ids: string[], call: IbCallOpts, times: Map<string, string | null> | null = null): Promise<Post[]> {
+    // Submissions kept a moment ago aren't asked for again. Not for the inbox (it stamps its own times on the post) and not
+    // when favorited posts are hidden (a kept `favorite` may be minutes old): those ask, as before.
+    const have = new Map<string, Post>();
+    if (!times && !this.opts.hideFaved) {
+      for (const id of ids) {
+        const p = freshSubmission(Number(id), this.epoch);
+        if (p) {
+          have.set(id, p);
+          this.reused.add(p.ib?.sub ?? 0);
+        }
+      }
+    }
+    const ask = ids.filter((id) => !have.has(id));
+    if (ask.length === 0) return ids.map((id) => have.get(id)!);
+    const got = new Map((await this.askDetails(ask, call, times)).map((p) => [String(p.ib?.sub), p]));
+    return ids.flatMap((id) => {
+      const p = have.get(id) ?? got.get(id);
+      return p ? [p] : [];
+    });
+  }
+
+  private async askDetails(ids: string[], call: IbCallOpts, times: Map<string, string | null> | null): Promise<Post[]> {
     const r = await this.call<{ submissions?: IbSubmissionRaw[] } & Record<string, unknown>>(
       "submissions",
       { submission_ids: ids.join(","), show_description: "no", show_writing: "no", show_pools: "no" },

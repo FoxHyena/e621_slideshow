@@ -16,6 +16,8 @@ interface Entry {
   post: Post | null;
   /** asked with the description (feeds don't, `show_description=no`) */
   described: boolean;
+  /** when it was kept (`freshSubmission` reuses only recent ones) */
+  at: number;
 }
 
 const kept = new Map<string, Entry>();
@@ -48,12 +50,21 @@ export function rememberSubmission(post: Post, epoch = ibEpoch()) {
   // a described answer is better than a feed's: neither kept nor the owner (a screen showing the description keeps it)
   if (kept.get(k)?.described) return;
   owned(post, epoch);
-  keep(k, { post, described: !!post.ib?.description }, epoch);
+  keep(k, { post, described: !!post.ib?.description, at: Date.now() }, epoch);
 }
 
 /** What is kept for this submission: a post (null when Inkbunny has none), or undefined when not asked. */
 export function cachedSubmission(sub: number): Entry | undefined {
   return kept.get(keyOf(sub));
+}
+
+/** A feed reuses a kept post only this young: a heart or a count changed on Inkbunny meanwhile shows within minutes. */
+export const FRESH_MS = 3 * 60_000;
+
+/** The kept post of this submission when it was kept at most `FRESH_MS` ago, else null (the feed asks). */
+export function freshSubmission(sub: number, epoch = ibEpoch(), now = Date.now()): Post | null {
+  const e = kept.get(keyOf(sub, epoch));
+  return e?.post && now - e.at <= FRESH_MS ? e.post : null;
 }
 
 export interface AskOpts {
@@ -95,7 +106,7 @@ async function joinTwin(post: Post, k: string, describe: boolean, epoch: number)
       // only if this ask's own answer is still what is kept: a newer one (a described ask, a refresh) isn't written over
       if (epoch !== ibEpoch() || joined === post || kept.get(k)?.post !== post) return;
       owned(joined, epoch);
-      keep(k, { post: joined, described: kept.get(k)?.described || describe }, epoch);
+      keep(k, { post: joined, described: kept.get(k)?.described || describe, at: Date.now() }, epoch);
     }, 0),
   );
   return !r.late && r.value ? r.value : post;
@@ -129,7 +140,7 @@ function ask(sub: number, { describe = false, fresh = false, lane = "user" }: As
       .then((post) => {
         if (epoch === ibEpoch()) {
           if (post) owned(post, epoch);
-          keep(k, { post, described: describe }, epoch);
+          keep(k, { post, described: describe, at: Date.now() }, epoch);
         }
         return post;
       })

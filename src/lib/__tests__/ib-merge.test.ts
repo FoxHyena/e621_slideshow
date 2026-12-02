@@ -198,7 +198,7 @@ describe("a failing site is a row, not an empty feed (O8.2)", () => {
     i.cause = "cap";
     const q = merged(new Fake([e6At(5, 9)], 1), i);
     await drain(q);
-    expect(q.failures).toEqual([{ site: "ib", cause: "cap", message: "" }]);
+    expect(q.failures).toEqual([{ site: "ib", cause: "cap", message: "", resumeAt: null }]);
     expect(q.error).toBeNull();
   });
 

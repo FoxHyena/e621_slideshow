@@ -413,10 +413,10 @@ test.describe("the player at the cap (UX §12, O12.4)", () => {
       }
     });
     const block = page.getByTestId("player-cap");
-    await expect(block).toContainText("You've seen a lot from Inkbunny this visit");
-    await expect(block).toContainText("More next time.");
+    await expect(block).toContainText("You've seen a lot from Inkbunny this hour");
+    await expect(block).toContainText(/More in (59|60) min\./);
     // the toast itself (not the block): one
-    const toasts = page.locator("[data-sonner-toast]", { hasText: "You've seen a lot from Inkbunny this visit" });
+    const toasts = page.locator("[data-sonner-toast]", { hasText: "You've seen a lot from Inkbunny this hour" });
     await expect(toasts).toHaveCount(1);
     // 600 posts, a three-page one among them: posts are counted, not pages
     await expect(page.getByTestId("counter")).toHaveText("600 / 600");

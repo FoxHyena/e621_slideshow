@@ -292,6 +292,13 @@ export function FeedView({
     const t = setTimeout(retry, resumeAt ? Math.max(0, resumeAt - Date.now()) : waitMs);
     return () => clearTimeout(t);
   }, [limited, retry, waitMs, resumeAt]);
+  // the hour's limit lifts by itself while the screen is open (O12.4)
+  const capped = ib && q.cause === "cap" && q.exhausted;
+  useEffect(() => {
+    if (!capped || !resumeAt) return;
+    const t = setTimeout(retry, Math.max(0, resumeAt - Date.now()));
+    return () => clearTimeout(t);
+  }, [capped, retry, resumeAt]);
 
   // After a reload: the saved place, until we've gone back to it (or given up).
   const [saved] = useState(() => readAnchor(anchorKey));

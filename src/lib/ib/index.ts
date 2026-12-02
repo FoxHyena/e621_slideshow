@@ -9,11 +9,12 @@ export const IB_CHUNK = "ib-chunk-v1";
 export { adaptSubmission, ibImage, isoTime, type IbSubmissionRaw } from "./adapt";
 export { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, resetIbLane, setIbAccount, skipIbBackOff, type IbErrorKind } from "./client";
 export { ibFeed, ibFeedKey, POPULAR_DAYS, searchFields, type IbFeedEnv, type IbFeedSpec, type IbOrder } from "./feeds";
-export { IB_CAP, IbQueue, resetIbCap } from "./queue";
+export { IbQueue } from "./queue";
+export { IB_CAP, IB_WINDOW_MS, ibCounted, ibResumeAt, resetIbCap, setIbClock } from "./visit";
 export { MergedQueue } from "./merge";
 export { bothFavorites, bothFeedKey, bothFollowing, bothFollowingEnv, bothSearch, bothSearchKey } from "./bothFeeds";
 export { heartFailure, heartNote, heartSignInOffer, ibHeart, READING_LINE, readingOnlyTap } from "./heart";
-export { cachedSubmission, ibSubmission, rememberSubmission } from "./submission";
+export { cachedSubmission, freshSubmission, ibSubmission, rememberSubmission, resetSubmissions } from "./submission";
 
 // The guest screens ride in the core's chunk: a chunk of their own would cost the first load its name (S1f).
 export { BothFavoritesScreen, BothFollowingScreen, BothResultsScreen, BothSearchForm, IbArtistBridge, IbArtistScreen, IbComicScreen, IbFavoritesScreen, IbFollowingScreen, IbPopularScreen, IbResultsScreen, IbNag, IbOpenPill, IbPhotoMark, IbSearchPane, IbSignInSheet, IbWatchRows, SignInE621Row } from "@/screens/ib";

@@ -32,6 +32,8 @@ export interface SiteFailure {
   site: Site;
   cause: QueueCause;
   message: string;
+  /** the hour's limit ("cap"): when it has room again */
+  resumeAt?: number | null;
 }
 
 /** A child left out of this merge for being slow: `ready` once its first page has come in. */
@@ -168,7 +170,7 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) {
       const q = l.child.queue;
       if (l.dead) out.push(l.dead);
-      else if (q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "" });
+      else if (q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "", resumeAt: q.resumeAt ?? null });
     }
     return out;
   }

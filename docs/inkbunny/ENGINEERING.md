@@ -114,7 +114,8 @@ second line: PLAN §3b), a copy of the e621 lane's rules: priorities `user > pag
   uses the newest blob (their replies are dropped, but their rotated cookies are kept for the logout),
   so Inkbunny is never left with an orphaned website session.
 - Pictures don't use the lane (the browser fetches `<img>`/`<video>` from the Worker's `/img/`). The
-  **per-visit cap** (600 pictures, O12.4) counts adapted posts shown.
+  **hour's limit** (600 distinct submissions in any trailing 60 minutes, O12.4: `src/lib/ib/visit.ts`, the record in
+  sessionStorage) counts each submission once, when a feed first takes it; Following never counts or stops.
 - **Picture failures**: `<img>` errors carry no status; feed cards fail locally (`PostCard.tsx:151,
   161` `setFailed`) and the player drops a failing slide (`Player.tsx:464`). So every Inkbunny post's
   `Media`/`PostCard` `onLoad`/`onError` (and the player's) calls `ibFlags.picture(ok)`; any success
@@ -206,7 +207,7 @@ How a reply is read: the server's own replies are either empty (a status only) o
 | `signed-out` | `/web/fav`, `/web/logout` | the blob is dropped; "Sign in to Inkbunny again to favorite" |
 | `changed` | `/web/*` | "Reading only", with UX §2's line "Inkbunny's website changed, so hearts open Inkbunny for now." (live 2026-11-30: one did; the server now reads Inkbunny's own `general-loggedin` field) |
 | picture failures (§4) | Worker | by the probe's status |
-| the per-visit cap (600 posts) | `IbQueue` | UX §12 row 5; the player at the cap shows its end card |
+| the hour's limit (600 distinct posts an hour) | `IbQueue` (`visit.ts`) | UX §12 row 5: "this hour · More in N min."; it lifts by itself at `resumeAt`; the player at the limit shows its end card |
 | a heart while signed out, then the toast's Sign in | `favs` | `favs` keeps the one pending heart; a successful sign-in toggles it, under the sign-in toast alone (UX §9); a sign-in that ends in Reading only drops the pending heart (UX §2) |
 | guest-blocked / friends-only submission | adapt | dropped from feeds (url null); a direct link shows "Sign in to Inkbunny to see this" |
 
