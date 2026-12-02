@@ -123,6 +123,7 @@ export function createIbSession(): IbSessionApi {
     dropAnchors();
     flags.setUser(null);
     flags.setHearts("ok");
+    // no `await` between the account change and the drops: a queue the change leaves behind is replaced in the same turn
     setIbAccount(null);
     getFeeds().dropWhere("ib:");
     getFeeds().dropWhere("both:");
@@ -200,6 +201,7 @@ export function createIbSession(): IbSessionApi {
       persist(next, before.sid);
       flags.signedIn(username, next.session ? "ok" : "open");
       // feeds and the lane now read as this account; what the guest or the last account saw isn't served on
+      // (no `await` between the account change and the drops, as in `forget`)
       setIbAccount(api.sid);
       getFeeds().dropWhere("ib:");
       getFeeds().dropWhere("both:");
