@@ -139,6 +139,12 @@ export function Sources() {
               <span>Your Inkbunny favorites that are also on e621 help For You.</span>
             </p>
           )}
+          {/* Watch from the app (QUESTIONS Q11 rule 4): said once, here; a watch shows no extra toast for it */}
+          {on && hearts !== "open" && (
+            <p className="group-note" data-testid="sources-watch-note">
+              <span>A watch you make here is public on Inkbunny, as one made there is.</span>
+            </p>
+          )}
           {/* S4, UX §16: both signed in is what turns Both on in Following and Favorites */}
           {on && (
             <p className="group-note" data-testid="sources-both-note">

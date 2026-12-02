@@ -51,10 +51,10 @@ export function PostIdWords({ post, mono = false, pageWords = true, also = true 
   );
 }
 
-/** An Inkbunny post whose file e621 has too (S3a, UX §0.3), or an e621 post in Both whose Inkbunny copy was dropped (S4b, UX §10) */
-export const hasAlso = (post: Pick<Post, "ib" | "both">): boolean => !!post.ib?.e6Id || (!post.ib && !!post.both);
+/** An Inkbunny post whose file e621 has too (S3a, UX §0.3), or a post in Both whose other site's copy was dropped (S4b, UX §10; an e621 copy by source link, 2026-12-01) */
+export const hasAlso = (post: Pick<Post, "ib" | "both">): boolean => !!post.ib?.e6Id || !!post.both;
 export function AlsoWords({ post }: { post: Pick<Post, "ib" | "both"> }) {
-  if (post.ib?.e6Id) return <span className="nowrap" data-testid="post-also">Also on e621</span>;
+  if (post.ib?.e6Id || (post.ib && post.both)) return <span className="nowrap" data-testid="post-also">Also on e621</span>;
   if (!post.ib && post.both) return <span className="nowrap" data-testid="post-also-ib">Also on Inkbunny</span>;
   return null;
 }

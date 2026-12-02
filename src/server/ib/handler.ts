@@ -7,6 +7,7 @@
  *   POST /ib/api/<script>.php  → https://inkbunny.net/api_<script>.php   (8 read scripts + login/logout)
  *   POST /ib/web/login         → the website sign-in, for the heart       (returns the session, sealed)
  *   POST /ib/web/fav           → the website's favorite form              (takes the sealed session)
+ *   POST /ib/web/watch         → the website's watch / unwatch call       (takes the sealed session)
  *   POST /ib/web/logout        → the website's sign-out link              (takes the sealed session)
  *
  * It stores nothing and logs nothing. Passwords, sids and website cookies pass through in POST bodies
@@ -27,7 +28,7 @@ import {
   type Upstream,
 } from "./env";
 import { keyUsable, seal, unseal } from "./seal";
-import { webFav, webLogin, webLogout } from "./web";
+import { MEMBER_NAME, webFav, webLogin, webLogout, webWatch } from "./web";
 
 export const SCRIPTS = new Set([
   "login",
@@ -58,7 +59,7 @@ export const PREFIX = "/ib";
 const routeOf = (path: string): Route | null =>
   path.startsWith("/api/")
     ? "api"
-    : ["/web/login", "/web/fav", "/web/logout"].includes(path)
+    : ["/web/login", "/web/fav", "/web/watch", "/web/logout"].includes(path)
       ? "web"
       : null;
 /**
@@ -296,8 +297,9 @@ export function makeHandler(up: Upstream) {
         if (route === "web" && init.method === "POST") posted = true;
         return timed(url, init);
       };
+      // hearts and watches share the website-write limit
       if (
-        path === "/web/fav" &&
+        (path === "/web/fav" || path === "/web/watch") &&
         env.FAV_LIMIT &&
         (await over(env.FAV_LIMIT, who))
       )
@@ -391,12 +393,25 @@ export function makeHandler(up: Upstream) {
         (!SUBMISSION_ID.test(id) || (action !== "add" && action !== "remove"))
       )
         return json(400, { result: "bad-request" });
+      const userId = fieldOf(form, "user_id");
+      const name = fieldOf(form, "name");
+      const mode = fieldOf(form, "mode");
+      const suggest = fieldOf(form, "suggest");
+      if (
+        path === "/web/watch" &&
+        (!SUBMISSION_ID.test(userId) || !MEMBER_NAME.test(name) || (mode !== "add" && mode !== "remove") || (suggest !== "" && suggest !== "yes"))
+      )
+        return json(400, { result: "bad-request" });
       const opened = await unseal(fieldOf(form, "session"), key);
       const jar = opened === null ? null : parseJar(opened.jar);
       // A session this app didn't seal (or one too old): the app asks for a sign-in again.
       if (!jar || !opened) return json(200, { result: "signed-out" });
       if (path === "/web/logout")
         return json(200, await webLogout(metered, jar));
+      if (path === "/web/watch") {
+        const { cookie, ...w } = await webWatch(metered, jar, name, userId, mode === "add", suggest === "yes");
+        return json(200, cookie ? { ...w, session: await seal(cookie, key, opened.t) } : w);
+      }
       const { cookie, ...r } = await webFav(metered, jar, id, action === "add");
       // A rotated cookie is resealed with the session's first time, so hearting never extends it.
       return json(
