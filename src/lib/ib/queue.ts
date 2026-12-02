@@ -132,7 +132,12 @@ export class IbQueue implements SlideQueue {
   ensure(index: number): Promise<void> {
     if (this.exhausted || this.error) return Promise.resolve();
     if (this.posts.length - 1 - index > REFILL_THRESHOLD) return Promise.resolve();
-    if (this.epoch !== ibEpoch()) return Promise.resolve();
+    if (this.epoch !== ibEpoch()) {
+      // made for an account that has left: nothing it asks could be answered. Said, not skipped, so a screen still holding it
+      // shows a failure rather than loading for good (the registry drops it on every account change, so a screen asks again)
+      if (!this.error) this.fail(new IbError("Couldn't reach Inkbunny", "unreachable"));
+      return Promise.resolve();
+    }
     if (!this.inflight) {
       const p: Promise<void> = this.refill().finally(() => {
         if (this.inflight === p) this.inflight = null;
@@ -316,11 +321,10 @@ export class IbQueue implements SlideQueue {
         else i++;
       }
     } catch (e) {
-      if (!isIbAbort(e) && !signal.aborted) {
-        // only the lane's own words reach a screen
-        this.error = e instanceof IbError && e.kind !== "rid" ? e.message : "Something went wrong";
-        this.cause = e instanceof IbError && e.kind !== "rid" ? e.kind : "bug";
-        this.resumeAt = this.cause === "busy" ? ibPausedUntil() : null;
+      if (!signal.aborted) {
+        // an abort nobody here asked for (the lane dropped the call: the account changed) is an answer that can't come: said, so
+        // Retry works, never a feed that waits for good with nothing shown
+        this.fail(isIbAbort(e) ? new IbError("Couldn't reach Inkbunny", "unreachable") : e);
       }
     } finally {
       if (!signal.aborted) {
@@ -328,6 +332,15 @@ export class IbQueue implements SlideQueue {
         this.onChange();
       }
     }
+  }
+
+  /** Stop the feed on this failure, in the lane's own words (anything else is "Something went wrong"). */
+  private fail(e: unknown) {
+    // only the lane's own words reach a screen
+    this.error = e instanceof IbError && e.kind !== "rid" ? e.message : "Something went wrong";
+    this.cause = e instanceof IbError && e.kind !== "rid" ? e.kind : "bug";
+    this.resumeAt = this.cause === "busy" ? ibPausedUntil() : null;
+    this.onChange();
   }
 
   /**

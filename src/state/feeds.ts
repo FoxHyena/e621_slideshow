@@ -93,7 +93,8 @@ export interface Registry {
   dropKept(): void;
   /**
    * Stop and drop every feed whose key starts so (Inkbunny's `ib:` feeds when the Inkbunny account
-   * changes: what one account saw is not served to the next). Screens ask again.
+   * changes: what one account saw is not served to the next). Screens ask again: `generation` bumps even when no
+   * feed matched, since a screen may hold one the registry evicted.
    */
   dropWhere(prefix: string): void;
   peek(key: string): Feed | undefined;
@@ -129,8 +130,8 @@ export function createRegistry(
     f.queue.cancel?.();
   };
   /** Stop and drop the feeds that match (the account changed: what one account saw is not served to the next). Screens ask again. */
-  const dropMatching = (test: (f: Feed) => boolean) => {
-    let any = false;
+  const dropMatching = (test: (f: Feed) => boolean, always = false) => {
+    let any = always;
     for (const f of [...feeds.values()]) {
       if (!test(f)) continue;
       f.queue.dispose?.();
@@ -192,7 +193,8 @@ export function createRegistry(
       generation.set((g) => g + 1);
     },
     dropKept: () => dropMatching((f) => f.keep),
-    dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix)),
+    // always says so: a feed evicted earlier is no longer here to match, yet a hidden screen still holds it (and its queue of the old account)
+    dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix), true),
     peek: (key) => feeds.get(key),
     size: () => feeds.size,
     setBlacklist(text) {

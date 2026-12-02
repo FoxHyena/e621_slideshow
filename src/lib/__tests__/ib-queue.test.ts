@@ -385,7 +385,33 @@ describe("IbQueue", () => {
     ib.setIbAccount("member");
     await q.ensure(0);
     expect(call).not.toHaveBeenCalled();
+    // not silent: a screen that still holds it shows a failure, never a feed that loads for good
+    expect([q.error, q.cause]).toEqual(["Couldn't reach Inkbunny", "unreachable"]);
     ib.setIbAccount(null);
+  });
+
+  it("an abort the queue didn't ask for (the lane dropped the call) is said as a failure, so Retry works, not swallowed", async () => {
+    let drop = true;
+    const inner = fake(10);
+    const call = vi.fn(async (script: string, fields: Record<string, string>) => {
+      if (drop) throw new DOMException("aborted", "AbortError");
+      return inner(script, fields);
+    });
+    const q = queue(call as never);
+    await q.ensure(0);
+    expect([q.error, q.cause, q.loading, q.posts.length]).toEqual(["Couldn't reach Inkbunny", "unreachable", false, 0]);
+    drop = false;
+    q.retry();
+    await q.ensure(0);
+    expect([q.error, q.posts.length]).toEqual([null, 10]);
+  });
+
+  it("an abort the queue itself asked for (cancel) says nothing", async () => {
+    const q = queue(fake(10));
+    const p = q.ensure(0);
+    q.cancel();
+    await p;
+    expect([q.error, q.cause]).toEqual([null, null]);
   });
 
   it("remove and patch find a submission by any of its pages (hearts are per submission)", async () => {
