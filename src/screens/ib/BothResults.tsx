@@ -95,7 +95,7 @@ export function BothResultsScreen({ params }: { params: string }) {
             <span>{note}</span>
           </p>
         )}
-        {q && q.error === null && <BothRow failures={q.failures} retry={() => q.retry()} />}
+        {q && q.error === null && <BothRow failures={q.failures} retry={() => q.retry()} lift={() => q.lift("ib")} />}
         <FeedBody feed={feed} grid={grid} route={route} empty={empty} onTag={onSiteTag} />
         <PlayFab feed={feed} route={route} />
         {sheet === "edit" && (

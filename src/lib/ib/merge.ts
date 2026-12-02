@@ -233,6 +233,18 @@ export class MergedQueue implements SlideQueue {
     this.restart();
   }
 
+  /**
+   * The hour's limit has lifted on `site`: that child goes on in place (its own retry), and the posts already emitted stay exactly
+   * where they are (principle 2: nothing moves under what is read); its new posts continue after them.
+   */
+  lift(site: Site) {
+    const l = this.lanes.find((x) => x.child.site === site);
+    if (!l || l.dead || l.child.queue.cause !== "cap") return;
+    l.child.queue.retry?.();
+    this.onChange();
+    void this.ensure(this.posts.length - 1);
+  }
+
   cancel() {
     this.run++;
     this.inflight = null;

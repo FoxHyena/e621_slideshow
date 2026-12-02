@@ -23,7 +23,8 @@ describe("the words by cause", () => {
     expect(ibStateWords("cap", at + 12 * 60_000 - 1, at).text).toBe("More in 12 min.");
     expect(ibStateWords("cap", at + 61_000, at).text).toBe("More in 2 min.");
     expect(ibStateWords("cap", at + 1, at).text).toBe("More in 1 min.");
-    expect(ibStateWords("cap", at - 5000, at).text).toBe("More in 1 min.");
+    // the time has come, and the screen has yet to ask again
+    expect(ibStateWords("cap", at - 5000, at).text).toBe("More in a moment.");
     expect(ibStateWords("bug")).toMatchObject({ head: "Something went wrong", action: "again" });
     // a guest is never signed out; S2's own words come with sign-in
     expect(ibStateWords("signed-out").head).toBe("Something went wrong");

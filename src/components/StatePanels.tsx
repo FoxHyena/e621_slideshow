@@ -118,6 +118,8 @@ export function ibStateWords(cause: QueueCause, until?: number | null, now: numb
 /** "More in N min." for the hour's limit: whole minutes, rounded up, never under 1 (it comes back by itself). */
 export function capMore(until: number | null | undefined, now: number = Date.now()): string {
   if (until == null) return "More soon.";
+  // the time has come and the screen has yet to ask again
+  if (until <= now) return "More in a moment.";
   return `More in ${Math.max(1, Math.ceil((until - now) / 60_000))} min.`;
 }
 

@@ -8,7 +8,7 @@
 import { paramId, postParam } from "@/nav/routes";
 import { Heart, Info, Maximize, Minimize, Pause, Play, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { turnMark } from "@/feed/motion";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "@/shell/toast";
 import { mediaKind, type Post } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";
@@ -129,11 +129,20 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     setPaused(false);
     void queue?.ensure(queue.posts.length - 1);
   });
+  // only while the page is showing: a hidden tab doesn't unpause itself, and goes on as it comes back if the time has passed
+  const pageShown = useSyncExternalStore(
+    (fn) => {
+      document.addEventListener("visibilitychange", fn);
+      return () => document.removeEventListener("visibilitychange", fn);
+    },
+    () => !document.hidden,
+    () => true,
+  );
   useEffect(() => {
-    if (!capAt) return;
+    if (!capAt || !pageShown) return;
     const t = setTimeout(lift, Math.max(0, capAt - Date.now()));
     return () => clearTimeout(t);
-  }, [capAt]);
+  }, [capAt, pageShown]);
   // a link visit on a browser with no account says so for the show's first 4 s
   const fromLink = base.route.screen.kind === "results" && decodeResults(base.route.screen.params).link !== null;
   const nobody = useStore(getSession().store, (s) => s.ready && s.user === null && s.creds === null);

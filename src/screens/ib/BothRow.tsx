@@ -30,13 +30,15 @@ export function bothRowWords(f: SiteFailure, now: number = Date.now()): { text: 
  * Both when one site can't give posts (UX §10, P8): the other's posts show, with this one row above them. Retry
  * starts the Both feed over; it never slots posts in under what is being read (principle 2).
  */
-export function BothRow({ failures, retry }: { failures: SiteFailure[]; retry: () => void }) {
+export function BothRow({ failures, retry, lift }: { failures: SiteFailure[]; retry: () => void; lift?: () => void }) {
   const { visible } = useScreen();
   const busy = failures.some((f) => f.cause === "busy");
   // the screen's render hands a new closure each time: the timer must not restart with it
   const go = useRef(retry);
+  const goLift = useRef(lift ?? retry);
   useLayoutEffect(() => {
     go.current = retry;
+    goLift.current = lift ?? retry;
   });
   useEffect(() => {
     if (!busy || !visible) return;
@@ -46,12 +48,13 @@ export function BothRow({ failures, retry }: { failures: SiteFailure[]; retry: (
     }, BUSY_MS);
     return () => clearInterval(t);
   }, [busy, visible]);
-  // the hour's limit lifts by itself: the feed starts over when it does (it asks only for what isn't counted again)
+  // the hour's limit lifts by itself: Inkbunny's side goes on in place, nothing under the reader moves (principle 2); when
+  // the screen wasn't showing at the time, it does as it comes back
   const capAt = failures.find((f) => f.cause === "cap")?.resumeAt ?? null;
   const now = useNow(capAt ? 15_000 : 0);
   useEffect(() => {
     if (!capAt || !visible) return;
-    const t = setTimeout(() => go.current(), Math.max(0, capAt - Date.now()));
+    const t = setTimeout(() => goLift.current(), Math.max(0, capAt - Date.now()));
     return () => clearTimeout(t);
   }, [capAt, visible]);
   if (failures.length === 0) return null;

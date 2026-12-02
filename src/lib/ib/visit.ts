@@ -9,6 +9,8 @@
 
 /** Most distinct submissions shown in one window. */
 export const IB_CAP = 600;
+/** The feed comes back when this many places are free (a page of 100), not one: it would stop again at once. */
+export const IB_RESUME_SLOTS = 100;
 /** The window. */
 export const IB_WINDOW_MS = 60 * 60 * 1000;
 const KEY = "e621.ib.seen";
@@ -82,13 +84,12 @@ export function ibCounted(): number {
   return current().size;
 }
 
-/** When the window has room again (the oldest count ages out), or null when it has room now. */
+/** When the window has room for a page again (the `IB_RESUME_SLOTS`-th oldest count ages out), or null when it has room now. */
 export function ibResumeAt(): number | null {
   const m = current();
   if (m.size < IB_CAP) return null;
-  let oldest = Infinity;
-  for (const at of m.values()) oldest = Math.min(oldest, at);
-  return oldest + IB_WINDOW_MS;
+  const times = [...m.values()].sort((a, b) => a - b);
+  return times[Math.min(IB_RESUME_SLOTS, times.length) - 1] + IB_WINDOW_MS;
 }
 
 /** Tests: a new visit (the record and its storage forgotten); `memoryOnly` forgets the memory alone, as a reload does. */

@@ -8,7 +8,7 @@ import { BRIDGE_WAIT_MS, e621User, within } from "./bridgeFeed";
 import { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
 import { isUpdated, LONG_AGO, laterTime, normTime } from "./following";
 import { ibKey, submissionOf, type PostId } from "./ids";
-import { freshSubmission, rememberSubmission } from "./submission";
+import { freshSubmission, rememberSubmission, staleSubmission } from "./submission";
 import { admit, ibResumeAt } from "./visit";
 
 // the hour's limit lives in ./visit (O12.4, UX §12); re-exported for the tests and the barrel
@@ -134,6 +134,8 @@ export class IbQueue implements SlideQueue {
   /** Update a submission in place (a heart is per submission, P6 "Hearts"): its pages too. */
   patch(id: PostId, patch: Partial<Post>) {
     const sub = submissionOf(id);
+    // what is kept of it may have the old heart or count: no feed reuses it now (a later fetch renews it)
+    staleSubmission(sub);
     const i = this.posts.findIndex((p) => submissionOf(p.id) === sub);
     if (i < 0) return;
     const p = this.posts[i];
@@ -176,6 +178,10 @@ export class IbQueue implements SlideQueue {
     const kept = this.posts.filter((p) => !blacklistedBy(this.rules, p, this.opts.ctx));
     this.stats.blacklisted += this.posts.length - kept.length;
     this.posts = kept;
+    // what the hour's limit holds back meets the new rule too, before it is shown
+    const heldKept = this.held.filter((p) => !blacklistedBy(this.rules, p, this.opts.ctx));
+    this.stats.blacklisted += this.held.length - heldKept.length;
+    this.held = heldKept;
     this.onChange();
   }
 

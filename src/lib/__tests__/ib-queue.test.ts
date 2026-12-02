@@ -6,10 +6,12 @@ import { submission } from "./ib-fixtures";
 
 /** IbQueue and the feed specs (ENGINEERING §2, §4; O7.4, O12.1, O12.4). A fake of the lane's calls. */
 let ib: typeof import("@/lib/ib");
+let visit: typeof import("@/lib/ib/visit");
 beforeAll(async () => {
   vi.stubEnv("NEXT_PUBLIC_IB_WORKER", "https://ib-worker.test");
   vi.resetModules();
   ib = await import("@/lib/ib");
+  visit = await import("@/lib/ib/visit");
 });
 
 interface Call {
@@ -265,6 +267,54 @@ describe("IbQueue", () => {
     expect(new Set(q.posts.map((p) => p.id)).size).toBe(650);
     expect(q.exhausted).toBe(true);
     expect(q.cause).toBeNull();
+  });
+
+  it("the feed comes back when a page of places is free, not one: resumeAt is the 100th oldest count plus an hour", () => {
+    let t = 1_000_000_000_000;
+    ib.setIbClock(() => t);
+    // 600 counted, one a second
+    for (let i = 0; i < 600; i++) {
+      visit.admit(50_000 + i);
+      t += 1000;
+    }
+    expect(ib.IB_RESUME_SLOTS).toBe(100);
+    expect(ib.ibResumeAt()).toBe(1_000_000_000_000 + 99 * 1000 + 3_600_000);
+    // a moment before it: 99 places free, not yet a page; at it: 100
+    const at = ib.ibResumeAt()!;
+    t = at - 1;
+    expect(visit.ibCounted()).toBe(501);
+    t = at;
+    expect(visit.ibCounted()).toBe(500);
+    expect(ib.ibResumeAt()).toBeNull();
+  });
+
+  it("a rule added while the limit holds posts back applies to them too, and they are counted as blacklisted", async () => {
+    const q = queue(fake(650));
+    for (let i = 0; i < 8 && !q.exhausted; i++) await q.ensure(q.posts.length - 1);
+    expect(q.cause).toBe("cap");
+    expect(q.posts).toHaveLength(600);
+    const before = q.stats.blacklisted;
+    // the held 50 are submissions 1600..1649; a rule on their tag
+    const tagged = q as unknown as { held: Post[] };
+    expect(tagged.held).toHaveLength(50);
+    const word = tagged.held[0].tags.general![0];
+    q.setRules(parseBlacklist(word));
+    expect(tagged.held.every((p) => !(p.tags.general ?? []).includes(word))).toBe(true);
+    expect(q.stats.blacklisted).toBeGreaterThan(before);
+  });
+
+  it("a heart (patch) makes the kept entry stale: a second feed asks again rather than show the old heart", async () => {
+    const a = queue(fake(100));
+    await a.ensure(0);
+    a.patch(a.posts[0].id, { stats: { ...a.posts[0].stats, is_favorited: true } });
+    const b = queue(fake(100), { kind: "artist", name: "Other" });
+    const before = calls.filter((c) => c.script === "submissions").length;
+    await b.ensure(0);
+    // one submission asked for again; the other 99 reused
+    const asked = calls.filter((c) => c.script === "submissions").slice(before);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].fields.submission_ids.split(",")).toHaveLength(1);
+    expect(b.posts).toHaveLength(100);
   });
 
   it("a reload keeps the count (sessionStorage); no storage at all still works", async () => {

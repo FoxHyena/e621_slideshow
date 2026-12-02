@@ -1721,3 +1721,12 @@ The owner opened `/artist/cobaltsnow` from an Inkbunny artist and saw "0 posts".
 
 ## The bridge's "Same artist on e621?" follows aliases too (owner: "Yes, fix both"; code review, fresh agent)
 `artistLink.ts` offered a same-name e621 artist only when its own tag had posts, so an aliased name (`cobaltsnow`) was never offered. It now asks with empty tags shown, follows `/tag_aliases.json` on a 0 count, and offers the tag the alias points to if it is an artist with posts; a failed alias lookup is asked again. The question's second line says "On e621 this name leads to x." when the offered name isn't the Inkbunny one (the review's one nit). Not changed: the comic page's count, which reads its artist from a post's own tags (e621 applies aliases there, so it never meets an aliased name). Review: no bugs. 17 unit tests (three fail with the alias step removed); 21 e2e (ib-bridge, artist-page).
+
+## The hour's limit (code review, fresh agent, round 1 on 45f4419)
+Findings and outcome:
+1. Both's Retry-at-the-time restarted the whole merge under the reader (principle 2). **Fixed**: `MergedQueue.lift("ib")` resumes the capped child in place; test: capped Inkbunny side, lift, posts already shown unchanged, new ones after, no restart.
+2. Resuming admitted one post and capped again ("More in 1 min." repeating, a toast per slide in the Player). **Fixed**: `resumeAt` = the `IB_RESUME_SLOTS` (100)-th oldest count plus an hour; test with counts a second apart.
+3. Held posts skipped a new blacklist rule. **Fixed**: `setRules` filters `held` too and counts them; test.
+4. A 3-minute reused post could show an old heart. **Fixed**: `patch` marks the kept entry stale; test (a second feed asks for that one). Left: `favs.ts` is not changed (the favs overlay already decides what a heart shows, and the module must stay out of the Inkbunny chunk).
+5. The lift timers ignored whether the screen shows. **Fixed**: FeedView and BothRow wait for `visible`, the Player for `document.hidden` false; each fires at once when it comes back late. Left: no unit test of the timers (e2e only covers the words).
+6. "More in 1 min." after the time passed. **Fixed**: "More in a moment."; test.

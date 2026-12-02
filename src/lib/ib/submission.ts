@@ -67,6 +67,12 @@ export function freshSubmission(sub: number, epoch = ibEpoch(), now = Date.now()
   return e?.post && now - e.at <= FRESH_MS ? e.post : null;
 }
 
+/** A heart or a count changed this submission: what is kept of it is no longer reused by feeds (the comic page and the viewer still find it). */
+export function staleSubmission(sub: number, epoch = ibEpoch()) {
+  const e = kept.get(keyOf(sub, epoch));
+  if (e) e.at = 0;
+}
+
 export interface AskOpts {
   /** ask for the description too (the comic page shows it) */
   describe?: boolean;
