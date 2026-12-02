@@ -81,6 +81,26 @@ describe("PostQueue", () => {
     expect(q.posts).toHaveLength(1);
   });
 
+  it("a cancel mid-refill clears loading, and the next ensure loads posts (a feed nobody holds is cancelled, then shown again)", async () => {
+    let calls = 0;
+    const fetcher: PageFetcher = async (_t, _p, _l, opts) => {
+      calls++;
+      if (calls === 1) await new Promise((_, reject) => opts?.signal?.addEventListener("abort", () => reject(new DOMException("x", "AbortError"))));
+      return [makePost({ id: e6Id(1) })];
+    };
+    const s = search();
+    const q = new PostQueue(buildQuery(s), s.media, fetcher);
+    const first = q.ensure(0);
+    expect(q.loading).toBe(true);
+    q.cancel();
+    expect(q.loading).toBe(false);
+    await first;
+    expect(q.loading).toBe(false);
+    await q.ensure(0);
+    expect(q.posts).toHaveLength(1);
+    expect(q.loading).toBe(false);
+  });
+
   it("setRules drops loaded posts the new blacklist hides and filters later pages", async () => {
     const api = fakeApi(250, (id) => ({ tagList: id % 2 ? ["odd"] : ["even"] }));
     const s = search();

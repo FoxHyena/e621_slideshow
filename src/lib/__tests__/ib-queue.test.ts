@@ -174,6 +174,28 @@ describe("IbQueue", () => {
     expect(calls.filter((c) => c.script === "search").map((c) => c.fields.page ?? "")).toEqual(["1", "1"]);
   });
 
+  it("a cancel mid-refill clears loading, and the next ensure loads posts (a feed nobody holds is cancelled, then shown again)", async () => {
+    const inner = fake(150);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const call = vi.fn(async (script: string, fields: Record<string, string>) => {
+      if (script === "search" && call.mock.calls.filter((c) => c[0] === "search").length === 1) await gate;
+      return inner(script, fields);
+    });
+    const q = queue(call as never);
+    const p = q.ensure(0);
+    expect(q.loading).toBe(true);
+    q.cancel();
+    expect(q.loading).toBe(false);
+    release();
+    await p;
+    expect(q.loading).toBe(false);
+    await q.ensure(0);
+    expect(q.posts.length).toBeGreaterThan(0);
+    expect(q.loading).toBe(false);
+    expect(q.error).toBeNull();
+  });
+
   it("one odd submission is dropped alone, never the page (S1d round 1, #2)", async () => {
     const call = vi.fn(async (script: string) => {
       if (script === "search") return { rid: "r", pages_count: "1", submissions: [{ submission_id: "5" }, { submission_id: "6" }] };
