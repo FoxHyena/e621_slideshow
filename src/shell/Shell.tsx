@@ -26,8 +26,8 @@ import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
 import { BackToTop } from "./BackToTop";
-import { ArtistScreen, ArtistsScreen, BothResultsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
-import { IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
+import { ArtistScreen, ArtistsScreen, BothResultsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbAnnounce, IbSignInSheet, useIbAnnounceWanted, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { IB_ANNOUNCE_SHEET, IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
 import { SITE_NAME } from "@/lib/site";
 
 /** The tab whose root this entry shows; the pre-boot `/` counts as Following. */
@@ -190,6 +190,13 @@ export default function Shell() {
   const cur = baseOf(shown);
   // An overlay with nothing under it (a reload) shows its own screen too.
   const overlay = isOverlay(top) ? top : null;
+  // The "Inkbunny is here" host (gate on, device not told yet). A history entry that names its sheet when nothing can show it
+  // (the gate is off now, or it was answered) is stepped back over, not left holding the page still under nothing.
+  const announce = useIbAnnounceWanted();
+  const orphan = overlay?.sheet === IB_ANNOUNCE_SHEET && !(IbAnnounce && announce);
+  useEffect(() => {
+    if (orphan) void nav.back();
+  }, [orphan, nav]);
   const curRoot = rootOf(cur);
   const lit = curRoot ?? activeTab(cur.route.screen, cur.from);
   const sw = useSwitch();
@@ -253,7 +260,7 @@ export default function Shell() {
   };
 
   // The player and sheets hold the page still underneath them.
-  const held = overlay !== null;
+  const held = overlay !== null && !orphan;
   useLayoutEffect(() => {
     if (!held) return;
     lockScroll();
@@ -329,6 +336,11 @@ export default function Shell() {
       {overlay?.sheet === IB_SIGN_IN_SHEET && IB_WORKER !== null && (
         <Suspense fallback={null}>
           <IbSignInSheet />
+        </Suspense>
+      )}
+      {IbAnnounce && announce && (
+        <Suspense fallback={null}>
+          <IbAnnounce />
         </Suspense>
       )}
       {overlay?.route.play != null && (

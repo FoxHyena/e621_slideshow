@@ -24,6 +24,7 @@ import { revealY, setLockedY } from "@/nav/scroll";
 import { getFavs, favedOf, heartLands, heartOf, heartPops, opensInstead } from "@/state/favs";
 import { heartLabelCount } from "./heartLabel";
 import { getGoo } from "@/state/goo";
+import { useBound } from "@/state/useBound";
 import { getFeeds } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
@@ -92,7 +93,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   useStore(getSession().store, (s) => s.ready);
-  const feed = reg.bound(base.key);
+  // (the screen under the show may bind its feed after this renders)
+  const feed = useBound(base.key);
   const version = useStore(feed?.version ?? reg.generation, (v) => v);
   const queue = feed?.queue ?? null;
   const posts = queue?.posts ?? [];

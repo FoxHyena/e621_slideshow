@@ -37,7 +37,7 @@ export interface SiteFailure {
   site: Site;
   cause: QueueCause;
   message: string;
-  /** the hour's limit ("cap"): when it has room again */
+  /** the hour's limit ("cap") or Inkbunny's back-off ("busy"): when it is over */
   resumeAt?: number | null;
 }
 
@@ -308,7 +308,7 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) {
       const q = l.child.queue;
       if (l.dead || q.error === null) continue;
-      l.dead = { site: l.child.site, cause: q.cause ?? "unreachable", message: q.error };
+      l.dead = { site: l.child.site, cause: q.cause ?? "unreachable", message: q.error, ...(q.cause === "busy" ? { resumeAt: q.resumeAt ?? null } : {}) };
     }
   }
 
