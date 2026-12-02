@@ -1243,6 +1243,11 @@ html {
   height: 100%;
   overflow: visible;
 }
+/* stInkBunny's ears stand a third of the box above the hexagon: the whole mark at 88%, lowered 15.9% of its box, so ears and hexagon
+   centre together wherever the box is centred (owner, "C. Between"; INKBUNNY-SWITCH §8b). eLicks21's and Both's are unchanged. */
+.sitemark[data-site-mark="ib"] svg {
+  transform: translateY(15.9%) scale(0.88);
+}
 .sitemark-ear {
   transform-origin: 0 0;
 }
