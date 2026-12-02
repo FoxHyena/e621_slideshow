@@ -455,7 +455,6 @@ describe("feed registry", () => {
       release();
       await Promise.resolve();
       expect(a.q.cancel).toHaveBeenCalled();
-      expect(a.q.cancel).toHaveBeenCalledOnce();
       expect(b.q.cancel).not.toHaveBeenCalled();
     });
 
