@@ -73,6 +73,20 @@ describe("session", () => {
     expect(saved("account:fox")).toBeNull();
   });
 
+  it("keeps the saved key when e621 answers with a page (status 0, a Cloudflare challenge), and drops it when e621 refuses it (403)", async () => {
+    const { E621Error } = await import("@/lib/e621/client");
+    ls.set("e6ss:v1:creds", JSON.stringify(KEY));
+    getCurrentUser.mockRejectedValue(new E621Error("e621 sent a page instead of data (it may be blocked)", 0));
+    const s = createSession(null, createPrefs());
+    await s.verify().catch(() => {});
+    expect(s.store.get().creds).toEqual(KEY);
+    ls.set("e6ss:v1:creds", JSON.stringify(KEY));
+    getCurrentUser.mockRejectedValue(new E621Error("Access denied", 403));
+    const t = createSession(null, createPrefs());
+    await t.verify().catch(() => {});
+    expect(t.store.get().creds).toBeNull();
+  });
+
   it("keeps the account only with Remember, and forgets it on sign-out", async () => {
     getCurrentUser.mockResolvedValue(user());
     const s = createSession(null, createPrefs());

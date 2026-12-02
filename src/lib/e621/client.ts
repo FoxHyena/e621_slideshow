@@ -201,6 +201,11 @@ export async function request<T>(path: string, opts: RequestOpts): Promise<T> {
         signal: opts.signal,
       });
       if (res.status === 429 || res.status === 503) backOff();
+      // A Cloudflare challenge is usually a 403 with an HTML body: not e621 refusing a key, so status 0 (unreachable or
+      // blocked), which never signs anyone out. An answer from e621 itself is JSON.
+      if (!res.ok && (res.headers.get("cf-mitigated") || /html/i.test(res.headers.get("content-type") ?? ""))) {
+        throw new E621Error("e621 sent a page instead of data (it may be blocked)", 0);
+      }
       if (!res.ok) throw new E621Error(await errorMessage(res), res.status);
       if (res.status === 204) return undefined as T;
       const text = await res.text();

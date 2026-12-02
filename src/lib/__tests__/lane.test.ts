@@ -99,3 +99,22 @@ describe("a non-JSON answer", () => {
     expect(e).toMatchObject({ status: 0 });
   });
 });
+
+describe("a refused answer", () => {
+  const answer = (init: ResponseInit, body: string) => vi.stubGlobal("fetch", vi.fn(async () => new Response(body, init)));
+  const ask = async (tags: string) => {
+    const p = run(tags, "user");
+    await vi.runAllTimersAsync();
+    return p;
+  };
+  it("a 403 with an HTML body (a Cloudflare challenge) is status 0, so a saved key is not read as refused", async () => {
+    answer({ status: 403, headers: { "content-type": "text/html; charset=UTF-8" } }, "<html>Just a moment...</html>");
+    expect(await ask("x")).toMatchObject({ status: 0 });
+    answer({ status: 403, headers: { "cf-mitigated": "challenge" } }, "");
+    expect(await ask("y")).toMatchObject({ status: 0 });
+  });
+  it("a 403 with a JSON body is still e621 refusing the key", async () => {
+    answer({ status: 403, headers: { "content-type": "application/json" } }, JSON.stringify({ message: "Access denied" }));
+    expect(await ask("x")).toMatchObject({ status: 403, message: "Access denied" });
+  });
+});
