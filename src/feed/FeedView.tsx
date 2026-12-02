@@ -35,6 +35,7 @@ import { IB_BACKOFF_MS } from "@/lib/ib/worker";
 import { nearestOlder } from "@/lib/feed/order";
 import { postRef } from "@/nav/postLinks";
 import { pictureLoaded } from "@/state/ibFlags";
+import { PagesGlyph, tilePages } from "./tileMark";
 
 /** Start the next page this far before the end (UX §5). */
 const PREFETCH_PX = 1500;
@@ -693,6 +694,9 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
   const score = post.stats.score.total;
   // Inkbunny has no score (UX §15)
   const ib = siteOf(post.id) === "ib";
+  const pages = tilePages(post);
+  // the capsule comes in with the picture: a waiting tile has only its band, a picture that fails never gets one
+  const [shown, setShown] = useState(false);
   // Holding a tile (400 ms) or right-clicking it opens its menu (DESIGN.md "Holding a grid tile"; on a
   // computer, right-click or the menu key). Nothing shows on the tile under the pointer.
   const held = useRef<{ t: ReturnType<typeof setTimeout>; x: number; y: number; done: boolean } | null>(null);
@@ -751,17 +755,24 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
         cancel();
         onMenu();
       }}
-      aria-label={`Post ${postRef(post)}${fresh ? ", new" : ""}${ib ? "" : `, score ${score}`}, ${count} ${count === 1 ? "favorite" : "favorites"}${faved ? ", favorited" : ""}`}
+      aria-label={`Post ${postRef(post)}${fresh ? ", new" : ""}${ib ? "" : `, score ${score}`}, ${count} ${count === 1 ? "favorite" : "favorites"}${faved ? ", favorited" : ""}${pages ? `, ${pages.say}` : ""}`}
       data-testid="grid-tile"
       data-post-id={post.id}
       data-new={fresh || undefined}
     >
       <span className="tile-art" style={{ height: (style.width as number) || undefined }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
-        {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => pictureLoaded(post.id, true)} onError={() => pictureLoaded(post.id, false)} />}
+        {src && <img ref={(el) => { if (el?.complete && el.naturalWidth > 0) setShown(true); }} src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => { setShown(true); pictureLoaded(post.id, true); }} onError={() => { setShown(false); pictureLoaded(post.id, false); }} />}
         {mediaKind(post) === "video" && (
           <span className="tile-video" aria-hidden>
             <Play />
+          </span>
+        )}
+        {/* a sign, not a button: the tap is the tile's */}
+        {pages && shown && (
+          <span className="tile-pages" aria-hidden data-testid="tile-pages">
+            <PagesGlyph />
+            {pages.count}
           </span>
         )}
       </span>

@@ -1772,6 +1772,23 @@ Tests: unit 1194; e2e ib-watch (10), ib-heart, ib-screens, ib-chunk, settings: 7
 Full Inkbunny e2e set (ib-*.spec.ts, artist-page): 318 passed, 1 failed: `ib-switch.spec.ts:409` (the switch's arrival timing). Not this change: it fails 2 times in 5 on plain main as well (a timing flake under load).
 ## The switch is its mark alone on every phone (owner: "Yes, every phone"; code review, fresh agent)
 No bugs found. Nits, all taken: the `capAngle` comment no longer says 66; the centring folded into `.tube-cap` and the "narrower than 360" rule went; the dead `.goo-ink-cap text` and `.sw-face .wm` size rules went; the `.sw-face` comment now says the bar shows the mark alone; UX.md §16 says 46 and the new tab widths; `markOnly` became `bar`. e2e (ib-switch, ib-goo, video) and 12 tube unit tests pass. Not checked: a real phone.
+
+## 2026-12-01 — Review round 1 of "A mark for sets and comics on a grid tile" (`aff0009`)
+
+Reviewer: a fresh code-review agent. Findings 6 to 8 needed no change (added from the coordinator's copy).
+
+| # | Finding | Change |
+|---|---|---|
+| 1 | `post.pools` has no category: a tile can't tell a series from a collection, so "in a comic" is wrong for a collection | Glyph stays for any pool (the design). Spoken words for e621 are "in a pool"; Inkbunny keeps "N pages". No request, no category store. DECISIONS notes why |
+| 2 | Same cause: a collection post's tile and its card disagree | Same as 1 |
+| 3 | Same cause: the e2e had no collection fixture | Fixture added (pool 88, `category: "collection"`); the tile shows the glyph and says "in a pool"; unit test follows |
+| 4 | The aria-label order (name, score, favorites, then the pages words) | Left as it is: it ends ", in a pool" or ", 5 pages" |
+| 5 | Left and right in the CSS are wrong in a right-to-left page | `inset-inline-start`, `padding-inline`, `margin-inline-start: auto` |
+| 6 | Stacking and press: the capsule paints over the picture, no z-index fight with the video disc, sinks with the press scale; one extra 12 px backdrop blur per marked tile | None (checked) |
+| 7 | Lazy-chunk rule: `tileMark.tsx` imports only the `Post` type; nothing new from `lib/ib` or `screens/ib`; `post.ib?.pageCount` is safe for e621 | None (checked) |
+| 8 | Unrelated failures (desktop.spec.ts:130, screens-v6.spec.ts:166, :476): no tile layout assertions; this change can't affect them | None (they fail on main too) |
+| 9 | Tests: `force: true`, no video, no two-digit count, no held state, no 320, no waiting tile | A click at the capsule's own coordinates; a video tile with its disc beside the capsule (no overlap); a count of 12; the held state (the capsule scales with `.tile-art`, 0.96); 320 wide; a waiting tile and a failed picture |
+| 10 | A waiting tile showed the capsule before its picture | The capsule shows only once the tile's image is loaded (`onLoad`, or already complete at ref time) and never when it fails |
 ## Inkbunny sets in Play (code review round 1 on f91867a)
 1. **A set removed mid-show re-seated mid-set of the next post.** The "it's gone" branch used a slide index, so page 3 of a removed 5-page favorite landed on page 3 of the next set. `placed` now keeps the post index (`postAt`), and `reseat(posts, slides, postAt)` (pages.ts) takes the first slide whose post is at or past it. Unit test: removed on page 3, a middle post, the last post.
 2. **The capsule's name left out its visible words.** For Inkbunny the aria-label is now "<title>. Page 3 of 5. Read from page 3" (or "5 pages"); e621's and the viewer's are as they were. Unit and e2e assertions updated.

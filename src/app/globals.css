@@ -2316,6 +2316,7 @@ html {
 .art-circle,
 .count-pill,
 .tile-video,
+.tile-pages,
 .viewer-comic,
 .glass-btn,
 .nobody-banner[data-glass] {
@@ -6012,6 +6013,30 @@ button.field6:focus-visible {
   fill: currentColor;
   translate: 1px 0;
 }
+/* The pages mark (DESIGN.md "A mark for sets and comics on a grid tile"): Over-art glass, 6 in from the
+   left and the bottom of the picture; it sinks with the picture. */
+.tile-pages {
+  position: absolute;
+  inset-inline-start: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding-block: 0;
+  padding-inline: 5px 7px;
+  border-radius: 999px;
+  font-family: var(--font-rounded);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.tile-pages svg {
+  width: 12px;
+  height: 12px;
+}
 .tile-nums {
   display: flex;
   justify-content: space-between;
@@ -6039,6 +6064,7 @@ button.field6:focus-visible {
   color: var(--color-score);
 }
 .tile-favs {
+  margin-inline-start: auto;
   color: var(--color-heart);
 }
 .tile-favs[data-on] svg {
