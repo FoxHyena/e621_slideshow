@@ -7,7 +7,8 @@
  * offset into it) is saved for a day, so a reload comes back to the same post.
  */
 import { ArrowUp, ChevronDown, Heart, Play } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ScreenContext } from "@/shell/context";
 import { mediaKind, type Post, type TagCategoryName } from "@/lib/e621/types";
 import { GRID, gridRange, indexAt, layoutGrid, layoutRows, mediaHeight, plainRows, tallCap, tileAt, visibleRange, type FeedRow } from "@/lib/feed/layout";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
@@ -292,6 +293,15 @@ export function FeedView({
     const t = setTimeout(retry, resumeAt ? Math.max(0, resumeAt - Date.now()) : waitMs);
     return () => clearTimeout(t);
   }, [limited, retry, waitMs, resumeAt]);
+  // the hour's limit lifts by itself while the screen is open (O12.4)
+  // (only while this screen shows: a hidden one waits, and goes on as it comes back if the time has passed)
+  const capped = ib && q.cause === "cap" && q.exhausted;
+  const showing = useContext(ScreenContext)?.visible ?? true;
+  useEffect(() => {
+    if (!capped || !resumeAt || !showing) return;
+    const t = setTimeout(retry, Math.max(0, resumeAt - Date.now()));
+    return () => clearTimeout(t);
+  }, [capped, retry, resumeAt, showing]);
 
   // After a reload: the saved place, until we've gone back to it (or given up).
   const [saved] = useState(() => readAnchor(anchorKey));

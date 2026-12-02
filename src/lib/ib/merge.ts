@@ -37,6 +37,8 @@ export interface SiteFailure {
   site: Site;
   cause: QueueCause;
   message: string;
+  /** the hour's limit ("cap"): when it has room again */
+  resumeAt?: number | null;
 }
 
 /** A child left out of this merge for being slow: `ready` once its first page has come in. */
@@ -179,7 +181,7 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) {
       const q = l.child.queue;
       if (l.dead) out.push(l.dead);
-      else if (q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "" });
+      else if (q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "", resumeAt: q.resumeAt ?? null });
     }
     return out;
   }
@@ -240,6 +242,18 @@ export class MergedQueue implements SlideQueue {
   /** Retry is a restart: a child coming back late would slot posts into what is being read (principle 2). */
   retry() {
     this.restart();
+  }
+
+  /**
+   * The hour's limit has lifted on `site`: that child goes on in place (its own retry), and the posts already emitted stay exactly
+   * where they are (principle 2: nothing moves under what is read); its new posts continue after them.
+   */
+  lift(site: Site) {
+    const l = this.lanes.find((x) => x.child.site === site);
+    if (!l || l.dead || l.child.queue.cause !== "cap") return;
+    l.child.queue.retry?.();
+    this.onChange();
+    void this.ensure(this.posts.length - 1);
   }
 
   cancel() {

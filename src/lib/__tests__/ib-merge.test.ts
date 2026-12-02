@@ -193,12 +193,52 @@ describe("a failing site is a row, not an empty feed (O8.2)", () => {
     expect(q.failures).toEqual([]);
   });
 
+  it("the hour's limit lifting resumes Inkbunny in place: what was shown stays, the new posts come after (principle 2)", async () => {
+    class Capped extends Fake {
+      allowed = 3;
+      async ensure(index: number) {
+        if (this.posts.length >= this.allowed && this.posts.length < this.total) {
+          this.exhausted = true;
+          this.cause = "cap";
+          return;
+        }
+        return super.ensure(index);
+      }
+      constructor(private every: Post[]) {
+        super(every, 3);
+      }
+      get total() {
+        return this.every.length;
+      }
+      retry() {
+        if (this.cause !== "cap") return;
+        this.cause = null;
+        this.exhausted = false;
+        this.allowed = 99;
+      }
+    }
+    const i = new Capped([ibAt(9, 30), ibAt(8, 29), ibAt(7, 28), ibAt(6, 27), ibAt(5, 26)]);
+    let restarted = 0;
+    const q = merged(new Fake([e6At(5, 3), e6At(4, 2)], 1), i, { restart: () => restarted++ });
+    await drain(q);
+    expect(q.failures).toMatchObject([{ site: "ib", cause: "cap" }]);
+    const shown = q.posts.map((p) => p.id);
+    expect(shown.length).toBeGreaterThan(0);
+    q.lift("ib");
+    await drain(q);
+    expect(restarted).toBe(0);
+    expect(q.failures).toEqual([]);
+    expect(q.posts.slice(0, shown.length).map((p) => p.id)).toEqual(shown);
+    expect(q.posts.length).toBe(shown.length + 2);
+    expect(q.posts.slice(shown.length).map((p) => p.ib?.sub)).toEqual([6, 5]);
+  });
+
   it("Inkbunny's cap is a row too, with no error", async () => {
     const i = new Fake([ibAt(9, 8)], 1);
     i.cause = "cap";
     const q = merged(new Fake([e6At(5, 9)], 1), i);
     await drain(q);
-    expect(q.failures).toEqual([{ site: "ib", cause: "cap", message: "" }]);
+    expect(q.failures).toEqual([{ site: "ib", cause: "cap", message: "", resumeAt: null }]);
     expect(q.error).toBeNull();
   });
 

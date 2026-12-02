@@ -69,7 +69,7 @@ export function BothFavoritesScreen() {
           </p>
         )}
         <IbChips media={media} onMedia={onMedia} fixedOrder="Newest uploads" />
-        {q && <BothRow failures={q.failures} retry={() => q.retry()} />}
+        {q && <BothRow failures={q.failures} retry={() => q.retry()} lift={() => q.lift("ib")} />}
         <FeedBody
           feed={feed}
           grid={grid}

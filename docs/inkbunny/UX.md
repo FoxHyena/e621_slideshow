@@ -191,7 +191,7 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
   well reads "Comic · 12 pages ›" when Inkbunny types it a Comic, else "12 pages ›"; both open the
   reader at `/ib-comic/<sub>`. **Play and the viewer step through every page** of a submission before
   the next post, so a set of variants isn't cut to page one; the player's "next" skip goes to the next
-  post, swiping goes page by page. The per-visit cap counts posts, not pages (600 posts, §12).
+  post, swiping goes page by page. The hour's limit counts posts, not pages (600 distinct posts an hour, §12).
 - Videos: play and seek like e621 videos. A video that fails through the pass-through shows the
   "can't be shown" well with "Open on Inkbunny".
 - The post page for an Inkbunny post: the same page, "Open on Inkbunny ↗" in place of "Open on e621",
@@ -310,7 +310,7 @@ Each cause says what happened; e621 is never affected by any of them.
 | Our server or Inkbunny unreachable (502, network error, a timeout) | "Couldn't reach Inkbunny" · Try again | e621 + row "Inkbunny posts are missing · Retry" | rolls back, "Couldn't reach Inkbunny" |
 | Inkbunny asked us to slow down (429, busy) | Snooze · "Inkbunny asked us to slow down" · "Trying again in 30 s." · Try now | e621 + the missing row, which retries itself after 30 s | rolls back, "Inkbunny asked us to slow down. Try again in a minute." |
 | Switched off (`off`) | "Inkbunny isn't available right now" · no button | e621 + row "Inkbunny isn't available right now" (no Retry) | the API off: rolls back, same words; `off` on hearts alone is Reading only (§9) |
-| The per-visit cap (600 posts; a 40-page post counts once) | "You've seen a lot from Inkbunny this visit" · "More next time." · no button | e621 + row "Inkbunny limit reached for this visit" (no Retry) | unaffected |
+| The hour's limit (600 distinct posts in any 60 minutes; a 40-page post counts once, a post seen again counts nothing; Following never counts or stops) | "You've seen a lot from Inkbunny this hour" · "More in N min." (rounded up, "1 min." at the end) · no button; the feed goes on by itself when the time passes | e621 + row "You've seen a lot from Inkbunny this hour. More in N min." (no Retry; the row retries itself at the time) | unaffected |
 
 **The player at the cap**: it finishes the current slide, then plays on with e621 posts if the feed is
 Both, else stops on the cap block, with a toast either way.
