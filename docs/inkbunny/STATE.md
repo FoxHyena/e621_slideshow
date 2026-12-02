@@ -1,8 +1,9 @@
 # State
-Phase: 3 — Plan the app side       Updated: 2026-11-30
-Branch: claude/pensive-williams-51e2d7 (holds the analysis commits 50eab61, c2fad4e + origin/main merged). Push target: the same name on origin.
-PR: none
-Worker: https://elicks21-ib.oreothehyena.workers.dev (second deploy 2026-11-29, version 9bb4db01: the reviewed live fix)                    Owner checks O1–O7: all pass from a Vercel preview (2026-11-30)
+Phase: 6 — released to main, waiting on the owner       Updated: 2026-12-02
+Branch: main (S1–S6, the switch and the follow-ups below are merged; #73–#87 since the 2026-12-01 release check).
+PR: none open
+Worker: https://elicks21-ib.oreothehyena.workers.dev (version 9bb4db01, the stripped-to-pictures one) · production: `IB_ON`, `IB_JAR_KEY`, `NEXT_PUBLIC_IB_WORKER` set, Q9's Firewall rule live
+
 
 ## S5 (the site switch), branch `s5-switch` from 26f591e (2026-12-01)
 Built: one app-wide switch (eLicks21 · stInkBunny · Both) at the tab bar's right end (tap, flick, press-slide; sidebar row on a computer), one saved key `site` with the old chips as the first pick, colours and the second tab (Popular on stInkBunny) follow it, Search follows it (asks on Both), Following, Favorites and Artists follow it, Both with one site signed in (two-line banner), Your favorites on Both with the count line, the first arrival and welcome toast. Mixed search is S6 (owner). DECISIONS "S5 built" and what follows it; UX §16, §18; REVIEWS "S5 round 1, 2". First load 200.0 KB (e621-only, limit 200), 227.0 KB (Inkbunny on, signed in, limit 228). Unit 1143; e2e (e2e/ib-switch.spec.ts and the affected specs) pass; the screenshot spec `ib-switch-shots.spec.ts` runs with E6_SHOTS=<folder>. Owner checks on a real phone: the three hands on the switch with a thumb, the circle and the rise, the tab bar at 320 and 375, the goo on the bar, the welcome toast.
@@ -11,30 +12,23 @@ Built: one app-wide switch (eLicks21 · stInkBunny · Both) at the tab bar's rig
 Built: Search on Both is one box for both sites (owner-locked as drawn): plain words to both, a minus hides on both (Inkbunny by keyword, client-side: whether its own search takes a minus is unknown), words only e621 has narrow e621 and one line names them, Order chip Newest · Most favorited (the sites take turns), one suggestion list with both counts and "artist on e621 / Inkbunny" rows, the side's mark in the field with "Search tags / keywords / both", Results through S4's MergedQueue (`bothSearch`), per-site failure row, Play, share link round trip (an e621-only visitor gets e621's half), Recent on Both its own list; `search-site` retired. Code: `src/lib/query/mixed.ts` (first load, tiny), `src/lib/ib/mixed.ts`, `bothFeeds.ts` `bothSearch`, `src/screens/ib/BothSearch.tsx`, `BothSearchField.tsx`, `BothResults.tsx`. DECISIONS "S6 built"; UX §5, §18; REVIEWS "S6 round N". e2e: `e2e/ib-mixed-search.spec.ts` (behaviour), `ib-mixed-search-shots.spec.ts` (screenshots with E6_SHOTS=<folder>). Numbers: unit 1170; full e2e (3 workers) 601 passed, 2 failed (video:97 known flake; ib-following:339 passes alone); first load 200.4 KB e621-only (limit 200, the owner raises it to 210), 227.6 KB Inkbunny on and signed in (limit 228); four review rounds (REVIEWS "S6 round 1-3", round 4 clean).
 
 ## Next step
-Gate 0 is met for everything but production: from a Vercel preview, the guest checks (G1–G5) and the
-owner's sign-in, heart, un-heart and sign-out (O1–O7) all pass through the app's `/ib` routes
-(TESTING). P7 is settled: the inbox time field is `unread_datetime`. Phase 3: drafts v2 of
-ENGINEERING.md and UX.md (09baedc; new: UX §14, the Inkbunny theme, the owner's ask) went through the four
-allowed rounds (now UX v7, ENGINEERING v6). The owner OK'd the screens page (no public notice on hearts). **Phase 3 is done. Phase 4 (S1 Guest) is under way**: the Worker is stripped to pictures, reviewed clean in two rounds, deployed (6d3e1003) and checked live. `connect-src` now allows the Worker (9ba0456). First load measured on a production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`: 190.7 KB of 200 (9.3 KB room; S1's first-load parts target < 2 KB), so no trimming. S1 is split (DECISIONS "S1 split"): S1a (the id brand, `ids.ts`, `sources.ts`) is done: committed (ccbc0ad), two clean review rounds, first load 191.1 KB. S1b (`ibFlags` and prefs, `theme.ts`, the `/ib-*` routes and `postParam`, the import rule) is done: three review rounds, the last clean; first load 192.1 KB. S1c–S1f are done (Checklist). S1g and S1h ran in parallel worktrees; both are merged. The S1 UX and design round 1 is done (REVIEWS "S1 UX and design round 1": 12 fixed, 3 declined). **S1 is done** (four UX/design rounds, manual checks against the mock and the real site as a guest). **S2 is built and merged** (S2a, S2b, S2c; S3a too), and the owner walked it live on localhost:3630 (2026-11-30, TESTING "owner walk" sections): sign-in, inbox, hearts, watched artists, favorites and the sign-out set pass. The walk found and fixed: sids with commas (0f6cbfd), Inkbunny's code on a sign-in error, videos playing their full file (3b2b426), guest-blocked posts shown to members (aec1a22), one heart per post, Inkbunny's (4a72cbd; S4's heart favorites both), and "Your Inkbunny favorites" on Inkbunny's search (ef677f6). The S2 UX/design rounds are done (four rounds; round 4's UX was clean and design's last two "important" items, the long robot-check toast and no danger ring on a wrong password, were declined as e621's own; for the owner). S3b is merged (fdafa2e). **S4 Both is built and merged** (f6c5085: S4a and S4b with their code rounds, then one whole-slice round; REVIEWS "S4 merge review"). **The S4 UX/design rounds are done** (four rounds; REVIEWS "S4 UX and design round 1-4"; owner calls: a cue that one heart favorites both sites, a site glyph beside the footnote's site word). **Next: Phase 5**, then Phase 6. Owner: Q10 (Inkbunny-on first load is now 262.5 KB) and TESTING "S4: Both" B1–B8. Owner checks still open: L6, L10/F6/F7 (a day later), L11, F3, F8, F9, H2, H5–H7, W3.
+No slice is left to build. What is left is the owner's:
+1. The real-account checks in TESTING (L6, L10, L11, F3, F8, F9, H2, H5–H7, W3, B1–B8).
+2. Releasing the announcement: set `NEXT_PUBLIC_IB_ANNOUNCE=1` in Vercel's Production environment and redeploy (it is read at build).
 
-Lessons from the live run, already in the code: Inkbunny's own `general-loggedin` input tells signed
-in from out (the sign-out is a script, not a link); picture hosts are regional mirrors (`va.` from
-Vercel, `sf.` from home), so the P5 adapter keeps only the path.
+Since the 2026-12-01 release check, main has #73–#87: notices (the chip on Both, the hour's limit at the foot, toasts), the announcement sheet behind `NEXT_PUBLIC_IB_ANNOUNCE`, the loading band and the blurred stand-in, Inkbunny sets in Play, the pages mark on a tile, and the feed-bind and stuck-feed fixes. Budgets (production build): e621-only 202.3 KB (limit 210), Inkbunny on 232.3 KB (guard 234).
 
-Before production (Phase 6, not now): the owner answers **Q9** (where the rate limits live), then sets
-`IB_ON=1` for Production along with the merge. `IB_JAR_KEY` is set (Preview and Production). The
-Origin check holds on previews; on a LAN address it is still unchecked.
+Lessons from the live run, already in the code: Inkbunny's own `general-loggedin` input tells signed in from out (the sign-out is a script, not a link); picture hosts are regional mirrors (`va.` from Vercel, `sf.` from home), so the P5 adapter keeps only the path.
 
-Open follow-ups (owner walk): a member's post hidden by their own Inkbunny ratings (`hidden`) is counted as unavailable ("isn't on Inkbunny"); word it as a rating; a guest never sees a guest-blocked post (`api_submissions` leaves it out), so the guest well "Sign in to see this post" shows only from a cold link.
+Open follow-ups (owner walk): a guest never sees a guest-blocked post (`api_submissions` leaves it out), so the guest well "Sign in to see this post" shows only from a cold link.
 
-Open follow-ups (S4 merge): since S3b, loading the Inkbunny chunk starts `getIbSeeds()` → `getRec()`, so an Inkbunny-on user signed in to e621 runs a For You profile sync (a GET of their e621 favorites) without opening For You; decide whether `getIbSeeds` should wait for For You. Inkbunny's inbox usually misses Both's 1.5 s first paint (more than one request on its lane): its posts then come behind the pill (B6 will show how often).
+Open follow-ups (S4 merge): Inkbunny's inbox usually misses Both's 1.5 s first paint (more than one request on its lane): its posts then come behind the pill (B6 will show how often).
 
 Open follow-ups (S1h): the owner should confirm Inkbunny's real BBCode tag list (`section`, `hr`, `spoiler`, `list`… are not
 stripped: `plainDescription`, `src/nav/postLinks.ts`); `useIbPost` and `useViewedPost` pass no abort signal, so a screen left
-mid-ask still finishes its (shared, kept) ask; the 200 ms busy dot on the "Show Inkbunny in the app" switch.
+mid-ask still finishes its (shared, kept) ask (left on purpose, DECISIONS 2026-12-02); the 200 ms busy dot on the "Show Inkbunny in the app" switch.
 
-Open follow-ups (S3 library): `request()` in `src/lib/e621/client.ts` throws a raw SyntaxError on a non-JSON 200 (a Cloudflare page); `bigStorage.open` has no timeout (pre-existing); measure whether `large`/`small` hashes add matches on real e621 (needs the owner's OK to make real e621 requests).
-Open follow-ups (S1f): a feed dropped by a chip or span change keeps its in-flight Inkbunny call until the registry evicts it (pre-existing; a quick double tap spends a lane slot); dispose a non-kept feed when its last ref drops.
+Open follow-ups (S3 library): `bigStorage.open` has no timeout (pre-existing); measure whether `large`/`small` hashes add matches on real e621 (needs the owner's OK to make real e621 requests).
 
 Follow-ups: strip the Worker to pictures only (review + the owner's deploy yes); a longer sign-in
 timeout; the Worker's test exports so `wrangler dev` works; G6 on a `va.` picture path through the
