@@ -493,3 +493,6 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
 - **Mixed search on Both** is S6 (§5). **Not built:** a stInkBunny For You; a tap on the field's mark opening the three sides (not drawn).
 - **Migration.** An older build's saved chips become the first pick (Following's, else Favorites'), until one is made; the old keys
   are left untouched.
+
+## 19. The one-time "Inkbunny is here" sheet (owner, 2026-12-01: "sheet, once"; released by `NEXT_PUBLIC_IB_ANNOUNCE=1`)
+- Once per device, the app's sheet over a clear first screen, only while Inkbunny is off: stInkBunny's mark (24) in a 44 Well disc, "Inkbunny is here" / "New in this app", the Close, three sentences, one wide raised "Turn on Inkbunny" (not gold). The button turns Inkbunny on (the switch's first arrival and the "Inkbunny is on" toast) and opens Settings › Account, where Inkbunny's row has its Sign in; nothing is pressed for the person. Close, a tap outside, a drag down and Back mean "not now"; every answer ends it for good. Absent in any build without the gate (DECISIONS 2026-12-01).

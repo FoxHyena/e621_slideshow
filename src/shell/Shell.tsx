@@ -26,7 +26,7 @@ import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
 import { BackToTop } from "./BackToTop";
-import { ArtistScreen, ArtistsScreen, BothResultsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { ArtistScreen, ArtistsScreen, BothResultsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbAnnounce, IbSignInSheet, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
 import { SITE_NAME } from "@/lib/site";
 
@@ -329,6 +329,11 @@ export default function Shell() {
       {overlay?.sheet === IB_SIGN_IN_SHEET && IB_WORKER !== null && (
         <Suspense fallback={null}>
           <IbSignInSheet />
+        </Suspense>
+      )}
+      {IbAnnounce && (
+        <Suspense fallback={null}>
+          <IbAnnounce />
         </Suspense>
       )}
       {overlay?.route.play != null && (

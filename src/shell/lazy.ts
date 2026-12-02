@@ -81,6 +81,14 @@ export const IbComicScreen = ibPart("IbComicScreen");
 /** Inkbunny's sign-in sheet (S2a, UX §2). */
 export const IbSignInSheet = ibPart("IbSignInSheet");
 
+/**
+ * The one-time "Inkbunny is here" sheet (docs/inkbunny/UX.md "The announcement"), behind the release gate: only a build made with
+ * `NEXT_PUBLIC_IB_ANNOUNCE=1` has it. The bundler reads the variable as a build-time constant, so with the gate off this is
+ * `null` and the import below is dropped with its chunk: nothing of it is in anyone's first load, and nothing in the browser can
+ * switch it on. The variable is spelled out here so it is inlined (docs/inkbunny/DECISIONS.md, 2026-12-01).
+ */
+export const IbAnnounce = process.env.NEXT_PUBLIC_IB_ANNOUNCE === "1" ? lazy(() => import("@/screens/IbAnnounce")) : null;
+
 export const ResultsScreen = lazy(() => feedScreens().then((m) => ({ default: m.ResultsScreen })));
 export const FavoritesScreen = lazy(() => feedScreens().then((m) => ({ default: m.FavoritesScreen })));
 export const ArtistScreen = lazy(() => artistPage().then((m) => ({ default: m.ArtistScreen })));
