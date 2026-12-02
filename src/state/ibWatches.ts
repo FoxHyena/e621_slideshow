@@ -2,8 +2,9 @@
  * The artists you watch on Inkbunny (docs/inkbunny/ENGINEERING.md §2, UX §7, §16), in the Inkbunny chunk: one
  * `api_watchlist` call for the signed-in member, kept for the visit. It is its own list, apart from e621's
  * follows (`state/follows.ts` is a set of lower-cased e621 names): one list per site, merged only for display
- * (Artists › Following, the artist page's "You watch them", the inbox's empty states). Watching and un-watching
- * happen on Inkbunny (Tier 3): the app only reads.
+ * (Artists › Following, the artist page's "You watch them", the inbox's empty states). The artist page's Watch
+ * (DESIGN.md "Watch on an Inkbunny artist's page") writes through the website and changes the list here at once
+ * (`set`), taken back if the website says no.
  */
 import { IbError, ibCall, isIbAbort } from "@/lib/ib/client";
 import { getIbFlags } from "./ibFlags";
@@ -28,6 +29,10 @@ export interface IbWatchesState {
 const NAME = /^[\w-]{1,64}$/;
 /** A list read this long ago is read again the next time a screen asks (Following and Artists open often). */
 export const WATCHES_FRESH_MS = 10 * 60_000;
+/** How soon after a watch or unwatch from the app the list is read again. */
+export const TOUCHED_MS = 60_000;
+/** How long such a write outlasts a list read that doesn't show it yet (Inkbunny's list can lag the write). */
+export const TOUCHED_KEEP_MS = 3 * 60_000;
 
 /** Inkbunny's `api_watchlist` reply as a list: names only that the app could open, once each, A to Z. */
 export function parseWatches(reply: unknown): IbWatch[] {
@@ -51,6 +56,13 @@ export interface IbWatchesApi {
   sync(): void;
   /** Whether you watch this name (Inkbunny's names are case-blind); null while the list isn't known. */
   watching(name: string): boolean | null;
+  /**
+   * A watch or unwatch made from the app: the list changes at once (A to Z kept). The list is read again a minute
+   * on, when a screen asks; until then a read that lands without the write keeps it. A list not read yet is left alone.
+   */
+  set(w: IbWatch, on: boolean): void;
+  /** The id this list holds for a name (a watched artist), or null. */
+  idOf(name: string): string | null;
 }
 
 const EMPTY: IbWatchesState = { user: null, status: "idle", error: null, watches: [] };
@@ -59,6 +71,20 @@ export function createIbWatches(user: () => string | null, call: typeof ibCall =
   const store = createStore<IbWatchesState>(EMPTY);
   let readAt = 0;
   let flight: Promise<void> | null = null;
+  /** watches and unwatches made from the app lately: a list read that lands after one keeps it (Inkbunny's list can lag the write) */
+  const touched = new Map<string, { w: IbWatch; on: boolean; at: number }>();
+  const withTouched = (list: IbWatch[]): IbWatch[] => {
+    let out = list;
+    for (const [n, t] of touched) {
+      if (now() - t.at > TOUCHED_KEEP_MS) {
+        touched.delete(n);
+        continue;
+      }
+      const rest = out.filter((x) => x.name.toLowerCase() !== n);
+      out = t.on ? [...rest, { ...t.w, id: t.w.id ?? out.find((x) => x.name.toLowerCase() === n)?.id ?? null }] : rest;
+    }
+    return out === list ? list : [...out].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  };
   /** bumps when the account changes: a read in flight for the old one is dropped */
   let epoch = 0;
 
@@ -68,6 +94,7 @@ export function createIbWatches(user: () => string | null, call: typeof ibCall =
     epoch++;
     flight = null;
     readAt = 0;
+    touched.clear();
     store.set({ ...EMPTY, user: who });
   };
 
@@ -86,7 +113,7 @@ export function createIbWatches(user: () => string | null, call: typeof ibCall =
         (r) => {
           if (at !== epoch) return;
           readAt = now();
-          store.set((x) => ({ ...x, status: "ready", error: null, watches: parseWatches(r) }));
+          store.set((x) => ({ ...x, status: "ready", error: null, watches: withTouched(parseWatches(r)) }));
         },
         (e: unknown) => {
           if (at !== epoch || isIbAbort(e)) return;
@@ -98,6 +125,22 @@ export function createIbWatches(user: () => string | null, call: typeof ibCall =
         if (at === epoch) flight = null;
       });
       return flight;
+    },
+    set(w, on) {
+      sync();
+      const s = store.get();
+      if (!s.user || s.status !== "ready") return;
+      const n = w.name.toLowerCase();
+      const rest = s.watches.filter((x) => x.name.toLowerCase() !== n);
+      const watches = on ? [...rest, w].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })) : rest;
+      touched.set(n, { w, on, at: now() });
+      // read again once the write has had time to land, not at once (screens ask on every mount)
+      readAt = Math.min(readAt, now() - WATCHES_FRESH_MS + TOUCHED_MS);
+      store.set((x) => ({ ...x, watches }));
+    },
+    idOf(name) {
+      const n = name.toLowerCase();
+      return store.get().watches.find((x) => x.name.toLowerCase() === n)?.id ?? null;
     },
     watching(name) {
       sync();
