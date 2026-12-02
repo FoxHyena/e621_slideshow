@@ -960,8 +960,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
             )}
             {!video && sharp && full && full !== src && <img src={full} alt="" draggable={false} className="viewer-sharp" onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />}
             {/* eslint-enable @next/next/no-img-element */}
-            {/* the picture on its way: its own shape in Well, wearing the band (DESIGN.md "A waiting picture wears the band") */}
-            {!video && !vid && !loaded && <span className="viewer-well" data-pic-wait={picFailed ? undefined : ""} data-pic-view="" data-testid="viewer-well" style={{ "--r": post.files.original.width > 0 && post.files.original.height > 0 ? post.files.original.width / post.files.original.height : 1 } as CSSProperties} />}
+            {/* the picture on its way: its own shape in Well, plain under the spinner (no band: the viewer is outside the band's list, owner: "Yes, drop it") */}
+            {!video && !vid && !loaded && <span className="viewer-well" data-testid="viewer-well" style={{ "--r": post.files.original.width > 0 && post.files.original.height > 0 ? post.files.original.width / post.files.original.height : 1 } as CSSProperties} />}
           </div>
         )}
       </div>

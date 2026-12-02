@@ -205,7 +205,7 @@ plain("a cached picture never wears the band when its tile is drawn again", asyn
   expect(await again.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
 });
 
-plain("the viewer's picture: its well while the file is on its way, gone once it is in", async ({ page }) => {
+plain("the viewer's picture: its well while the file is on its way, no band, the spinner over it, gone once it is in", async ({ page }) => {
   await mockE621(page, posts());
   const pics = gate();
   await hold(page, "https://static1.e621.net/**", pics);
@@ -214,8 +214,11 @@ plain("the viewer's picture: its well while the file is on its way, gone once it
   await expect(card).toBeVisible();
   await card.click();
   const well = page.getByTestId("viewer-well");
-  await expect(well).toHaveAttribute("data-pic-wait", "");
+  // one waiting sign on the viewer's picture: the spinner, never the band too (owner: "Yes, drop it")
+  await expect(well).not.toHaveAttribute("data-pic-wait", "");
+  expect(await well.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
   expect((await well.boundingBox())!.width).toBeGreaterThan(50);
+  await expect(page.getByLabel("Loading image")).toBeVisible();
   pics.open();
   await expect(well).toHaveCount(0);
   await expect(page.getByTestId("viewer-pic").locator("img").first()).toBeVisible();
