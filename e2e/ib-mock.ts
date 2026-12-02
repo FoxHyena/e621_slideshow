@@ -76,8 +76,14 @@ export interface IbMock {
   favDelay: number;
   /** the submissions the member has favorited through `/ib/web/fav` (S2c): `favorite: "t"` on them */
   faved: Set<number>;
-  /** who the member watches, as `api_watchlist` lists them (S2c) */
+  /** who the member watches, as `api_watchlist` lists them (S2c); a watch or unwatch through `/ib/web/watch` that works changes it */
   watches: { id: string; name: string }[];
+  /** what `/ib/web/watch` answers: `ok` (the watch list changes), a website cause, `busy`, or `off` (503) */
+  watch: "ok" | "signed-out" | "robot" | "refused" | "changed" | "busy" | "off";
+  /** milliseconds a watch waits before it answers */
+  watchDelay: number;
+  /** Inkbunny's suggested members after a watch that asks for them (made-up names; icons on the picture host) */
+  suggested: { name: string; icon: string }[];
   /** change each submission as Inkbunny sends it (drop a field, break one) before the reply goes out: the worst-case runs of Phase 5 */
   mutate: ((sub: Record<string, unknown>) => void) | null;
 }
@@ -161,6 +167,9 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     favDelay: 0,
     faved: new Set(),
     watches: [],
+    watch: "ok",
+    watchDelay: 0,
+    suggested: [],
     mutate: null,
   };
   let members = 0;
@@ -254,7 +263,7 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     return route.fulfill({ status: 404, body: "" });
   });
   // the website half of a sign-in (S2a): the name and password in, `{ result }` and a sealed session out
-  await page.route(/\/ib\/web\/(login|fav|logout)$/, async (route) => {
+  await page.route(/\/ib\/web\/(login|fav|watch|logout)$/, async (route) => {
     const path = /\/web\/(\w+)$/.exec(route.request().url())![1];
     const f = fields(route.request());
     mock.webCalls.push({ path, fields: f });
@@ -274,6 +283,15 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
         return reply(mock.fav === "rotate" ? { result: "ok", session: "sealed-session-2" } : { result: "ok" });
       }
       return reply({ result: mock.fav });
+    }
+    if (path === "watch") {
+      if (mock.watchDelay) await new Promise((r) => setTimeout(r, mock.watchDelay));
+      if (mock.watch === "off") return reply({ result: "off" }, 503);
+      if (mock.watch === "busy") return reply({ result: "busy" }, 429);
+      if (mock.watch !== "ok") return reply({ result: mock.watch });
+      const rest = mock.watches.filter((w) => w.name.toLowerCase() !== f.name.toLowerCase());
+      mock.watches = f.mode === "add" ? [...rest, { id: f.user_id, name: f.name }] : rest;
+      return reply({ result: "ok", ...(f.mode === "add" && f.suggest === "yes" ? { members: mock.suggested } : {}) });
     }
     if (path !== "login") return reply({ result: "ok" });
     if (mock.loginDelay) await new Promise((r) => setTimeout(r, mock.loginDelay));

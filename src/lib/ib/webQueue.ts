@@ -1,7 +1,7 @@
-import { webFav, webLogout, type WebFav, type WebLogout } from "./web";
+import { webFav, webLogout, webWatch, type WebFav, type WebLogout, type WebWatch } from "./web";
 
 /**
- * The website's own queue (docs/inkbunny/ENGINEERING.md §2, §4): every `/ib/web/fav` and `/ib/web/logout`
+ * The website's own queue (docs/inkbunny/ENGINEERING.md §2, §4): every `/ib/web/fav`, `/ib/web/watch` and `/ib/web/logout`
  * goes through this one chain, apart from the API lane, so a heart never waits on paging and two hearts
  * never race one session blob (each call reads the newest blob when it is *sent*, and the reply's rotated
  * blob is the next call's).
@@ -26,13 +26,17 @@ export interface WebQueue {
   epoch(): number;
   /** Favorite or un-favorite a submission. Rejects with an `AbortError` if the account changed, an `IbError` if the website was busy or unreachable. */
   fav(submission: number, add: boolean): Promise<WebFav>;
+  /** Watch or unwatch a member (`suggest`: and ask for Inkbunny's suggestions after a watch). Rejects as `fav` does. */
+  watch(name: string, userId: string, add: boolean, suggest?: boolean): Promise<WebWatch>;
   /** End a website session on Inkbunny, after what is in flight. Never rejects. */
   logout(session: string): Promise<WebLogout>;
 }
 
 const abortError = () => new DOMException("The request was cancelled", "AbortError");
 
-export function createWebQueue(calls: { fav: typeof webFav; logout: typeof webLogout } = { fav: webFav, logout: webLogout }): WebQueue {
+export function createWebQueue(
+  calls: { fav: typeof webFav; logout: typeof webLogout; watch?: typeof webWatch } = { fav: webFav, logout: webLogout, watch: webWatch },
+): WebQueue {
   let deps: WebQueueDeps = { session: () => null, rotated: () => {} };
   let epoch = 0;
   let tail: Promise<unknown> = Promise.resolve();
@@ -45,6 +49,29 @@ export function createWebQueue(calls: { fav: typeof webFav; logout: typeof webLo
     return run;
   };
 
+  /** One website write with the newest blob, in turn; a reply's rotated blob is the next call's (see above). */
+  const write = <R extends { result: string; session?: string }>(send: (blob: string) => Promise<R>): Promise<R> => {
+    const at = epoch;
+    return enqueue(async () => {
+      if (at !== epoch) throw abortError();
+      const blob = deps.session();
+      // no website session to speak for the write: the website would only say so
+      if (!blob) return { result: "signed-out" } as R;
+      let r: R;
+      try {
+        r = await send(blob);
+      } catch (e) {
+        if (at !== epoch) throw abortError();
+        throw e;
+      }
+      // a rotated cookie belongs to the sign-out that holds the same blob, whatever account is current now
+      if (r.session) for (const l of logouts) if (l.blob === blob) l.blob = r.session;
+      if (at !== epoch) throw abortError();
+      if (r.session) deps.rotated(r.session);
+      return r;
+    });
+  };
+
   return {
     use(d) {
       deps = d;
@@ -54,25 +81,10 @@ export function createWebQueue(calls: { fav: typeof webFav; logout: typeof webLo
     },
     epoch: () => epoch,
     fav(submission, add) {
-      const at = epoch;
-      return enqueue(async () => {
-        if (at !== epoch) throw abortError();
-        const blob = deps.session();
-        // no website session to speak for the heart: the website would only say so
-        if (!blob) return { result: "signed-out" } as WebFav;
-        let r: WebFav;
-        try {
-          r = await calls.fav(blob, submission, add);
-        } catch (e) {
-          if (at !== epoch) throw abortError();
-          throw e;
-        }
-        // a rotated cookie belongs to the sign-out that holds the same blob, whatever account is current now
-        if (r.session) for (const l of logouts) if (l.blob === blob) l.blob = r.session;
-        if (at !== epoch) throw abortError();
-        if (r.session) deps.rotated(r.session);
-        return r;
-      });
+      return write((blob) => calls.fav(blob, submission, add));
+    },
+    watch(name, userId, add, suggest = false) {
+      return write((blob) => (calls.watch ?? webWatch)(blob, name, userId, add, suggest));
     },
     logout(session) {
       const entry = { blob: session };

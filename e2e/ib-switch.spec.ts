@@ -126,13 +126,15 @@ test.describe("on a phone", () => {
     await expect(sw(page)).toHaveCount(0);
   });
 
-  test("with Inkbunny on: the mark and name of the side you are on, the four tabs narrower, eLicks21 first", async ({ page }) => {
+  test("with Inkbunny on: the mark of the side you are on (its name spoken, not shown), the four tabs narrower, eLicks21 first", async ({ page }) => {
     await setup(page);
     await page.goto("/following");
     await expect(sw(page)).toBeVisible();
     await expect(sw(page)).toHaveAttribute("data-site-is", "e6");
     await expect(sw(page)).toHaveAccessibleName(/Showing eLicks21/);
-    await expect(sw(page)).toContainText("eLicks21");
+    // on every phone the switch is its mark alone (owner: "Yes, every phone")
+    await expect(sw(page)).toHaveAttribute("data-mark-only", "true");
+    await expect(sw(page)).not.toContainText("eLicks21");
     const tab = (await page.getByTestId("tab-following").boundingBox())!;
     expect(tab.width).toBeGreaterThan(64);
     expect(tab.width).toBeLessThan(78);
@@ -140,7 +142,7 @@ test.describe("on a phone", () => {
     const cap = (await sw(page).boundingBox())!;
     const last = (await page.getByTestId("tab-settings").boundingBox())!;
     expect(cap.x + cap.width / 2).toBeGreaterThan(last.x + last.width / 2 + 40);
-    expect(cap.width).toBeGreaterThan(60);
+    expect(cap.width).toBeGreaterThan(40);
     // nothing is written until a side is picked
     expect(await saved(page)).toBeNull();
   });
@@ -157,7 +159,7 @@ test.describe("on a phone", () => {
     await page.getByTestId("site-ib").click();
     await expect(menu).toHaveCount(0);
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
-    await expect(sw(page)).toContainText("stInkBunny");
+    await expect(sw(page)).toHaveAccessibleName(/Showing stInkBunny/);
     expect(await saved(page)).toBe('"ib"');
     await page.reload();
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
@@ -481,7 +483,7 @@ test.describe("on a phone", () => {
     // before the tabs moved (their width is where they were), the switch faded: still there, going, and the bar's flag was up
     const before = f.slice(0, gone);
     expect(before.some((x) => x.leave && x.sw)).toBe(true);
-    expect(before.every((x) => x.tab < 70)).toBe(true);
+    expect(before.every((x) => x.tab < 76)).toBe(true);
     expect(Math.min(...before.map((x) => x.capOpacity))).toBeLessThan(0.5);
     // then the switch is gone and the tabs are 84 again, the pill with them
     const after = f.slice(gone);
@@ -489,7 +491,7 @@ test.describe("on a phone", () => {
     expect(after[after.length - 1].tab).toBeGreaterThan(80);
     expect(after[after.length - 1].pill).toBeGreaterThan(80);
     // the pill's width moves back through the places between (420 ms)
-    expect(after.filter((x) => x.pill > 67 && x.pill < 83).length).toBeGreaterThan(2);
+    expect(after.filter((x) => x.pill > 72 && x.pill < 83).length).toBeGreaterThan(2);
     await expect(shell(page)).toHaveAttribute("data-site", "e6");
     expect(await page.locator("[data-sonner-toast]").count()).toBeLessThanOrEqual(toasts);
   });
@@ -554,21 +556,17 @@ test.describe("on a phone", () => {
     const f = await frames(page);
     // never faded, never half-way: the pill is one width or the other on every frame
     expect(f.some((x) => x.leave)).toBe(false);
-    expect(f.every((x) => x.pill < 70 || x.pill > 80)).toBe(true);
+    expect(f.every((x) => x.pill < 72.5 || x.pill > 80)).toBe(true);
     expect(f[f.length - 1].pill).toBeGreaterThan(80);
   });
 
-  test("the name wears the wordmark's two tones at every size: main in the text colour, the soft part in Link at full strength (bar, bubbles); a lit bubble's soft part is 85%", async ({ page }) => {
+  test("the name wears the wordmark's two tones in the bubbles: main in the text colour, the soft part in Link at full strength; a lit bubble's soft part is 85% (the bar shows the mark alone)", async ({ page }) => {
     await setup(page);
     await page.goto("/following");
     await expect(sw(page)).toBeVisible();
     for (const side of ["e6", "ib"] as const) {
       if (side === "ib") await pickSite(page, "ib");
       await expect(sw(page)).toHaveAttribute("data-site-is", side);
-      await expect.poll(async () => (await tones(sw(page))).soft).toBe(await token(page, "--color-link"));
-      const bar = await tones(sw(page));
-      expect(bar.main).toBe(await token(page, "--color-fg"));
-      expect(bar.opacity).toBe("1");
       // the bubbles: three names, white and Link; the lit one is one colour with its soft part at 85%
       await sw(page).click();
       await page.waitForTimeout(600);
@@ -622,7 +620,7 @@ test.describe("on a phone", () => {
   });
 });
 
-test.describe("on a phone narrower than 360 (owner: A. Mark only)", () => {
+test.describe("on every phone the switch is its mark alone (owner: \"A. Mark only\", then \"Yes, every phone\")", () => {
   /** The switch's box, the mark's, and the lit tab's name against its own box. */
   const measure = (page: Page) =>
     page.evaluate(() => {
@@ -637,8 +635,13 @@ test.describe("on a phone narrower than 360 (owner: A. Mark only)", () => {
       return { w: cap.offsetWidth, text: cap.innerText.trim(), dx: m.left + m.width / 2 - (c.left + c.width / 2), dy: m.top + m.height / 2 - (c.top + c.height / 2), mark: mk.offsetWidth, tab: tab.offsetWidth, gap: t.right - name.right };
     });
 
-  for (const width of [320, 359]) {
-    test(`at ${width} wide the switch is its mark alone, 46 wide and centred; it still says its side; the bubbles keep their names; the tabs take the room`, async ({ page }) => {
+  // the designer's tab widths: 56.8 at 320, 70.5 at 375, 84.2 at 430
+  for (const [width, tw] of [
+    [320, 56.8],
+    [375, 70.5],
+    [430, 84.2],
+  ] as const) {
+    test(`at ${width} wide: 46 wide, the mark centred, no name; it still says its side; the bubbles keep their names; each tab about ${tw}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 700 });
       await setup(page);
       await page.goto("/following");
@@ -656,46 +659,13 @@ test.describe("on a phone narrower than 360 (owner: A. Mark only)", () => {
       expect(m.mark).toBe(24);
       expect(Math.abs(m.dx)).toBeLessThan(1.5);
       expect(Math.abs(m.dy)).toBeLessThan(1.5);
-      if (width === 320) {
-        // the designer's measure: each tab 56.8 where it would be 51.8, and "Following" clear of its pill's end
-        expect(m.tab).toBeGreaterThanOrEqual(56);
-        expect(m.tab).toBeLessThanOrEqual(58);
-        expect(m.gap).toBeGreaterThan(3.5);
-      } else {
-        // a 327 bar: the 20 the switch gives back goes to the tabs here too (61.8 each at 360, with the name)
-        expect(m.tab).toBeGreaterThanOrEqual(66);
-        expect(m.tab).toBeLessThanOrEqual(68);
-      }
+      expect(Math.abs(m.tab - tw)).toBeLessThan(1.5);
+      // "Following" clear of its pill's end
+      expect(m.gap).toBeGreaterThan(3.5);
       await sw(page).click();
       await expect(page.getByTestId("site-menu").getByRole("menuitemradio")).toHaveText(["eLicks21", "stInkBunny", "Both"].map((t) => new RegExp(t)));
     });
   }
-
-  test("at 360 and wider nothing changes: the mark and the name, 66 wide", async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 700 });
-    await setup(page);
-    await page.goto("/following");
-    await expect(sw(page)).toBeVisible();
-    await expect(sw(page)).not.toHaveAttribute("data-mark-only", /.*/);
-    await expect(sw(page)).toContainText("eLicks21");
-    const m = await measure(page);
-    expect(m.w).toBe(66);
-    // the designer's measure on a 360 phone: each tab 61.8
-    expect(m.tab).toBeGreaterThanOrEqual(61);
-    expect(m.tab).toBeLessThanOrEqual(63);
-  });
-
-  test("turning the phone (or a window narrowed past 360) changes it at once", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 700 });
-    await setup(page);
-    await page.goto("/following");
-    await expect(sw(page)).toContainText("eLicks21");
-    await page.setViewportSize({ width: 320, height: 700 });
-    await expect(sw(page)).toHaveAttribute("data-mark-only", "true");
-    await expect(sw(page)).not.toContainText("eLicks21");
-    await page.setViewportSize({ width: 375, height: 700 });
-    await expect(sw(page)).toContainText("eLicks21");
-  });
 });
 
 test.describe("on a computer", () => {

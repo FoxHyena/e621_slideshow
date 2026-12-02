@@ -1222,18 +1222,14 @@ html {
   transform-origin: 50% calc(13px + var(--R));
   pointer-events: none;
 }
+/* on every phone the switch is its mark alone, 46 wide, the mark in the middle (owner "A. Mark only", then "Yes, every phone") */
 .tube-cap {
-  justify-content: flex-end;
-  padding: 0 0 7px;
+  justify-content: center;
+  padding: 0;
   border: 0;
   background: none;
   touch-action: none;
   cursor: pointer;
-}
-/* a phone narrower than 360: the switch is its mark alone, 46 wide, the mark in the middle (owner "A. Mark only") */
-.tube-cap[data-mark-only] {
-  justify-content: center;
-  padding-bottom: 0;
 }
 .sitemark {
   display: block;
@@ -1263,7 +1259,7 @@ html {
     transform: scaleY(0);
   }
 }
-/* the face: the mark, and the name under it (the tab bar's) or beside it (the sidebar's) */
+/* the face: the mark alone on the tab bar; in the sidebar the mark and the name beside it (`.side-switch .sw-face`) */
 .sw-face {
   display: flex;
   flex-direction: column;
@@ -1280,10 +1276,6 @@ html {
   font-weight: 500;
   color: var(--color-fg);
   letter-spacing: normal;
-}
-.sw-face .wm {
-  font-size: var(--text-tab);
-  line-height: var(--text-tab--line-height);
 }
 .sw-face .wm i,
 .sw-bub .wm i,
@@ -1671,14 +1663,6 @@ html {
 .goo-ink-cap path,
 .goo-ink-cap rect {
   fill: var(--color-goo-ink);
-}
-.goo-ink-cap text {
-  fill: var(--color-goo-ink);
-  font-family: var(--font-rounded);
-  font-size: var(--text-tab);
-  font-weight: 500;
-  --ls-footnote: normal;
-  letter-spacing: normal;
 }
 .goo-ink-tab[data-on] svg {
   color: var(--color-goo-ink-on);
@@ -9228,6 +9212,19 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 }
 .ib-segs {
   margin-top: 16px;
+}
+/* "Inkbunny suggests" (DESIGN.md "Watch on an Inkbunny artist's page"): 20 under the Watch button (its own 16 and
+   4) and 20 over Gallery (the segments' 16 and 4); the label row runs to the inset's edges */
+.ib-suggests {
+  margin: 4px 0;
+}
+.ib-suggests > .list-label {
+  margin: 0 -16px 8px 0;
+  padding-left: 0;
+}
+/* on stInkBunny the dim behind a sheet is grey (DESIGN.md: the navy dim tinted the grey screen blue) */
+:root[data-site="ib"] .sheet-dim {
+  background: rgba(14, 16, 17, 0.6);
 }
 /* A quiet pill under the name where e621's Follow pill sits: it opens the artist on Inkbunny (UX §3) */
 .follow-pill.ib-watch {
