@@ -236,15 +236,18 @@ export function createRegistry(
       if (old === f) return;
       bound.delete(entryKey);
       bound.set(entryKey, f);
-      // the entry moved on (a chip, a span): the feed it left may be held by nobody now
-      if (old) unheld(old);
       // Entries long gone from history: keep the newest few dozen.
       for (const k of bound.keys()) {
         if (bound.size <= MAX_BINDINGS) break;
         bound.delete(k);
       }
-      // Bound while a screen renders: the readers (a player over it) hear of it after the render, not during it.
-      queueMicrotask(() => bindings.set((n) => n + 1));
+      // Bound while a screen renders: the readers (a player over it) hear of it after the render, not during it. So does the
+      // cancel of the feed the entry left (a chip, a span): a loading queue's cancel notifies its subscribers, which must
+      // not happen inside this render. A retain or a bind may have come in between, so it is asked again then.
+      queueMicrotask(() => {
+        if (old) unheld(old);
+        bindings.set((n) => n + 1);
+      });
     },
     bound: (entryKey) => bound.get(entryKey),
   };

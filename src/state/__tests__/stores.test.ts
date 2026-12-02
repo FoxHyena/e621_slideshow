@@ -442,7 +442,7 @@ describe("feed registry", () => {
       expect(q.cancel).not.toHaveBeenCalled();
     });
 
-    it("when a chip change moves the entry's binding to another feed, and nothing else holds the old one", () => {
+    it("when a chip change moves the entry's binding to another feed, and nothing else holds the old one", async () => {
       const r = createRegistry(() => vi.fn().mockResolvedValue([]));
       const a = make(r, "ib:a");
       const b = make(r, "ib:b");
@@ -453,17 +453,46 @@ describe("feed registry", () => {
       // the old screen's effect hasn't let go yet
       expect(a.q.cancel).not.toHaveBeenCalled();
       release();
+      await Promise.resolve();
+      expect(a.q.cancel).toHaveBeenCalled();
       expect(a.q.cancel).toHaveBeenCalledOnce();
       expect(b.q.cancel).not.toHaveBeenCalled();
     });
 
-    it("another entry still bound to the old feed keeps it", () => {
+    it("a bind cancels the feed it left only after the render: no store notification inside bind, and not if it was held again meanwhile", async () => {
+      const r = createRegistry(() => vi.fn().mockResolvedValue([]));
+      let onChange = () => {};
+      const loading = { ...fake(), loading: true, cancel: vi.fn(() => onChange()) };
+      const a = r.custom("ib:a", (change) => ((onChange = change), loading));
+      const b = make(r, "ib:b");
+      const heard = vi.fn();
+      a.version.subscribe(heard);
+      r.bind("entry", a);
+      r.bind("entry", b.f);
+      // a loading queue's cancel notifies its subscribers: not while a screen renders
+      expect(loading.cancel).not.toHaveBeenCalled();
+      expect(heard).not.toHaveBeenCalled();
+      await Promise.resolve();
+      expect(loading.cancel).toHaveBeenCalledOnce();
+      expect(heard).toHaveBeenCalled();
+      // a screen that showed the old feed again before the microtask keeps it
+      const c = make(r, "ib:c");
+      const d = make(r, "ib:d");
+      r.bind("e2", c.f);
+      r.bind("e2", d.f);
+      r.retain(c.f);
+      await Promise.resolve();
+      expect(c.q.cancel).not.toHaveBeenCalled();
+    });
+
+    it("another entry still bound to the old feed keeps it", async () => {
       const r = createRegistry(() => vi.fn().mockResolvedValue([]));
       const a = make(r, "ib:a");
       const b = make(r, "ib:b");
       r.bind("under", a.f);
       r.bind("entry", a.f);
       r.bind("entry", b.f);
+      await Promise.resolve();
       expect(a.q.cancel).not.toHaveBeenCalled();
     });
 
