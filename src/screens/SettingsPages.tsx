@@ -106,11 +106,18 @@ function Account() {
   }, [followsUser]);
   // known once your favorites have been read (Artists › Suggested, the first run); not read for this
   const favCount = useStore(getArtists().store, (a) => (a.user === s.user?.name ? a.favorites : 0));
-  if (!s.ready) return null;
-  const e6In = !!s.user && !!s.creds;
+  // e621's parts wait for its key to be read; Inkbunny's row does not
+  const e6In = s.ready && !!s.user && !!s.creds;
   // Inkbunny has a row while it is on, or while a sign-in is still held (so it can be signed out); off and signed out: none
   const ibRow = IB_WORKER !== null && (ib.on || ib.user !== null);
-  if (!e6In && !ibRow)
+  const ibIn = ibRow && ib.user !== null;
+  // a sign-out sheet open when its sign-in goes away (another tab, a dead session) would be a history entry with nothing in it
+  const goneSheet = (sheet === "sign-out-e6" && !e6In) || (sheet === "sign-out-ib" && !ibIn);
+  useEffect(() => {
+    if (goneSheet && s.ready) void getNav().back();
+  }, [goneSheet, s.ready]);
+  if (!s.ready && !ibRow) return null;
+  if (s.ready && !e6In && !ibRow)
     return (
       <StateBlock
         mood="wave"
@@ -126,7 +133,6 @@ function Account() {
       />
     );
   const session = getSession();
-  const ibIn = ibRow && ib.user !== null;
   const e6Line = s.link ? "On a shared link, for this tab" : `e621${follows !== null ? ` · ${follows.toLocaleString("en-US")} follow${follows === 1 ? "" : "s"}` : ""}`;
   const ibLine = !ib.on ? "Inkbunny is off · still signed in" : ib.hearts === "open" ? "Inkbunny · Reading only" : "Inkbunny";
   // the favorites line: both counts, or that site's (Inkbunny's when it cannot be had: just the names)
@@ -146,7 +152,7 @@ function Account() {
   return (
     <>
       <div className="list-group" data-flat role="group" aria-label="Signed in">
-        {e6In ? (
+        {!s.ready ? null : e6In ? (
           <div className="list-row" data-site-row="" data-testid="account-e6">
             <span className="row-well" aria-hidden>
               <SiteMark site="e6" />
@@ -168,7 +174,7 @@ function Account() {
               <b>Sign in to e621</b>
               <small>Favorites, Following and For You</small>
             </span>
-            <button type="button" className="btn-tonal" data-size="compact" onClick={openSignIn} data-testid="account-sign-in">
+            <button type="button" className="btn-tonal" data-size="compact" aria-label="Sign in to e621" onClick={openSignIn} data-testid="account-sign-in">
               Sign in
             </button>
           </div>
@@ -196,7 +202,7 @@ function Account() {
                 <b>Sign in to Inkbunny</b>
                 <small>Inbox, favorites and hearts</small>
               </span>
-              <button type="button" className="btn-tonal" data-size="compact" onClick={openIbSignIn} data-testid="account-ib-signin">
+              <button type="button" className="btn-tonal" data-size="compact" aria-label="Sign in to Inkbunny" onClick={openIbSignIn} data-testid="account-ib-signin">
                 Sign in
               </button>
             </div>

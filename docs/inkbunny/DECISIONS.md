@@ -988,3 +988,8 @@ Sign in (never gold). Sources keeps the sites (with marks), "Always on", the swi
 - **Marks in wells** are the 20 `SiteMark` in the 32 well, with the lucide nudge off (`.row-well .sitemark`).
 - **Tests.** The old in-row ask, "Sign in again" and the Sources sign-in testids moved: `account-ib*` and
   `sign-out-confirm-ib` for Inkbunny, `sources-ib-account` is now the new Sources row. New: `e2e/account-both.spec.ts`.
+- **Review round 1 (2026-12-01).** Settings' account row opens Account whenever either site is signed in (e621 out,
+  Inkbunny in: "Signed in to Inkbunny", Inkbunny's name on the avatar), and Sources' "Inkbunny sign-in" row shows
+  while Inkbunny is on or still signed in, so a sign-in held with Inkbunny off can always be removed. Account waits
+  for e621's key only for e621's own parts. A sign-out sheet whose sign-in is gone closes itself with a Back. The two
+  Sign in buttons are named "Sign in to e621" / "Sign in to Inkbunny".

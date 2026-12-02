@@ -64,7 +64,7 @@ export function Sources() {
       </p>
 
       {/* the sign-in itself is on Account (owner, 2026-12-01); this row says who and goes there */}
-      {on && (
+      {(on || user !== null) && (
         <ul className="list-group" data-flat aria-label="Inkbunny sign-in">
           <li>
             <button type="button" className="list-row" onClick={() => getNav().push({ screen: { kind: "settings", section: "account" }, play: null }, { from: "settings" })} data-testid="sources-ib-account">
@@ -80,7 +80,7 @@ export function Sources() {
       )}
       {/* S3b, UX §17: the favorites feed For You through the e621 posts they match; only while Inkbunny is on, for it is then used */}
       {user && on && (
-        <p className="group-note" data-testid="sources-foryou-note" style={{ textWrap: "balance" }}>
+        <p className="group-note" data-testid="sources-foryou-note">
           <span>Your Inkbunny favorites that are also on e621 help For You.</span>
         </p>
       )}

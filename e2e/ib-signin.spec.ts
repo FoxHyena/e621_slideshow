@@ -276,7 +276,7 @@ test("Inkbunny off but still signed in: the account row stays, and Sign out load
   await expect(page.getByTestId("sources-foot")).toBeVisible();
   await expect(page.getByText(/Turning Inkbunny off doesn.t sign you out\./)).toBeVisible();
   await expect(page.getByTestId("sources-ib-switch")).not.toBeChecked();
-  await expect(page.getByTestId("sources-ib-account")).toHaveCount(0);
+  await expect(page.getByTestId("sources-ib-account")).toContainText(IB_TEST_USER); // still signed in: the way to Account stays
   await page.goto("/settings/account");
   await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
   await expect(page.getByTestId("account-ib-line")).toHaveText("Inkbunny is off \u00b7 still signed in");

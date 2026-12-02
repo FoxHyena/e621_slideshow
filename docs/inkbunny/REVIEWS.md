@@ -1721,3 +1721,15 @@ The owner opened `/artist/cobaltsnow` from an Inkbunny artist and saw "0 posts".
 
 ## The bridge's "Same artist on e621?" follows aliases too (owner: "Yes, fix both"; code review, fresh agent)
 `artistLink.ts` offered a same-name e621 artist only when its own tag had posts, so an aliased name (`cobaltsnow`) was never offered. It now asks with empty tags shown, follows `/tag_aliases.json` on a 0 count, and offers the tag the alias points to if it is an artist with posts; a failed alias lookup is asked again. The question's second line says "On e621 this name leads to x." when the offered name isn't the Inkbunny one (the review's one nit). Not changed: the comic page's count, which reads its artist from a post's own tags (e621 applies aliases there, so it never meets an aliased name). Review: no bugs. 17 unit tests (three fail with the alias step removed); 21 e2e (ib-bridge, artist-page).
+
+## Both sign-ins on the Account page (code review, fresh agent, one round; 223e46a)
+Findings and what was done: (1) with e621 out and Inkbunny in then off, nothing opened Account and Sources' row was
+gated on "on", so the sign-in and its sealed website session could not be removed: Settings' row now opens Account
+for either sign-in ("Signed in to Inkbunny") and Sources' row shows while on or signed in; e2e for e621 out with
+Inkbunny in, on and off. (2) A sign-out sheet left open when its sign-in went away rendered nothing but kept its
+history entry: it now calls Back (e2e: reload onto the open sheet with the key gone). (3) Account was blank while
+e621's key was unverified: only e621's parts wait for `ready` now. (4) Two buttons both named "Sign in": given
+aria-labels. (5) Added e2e: Back closes each sheet, Back from Account returns to Sources, a shared-link session's
+Sign out, and the Inkbunny sign-out leaving no sealed session in storage. (6) Sources' For You note wrapped at half
+width (a `text-wrap: balance`): removed, with a width test. Left: the numeric "1,284 on e621 · 312 on Inkbunny"
+line still has no e2e (its count is read only after Inkbunny's favorites are opened).

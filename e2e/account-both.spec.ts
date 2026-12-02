@@ -187,10 +187,11 @@ test("Sources keeps the switch and the sites' marks, and its 'Inkbunny sign-in' 
   await row.click();
   await expect(page).toHaveURL(/\/settings\/account$/);
   await expect(page.getByTestId("account-ib")).toBeVisible();
-  // off: the row goes, the switch stays
   await page.goto("/settings/sources");
+  // off: the switch stays, and so does the row while the sign-in is held (it is the way to sign out)
   await page.getByTestId("sources-ib-switch").uncheck();
-  await expect(page.getByTestId("sources-ib-account")).toHaveCount(0);
+  await expect(page.getByTestId("sources-ib-switch")).not.toBeChecked();
+  await expect(page.getByTestId("sources-ib-account")).toContainText(IB_TEST_USER);
 });
 
 test("Settings: the account row says both are signed in; the Sources row says whether Inkbunny is on", async ({ page, hosts }) => {
@@ -205,4 +206,109 @@ test("Settings: the account row says both are signed in; the Sources row says wh
   await page.reload();
   await expect(page.getByTestId("settings-account-line")).toContainText("Signed in to e621");
   await expect(page.getByTestId("settings-account-line")).not.toContainText("Inkbunny");
+});
+
+test("e621 signed out, Inkbunny signed in and off: Settings opens Account, and the sign-in can be removed", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mock = await setup(page, { ib: "off-in" });
+  await page.goto("/settings");
+  const row = page.getByTestId("settings-account");
+  await expect(page.getByTestId("settings-account-line")).toHaveText("Signed in to Inkbunny");
+  // Inkbunny is off here, and Sources still offers the way to Account
+  await page.goto("/settings/sources");
+  await expect(page.getByTestId("sources-ib-account")).toContainText(IB_TEST_USER);
+  await page.goto("/settings");
+  await row.click();
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  await expect(page.getByTestId("account-e6-out")).toContainText("Sign in to e621");
+  await expect(page.getByTestId("account-ib-line")).toHaveText("Inkbunny is off · still signed in");
+  await page.getByTestId("account-ib-signout").click();
+  await page.getByTestId("sign-out-confirm-ib").click();
+  await expect(page.getByTestId("account-signed-out")).toBeVisible();
+  // the one kept key holds the sealed website session too: it is gone, not just the name
+  expect(await kept(page, "e6ss:v1:ib-creds")).toBeNull();
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain("sealed-session");
+  await expect.poll(() => mock.webCalls.filter((c) => c.path === "logout").length).toBe(1);
+});
+
+test("e621 signed out, Inkbunny on and signed in: Settings opens Account the same", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page, { ib: "member" });
+  await page.goto("/settings");
+  await expect(page.getByTestId("settings-account-line")).toHaveText("Signed in to Inkbunny");
+  await page.getByTestId("settings-account").click();
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-e6-out").getByRole("button", { name: "Sign in to e621" })).toBeVisible();
+});
+
+test("the two sign-in buttons have their own names", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await setup(page, { ib: "guest" });
+  await page.goto("/settings/account");
+  await expect(page.getByRole("button", { name: "Sign in to e621" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Sign in to Inkbunny" })).toHaveCount(1);
+});
+
+test("Back closes each sign-out sheet and keeps the sign-in", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await setup(page, { e6: true, ib: "member" });
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signout").click();
+  await expect(page.getByTestId("sheet-sign-out-ib")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("sheet-sign-out-ib")).toHaveCount(0);
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
+  await page.getByTestId("sign-out").click();
+  await expect(page.getByTestId("sheet-sign-out-e6")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("sheet-sign-out-e6")).toHaveCount(0);
+  await expect(page.getByTestId("account-name")).toHaveText("tester");
+  expect(await kept(page, KEY)).not.toBeNull();
+});
+
+test("a sign-out sheet left open when its sign-in is gone closes itself", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await setup(page, { ib: "guest" });
+  // seeded once only, so the reload below finds it gone
+  await page.addInitScript((k) => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem(k, JSON.stringify({ username: "tester", apiKey: "goodkey" }));
+      sessionStorage.setItem("seeded", "1");
+    }
+  }, KEY);
+  await page.goto("/settings/account");
+  await page.getByTestId("sign-out").click();
+  await expect(page.getByTestId("sheet-sign-out-e6")).toBeVisible();
+  // the sign-in goes away behind it (another tab), then the page is reloaded onto the open sheet
+  await page.evaluate((k) => localStorage.removeItem(k), KEY);
+  await page.reload();
+  await expect(page.getByTestId("account-e6-out")).toBeVisible();
+  await expect(page.getByTestId("sheet-sign-out-e6")).toHaveCount(0);
+  // its history entry went with it: Back leaves the page instead of landing on an empty sheet
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/settings\/account$/);
+});
+
+test("Back from Account, reached from Sources' row, returns to Sources", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page, { e6: true, ib: "member" });
+  await page.goto("/settings");
+  await page.getByRole("link", { name: /Sources/ }).click();
+  await page.getByTestId("sources-ib-account").click();
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings\/sources$/);
+  await expect(page.getByTestId("sources-ib-switch")).toBeVisible();
+});
+
+test("Sources' favorites note runs the full width, like the notes under it", async ({ page, hosts }) => {
+  hosts.allowE621();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await setup(page, { e6: true, ib: "member" });
+  await page.goto("/settings/sources");
+  const [a, b] = await Promise.all([page.getByTestId("sources-foryou-note").locator("span").boundingBox(), page.getByTestId("sources-both-note").locator("span").boundingBox()]);
+  expect(a!.width).toBeGreaterThan(b!.width - 8);
 });

@@ -37,8 +37,9 @@ const SECTION_ROW: Record<Exclude<SettingsSection, "account">, { icon: LucideIco
 function AccountRow({ open }: { open: (e: React.MouseEvent) => void }) {
   const { user, link } = useStore(getSession().store, (s) => s);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
-  const ibIn = useStore(getIbFlags().store, (f) => f.user !== null) && IB_WORKER !== null;
-  if (!user)
+  const ibUser = useStore(getIbFlags().store, (f) => f.user);
+  const ibIn = ibUser !== null && IB_WORKER !== null;
+  if (!user && !ibIn)
     return (
       <div className="list-group" role="group" aria-label="Account">
         <div className="list-row" data-testid="settings-account">
@@ -55,15 +56,17 @@ function AccountRow({ open }: { open: (e: React.MouseEvent) => void }) {
         </div>
       </div>
     );
+  // e621 signed out but Inkbunny still signed in: the row opens Account all the same, or that sign-in could not be removed
+  const name = user ? user.name : ibUser!;
   return (
     <ul className="list-group" aria-label="Account">
       <li>
         {/* the app's own router handles it (onClick), like every in-app link */}
         <a href={`/settings/${"account" satisfies SettingsSection}`} className="list-row" data-account="" onClick={open} data-testid="settings-account">
-          <Avatar seed={user.name} className="row-mark-l" />
+          <Avatar seed={name} className="row-mark-l" />
           <span className="row-text">
-            <b>{user.name.replaceAll("_", " ")}</b>
-            <small data-testid="settings-account-line">{ibIn && !link ? "Signed in to e621 and Inkbunny" : `${link ? "On a shared link" : "Signed in to e621"}${follows !== null && !link ? ` · ${follows.toLocaleString("en")} follows` : ""}`}</small>
+            <b>{name.replaceAll("_", " ")}</b>
+            <small data-testid="settings-account-line">{!user ? "Signed in to Inkbunny" : ibIn && !link ? "Signed in to e621 and Inkbunny" : `${link ? "On a shared link" : "Signed in to e621"}${follows !== null && !link ? ` · ${follows.toLocaleString("en")} follows` : ""}`}</small>
           </span>
           <ChevronRight aria-hidden className="row-chev" />
         </a>
