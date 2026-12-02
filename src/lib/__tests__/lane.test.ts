@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AGE_MS, BACKOFF_MS, isAbort, resetLane, searchPosts, skipBackOff } from "../e621/client";
+import { AGE_MS, BACKOFF_MS, E621Error, isAbort, resetLane, searchPosts, skipBackOff } from "../e621/client";
 
 /** The request lane (ENGINEERING §3): one at a time, by priority with aging, a shared back-off. */
 
@@ -87,5 +87,34 @@ describe("request lane", () => {
     await a;
     expect(isAbort(await b)).toBe(true);
     expect(started.map((s) => s.tags)).toEqual(["first"]);
+  });
+});
+
+describe("a non-JSON answer", () => {
+  it("reads as e621 being unreachable (E621Error, status 0), not a SyntaxError", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Just a moment...</html>", { status: 200 })));
+    const e = await run("x", "user");
+    await vi.runAllTimersAsync();
+    expect(e).toBeInstanceOf(E621Error);
+    expect(e).toMatchObject({ status: 0 });
+  });
+});
+
+describe("a refused answer", () => {
+  const answer = (init: ResponseInit, body: string) => vi.stubGlobal("fetch", vi.fn(async () => new Response(body, init)));
+  const ask = async (tags: string) => {
+    const p = run(tags, "user");
+    await vi.runAllTimersAsync();
+    return p;
+  };
+  it("a 403 with an HTML body (a Cloudflare challenge) is status 0, so a saved key is not read as refused", async () => {
+    answer({ status: 403, headers: { "content-type": "text/html; charset=UTF-8" } }, "<html>Just a moment...</html>");
+    expect(await ask("x")).toMatchObject({ status: 0 });
+    answer({ status: 403, headers: { "cf-mitigated": "challenge" } }, "");
+    expect(await ask("y")).toMatchObject({ status: 0 });
+  });
+  it("a 403 with a JSON body is still e621 refusing the key", async () => {
+    answer({ status: 403, headers: { "content-type": "application/json" } }, JSON.stringify({ message: "Access denied" }));
+    expect(await ask("x")).toMatchObject({ status: 403, message: "Access denied" });
   });
 });

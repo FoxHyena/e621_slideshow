@@ -193,6 +193,36 @@ describe("a failing site is a row, not an empty feed (O8.2)", () => {
     expect(q.failures).toEqual([]);
   });
 
+  it("a cancel mid-fill clears loading, and the next ensure loads posts (a feed nobody holds is cancelled, then shown again)", async () => {
+    class Gated extends Fake {
+      gate: Promise<void> | null = null;
+      async ensure(index: number) {
+        const g = this.gate;
+        this.gate = null;
+        if (g) await g;
+        return super.ensure(index);
+      }
+      cancel() {
+        this.loading = false;
+      }
+    }
+    const slow = new Gated([e6At(1, 1)]);
+    let release!: () => void;
+    slow.gate = new Promise<void>((r) => (release = r));
+    const q = merged(slow, new Fake([ibAt(9, 8)]));
+    const asked = q.ensure(0);
+    await Promise.resolve();
+    expect(q.loading).toBe(true);
+    q.cancel();
+    expect(q.loading).toBe(false);
+    release();
+    await asked;
+    expect(q.loading).toBe(false);
+    await drain(q);
+    expect(q.posts.length).toBeGreaterThan(0);
+    expect(q.loading).toBe(false);
+  });
+
   it("the hour's limit lifting resumes Inkbunny in place: what was shown stays, the new posts come after (principle 2)", async () => {
     class Capped extends Fake {
       allowed = 3;

@@ -346,13 +346,14 @@ describe("a hostile description stays fast (round 2, #2)", () => {
     expect(plainDescription("a[img]https://example.test/p.png[/img]b[img]c")).toBe("abc");
   });
 
-  it("the post page's state from the one fetcher's answer: loading, missing (none, or hidden), a page, an error (round 3 merge)", async () => {
+  it("the post page's state from the one fetcher's answer: loading, missing (none), rated (hidden by the account's ratings), a page, an error (round 3 merge)", async () => {
     const { ibFound } = await import("@/screens/PostPage");
     const adapt = await import("@/lib/ib/adapt");
     const three = adapt.adaptSubmission(submission(3812345, { files: [file(0), file(1), file(2)] }))!;
     expect(ibFound(undefined, null, 0)).toEqual({ status: "loading" });
     expect(ibFound(null, null, 0)).toEqual({ status: "missing" });
-    expect(ibFound(adapt.adaptSubmission(submission(5, { hidden: "t" })), null, 0)).toEqual({ status: "missing" });
+    // the account's own rating settings hide it: there, but not shown, so "rated" and not "missing"
+    expect(ibFound(adapt.adaptSubmission(submission(5, { hidden: "t" })), null, 0)).toEqual({ status: "rated" });
     const second = ibFound(three, null, 1);
     expect(second.status === "ready" && second.post.ib?.page).toBe(1);
     // a page it doesn't have is the first
@@ -364,10 +365,13 @@ describe("a hostile description stays fast (round 2, #2)", () => {
     expect(ibFound(three, { message: "Couldn't reach Inkbunny" }, 0)).toEqual({ status: "error", message: "Couldn't reach Inkbunny" });
   });
 
-  it("a hidden post or page is worded as one that isn't there (UX §11, merge review #3)", async () => {
+  it("a hidden post or page is worded as the member's own settings (or a guest's defaults) hiding it, not as one that isn't there", async () => {
     const { ibBlockedWords } = await import("@/components/IbAskPanel");
-    expect(ibBlockedWords("hidden")).toBe("This post isn't on Inkbunny");
-    expect(ibBlockedWords("hidden", "page")).toBe("This page isn't on Inkbunny");
+    // a member: their settings (it may be ratings, keywords or users); a guest: Inkbunny's defaults
+    expect(ibBlockedWords("hidden")).toBe("Hidden by your Inkbunny settings");
+    expect(ibBlockedWords("hidden", "page", true)).toBe("Hidden by your Inkbunny settings");
+    expect(ibBlockedWords("hidden", "post", false)).toBe("Inkbunny hides this post from guests");
+    expect(ibBlockedWords("hidden", "page", false)).toBe("Inkbunny hides this page from guests");
     expect(ibBlockedWords("guest")).toBe("Sign in to Inkbunny to see this post");
   });
 

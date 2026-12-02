@@ -31,6 +31,7 @@ import { getArtists } from "@/state/artists";
 import { FOLLOW_LIMIT, getFollows } from "@/state/follows";
 import { getFollowing } from "@/state/following";
 import { getRec } from "@/state/rec";
+import { useIbSeedsWait } from "./ibSeedsWait";
 import { useSwitch } from "@/state/site";
 import { getIbFlags } from "@/state/ibFlags";
 import { IbNag, IbWatchRows } from "@/shell/lazy";
@@ -198,6 +199,8 @@ function FollowingList({ sort }: { sort: Sort }) {
   // New ends where Following marked seen this session, as its dots do
   const threshold = fl.threshold === null ? null : Math.max(fl.threshold, fl.seenTo ?? 0);
   const profile = useStore(getRec().store, (s) => s.profile);
+  // the profile this reads counts Inkbunny favorites: they start with the first screen that reads it (not as the chunk loads)
+  useIbSeedsWait();
   const [filter, setFilter] = useState("");
 
   useEffect(() => {

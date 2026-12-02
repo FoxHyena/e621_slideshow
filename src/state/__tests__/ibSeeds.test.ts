@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Seed } from "@/lib/recommend/profile";
 import type { SeedRead } from "@/lib/ib/seeds";
-import { createIbSeeds, keptSeeds, SEEDS_TTL_MS } from "../ibSeeds";
+import { createIbSeeds, forgetKeptOnSignOut, keptSeeds, SEEDS_TTL_MS } from "../ibSeeds";
 import { createStore, type Store } from "../store";
 
 /**
@@ -309,5 +309,22 @@ describe("S3b review round 1, findings 4 and 5", () => {
     flags.set({ on: true, user: "Another" });
     await flush();
     expect(disk.has("ib-seeds:some_one")).toBe(false);
+  });
+});
+
+describe("the boot's watch: a sign-out forgets what the device kept, with no seeds started", () => {
+  it("deletes the kept seeds of the member who signed out, and only then", async () => {
+    flags.set({ on: true, user: "Some_One" });
+    disk.set("ib-seeds:some_one", { v: 1, at: NOW, seeds: [seed(1)] });
+    disk.set("ib-seeds:other", { v: 1, at: NOW, seeds: [seed(2)] });
+    forgetKeptOnSignOut(flags, kept());
+    flags.set({ on: false, user: "Some_One" });
+    await flush();
+    expect(disk.has("ib-seeds:some_one")).toBe(true);
+    flags.set({ on: false, user: null });
+    await flush();
+    expect(disk.has("ib-seeds:some_one")).toBe(false);
+    expect(disk.has("ib-seeds:other")).toBe(true);
+    expect(setSeeds).not.toHaveBeenCalled();
   });
 });

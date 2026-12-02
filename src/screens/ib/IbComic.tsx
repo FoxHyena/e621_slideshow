@@ -11,7 +11,7 @@
 import { Ban, BookOpen, ChevronRight, ExternalLink, Lock, MoreHorizontal, Play, RefreshCw, Share } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
-import { askError, autoAllowed, IbAskFailed, IbBlocked, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
+import { askError, autoAllowed, IbAskFailed, IbBlocked, IbMissing, ibBlockedWords, useIbMember, type IbAskError } from "@/components/IbAskPanel";
 import { InlineLoader } from "@/components/Loader";
 import { ibComicOf, thumbOf, usePlace } from "@/feed/comics";
 import type { Post } from "@/lib/e621/types";
@@ -278,6 +278,7 @@ export function IbComicScreen({ sub }: { sub: number }) {
 
 /** One page: its thumb, not cropped, its number under it. A page Inkbunny doesn't show a guest is a lock; one on your blacklist the gate's mark. */
 function IbTile({ n, page, here, src, onOpen }: { n: number; page: Post; here: boolean; src: string | null; onOpen: () => void }) {
+  const member = useIbMember();
   const locked = page.files.original.url === null;
   const hidden = !locked && !src;
   const f = page.files.preview;
@@ -286,7 +287,7 @@ function IbTile({ n, page, here, src, onOpen }: { n: number; page: Post; here: b
     <button
       type="button"
       className="comic-tile"
-      aria-label={locked ? `Page ${n}, ${ibBlockedWords(page.ib?.blocked, "page")}` : hidden ? `Page ${n}, on your blacklist` : `Page ${n}`}
+      aria-label={locked ? `Page ${n}, ${ibBlockedWords(page.ib?.blocked, "page", member)}` : hidden ? `Page ${n}, on your blacklist` : `Page ${n}`}
       aria-current={here ? "page" : undefined}
       disabled={locked}
       onClick={onOpen}

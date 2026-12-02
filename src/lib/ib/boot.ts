@@ -10,11 +10,15 @@ if (typeof window !== "undefined") wireHearts();
 // S2a: the sign-in (the sheet is in the core; the store and its sign-out here), made as the chunk loads so a sign-in
 // kept on this device reaches the lane before any call
 import { getIbSession } from "@/state/ib";
+import { getIbFlags } from "@/state/ibFlags";
 export { getIbSession };
 void getIbSession();
 
-// S3b: the member's Inkbunny favorites, found on e621, count in For You's profile; started as the chunk loads, so what the
-// device kept reaches For You before its first ranking (a page only: the unit tests that load this file have no window)
-import { getIbSeeds } from "@/state/ibSeeds";
+// S3b: the member's Inkbunny favorites, found on e621, count in For You's profile. Not started here: `getIbSeeds()` makes
+// the e621 profile (`getRec()`), whose first sync is a GET of the member's e621 favorites, so starting it as the chunk loads
+// ran that sync for an Inkbunny-on user who never opened For You. It starts when For You first asks (`useIbSeedsWait`,
+// `src/screens/ibSeedsWait.ts`, which For You waits on before its first ranking) or the Artists list, the other reader.
+import { forgetKeptOnSignOut, getIbSeeds } from "@/state/ibSeeds";
 export { getIbSeeds };
-if (typeof window !== "undefined") void getIbSeeds();
+// but a sign-out forgets what the device kept of the seeds whether or not they were started (no profile, no network)
+if (typeof window !== "undefined") forgetKeptOnSignOut(getIbFlags().store);

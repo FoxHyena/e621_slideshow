@@ -1867,3 +1867,11 @@ Not the owner's swipe-back bug, as far as this shows: that one has no show in it
 Tests: unit 1248; e2e ib-*, feeds, links, phase5, settings: 360 passed (117 skipped by default); budgets: e621-only first load 201.1 KB (210).
 ## Feed bind, review round 1 (PR 84)
 Taken: a shared `useBound(key)` (`src/state/useBound.ts`) in the show and the viewer, re-rendering only when that entry's feed is a different one (unit-tested with react-dom under jsdom: a bind after mount re-renders, the same feed again and another entry do not); `ib-bind.spec` now asserts that scripts were held before the "1 / 0" check, so a change in chunking fails with a clear message. vitest, ib-bind (6 of 6) pass.
+
+## Follow-ups batch (claude/ib-followups), review round 1
+Five findings, all fixed.
+1. **Important, fixed.** `bind()` called `unheld(old)` during a screen's render, and a loading queue's `cancel()` notifies its subscribers (a store set inside another component's render). The cancel now runs in the same microtask as the `bindings` bump, and asks `unheld(old)` again there (a retain may have come in). Test: no notification inside `bind`, and none if the old feed was held again meanwhile.
+2. **Important, fixed.** `hidden` is Inkbunny's own filter for the viewer, not only a member's ratings; a guest has no settings. Member: "Hidden by your Inkbunny settings" / "Change them on Inkbunny to see it." Guest: "Inkbunny hides this post from guests" / "Sign in to see it." with the compact Sign in and Open on Inkbunny; in feeds a guest's counts as needing a sign-in (`stats.hidden`), a member's with the ratings. Still the builder's reading for the owner (DECISIONS).
+3. **Fixed.** A Cloudflare challenge is usually a 403 with an HTML body (or a `cf-mitigated` header): now status 0 before the 401/403 check, so `session.verify` keeps the saved key. A 403 with a JSON body still refuses it. Tests in `lane.test.ts` and `stores.test.ts`.
+4. **Fixed.** One test each for PostQueue, IbQueue and MergedQueue: cancel mid-refill, loading clears, the next `ensure` loads posts.
+5. **Nits, fixed.** `what` in `ibBlockedWords` is used (the guest words), so it stays and only the `void` went; the redundant `!files.original.url` guards in `ibFound`, `useViewedPost` and the queue are gone (`adaptPage` nulls every URL when `why` is set); OBLIGATIONS O6.7 now says hidden is its own state.

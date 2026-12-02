@@ -140,6 +140,20 @@ export function createIbSeeds(deps: IbSeedsDeps): IbSeedsApi {
   return { settled: () => wait };
 }
 
+/**
+ * Signing out of (or changing) the Inkbunny account forgets what the device kept of it, even when the seeds themselves were
+ * never started this visit (they start with For You, not with the chunk): the one thing the chunk's boot does, and it touches
+ * neither e621's profile nor the network. Returns what stops it (tests).
+ */
+export function forgetKeptOnSignOut(flags: Watch<{ user: string | null }>, kept: { del(key: string): Promise<unknown> } = bigStorage): () => void {
+  let who = flags.get().user?.toLowerCase() ?? null;
+  return flags.subscribe(() => {
+    const user = flags.get().user?.toLowerCase() ?? null;
+    if (who && who !== user) void kept.del(cacheKey(who));
+    who = user;
+  });
+}
+
 let instance: IbSeedsApi | null = null;
 export function getIbSeeds(): IbSeedsApi {
   instance ??= createIbSeeds({ flags: getIbFlags().store, rec: getRec(), session: getIbSession().store });

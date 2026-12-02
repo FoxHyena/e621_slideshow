@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { IB_TEST_PASSWORD, IB_TEST_USER, expect, ibOn, ibSignedIn, mockInkbunny, test, type IbMock, type IbMockSub } from "./ib-mock";
+import { IB_TEST_PASSWORD, IB_TEST_USER, expect, ibOn, ibSignedIn, mockInkbunny, siteIs, test, type IbMock, type IbMockSub } from "./ib-mock";
 import { defaultSpecs, mockE621, type MockPostSpec } from "./mock";
 
 /**
@@ -391,10 +391,21 @@ for (const { tag, viewport } of SIZES) {
 
     test("the player in every style, on a multi-page post", async ({ page }) => {
       const w = watch(page);
-      await setupVideo(page);
+      const mock = await setupVideo(page);
+      // every page of a set plays only from Your favorites (main #83, "Every page in favorites", on by default): the member
+      // has favorited every made-up post, and the show opens over that feed
+      mock.favorites["4242"] = [9200, 9100, ...Array.from({ length: 6 }, (_, i) => 9000 - i)];
+      await ibSignedIn(page, mock);
+      await siteIs(page, "ib");
       for (const style of ["classic", "prints", "kenburns", "collage", "reflections"]) {
         await page.addInitScript((s) => localStorage.setItem("e6ss:v1:playback", JSON.stringify({ style: s, intervalSec: 60 })), style);
-        await page.goto(`/ib-artist/${A}?play=ib9100.0`);
+        // the feed first, then the address (a bare cold `/favorites?play=` can hang: see ib-sets-play.spec.ts `openAt`)
+        await page.goto("/favorites");
+        await expect(page.getByTestId("post-card").first()).toBeVisible();
+        await page.evaluate(() => {
+          history.pushState(null, "", "/favorites?play=ib9100.0");
+          dispatchEvent(new PopStateEvent("popstate"));
+        });
         await page.getByTestId("player").waitFor();
         if (style !== "classic") await page.getByTestId(`${style}-stage`).waitFor();
         await expect(page.getByTestId("player")).toHaveAttribute("data-post-id", String(-(9100 * 10_000)));

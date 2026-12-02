@@ -316,6 +316,11 @@ toast.
 
 - A deleted or never-existing `/ib-post`: "This post isn't on Inkbunny" · Open on Inkbunny. An
   `/ib-comic` of a single-page post opens its post page.
+- A submission Inkbunny's own filter hides from the viewer (`hidden`; ratings, maybe keywords or users). A member: "Hidden by
+  your Inkbunny settings" · "Change them on Inkbunny to see it." · Open on Inkbunny. A guest (no settings, Inkbunny's
+  defaults): "Inkbunny hides this post from guests" · "Sign in to see it." · compact Sign in · Open on Inkbunny. On the post
+  page, the viewer and the comic page. In feeds a member's is counted with the ratings ("left out by your ratings"), a
+  guest's as needing a sign-in, never as friends-only.
 
 - In feeds: dropped, counted in the end-of-feed footnote ("4 need you signed in to Inkbunny").
 - A direct link to one (`/ib-post/<sub>`): the post page with the "can't be shown" well, lock glyph,

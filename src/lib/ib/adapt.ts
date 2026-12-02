@@ -111,8 +111,8 @@ function adaptPage(sub: IbSubmissionRaw, file: IbFileRaw | undefined, page: numb
   const id = int(sub.submission_id);
   // `guest_block` and `friends_only` say who the artist shows it to, not whether this viewer may see it: a member
   // gets a guest-blocked submission's files with `guest_block` still "t" (3996334, live). So they block only when
-  // Inkbunny sent no file. `hidden` is the viewer's own rating filter (a guest without Adult on gets "t"), so it
-  // blocks as before: the account chose not to see it.
+  // Inkbunny sent no file. `hidden` is Inkbunny's own filter for the viewer (the member's settings; a guest without Adult on gets "t"
+  // from Inkbunny's defaults), so it blocks as before, and always: `adaptPage` nulls every picture URL when `why` is set.
   const given = !!(file?.file_url_full || file?.file_url_screen);
   // friends-only beats the guest block: signing in wouldn't show it
   const why = !given && yes(sub.friends_only) ? "friends" : yes(sub.hidden) ? "hidden" : !given && yes(sub.guest_block) ? "guest" : null;
