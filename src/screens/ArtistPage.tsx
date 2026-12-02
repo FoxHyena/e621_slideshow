@@ -116,9 +116,9 @@ function useTagInfo(name: string): Info {
  */
 const newestAsked = new Map<string, Promise<string | null>>();
 const newestKnown = new Map<string, string | null>();
-function useNewest(name: string): string | null {
+function useNewest(name: string): { at: string | null; done: boolean } {
   const creds = useStore(getSession().store, (s) => s.creds);
-  const [got, setGot] = useState<{ name: string; at: string | null }>(() => ({ name, at: newestKnown.get(name) ?? null }));
+  const [got, setGot] = useState<{ name: string; at: string | null; done: boolean }>(() => ({ name, at: newestKnown.get(name) ?? null, done: newestKnown.has(name) }));
   useEffect(() => {
     let live = true;
     let p = newestAsked.get(name);
@@ -132,14 +132,15 @@ function useNewest(name: string): string | null {
       newestAsked.set(name, p);
     }
     p.then(
-      (at) => live && setGot({ name, at }),
-      () => {},
+      (at) => live && setGot({ name, at, done: true }),
+      // no answer: there is no "last post" to wait for
+      () => live && setGot({ name, at: null, done: true }),
     );
     return () => {
       live = false;
     };
   }, [name, creds]);
-  return got.name === name ? got.at : (newestKnown.get(name) ?? null);
+  return got.name === name ? got : { at: newestKnown.get(name) ?? null, done: newestKnown.has(name) };
 }
 
 // ---- the screen -------------------------------------------------------------------
@@ -305,7 +306,7 @@ function Hero({ name, info, isArtist, visible }: { name: string; info: Info; isA
 function Stats({ name, tag, loading, visible }: { name: string; tag: TagInfo | null; loading: boolean; visible: boolean }) {
   const signedIn = useStore(getSession().store, (s) => !!s.creds && !!s.user && !s.link);
   const favs = useStore(getRec().store, (s) => s.profile?.tags[name]?.n ?? 0);
-  const newest = useNewest(name);
+  const last = useNewest(name);
   // "2h" counts from when the screen was last shown (it stays mounted while hidden)
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -313,33 +314,32 @@ function Stats({ name, tag, loading, visible }: { name: string; tag: TagInfo | n
     const t = setTimeout(() => setNow(Date.now()), 0);
     return () => clearTimeout(t);
   }, [visible]);
-  const wells: { key: string; icon: typeof Heart; value: string; label: string }[] = [];
+  // Every well that is coming is there from the start (DESIGN.md "The artist page while it loads"): "posts" while
+  // e621's count comes, "last post" until we know there is one, "you faved" at once (that count is on the device).
+  // A waiting one keeps its glyph and word, with a bar where the number goes.
+  const wells: { key: string; icon: typeof Heart; value: string | null; label: string }[] = [];
   if (tag) wells.push({ key: "posts", icon: ImageIcon, value: compact(tag.post_count), label: tag.post_count === 1 ? "post" : "posts" });
+  else if (loading) wells.push({ key: "posts", icon: ImageIcon, value: null, label: "posts" });
   if (signedIn && favs > 0) wells.push({ key: "faved", icon: Heart, value: favs.toLocaleString("en-US"), label: "you faved" });
-  if (newest) wells.push({ key: "last", icon: Clock, value: ago(newest, now), label: "last post" });
-  // held (unread by screen readers) while e621's count comes, so the wells don't reflow when it lands
-  const wait = !tag && loading;
-  if (wells.length === 0 && !wait) return <div className="hero-stats hero-stats-wait" aria-hidden />;
+  if (last.at) wells.push({ key: "last", icon: Clock, value: ago(last.at, now), label: "last post" });
+  else if (!last.done) wells.push({ key: "last", icon: Clock, value: null, label: "last post" });
+  // never drawn empty
+  if (wells.length === 0) return null;
+  const busy = wells.some((w) => w.value === null);
   return (
-    <dl className="hero-stats" data-testid="artist-stats">
-      {wait && (
-        <div className="hero-stat" aria-hidden>
-          <span className="hero-stat-in">
-            <b>
-              <ImageIcon />
-              {"\u2007"}
-            </b>
-            <small>posts</small>
-          </span>
-        </div>
-      )}
+    <dl className="hero-stats" data-testid="artist-stats" aria-busy={busy}>
       {wells.map((w) => (
-        <div key={w.key} className="hero-stat" data-stat={w.key}>
+        <div key={w.key} className="hero-stat" data-stat={w.key} data-pic-wait={w.value === null ? "" : undefined} data-pic-view="">
           <dt className="sr-only">{w.label}</dt>
           <dd className="hero-stat-in">
             <b>
               <w.icon aria-hidden />
-              {w.value}
+              {w.value ?? (
+                <>
+                  <i className="hero-stat-bar" aria-hidden />
+                  <span className="sr-only">loading</span>
+                </>
+              )}
             </b>
             <small aria-hidden>{w.label}</small>
           </dd>

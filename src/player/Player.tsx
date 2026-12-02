@@ -17,7 +17,8 @@ import { FollowPill } from "@/feed/FollowPill";
 import { DEFAULT_PLAYBACK, type PlaybackSettings } from "@/lib/settings";
 import { displayUrl, Preloader } from "@/lib/slideshow/media";
 import Avatar from "@/components/Avatar";
-import { ImageIcon, Loader, VideoIcon } from "@/components/Loader";
+import { Loader, VideoIcon } from "@/components/Loader";
+import { PicturePlace } from "./PicturePlace";
 import Stage from "@/components/Stage";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
@@ -563,15 +564,31 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
           />
         </div>
       )}
-      {current && !isReady && (
+      {current && mediaKind(current) !== "video" && playback.style === "classic" && (
+        // a picture slide waits as the viewer does: its small file, blurred, then the picture (no spinner); Classic shows a
+        // picture centred and whole, so the viewer's box is its framing (the other styles draw it in their own: components/stages)
+        <div className="player-place">
+          <PicturePlace
+            key={String(current.id)}
+            post={current}
+            real={displayUrl(current, playback.quality)}
+            done={isReady}
+            late
+            // the slide's own fade (the Stage's Transition) is the time the place comes in over the last slide, and the time the picture needs to be opaque
+            fadeIn={playback.transition === "fade" ? 400 : 0}
+            after={playback.transition === "fade" ? 400 : 0}
+          />
+        </div>
+      )}
+      {current && !isReady && mediaKind(current) === "video" && (
         <div className="player-center" data-testid="slide-loading">
           <Loader
             step={{ phase: "media" }}
             size="md"
             bare
             delayMs={600}
-            label={mediaKind(current) === "video" ? "Loading video" : "Loading image"}
-            icons={[mediaKind(current) === "video" ? VideoIcon : ImageIcon]}
+            label="Loading video"
+            icons={[VideoIcon]}
           />
         </div>
       )}

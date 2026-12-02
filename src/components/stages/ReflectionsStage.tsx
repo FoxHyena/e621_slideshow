@@ -1,13 +1,27 @@
 "use client";
 
-import { aspectOf } from "@/lib/slideshow/layout";
+import { useState } from "react";
+import type { PostId } from "@/lib/ib/ids";
 import type { Post } from "@/lib/e621/types";
+import { aspectOf } from "@/lib/slideshow/layout";
 import { Media } from "../Media";
+import { PicturePlace } from "@/player/PicturePlace";
+import { displayUrl } from "@/lib/slideshow/media";
+import { mediaKind } from "@/lib/e621/types";
 import { leavingOf, type StageProps } from "../Stage";
 
 /** The post standing on a black floor, slides entering from the right. */
 export default function ReflectionsStage(props: StageProps) {
   const { post, playback, onReady, onError, currentReady, back } = props;
+  // The waiting slide follows the framing: the plate stands in with the stand-in on it before the picture is in.
+  // (reset when the post changes: a plate coming back, still unloaded, waits off the screen until its stand-in is drawn)
+  const [seen, setSeen] = useState<PostId>(post.id);
+  const [up, setUp] = useState(false);
+  if (seen !== post.id) {
+    setSeen(post.id);
+    setUp(false);
+  }
+  const here = currentReady || up;
   const previous = leavingOf(props);
   // forward: in from the right, out to the left; back (←) the other way
   const side = back ? -110 : 110;
@@ -18,7 +32,7 @@ export default function ReflectionsStage(props: StageProps) {
         <Plate
           key={`prev-${previous.id}`}
           post={previous}
-          offset={currentReady ? -side : 0}
+          offset={here ? -side : 0}
           playback={playback}
           still
           testId="previous-layer"
@@ -27,7 +41,9 @@ export default function ReflectionsStage(props: StageProps) {
       <Plate
         key={String(post.id)}
         post={post}
-        offset={currentReady ? 0 : side}
+        offset={here ? 0 : side}
+        onShown={() => setUp(true)}
+        ready={currentReady}
         playback={playback}
         onReady={(d) => onReady(post.id, d)}
         onError={() => onError(post.id)}
@@ -44,8 +60,13 @@ function Plate({
   onReady,
   onError,
   testId,
+  onShown,
+  ready,
 }: {
   post: Post;
+  /** The stand-in is drawn: the plate comes in. */
+  onShown?: () => void;
+  ready?: boolean;
   /** Horizontal position in vw; the transition does the sliding. */
   offset: number;
   playback: StageProps["playback"];
@@ -74,6 +95,9 @@ function Plate({
           onReady={onReady}
           onError={onError}
         />
+        {onShown && mediaKind(post) !== "video" && (
+          <PicturePlace post={post} real={displayUrl(post, playback.quality)} done={!!ready} late fill onShown={onShown} />
+        )}
       </div>
       {/* The mirror is always a still: a second decoder for the same video costs more than it shows. */}
       <div className="reflections-mirror absolute top-0" style={size} aria-hidden>

@@ -1,9 +1,11 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { mediaKind } from "@/lib/e621/types";
 import { kenBurns, type KenBurns } from "@/lib/slideshow/layout";
 import { Media } from "../Media";
+import { PicturePlace, reducedMotion } from "@/player/PicturePlace";
+import { displayUrl } from "@/lib/slideshow/media";
 import { leavingOf, type StageProps } from "../Stage";
 import { idSeed } from "@/lib/ib/ids";
 
@@ -18,6 +20,16 @@ export default function KenBurnsStage(props: StageProps) {
   const previous = leavingOf(props);
   const motion = mediaKind(post) !== "video";
   const kb = kenBurns(idSeed(post.id));
+  // The waiting slide follows the framing: when the stand-in is drawn the layer is opaque under it, held at the pose the pan
+  // starts from (the pan, and the slide's time, start with the picture); it fades out over 240 ms. A slide that was
+  // preloaded draws none, and fades in over 1200 ms as ever. Reduce motion: no fade at all.
+  const calm = reducedMotion();
+  const [seen, setSeen] = useState(post.id);
+  const [placed, setPlaced] = useState(false);
+  if (seen !== post.id) {
+    setSeen(post.id);
+    setPlaced(false);
+  }
   const vars = { "--kb-from": pose(kb.from), "--kb-to": pose(kb.to) } as CSSProperties;
 
   return (
@@ -29,7 +41,7 @@ export default function KenBurnsStage(props: StageProps) {
           className="absolute inset-0"
           style={{
             opacity: currentReady ? 0 : 1,
-            transition: "opacity 1200ms ease",
+            transition: calm ? "none" : "opacity 1200ms ease",
             transform: mediaKind(previous) === "video" ? undefined : pose(kenBurns(idSeed(previous.id)).to),
           }}
           aria-hidden
@@ -43,8 +55,8 @@ export default function KenBurnsStage(props: StageProps) {
         className={`absolute inset-0 ${motion ? "kenburns" : ""}`}
         style={{
           ...vars,
-          opacity: currentReady ? 1 : 0,
-          transition: "opacity 1200ms ease",
+          opacity: currentReady || placed ? 1 : 0,
+          transition: placed || calm ? "none" : "opacity 1200ms ease",
           animationDuration: `${durationMs}ms`,
           animationPlayState: running ? "running" : "paused",
         }}
@@ -57,6 +69,10 @@ export default function KenBurnsStage(props: StageProps) {
           onReady={(d) => onReady(post.id, d)}
           onError={() => onError(post.id)}
         />
+        {motion && (
+          // inside the panning layer, so it is the picture's own box at every moment, held at the starting pose until the pan runs
+          <PicturePlace post={post} real={displayUrl(post, playback.quality)} done={currentReady} late fill fadeIn={400} onShown={() => setPlaced(true)} />
+        )}
       </div>
     </div>
   );

@@ -24,6 +24,7 @@ import { isLocked, registerRevealer, scrollY } from "@/nav/scroll";
 import { applyTuck } from "./tuck";
 import { AppMark } from "@/components/Avatar";
 import { PostCard } from "./PostCard";
+import { usePicWait } from "./picWait";
 import { RAIL_QUERY } from "@/shell/rail";
 import { ANCHOR_PREFIX } from "@/lib/storage";
 
@@ -688,6 +689,19 @@ function useTallCap(): number {
 /** A grid tile (DESIGN.md "Grid view"): the picture cropped square, the score and favs under it. */
 function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boolean; style: React.CSSProperties; onOpen: () => void; onMenu: () => void }) {
   const src = post.files.preview.jpg ?? post.files.sample.jpg;
+  // the pages capsule comes in with the picture: a waiting tile has only its band, a picture that fails never gets one
+  const [shown, setShown] = useState(false);
+  const { wait, well, img: pic } = usePicWait(
+    src,
+    () => {
+      setShown(true);
+      pictureLoaded(post.id, true);
+    },
+    () => {
+      setShown(false);
+      pictureLoaded(post.id, false);
+    },
+  );
   const favs = getFavs();
   const faved = useStore(favs.store, (s) => favedOf(s, post));
   const count = useStore(favs.store, (s) => favCountOf(s, post));
@@ -695,8 +709,6 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
   // Inkbunny has no score (UX §15)
   const ib = siteOf(post.id) === "ib";
   const pages = tilePages(post);
-  // the capsule comes in with the picture: a waiting tile has only its band, a picture that fails never gets one
-  const [shown, setShown] = useState(false);
   // Holding a tile (400 ms) or right-clicking it opens its menu (DESIGN.md "Holding a grid tile"; on a
   // computer, right-click or the menu key). Nothing shows on the tile under the pointer.
   const held = useRef<{ t: ReturnType<typeof setTimeout>; x: number; y: number; done: boolean } | null>(null);
@@ -760,9 +772,9 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
       data-post-id={post.id}
       data-new={fresh || undefined}
     >
-      <span className="tile-art" style={{ height: (style.width as number) || undefined }}>
+      <span ref={well} className="tile-art" style={{ height: (style.width as number) || undefined }} data-pic-wait={wait}>
         {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
-        {src && <img ref={(el) => { if (el?.complete && el.naturalWidth > 0) setShown(true); }} src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => { setShown(true); pictureLoaded(post.id, true); }} onError={() => { setShown(false); pictureLoaded(post.id, false); }} />}
+        {src && <img {...pic} ref={(el) => { pic.ref(el); if (el?.complete && el.naturalWidth > 0) setShown(true); }} src={src} alt="" loading="lazy" decoding="async" draggable={false} />}
         {mediaKind(post) === "video" && (
           <span className="tile-video" aria-hidden>
             <Play />

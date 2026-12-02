@@ -4,6 +4,9 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import type { Post } from "@/lib/e621/types";
 import { aspectOf, focusPrint, rand, sceneDrift, stackLayout, type Drift } from "@/lib/slideshow/layout";
 import { Media } from "../Media";
+import { PicturePlace } from "@/player/PicturePlace";
+import { displayUrl } from "@/lib/slideshow/media";
+import { mediaKind } from "@/lib/e621/types";
 import type { StageProps } from "../Stage";
 import { useViewportAspect } from "./useViewportAspect";
 import { idSeed, type PostId } from "@/lib/ib/ids";
@@ -56,10 +59,15 @@ export default function PrintsStage(props: StageProps) {
     setState(view);
   }
 
+  // The waiting slide follows the framing: the new scene comes up with its colour print holding the stand-in, before the
+  // picture is in (the outgoing scene dips to black as the stand-in is drawn).
+  const [upN, setUpN] = useState(-1);
+  const up = upN === view.cur.n;
+  const curN = view.cur.n;
   return (
     <div className="absolute inset-0 overflow-hidden bg-player-black" data-testid="prints-stage">
-      {view.prev && <SceneLayer key={`scene-${view.prev.n}`} scene={view.prev} vp={vp} props={props} outgoing />}
-      <SceneLayer key={`scene-${view.cur.n}`} scene={view.cur} vp={vp} props={props} afterDip={!!view.prev} />
+      {view.prev && <SceneLayer key={`scene-${view.prev.n}`} scene={view.prev} vp={vp} props={props} outgoing up={up} />}
+      <SceneLayer key={`scene-${view.cur.n}`} scene={view.cur} vp={vp} props={props} afterDip={!!view.prev} up={up} onUp={() => setUpN(curN)} />
     </div>
   );
 }
@@ -70,6 +78,8 @@ function SceneLayer({
   props,
   outgoing,
   afterDip,
+  up = false,
+  onUp,
 }: {
   scene: Scene;
   vp: number;
@@ -77,6 +87,9 @@ function SceneLayer({
   outgoing?: boolean;
   /** Fade up only once the outgoing scene has gone to black. */
   afterDip?: boolean;
+  /** The stand-in is drawn: the scene is up before its picture is in. */
+  up?: boolean;
+  onUp?: () => void;
 }) {
   const { playback, onReady, onError, currentReady, running } = props;
   const { post } = scene;
@@ -86,7 +99,7 @@ function SceneLayer({
   const stack = stackLayout(seed, scene.bg.map(aspectOf), vp);
   const focus = focusPrint(seed, aspectOf(post), vp);
   // The scene appears whole, focus print included, once its media is ready.
-  const visible = outgoing ? !currentReady : currentReady;
+  const visible = outgoing ? !(currentReady || up) : currentReady || up;
   const style = {
     opacity: visible ? 1 : 0,
     transition: `opacity ${FADE_MS}ms ease ${afterDip && visible ? FADE_MS : 0}ms`,
@@ -121,6 +134,9 @@ function SceneLayer({
             onReady={outgoing ? undefined : (dur) => onReady(id, dur)}
             onError={outgoing ? undefined : () => onError(id)}
           />
+          {!outgoing && mediaKind(post) !== "video" && (
+            <PicturePlace post={post} real={displayUrl(post, playback.quality)} done={currentReady} late fill onShown={onUp} />
+          )}
         </Frame>
       </div>
     </div>

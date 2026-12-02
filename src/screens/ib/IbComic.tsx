@@ -34,6 +34,7 @@ import { useStore } from "@/state/store";
 import { copyText } from "@/screens/actions";
 import { Toolbar } from "@/screens/feedParts";
 import { ibSubmission } from "@/lib/ib/submission";
+import { WaitImg } from "@/feed/picWait";
 
 type Found =
   | { status: "loading" }
@@ -294,8 +295,7 @@ function IbTile({ n, page, here, src, onOpen }: { n: number; page: Post; here: b
     >
       <span className="comic-pic" data-empty={!src || undefined} style={src ? (ratio ? { aspectRatio: ratio } : undefined) : { aspectRatio: ratio ?? "4 / 3" }}>
         {src ? (
-          // eslint-disable-next-line @next/next/no-img-element -- Inkbunny's thumbnails, through the Worker
-          <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />
+          <WaitImg src={src} />
         ) : locked ? (
           <Lock aria-hidden />
         ) : hidden ? (

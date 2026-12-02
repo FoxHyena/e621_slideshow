@@ -1772,6 +1772,40 @@ Tests: unit 1194; e2e ib-watch (10), ib-heart, ib-screens, ib-chunk, settings: 7
 Full Inkbunny e2e set (ib-*.spec.ts, artist-page): 318 passed, 1 failed: `ib-switch.spec.ts:409` (the switch's arrival timing). Not this change: it fails 2 times in 5 on plain main as well (a timing flake under load).
 ## The switch is its mark alone on every phone (owner: "Yes, every phone"; code review, fresh agent)
 No bugs found. Nits, all taken: the `capAngle` comment no longer says 66; the centring folded into `.tube-cap` and the "narrower than 360" rule went; the dead `.goo-ink-cap text` and `.sw-face .wm` size rules went; the `.sw-face` comment now says the bar shows the mark alone; UX.md §16 says 46 and the new tab widths; `markOnly` became `bar`. e2e (ib-switch, ib-goo, video) and 12 tube unit tests pass. Not checked: a real phone.
+## Waiting pictures wear the band; the artist page's wells, round 1 (code review, fresh agent)
+Ten findings.
+1. **Fixed.** The band's `[data-wait]` also hit the viewer's `.video-disc[data-wait]`, sweeping `.player-center` while a video buffers. The band's attribute is now `data-pic-wait` (and `data-pic-in`); e2e checks the disc has no `::after` animation.
+2. **Fixed.** Lazy tiles ran their 20 s off-screen. The band now needs `data-pic-view`, set by one shared IntersectionObserver (`watchWell`) the first time a well is on screen and let go of then (and when the picture answers); the 14 laps count from there. E2e: a tile below the fold waits without a band, and has one once scrolled to.
+3. **Fixed.** `usePicWait` counts the 200 ms from when this `src` was first drawn and drops `data-pic-in` when `src` changes (unit tested).
+4. **Fixed by 1.** The `img[data-in]` fade also hit the viewer's sharp copy.
+5. **Decided: the spinner stays.** DESIGN.md "A waiting picture wears the band" lists no viewer, and says nothing of dropping a Loader; the band's well is the picture's own shape under the existing spinner (it appears after 600 ms).
+6. **Accepted, locked.** The stats wells' widths change as numbers arrive (the three flex to share the panel); the owner locked the drawing, which keeps height, not width.
+7. **Fixed.** A waiting well's value holds a visually hidden "loading".
+8. **Fixed.** `Avatar`'s Suspense fallback for an Inkbunny photo is the same waiting disc, so there is no mark, then disc, then photo.
+9. **Fixed (small, pre-existing).** The viewer's image has `onError`: the band and the spinner stop and the still well stays.
+10. **Tests added.** Viewer well appearing, clearing and failing; the video disc; below the fold; a failed picture; a cached one; stats when the newest read fails; unit tests for `usePicWait` and `WaitImg` (error, cached, a reused element given another src). The trivial `.hero-stats-wait` count check is gone.
+## The viewer's and the slideshow's waiting picture, round 1 (code review, fresh agent)
+Ten findings on d6d1ad8..7c279c9; one commit.
+1. **Fixed.** A pinch dropped before the picture was in left the stand-in dimmed and shifted: the last finger up now puts it back (`paint(FIT)`).
+2. **Fixed.** The wheel, +/- and a double tap zoomed a picture not yet there: `zoomAt` waits for `loaded` (a video has none to wait for).
+3. **Fixed.** The slide's place fell out in 240 ms while the real picture was still fading in, so the stage dipped to black. The place now waits for the picture to be opaque (`--place-after`, the Stage Transition) and then fades out. Test samples every frame.
+4. **Fixed.** A slide's place came in with a cut over the last slide: it fades in over the Transition (`--place-in`).
+5. **Fixed.** A preloaded or quick slide fetched the small file for nothing: the place is mounted 150 ms late, in script (not CSS), so it never draws or fetches. Test: a MutationObserver counts zero places on preloaded slides.
+6. **Fixed.** An Inkbunny post with no thumbnail would blur its own big file: the small img is skipped when it is the file being waited for.
+7. **Fixed.** The ref callback ran on every render; it is a stable `useCallback`, deciding "cached" once at mount.
+8. **Fixed.** `.viewer-small` lost to `.viewer-pic img` rules: raised to match.
+9. **Fixed.** Reduced motion: the place's fades are off; the band holds the steady tone.
+10. **Tests added** (shared `e2e/hold.ts`): the pinch, wheel and keys, an Inkbunny post's viewer, no mounts when preloaded, rapid Next x5 held, no dip, a swipe on the comic reader while waiting, Collage, Prints and Ken Burns waiting slides.
+Seen in Collage, Prints and Ken Burns: the place is the picture's own shape at "contain" (a centred Well rectangle behind the controls), no spinner, controls work; it is an approximation of each style's own framing, for the designer.
+## Style framing, round 1 (code review, fresh agent)
+Seven findings on 006acaa.
+1. **Fixed.** Reduce motion: the place's fade-out lost its delay and went while Ken Burns' layer (1200 ms) and Collage's Media (400 ms) were still near 0. Under reduce motion those layers now appear at once (`reducedMotion()` in PicturePlace.tsx), and so does Classic's Media (and its outgoing layer). Mutation-checked: Collage with the fade back fails the new reduced-motion no-dip test.
+2. **Fixed by 3.** The stand-in now rides inside Ken Burns' own layer, so under reduce motion (where `.kenburns` has no animation) it is at identity with the picture: no pose to apply, no zoom jump.
+3. **Fixed.** At a 5 s interval the picture had panned about 29% by the time its 1200 ms fade let it show. Now when the stand-in is drawn the layer is opaque under it, with no fade, held at the starting pose; the pan and the slide's time start when the picture is in; the stand-in fades out over 240 ms. It sits inside the panning layer, so it is the picture's own box at every moment. A preloaded slide draws none and keeps its 1200 ms crossfade. Test at `intervalSec: 5`: at the swap the stand-in and the picture agree within 2 px and the picture is within 2 px of where it waited.
+4. **Fixed.** Reflections' "plate is up" state is reset when the post changes (so does Ken Burns'), so Next to C then Prev to B (unloaded) slides B in with its own stand-in.
+5. **Accepted, noted.** Rapid Next while a stand-in is up cuts it: the next slide's place is drawn 150 ms after it, and the last one's goes at once. (The PR text says so.) Test: rapid Next and Previous in every style: one stand-in at a time, no spinner, all gone when the pictures come.
+6. **Noted, deliberate.** Collage's new tile no longer holds a binary 500 ms opacity gate: the picture's own 400 ms fade replaces it, and a video's poster shows while it buffers. `container-type: size` is on the front tile only (`.collage-front`).
+7. **Tests.** Reduced-motion runs of the no-dip check in all four styles and Classic, sampling from before the picture is complete; a preloaded slide draws no stand-in in each style, and Ken Burns' 1200 ms and Prints' scene are as before; rapid Next and Previous; the fixed sleeps are replaced by waiting for transitions to finish.
 
 ## 2026-12-01 — Review round 1 of "A mark for sets and comics on a grid tile" (`aff0009`)
 

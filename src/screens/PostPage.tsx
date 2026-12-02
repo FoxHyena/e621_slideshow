@@ -48,6 +48,7 @@ import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import { IbAskFailed, IbMissing, OpenOnInkbunny } from "@/components/IbAskPanel";
 import { useIbSubmission } from "@/feed/comics";
 import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
+import { WaitImg } from "@/feed/picWait";
 
 const MORE_SHOWN = 6;
 const label = (t: string) => t.replaceAll("_", " ");
@@ -592,8 +593,7 @@ function MoreFrom({ post }: { post: Post }) {
               data-post-id={String(p.id)}
             >
               <span className="tile-art">
-                {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
-                <img src={(p.files.preview.jpg ?? p.files.sample.jpg)!} alt="" loading="lazy" decoding="async" draggable={false} />
+                <WaitImg src={(p.files.preview.jpg ?? p.files.sample.jpg)!} />
               </span>
               <span className="tile-nums" aria-hidden>
                 <span className="tile-up">

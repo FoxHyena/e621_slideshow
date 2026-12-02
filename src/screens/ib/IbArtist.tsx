@@ -220,7 +220,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
           </button>
         </Toolbar>
         <div className="artist-hero" data-testid="artist-hero">
-          <Avatar seed={key} photo={who?.icon} className="hero-mark hero-mark-72" />
+          <Avatar seed={key} photo={who?.icon} waiting={!who && !!q && posts.length === 0 && !q.exhausted && !q.error} className="hero-mark hero-mark-72" />
           <h1 tabIndex={-1} className="screen-title hero-title" data-long={shown.length > 24 || undefined}>
             {shown.replaceAll("_", " ")}
           </h1>
