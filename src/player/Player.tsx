@@ -8,7 +8,7 @@
 import { paramId, postParam } from "@/nav/routes";
 import { Heart, Info, Maximize, Minimize, Pause, Play, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
 import { turnMark } from "@/feed/motion";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "@/shell/toast";
 import { mediaKind, type Post } from "@/lib/e621/types";
 import { decodeResults } from "@/lib/feed/filters";
@@ -39,7 +39,7 @@ import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
 import { idNumber, siteOf, type PostId } from "@/lib/ib/ids";
 import { capOnce, cardId, moveTarget, ownerIndex, slidesOf } from "@/lib/slideshow/pages";
-import { ibStateWords } from "@/components/StatePanels";
+import { ibStateWords, useNow } from "@/components/StatePanels";
 import { postLabel } from "@/nav/postLinks";
 import { sitePostUrl } from "@/nav/siteLinks";
 import { PostIdWords, SiteWord } from "@/components/PostFoot";
@@ -119,6 +119,30 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
 
   // opened under the reader (a reload of its link): paused, as closing the reader leaves it
   const [paused, setPaused] = useState(() => takePaused() || reading);
+  // the hour's limit counts down on the end card, and the show goes on when it lifts
+  const capNow = useNow(capped ? 15_000 : 0);
+  const capAt = capped ? (queue?.resumeAt ?? null) : null;
+  const lift = useEffectEvent(() => {
+    queue?.retry?.();
+    cappedNow.reset();
+    setCapped(false);
+    setPaused(false);
+    void queue?.ensure(queue.posts.length - 1);
+  });
+  // only while the page is showing: a hidden tab doesn't unpause itself, and goes on as it comes back if the time has passed
+  const pageShown = useSyncExternalStore(
+    (fn) => {
+      document.addEventListener("visibilitychange", fn);
+      return () => document.removeEventListener("visibilitychange", fn);
+    },
+    () => !document.hidden,
+    () => true,
+  );
+  useEffect(() => {
+    if (!capAt || !pageShown) return;
+    const t = setTimeout(lift, Math.max(0, capAt - Date.now()));
+    return () => clearTimeout(t);
+  }, [capAt, pageShown]);
   // a link visit on a browser with no account says so for the show's first 4 s
   const fromLink = base.route.screen.kind === "results" && decodeResults(base.route.screen.params).link !== null;
   const nobody = useStore(getSession().store, (s) => s.ready && s.user === null && s.creds === null);
@@ -204,14 +228,14 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     const target = moveTarget(live, index, 1, by);
     if (target !== null) return show(target, live);
     if (queue.exhausted && queue.posts.length > 0) {
-      // The cap (600 submissions a visit, across feeds) ends the show on its own words: the last slide
-      // finished, and no loop (it would only replay what was seen).
+      // The cap (600 submissions an hour, across feeds) ends the show on its own words: the last slide
+      // finished, and no loop (it would only replay what was seen). It lifts by itself (the effect below).
       // TODO(S4): in a Both feed the show plays on with e621's posts (UX §12); until then Inkbunny alone has it.
       if (queue.cause === "cap") {
         if (!cappedNow.hit()) return;
         setPaused(true);
         setCapped(true);
-        toast(ibStateWords("cap").head);
+        toast(`${ibStateWords("cap").head}. ${ibStateWords("cap", queue.resumeAt).text}`);
       } else if (playback.loop) show(0, live);
       else {
         setPaused(true);
@@ -556,7 +580,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       {capped && (
         <div className="player-center">
           <p className="player-note" role="status" data-testid="player-cap">
-            {ibStateWords("cap").head}. {ibStateWords("cap").text}
+            {ibStateWords("cap").head}. {ibStateWords("cap", queue?.resumeAt, capNow).text}
           </p>
         </div>
       )}

@@ -335,9 +335,10 @@ test("Artists with only Inkbunny signed in and nobody watched: the state, with t
   await expect(page.getByTestId("ib-watch-none")).toContainText("You don't watch anyone on Inkbunny yet");
 });
 
-test("an artist you watch says so; one you don't has the 'Watch on Inkbunny' pill, which opens Inkbunny (UX §3)", async ({ page, hosts }) => {
+test("Reading only: an artist you watch says so; one you don't has the 'Watch on Inkbunny' pill, which opens Inkbunny (UX §3)", async ({ page, hosts }) => {
   hosts.allowE621();
-  const mock = await setup(page, { signedIn: true });
+  // with a website session the page has Watch instead (ib-watch.spec.ts)
+  const mock = await setup(page, { signedIn: "reading" });
   mock.watches = [{ id: "12", name: ARTIST }];
   await page.goto(`/ib-artist/${ARTIST}`);
   await expect(page.getByTestId("ib-artist-count")).toContainText("You watch them");

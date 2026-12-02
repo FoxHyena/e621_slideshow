@@ -4,7 +4,7 @@ import { REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } f
 import { e621User } from "./bridgeFeed";
 import { cleanMd5, submissionHashes } from "./hashes";
 import { ibKey, siteOf, type E6Id, type PostId, type Site } from "./ids";
-import { e621Copies, isTwin, ShownMd5s } from "./twins";
+import { citedSubmissions, e621Copies, isCopyOf, isTwin, ShownMd5s } from "./twins";
 
 /**
  * `MergedQueue`: Both's feed (docs/inkbunny/PLAN.md P8, UX §10, ENGINEERING §10). Two children, each yielding
@@ -25,6 +25,11 @@ export interface MergeChild {
    * merge (its posts would belong above ones already shown), and offered behind the new-posts pill when it arrives (UX §10).
    */
   firstWaitMs?: number;
+  /**
+   * The part of the order a copy must share to stand in for its twin (Following's New or not): a cross-post is dropped for a copy
+   * the merge will reach only when both fall in the same part, so a New post is never dropped for a copy among the seen ones. One part when left out.
+   */
+  bucket?(post: Post): string;
 }
 
 /** Why a site stopped giving posts (UX §10's row): its own cause and words. */
@@ -32,6 +37,8 @@ export interface SiteFailure {
   site: Site;
   cause: QueueCause;
   message: string;
+  /** the hour's limit ("cap"): when it has room again */
+  resumeAt?: number | null;
 }
 
 /** A child left out of this merge for being slow: `ready` once its first page has come in. */
@@ -107,8 +114,14 @@ export class MergedQueue implements SlideQueue {
   private run = 0;
   private first = true;
   private shown = new ShownMd5s();
-  /** file hashes of the single-page Inkbunny posts emitted: an e621 post that arrives later with the same bytes is their twin (turn-taking orders can bring it pages after) */
-  private readonly ibShown = new Set<string>();
+  /**
+   * File hashes (every page's) and submission numbers of the Inkbunny posts emitted → the post: an e621 post that arrives later with
+   * the same bytes, or a source linking to it, is its copy (turn-taking orders can bring it pages after). Single- and multi-page alike.
+   */
+  private readonly ibShown = new Map<string, PostId>();
+  private readonly ibShownSubs = new Map<number, PostId>();
+  /** an emitted single-page Inkbunny post → the e621 copy dropped for it, when the bridge didn't name one: its heart is shared */
+  private readonly e6Dropped = new Map<PostId, Post>();
   /** the e621 post that holds a dropped Inkbunny post's file → that Inkbunny post (the survivor's "Also on Inkbunny") */
   private readonly twinsOf = new Map<E6Id, PostId>();
   /** each emitted post's id → the child's own post it was made from (a child's change is seen by comparing with it) */
@@ -168,7 +181,7 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) {
       const q = l.child.queue;
       if (l.dead) out.push(l.dead);
-      else if (q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "" });
+      else if (q.exhausted && q.cause === "cap") out.push({ site: l.child.site, cause: "cap", message: "", resumeAt: q.resumeAt ?? null });
     }
     return out;
   }
@@ -229,6 +242,18 @@ export class MergedQueue implements SlideQueue {
   /** Retry is a restart: a child coming back late would slot posts into what is being read (principle 2). */
   retry() {
     this.restart();
+  }
+
+  /**
+   * The hour's limit has lifted on `site`: that child goes on in place (its own retry), and the posts already emitted stay exactly
+   * where they are (principle 2: nothing moves under what is read); its new posts continue after them.
+   */
+  lift(site: Site) {
+    const l = this.lanes.find((x) => x.child.site === site);
+    if (!l || l.dead || l.child.queue.cause !== "cap") return;
+    l.child.queue.retry?.();
+    this.onChange();
+    void this.ensure(this.posts.length - 1);
   }
 
   cancel() {
@@ -325,7 +350,14 @@ export class MergedQueue implements SlideQueue {
     l.at++;
     if (l.child.site === "e6") {
       const md5 = cleanMd5(post.files?.meta?.md5);
-      if (md5 && this.ibShown.has(md5)) {
+      const by = (md5 ? this.ibShown.get(md5) : undefined) ?? citedSubmissions(post).map((s) => this.ibShownSubs.get(s)).find((x) => x !== undefined);
+      if (by !== undefined) {
+        this.dropped++;
+        this.shareHeart(by, post);
+        return;
+      }
+      // a multi-page Inkbunny copy waiting in its child's buffer keeps its pages: this copy goes (owner 2026-12-01, "Pages + source links")
+      if (this.multiAhead(post, l)) {
         this.dropped++;
         return;
       }
@@ -334,7 +366,7 @@ export class MergedQueue implements SlideQueue {
       this.emit(post);
       return;
     }
-    const seen = this.seenWith();
+    const seen = this.seenWith(this.bucketOf(l, post));
     if (isTwin(post, seen)) {
       this.dropped++;
       for (const e of e621Copies(post, seen)) {
@@ -348,8 +380,43 @@ export class MergedQueue implements SlideQueue {
     this.emit(post);
   }
 
+  /** An e621 copy was dropped for an emitted single-page Inkbunny post the bridge didn't match: the survivor carries its heart. */
+  private shareHeart(ibId: PostId, e6: Post) {
+    const i = this.posts.findIndex((p) => p.id === ibId);
+    const ib = i >= 0 ? this.origin.get(ibId) : undefined;
+    if (!ib || ib.ib?.pageCount !== 1 || ib.ib.e6Id || this.e6Dropped.has(ibId)) return;
+    this.e6Dropped.set(ibId, e6);
+    this.posts[i] = this.decorate(ib);
+  }
+
+  /** A multi-page Inkbunny submission the merge will reach (loaded, not yet taken) that this e621 post is a copy of. */
+  private multiAhead(e6: Post, e6Lane: Lane): boolean {
+    const l = this.lanes.find((x) => x.child.site === "ib");
+    // a late child's posts don't join this feed: nothing of it stands in for a copy
+    if (!l || l.late) return false;
+    const list = l.child.queue.posts;
+    const bucket = this.bucketOf(e6Lane, e6);
+    const cited = citedSubmissions(e6);
+    this.head(l);
+    for (let i = l.at; i < list.length; i++) {
+      const p = list[i];
+      if ((p.ib?.pageCount ?? 1) > 1 && !l.taken.has(p.id) && this.bucketOf(l, p) === bucket && isCopyOf(e6, p, cited)) return true;
+    }
+    return false;
+  }
+
+  private bucketOf(l: Lane, post: Post): string {
+    return l.child.bucket?.(post) ?? "";
+  }
+
+  private noteIb(post: Post) {
+    if (siteOf(post.id) !== "ib" || !post.ib) return;
+    for (const h of submissionHashes(post)) if (!this.ibShown.has(h.toLowerCase())) this.ibShown.set(h.toLowerCase(), post.id);
+    if (!this.ibShownSubs.has(post.ib.sub)) this.ibShownSubs.set(post.ib.sub, post.id);
+  }
+
   private emit(post: Post) {
-    if (siteOf(post.id) === "ib" && post.ib?.pageCount === 1) for (const h of submissionHashes(post)) this.ibShown.add(h.toLowerCase());
+    this.noteIb(post);
     this.origin.set(post.id, post);
     this.posts.push(this.decorate(post));
   }
@@ -363,7 +430,14 @@ export class MergedQueue implements SlideQueue {
       const e = post.ib?.e6Id;
       const st = post.ib?.e6Stats;
       // a multi-page submission matches e621 per page, and a heart is per submission: only a single page carries the other site's heart
-      if (!e || post.ib?.pageCount !== 1) return post;
+      if (post.ib?.pageCount !== 1) return post;
+      if (!e) {
+        // its e621 copy (other bytes, by source link) was dropped here: that post's heart
+        const was = this.e6Dropped.get(post.id);
+        // the dropped post as e621's child holds it now (a heart elsewhere patches it there)
+        const d = was && (this.child("e6")?.posts.find((p) => p.id === was.id) ?? was);
+        return d ? { ...post, both: { id: d.id, faved: d.stats.is_favorited, favs: d.stats.fav_count } } : post;
+      }
       return { ...post, both: { id: e, faved: !!st && st.faved && st.reader === e621User(), favs: st?.favs ?? 0 } };
     }
     const twin = this.twinOf(post.id as E6Id);
@@ -376,21 +450,26 @@ export class MergedQueue implements SlideQueue {
    * child's buffer): an Inkbunny post arriving before its e621 twin is the twin's duplicate too. Both are posts that passed
    * the child's blacklist and media filters.
    */
-  private seenWith(): { has(md5: string): boolean; get(md5: string): E6Id | undefined } {
+  private seenWith(bucket: string): { has(md5: string): boolean; get(md5: string): E6Id | undefined; citing(sub: number): E6Id | undefined } {
     const l = this.lanes.find((x) => x.child.site === "e6");
     const by = new Map<string, E6Id>();
+    const bySub = new Map<number, E6Id>();
     if (l) {
       // read afresh each time: the child's list is changed in place (a removal, a page), and a stale map would drop a post for a twin that is gone
       const list = l.child.queue.posts;
       this.head(l);
       for (let i = l.at; i < list.length; i++) {
+        // a copy the merge reaches in another part of the order (Following's seen ones, for a New post) doesn't stand in for it
+        if (this.bucketOf(l, list[i]) !== bucket) continue;
         const md5 = cleanMd5(list[i].files?.meta?.md5);
         if (md5 && !by.has(md5)) by.set(md5, list[i].id as E6Id);
+        for (const sub of citedSubmissions(list[i])) if (!bySub.has(sub)) bySub.set(sub, list[i].id as E6Id);
       }
     }
     return {
       has: (md5) => this.shown.has(md5) || by.has(md5.toLowerCase()),
       get: (md5) => this.shown.get(md5) ?? by.get(md5.toLowerCase()),
+      citing: (sub) => this.shown.citing(sub) ?? bySub.get(sub),
     };
   }
 
@@ -465,7 +544,7 @@ export class MergedQueue implements SlideQueue {
         changed = true;
         this.origin.set(p.id, q);
         next.push(this.decorate(q));
-      } else if (this.twinsOf.has(p.id as E6Id)) {
+      } else if (this.twinsOf.has(p.id as E6Id) || this.e6Dropped.has(p.id)) {
         // the survivor's Inkbunny twin may have changed (a heart): its `both` is read again
         const d = this.decorate(q);
         if (d.both?.faved !== p.both?.faved || d.both?.favs !== p.both?.favs) changed = true;
@@ -480,7 +559,9 @@ export class MergedQueue implements SlideQueue {
     // the same for an Inkbunny post that left: its bytes no longer stand for an e621 copy that comes later
     if (lostIb) {
       this.ibShown.clear();
-      for (const p of next) if (siteOf(p.id) === "ib" && p.ib?.pageCount === 1) for (const h of submissionHashes(p)) this.ibShown.add(h.toLowerCase());
+      this.ibShownSubs.clear();
+      for (const p of next) this.noteIb(this.origin.get(p.id) ?? p);
+      for (const id of [...this.e6Dropped.keys()]) if (!this.origin.has(id)) this.e6Dropped.delete(id);
     }
     if (changed) this.posts = next;
   }

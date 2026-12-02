@@ -6,10 +6,12 @@ import { submission } from "./ib-fixtures";
 
 /** IbQueue and the feed specs (ENGINEERING §2, §4; O7.4, O12.1, O12.4). A fake of the lane's calls. */
 let ib: typeof import("@/lib/ib");
+let visit: typeof import("@/lib/ib/visit");
 beforeAll(async () => {
   vi.stubEnv("NEXT_PUBLIC_IB_WORKER", "https://ib-worker.test");
   vi.resetModules();
   ib = await import("@/lib/ib");
+  visit = await import("@/lib/ib/visit");
 });
 
 interface Call {
@@ -18,7 +20,7 @@ interface Call {
 }
 let calls: Call[];
 /** Inkbunny with `n` submissions (ids 1000 + i, newest first), 100 a page; `rating(i)` per submission. */
-function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: number; fail?: Error; detailsFailOnce?: boolean; missing?: (i: number) => boolean } = {}) {
+function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: number; fail?: Error; detailsFailOnce?: boolean; missing?: (i: number) => boolean; base?: number } = {}) {
   let rids = 0;
   let expired = false;
   let detailsFailed = false;
@@ -32,7 +34,7 @@ function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: numb
         expired = true;
         throw new ib.IbError("expired", "rid", 4);
       }
-      const ids = Array.from({ length: n }, (_, i) => 1000 + i).slice((page - 1) * 100, page * 100);
+      const ids = Array.from({ length: n }, (_, i) => (opts.base ?? 1000) + i).slice((page - 1) * 100, page * 100);
       return { rid: fields.rid ?? `rid${++rids}`, pages_count: String(Math.ceil(n / 100)), submissions: ids.map((id) => ({ submission_id: String(id) })) };
     }
     if (opts.detailsFailOnce && !detailsFailed) {
@@ -43,8 +45,8 @@ function fake(n: number, opts: { rating?: (i: number) => string; expireAt?: numb
     return {
       submissions: [...ids]
         .reverse()
-        .filter((id) => !opts.missing?.(Number(id) - 1000))
-        .map((id) => submission(Number(id), { rating_id: opts.rating?.(Number(id) - 1000) ?? "0" })),
+        .filter((id) => !opts.missing?.(Number(id) - (opts.base ?? 1000)))
+        .map((id) => submission(Number(id), { rating_id: opts.rating?.(Number(id) - (opts.base ?? 1000)) ?? "0" })),
     };
   });
 }
@@ -58,6 +60,9 @@ const subs = (posts: Post[]) => posts.map((p) => -(p.id as unknown as number) / 
 beforeEach(() => {
   calls = [];
   ib.resetIbCap();
+  ib.setIbClock(null);
+  vi.unstubAllGlobals();
+  ib.resetSubmissions();
 });
 
 describe("IbQueue", () => {
@@ -194,15 +199,164 @@ describe("IbQueue", () => {
     expect(new Set(q.posts.map((p) => p.id)).size).toBe(600);
   });
 
-  it("stops at 600 submissions a visit, across feeds, and says why (O12.4)", async () => {
+  it("stops at 600 distinct submissions an hour, across feeds, and says why and when (O12.4)", async () => {
+    const t0 = 1_000_000_000_000;
+    ib.setIbClock(() => t0);
     const a = queue(fake(500));
     for (let i = 0; i < 5; i++) await a.ensure(a.posts.length - 1);
     expect(a.posts).toHaveLength(500);
-    const b = queue(fake(500), { kind: "artist", name: "Other" });
+    const b = queue(fake(500, { base: 5000 }), { kind: "artist", name: "Other" });
     for (let i = 0; i < 5; i++) await b.ensure(b.posts.length - 1);
     expect(b.posts).toHaveLength(100);
     expect(b.exhausted).toBe(true);
     expect(b.cause).toBe("cap");
+    expect(b.resumeAt).toBe(t0 + 60 * 60 * 1000);
+  });
+
+  it("a submission counts once: the same posts in another feed, or the feed again, cost nothing", async () => {
+    const a = queue(fake(500));
+    for (let i = 0; i < 5; i++) await a.ensure(a.posts.length - 1);
+    expect(ib.ibCounted()).toBe(500);
+    // the same 500 in a second feed (Popular Week, then Month), and in a rebuilt one
+    const b = queue(fake(500), { kind: "artist", name: "Other" });
+    const c = queue(fake(500));
+    for (let i = 0; i < 5; i++) await Promise.all([b.ensure(b.posts.length - 1), c.ensure(c.posts.length - 1)]);
+    expect(b.posts).toHaveLength(500);
+    expect(c.posts).toHaveLength(500);
+    expect(ib.ibCounted()).toBe(500);
+    expect(b.cause).toBeNull();
+  });
+
+  it("Following (the inbox) never counts and is never stopped", async () => {
+    const f = fake(700, { base: 9000 });
+    const q = queue(f, { kind: "inbox" }, { inbox: true });
+    for (let i = 0; i < 8 && !q.exhausted; i++) await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(700);
+    expect(q.cause).toBeNull();
+    expect(ib.ibCounted()).toBe(0);
+    // and a full window doesn't stop it either
+    const a = queue(fake(650));
+    for (let i = 0; i < 8 && !a.exhausted; i++) await a.ensure(a.posts.length - 1);
+    expect(a.cause).toBe("cap");
+    const g = queue(fake(300, { base: 20000 }), { kind: "inbox" }, { inbox: true });
+    await g.ensure(0);
+    expect(g.posts).toHaveLength(100);
+    expect(g.cause).toBeNull();
+  });
+
+  it("the window ages out: after an hour the feed goes on by itself (resume) from where it stopped", async () => {
+    let t = 1_000_000_000_000;
+    ib.setIbClock(() => t);
+    const q = queue(fake(650));
+    for (let i = 0; i < 8 && !q.exhausted; i++) await q.ensure(q.posts.length - 1);
+    expect(q.posts).toHaveLength(600);
+    expect(q.cause).toBe("cap");
+    const at = q.resumeAt!;
+    expect(at).toBe(t + 3_600_000);
+    // not before it
+    t = at - 1;
+    expect(ib.ibCounted()).toBe(600);
+    t = at;
+    expect(ib.ibCounted()).toBe(0);
+    q.retry();
+    expect(q.cause).toBeNull();
+    expect(q.exhausted).toBe(false);
+    for (let i = 0; i < 3 && !q.exhausted; i++) await q.ensure(q.posts.length - 1);
+    // the 50 held back, nothing lost, no repeats
+    expect(q.posts).toHaveLength(650);
+    expect(new Set(q.posts.map((p) => p.id)).size).toBe(650);
+    expect(q.exhausted).toBe(true);
+    expect(q.cause).toBeNull();
+  });
+
+  it("the feed comes back when a page of places is free, not one: resumeAt is the 100th oldest count plus an hour", () => {
+    let t = 1_000_000_000_000;
+    ib.setIbClock(() => t);
+    // 600 counted, one a second
+    for (let i = 0; i < 600; i++) {
+      visit.admit(50_000 + i);
+      t += 1000;
+    }
+    expect(ib.IB_RESUME_SLOTS).toBe(100);
+    expect(ib.ibResumeAt()).toBe(1_000_000_000_000 + 99 * 1000 + 3_600_000);
+    // a moment before it: 99 places free, not yet a page; at it: 100
+    const at = ib.ibResumeAt()!;
+    t = at - 1;
+    expect(visit.ibCounted()).toBe(501);
+    t = at;
+    expect(visit.ibCounted()).toBe(500);
+    expect(ib.ibResumeAt()).toBeNull();
+  });
+
+  it("a rule added while the limit holds posts back applies to them too, and they are counted as blacklisted", async () => {
+    const q = queue(fake(650));
+    for (let i = 0; i < 8 && !q.exhausted; i++) await q.ensure(q.posts.length - 1);
+    expect(q.cause).toBe("cap");
+    expect(q.posts).toHaveLength(600);
+    const before = q.stats.blacklisted;
+    // the held 50 are submissions 1600..1649; a rule on their tag
+    const tagged = q as unknown as { held: Post[] };
+    expect(tagged.held).toHaveLength(50);
+    const word = tagged.held[0].tags.general![0];
+    q.setRules(parseBlacklist(word));
+    expect(tagged.held.every((p) => !(p.tags.general ?? []).includes(word))).toBe(true);
+    expect(q.stats.blacklisted).toBeGreaterThan(before);
+  });
+
+  it("a heart (patch) makes the kept entry stale: a second feed asks again rather than show the old heart", async () => {
+    const a = queue(fake(100));
+    await a.ensure(0);
+    a.patch(a.posts[0].id, { stats: { ...a.posts[0].stats, is_favorited: true } });
+    const b = queue(fake(100), { kind: "artist", name: "Other" });
+    const before = calls.filter((c) => c.script === "submissions").length;
+    await b.ensure(0);
+    // one submission asked for again; the other 99 reused
+    const asked = calls.filter((c) => c.script === "submissions").slice(before);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].fields.submission_ids.split(",")).toHaveLength(1);
+    expect(b.posts).toHaveLength(100);
+  });
+
+  it("a reload keeps the count (sessionStorage); no storage at all still works", async () => {
+    const mem = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) });
+    const a = queue(fake(500));
+    for (let i = 0; i < 5; i++) await a.ensure(a.posts.length - 1);
+    expect(ib.ibCounted()).toBe(500);
+    // a reload: the module's memory is gone, the storage is not
+    ib.resetIbCap(true);
+    expect(ib.ibCounted()).toBe(500);
+    const b = queue(fake(500, { base: 5000 }), { kind: "artist", name: "Other" });
+    for (let i = 0; i < 5; i++) await b.ensure(b.posts.length - 1);
+    expect(b.posts).toHaveLength(100);
+    expect(b.cause).toBe("cap");
+    // storage that throws, or isn't there
+    vi.stubGlobal("sessionStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("full"); }, removeItem: () => {} });
+    ib.resetIbCap(true);
+    expect(ib.ibCounted()).toBe(0);
+    const c = queue(fake(120, { base: 30000 }), { kind: "artist", name: "Third" });
+    await c.ensure(0);
+    expect(c.posts).toHaveLength(100);
+    expect(ib.ibCounted()).toBe(100);
+    vi.unstubAllGlobals();
+    ib.resetIbCap();
+    expect(ib.ibCounted()).toBe(0);
+  });
+
+  it("submissions kept a moment ago aren't asked for again; the inbox and Hide favorited still ask", async () => {
+    const a = queue(fake(100));
+    await a.ensure(0);
+    expect(calls.filter((c) => c.script === "submissions")).toHaveLength(1);
+    const b = queue(fake(100), { kind: "artist", name: "Other" });
+    await b.ensure(0);
+    expect(calls.filter((c) => c.script === "submissions")).toHaveLength(1);
+    expect(subs(b.posts)).toEqual(subs(a.posts));
+    const c = queue(fake(100), { kind: "artist", name: "Other" }, { hideFaved: true });
+    await c.ensure(0);
+    expect(calls.filter((c) => c.script === "submissions")).toHaveLength(2);
+    const d = queue(fake(100), { kind: "inbox" }, { inbox: true });
+    await d.ensure(0);
+    expect(calls.filter((c) => c.script === "submissions")).toHaveLength(3);
   });
 
   it("an error keeps the posts and names its cause; Try again clears it", async () => {

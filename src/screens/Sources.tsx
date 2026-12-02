@@ -18,7 +18,7 @@ import { CANT_LOAD_INKBUNNY, ensureInkbunnyOn, fading, rows, turnInkbunnyOff, tu
 
 export function Sources() {
   const flags = getIbFlags();
-  const { on, user } = useStore(flags.store, (f) => f);
+  const { on, user, hearts } = useStore(flags.store, (f) => f);
   const { busy, failed } = useStore(turnOnState, (s) => s);
   const fade = useStore(fading, (f) => f);
   const e6SignedIn = useStore(getSession().store, (s) => !!s.creds && !!s.user && !s.link);
@@ -82,6 +82,12 @@ export function Sources() {
       {user && on && (
         <p className="group-note" data-testid="sources-foryou-note">
           <span>Your Inkbunny favorites that are also on e621 help For You.</span>
+        </p>
+      )}
+      {/* Watch from the app (QUESTIONS Q11 rule 4): said once, here; a watch shows no extra toast for it */}
+      {user && on && hearts !== "open" && (
+        <p className="group-note" data-testid="sources-watch-note">
+          <span>A watch you make here is public on Inkbunny, as one made there is.</span>
         </p>
       )}
       {/* S4, UX §16: both signed in is what turns Both on in Following and Favorites */}

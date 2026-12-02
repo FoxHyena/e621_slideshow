@@ -16,7 +16,15 @@ describe("the words by cause", () => {
     expect(ibStateWords("unreachable")).toMatchObject({ head: "Couldn't reach Inkbunny", action: "again" });
     // UX §12: just the headline, no button
     expect(ibStateWords("off")).toMatchObject({ head: "Inkbunny isn't available right now", text: "", action: null });
-    expect(ibStateWords("cap")).toMatchObject({ head: "You've seen a lot from Inkbunny this visit", text: "More next time.", action: null });
+    expect(ibStateWords("cap")).toMatchObject({ head: "You've seen a lot from Inkbunny this hour", text: "More soon.", action: null });
+    // the hour's limit says when: whole minutes, rounded up, 1 at the end
+    const at = 1_000_000_000_000;
+    expect(ibStateWords("cap", at + 12 * 60_000, at).text).toBe("More in 12 min.");
+    expect(ibStateWords("cap", at + 12 * 60_000 - 1, at).text).toBe("More in 12 min.");
+    expect(ibStateWords("cap", at + 61_000, at).text).toBe("More in 2 min.");
+    expect(ibStateWords("cap", at + 1, at).text).toBe("More in 1 min.");
+    // the time has come, and the screen has yet to ask again
+    expect(ibStateWords("cap", at - 5000, at).text).toBe("More in a moment.");
     expect(ibStateWords("bug")).toMatchObject({ head: "Something went wrong", action: "again" });
     // a guest is never signed out; S2's own words come with sign-in
     expect(ibStateWords("signed-out").head).toBe("Something went wrong");
@@ -61,9 +69,20 @@ describe("the words by cause", () => {
     expect(at(Date.now() + 200)).toContain("Trying again in 1 s.");
   });
 
+  it("the hour's limit counts in minutes on the panel and on Both's row (it lifts by itself)", async () => {
+    const { SitePanel } = await import("@/components/StatePanels");
+    const { bothRowWords } = await import("@/screens/ib/BothRow");
+    const html = renderToStaticMarkup(createElement(SitePanel, { cause: "cap", waitMs: 30_000, until: Date.now() + 7 * 60_000 - 5000, onNow: () => {}, onRetry: () => {}, row: false }));
+    expect(html).toContain("You&#x27;ve seen a lot from Inkbunny this hour");
+    expect(html).toMatch(/More in [67] min\./);
+    expect(html).not.toContain("<button");
+    const at = 1_000_000_000_000;
+    expect(bothRowWords({ site: "ib", cause: "cap", message: "", resumeAt: at + 90_000 }, at)).toEqual({ text: "You've seen a lot from Inkbunny this hour. More in 2 min.", action: null });
+  });
+
   it("the same words as a row under the posts shown; the cap's is the end of the feed", async () => {
     const cap = await panel("cap", true);
-    expect(cap).toContain("You&#x27;ve seen a lot from Inkbunny this visit. More next time.");
+    expect(cap).toContain("You&#x27;ve seen a lot from Inkbunny this hour. More soon.");
     expect(cap).toContain("feed-more-row");
     expect(cap).not.toContain("<button");
     const busy = await panel("busy", true);

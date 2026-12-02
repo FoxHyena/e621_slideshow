@@ -99,7 +99,7 @@ interface SiteWords {
 }
 
 /** What an Inkbunny feed says for each cause (UX §12's table; ENGINEERING §7). Pure, so a test reads them. */
-export function ibStateWords(cause: QueueCause): SiteWords {
+export function ibStateWords(cause: QueueCause, until?: number | null, now: number = Date.now()): SiteWords {
   switch (cause) {
     case "busy":
       return { head: "Inkbunny asked us to slow down", text: null, mood: "snooze", action: "now" };
@@ -108,11 +108,30 @@ export function ibStateWords(cause: QueueCause): SiteWords {
     case "off":
       return { head: "Inkbunny isn't available right now", text: "", mood: "snooze", action: null };
     case "cap":
-      return { head: "You've seen a lot from Inkbunny this visit", text: "More next time.", mood: "look", action: null };
+      return { head: "You've seen a lot from Inkbunny this hour", text: capMore(until, now), mood: "look", action: null };
     case "signed-out":
     case "bug":
       return { head: "Something went wrong", text: "Try again in a moment.", mood: "oops", action: "again" };
   }
+}
+
+/** "More in N min." for the hour's limit: whole minutes, rounded up, never under 1 (it comes back by itself). */
+export function capMore(until: number | null | undefined, now: number = Date.now()): string {
+  if (until == null) return "More soon.";
+  // the time has come and the screen has yet to ask again
+  if (until <= now) return "More in a moment.";
+  return `More in ${Math.max(1, Math.ceil((until - now) / 60_000))} min.`;
+}
+
+/** The time now, ticking every `everyMs` (0: not at all). */
+export function useNow(everyMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!everyMs) return;
+    const id = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(id);
+  }, [everyMs]);
+  return now;
 }
 
 /** The busy sentence: counts down to the lane's own end of pause (`until`), else 30 s from mount. The one cause that ticks. */
@@ -127,7 +146,9 @@ function Countdown({ waitMs, until }: { waitMs: number; until?: number | null })
  * actions, 4 under the main one (Open on Inkbunny, UX §0.5), or the only one where the cause has none (off).
  */
 export function SitePanel({ cause, waitMs, until, onNow, onRetry, row, extra }: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode | ((lone: boolean) => ReactNode) }) {
-  const words = ibStateWords(cause);
+  // the hour's limit counts down in minutes
+  const now = useNow(cause === "cap" ? 15_000 : 0);
+  const words = ibStateWords(cause, until, now);
   // a function gets whether the panel has no main action, so a lone way out can be tonal (a quiet button never stands alone)
   const out = typeof extra === "function" ? extra(!words.action) : extra;
   const text = words.text === null ? <Countdown waitMs={waitMs} until={until} /> : words.text;

@@ -56,6 +56,7 @@ const inbox = (call: ReturnType<typeof fake>) => new ib.IbQueue("inbox", ib.sear
 beforeEach(() => {
   calls = [];
   ib.resetIbCap();
+  ib.resetSubmissions();
 });
 
 describe("the inbox feed", () => {

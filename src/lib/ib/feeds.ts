@@ -79,7 +79,7 @@ function describe(spec: IbFeedSpec): string {
 }
 
 /** A name's user id, from `api_username_autosuggest` (favorites search by id only); null if no exact match. */
-async function userId(name: string, call: IbCall, opts: IbCallOpts): Promise<string | null> {
+export async function userId(name: string, call: IbCall, opts: IbCallOpts): Promise<string | null> {
   const r = await call<{ results?: { id?: string | number; value?: string }[] } & Record<string, unknown>>("username_autosuggest", { username: name }, opts);
   const hit = (r.results ?? []).find((u) => typeof u.value === "string" && u.value.toLowerCase() === name.toLowerCase());
   const id = hit ? String(hit.id ?? "") : "";
