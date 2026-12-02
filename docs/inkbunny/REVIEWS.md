@@ -1772,5 +1772,15 @@ Tests: unit 1194; e2e ib-watch (10), ib-heart, ib-screens, ib-chunk, settings: 7
 Full Inkbunny e2e set (ib-*.spec.ts, artist-page): 318 passed, 1 failed: `ib-switch.spec.ts:409` (the switch's arrival timing). Not this change: it fails 2 times in 5 on plain main as well (a timing flake under load).
 ## The switch is its mark alone on every phone (owner: "Yes, every phone"; code review, fresh agent)
 No bugs found. Nits, all taken: the `capAngle` comment no longer says 66; the centring folded into `.tube-cap` and the "narrower than 360" rule went; the dead `.goo-ink-cap text` and `.sw-face .wm` size rules went; the `.sw-face` comment now says the bar shows the mark alone; UX.md §16 says 46 and the new tab widths; `markOnly` became `bar`. e2e (ib-switch, ib-goo, video) and 12 tube unit tests pass. Not checked: a real phone.
-## Waiting pictures wear the band; the artist page's wells (code review, fresh agent)
-Pending: to be reviewed before the draft PR (the owner's rule).
+## Waiting pictures wear the band; the artist page's wells, round 1 (code review, fresh agent)
+Ten findings.
+1. **Fixed.** The band's `[data-wait]` also hit the viewer's `.video-disc[data-wait]`, sweeping `.player-center` while a video buffers. The band's attribute is now `data-pic-wait` (and `data-pic-in`); e2e checks the disc has no `::after` animation.
+2. **Fixed.** Lazy tiles ran their 20 s off-screen. The band now needs `data-pic-view`, set by one shared IntersectionObserver (`watchWell`) the first time a well is on screen and let go of then (and when the picture answers); the 14 laps count from there. E2e: a tile below the fold waits without a band, and has one once scrolled to.
+3. **Fixed.** `usePicWait` counts the 200 ms from when this `src` was first drawn and drops `data-pic-in` when `src` changes (unit tested).
+4. **Fixed by 1.** The `img[data-in]` fade also hit the viewer's sharp copy.
+5. **Decided: the spinner stays.** DESIGN.md "A waiting picture wears the band" lists no viewer, and says nothing of dropping a Loader; the band's well is the picture's own shape under the existing spinner (it appears after 600 ms).
+6. **Accepted, locked.** The stats wells' widths change as numbers arrive (the three flex to share the panel); the owner locked the drawing, which keeps height, not width.
+7. **Fixed.** A waiting well's value holds a visually hidden "loading".
+8. **Fixed.** `Avatar`'s Suspense fallback for an Inkbunny photo is the same waiting disc, so there is no mark, then disc, then photo.
+9. **Fixed (small, pre-existing).** The viewer's image has `onError`: the band and the spinner stop and the still well stays.
+10. **Tests added.** Viewer well appearing, clearing and failing; the video disc; below the fold; a failed picture; a cached one; stats when the newest read fails; unit tests for `usePicWait` and `WaitImg` (error, cached, a reused element given another src). The trivial `.hero-stats-wait` count check is gone.

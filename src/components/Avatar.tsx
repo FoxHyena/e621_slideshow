@@ -23,12 +23,13 @@ export default function Avatar({ seed, className, fresh = false, photo, waiting 
       </svg>
     </span>
   );
-  // an Inkbunny artist's picture whose address isn't known yet: the empty disc wears the band (DESIGN.md "A waiting picture wears the band")
-  if (waiting && !photo)
-    return <span className={`mark mark-photo mark-wait ${className ?? ""}`} data-wait="" data-testid="avatar" data-seed={seed} aria-hidden />;
+  // an Inkbunny artist's picture that is on its way (its address not known yet, or the part that draws it still coming): the
+  // empty disc wears the band (DESIGN.md "A waiting picture wears the band"), so the mark never shows for a moment first
+  const disc = <span className={`mark mark-photo mark-wait ${className ?? ""}`} data-pic-wait="" data-pic-view="" data-testid="avatar" data-seed={seed} aria-hidden />;
+  if (waiting && !photo) return disc;
   if (photo && broken !== photo)
     return (
-      <Suspense fallback={mark}>
+      <Suspense fallback={disc}>
         <IbPhotoMark photo={photo} seed={seed} className={className} fresh={fresh} onBroken={() => setBroken(photo)} />
       </Suspense>
     );

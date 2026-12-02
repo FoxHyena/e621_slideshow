@@ -192,6 +192,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     });
   const [zoomed, setZoomed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  /** the picture would not come: the well stays, still, and the spinner goes */
+  const [picFailed, setPicFailed] = useState(false);
   /** the full file, once the picture is zoomed past fit and it has loaded */
   const [sharp, setSharp] = useState(false);
 
@@ -954,16 +956,16 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                 onLoadedData={() => setLoaded(true)}
               />
             ) : (
-              <img ref={img} src={src} alt="" draggable={false} onLoad={() => setLoaded(true)} />
+              <img ref={img} src={src} alt="" draggable={false} onLoad={() => setLoaded(true)} onError={() => setPicFailed(true)} />
             )}
             {!video && sharp && full && full !== src && <img src={full} alt="" draggable={false} className="viewer-sharp" onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />}
             {/* eslint-enable @next/next/no-img-element */}
             {/* the picture on its way: its own shape in Well, wearing the band (DESIGN.md "A waiting picture wears the band") */}
-            {!video && !vid && !loaded && <span className="viewer-well" data-wait="" data-testid="viewer-well" style={{ "--r": post.files.original.width > 0 && post.files.original.height > 0 ? post.files.original.width / post.files.original.height : 1 } as CSSProperties} />}
+            {!video && !vid && !loaded && <span className="viewer-well" data-pic-wait={picFailed ? undefined : ""} data-pic-view="" data-testid="viewer-well" style={{ "--r": post.files.original.width > 0 && post.files.original.height > 0 ? post.files.original.width / post.files.original.height : 1 } as CSSProperties} />}
           </div>
         )}
       </div>
-      {post && !loaded && !hidden && !ended && !vid && (
+      {post && !loaded && !picFailed && !hidden && !ended && !vid && (
         <div className="player-center">
           <Loader step={{ phase: "media" }} size="md" bare delayMs={600} label={video ? "Loading video" : "Loading image"} icons={[ImageIcon]} />
         </div>

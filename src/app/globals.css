@@ -2856,11 +2856,12 @@ html {
   background: var(--color-well);
 }
 /* A waiting picture wears the band (DESIGN.md, owner "Every one"): the empty well a picture is on its way to
-   carries data-wait until the file answers (src/feed/picWait.tsx). The skeleton's own band, on the side's own
-   Well and Link. It starts after 200 ms, so a cached picture never shows it, and stops after 20 s (14 laps);
-   a picture that fails leaves the well as it is, still. On a mark the band is ::before (::after is its New dot). */
-[data-wait]:not(.mark)::after,
-.mark[data-wait]::before {
+   carries data-pic-wait until the file answers, and data-pic-view once it has been on screen (src/feed/picWait.tsx).
+   The skeleton's own band, on the side's own Well and Link. It starts when the well is seen, after 200 ms, so a
+   cached picture never shows it, and stops 20 s later (14 laps), so a tile scrolled to late still wears it; a
+   picture that fails leaves the well as it is, still. On a mark the band is ::before (::after is its New dot). */
+[data-pic-wait][data-pic-view]:not(.mark)::after,
+.mark[data-pic-wait][data-pic-view]::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -2869,16 +2870,16 @@ html {
   transform: translateX(-100%);
   animation: sk-band 1.4s ease-in-out 200ms 14;
 }
-:is(.tile-art, .post-media, .sugg-tile, .comic-pic, .pages-pic, .comic-thumb, .tg-thumb, .hero-stat, .mark-photo)[data-wait] {
+:is(.tile-art, .post-media, .sugg-tile, .comic-pic, .pages-pic, .comic-thumb, .tg-thumb, .hero-stat, .mark-photo)[data-pic-wait] {
   position: relative;
   overflow: hidden;
   background: var(--color-well);
 }
-.mark-photo[data-wait] img {
+.mark-photo[data-pic-wait] img {
   background: transparent;
 }
 /* the picture arrives over the well in 160 ms */
-img[data-in] {
+img[data-pic-in] {
   animation: pic-in 160ms ease-out;
 }
 @keyframes pic-in {
@@ -2911,14 +2912,14 @@ img[data-in] {
 }
 /* reduced motion: no band; a waiting well holds a steady lighter tone (Link at 8%), after the same 200 ms */
 @media (prefers-reduced-motion: reduce) {
-  [data-wait]:not(.mark)::after,
-  .mark[data-wait]::before {
+  [data-pic-wait][data-pic-view]:not(.mark)::after,
+  .mark[data-pic-wait][data-pic-view]::before {
     transform: none;
     opacity: 0;
     background: color-mix(in srgb, var(--color-link) 8%, transparent);
     animation: pic-rest 1ms 200ms forwards;
   }
-  img[data-in] {
+  img[data-pic-in] {
     animation: none;
   }
 }
@@ -7336,7 +7337,7 @@ li[data-state="done"] .first-step-n svg,
 .hero-stat b {
   min-height: 1lh;
 }
-.hero-stat[data-wait] b svg {
+.hero-stat[data-pic-wait] b svg {
   color: var(--color-muted);
 }
 .hero-stat-bar {

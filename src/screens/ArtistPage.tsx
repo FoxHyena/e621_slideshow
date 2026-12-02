@@ -329,12 +329,17 @@ function Stats({ name, tag, loading, visible }: { name: string; tag: TagInfo | n
   return (
     <dl className="hero-stats" data-testid="artist-stats" aria-busy={busy}>
       {wells.map((w) => (
-        <div key={w.key} className="hero-stat" data-stat={w.key} data-wait={w.value === null ? "" : undefined}>
+        <div key={w.key} className="hero-stat" data-stat={w.key} data-pic-wait={w.value === null ? "" : undefined} data-pic-view="">
           <dt className="sr-only">{w.label}</dt>
           <dd className="hero-stat-in">
             <b>
               <w.icon aria-hidden />
-              {w.value ?? <i className="hero-stat-bar" aria-hidden />}
+              {w.value ?? (
+                <>
+                  <i className="hero-stat-bar" aria-hidden />
+                  <span className="sr-only">loading</span>
+                </>
+              )}
             </b>
             <small aria-hidden>{w.label}</small>
           </dd>

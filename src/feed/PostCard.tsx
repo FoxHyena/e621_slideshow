@@ -128,7 +128,7 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
   const [burst, setBurst] = useState(0);
   const [failed, setFailed] = useState(false);
   const picSrc = kind === "video" ? poster : src;
-  const { wait, img: pic } = usePicWait(picSrc, () => pictureLoaded(post.id, true), () => {
+  const { wait, well, img: pic } = usePicWait(picSrc, () => pictureLoaded(post.id, true), () => {
     setFailed(true);
     pictureLoaded(post.id, false);
   });
@@ -164,7 +164,7 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
   };
 
   return (
-    <div className="post-media" style={{ height }} onClick={onTap} data-testid="card-media" data-wait={failed || playing ? undefined : wait}>
+    <div ref={well} className="post-media" style={{ height }} onClick={onTap} data-testid="card-media" data-pic-wait={failed || playing ? undefined : wait}>
       {/* eslint-disable @next/next/no-img-element -- remote CDN media, no Next image optimization wanted */}
       {failed || !src ? (
         <span className="post-media-gone">Can&rsquo;t show this one</span>
