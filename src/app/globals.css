@@ -1222,18 +1222,14 @@ html {
   transform-origin: 50% calc(13px + var(--R));
   pointer-events: none;
 }
+/* on every phone the switch is its mark alone, 46 wide, the mark in the middle (owner "A. Mark only", then "Yes, every phone") */
 .tube-cap {
-  justify-content: flex-end;
-  padding: 0 0 7px;
+  justify-content: center;
+  padding: 0;
   border: 0;
   background: none;
   touch-action: none;
   cursor: pointer;
-}
-/* a phone narrower than 360: the switch is its mark alone, 46 wide, the mark in the middle (owner "A. Mark only") */
-.tube-cap[data-mark-only] {
-  justify-content: center;
-  padding-bottom: 0;
 }
 .sitemark {
   display: block;
@@ -1247,6 +1243,11 @@ html {
   height: 100%;
   overflow: visible;
 }
+/* stInkBunny's ears stand a third of the box above the hexagon: the whole mark at 88%, lowered 15.9% of its box, so ears and hexagon
+   centre together wherever the box is centred (owner, "C. Between"; INKBUNNY-SWITCH §8b). eLicks21's and Both's are unchanged. */
+.sitemark[data-site-mark="ib"] svg {
+  transform: translateY(15.9%) scale(0.88);
+}
 .sitemark-ear {
   transform-origin: 0 0;
 }
@@ -1258,7 +1259,7 @@ html {
     transform: scaleY(0);
   }
 }
-/* the face: the mark, and the name under it (the tab bar's) or beside it (the sidebar's) */
+/* the face: the mark alone on the tab bar; in the sidebar the mark and the name beside it (`.side-switch .sw-face`) */
 .sw-face {
   display: flex;
   flex-direction: column;
@@ -1275,10 +1276,6 @@ html {
   font-weight: 500;
   color: var(--color-fg);
   letter-spacing: normal;
-}
-.sw-face .wm {
-  font-size: var(--text-tab);
-  line-height: var(--text-tab--line-height);
 }
 .sw-face .wm i,
 .sw-bub .wm i,
@@ -1666,14 +1663,6 @@ html {
 .goo-ink-cap path,
 .goo-ink-cap rect {
   fill: var(--color-goo-ink);
-}
-.goo-ink-cap text {
-  fill: var(--color-goo-ink);
-  font-family: var(--font-rounded);
-  font-size: var(--text-tab);
-  font-weight: 500;
-  --ls-footnote: normal;
-  letter-spacing: normal;
 }
 .goo-ink-tab[data-on] svg {
   color: var(--color-goo-ink-on);
@@ -8458,16 +8447,24 @@ li[data-state="done"] .first-step-n svg,
   margin-left: auto;
   flex: none;
 }
-/* The sign-out question: the words keep the row, the two buttons wrap under them (at 375 they squeezed it to "Sig…") */
-.list-row[data-account][data-asking] {
-  flex-wrap: wrap;
-  padding-block: 8px;
+/* Account's site rows (owner, 2026-12-01: "A. One list"): 60 tall, the side's mark (20) in the 32 well, the name in headline, a small Sign out or Sign in. */
+.list-row[data-site-row] {
+  min-height: 60px;
 }
-.list-row[data-account][data-asking] .row-text {
-  flex: 1 1 180px;
+.list-row[data-site-row] .row-text > b {
+  font-size: var(--text-headline);
+  line-height: var(--text-headline--line-height);
 }
-.list-row[data-account][data-asking] .btn-tonal + .btn-tonal {
-  margin-left: 0;
+.list-row[data-site-row] .btn-tonal {
+  margin-left: auto;
+  flex: none;
+}
+.row-well .sitemark {
+  width: 20px;
+  height: 20px;
+}
+.row-well .sitemark svg {
+  translate: none;
 }
 
 /* Holding a grid tile: the picture sinks to 96% before its menu rises */
@@ -9223,6 +9220,19 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 }
 .ib-segs {
   margin-top: 16px;
+}
+/* "Inkbunny suggests" (DESIGN.md "Watch on an Inkbunny artist's page"): 20 under the Watch button (its own 16 and
+   4) and 20 over Gallery (the segments' 16 and 4); the label row runs to the inset's edges */
+.ib-suggests {
+  margin: 4px 0;
+}
+.ib-suggests > .list-label {
+  margin: 0 -16px 8px 0;
+  padding-left: 0;
+}
+/* on stInkBunny the dim behind a sheet is grey (DESIGN.md: the navy dim tinted the grey screen blue) */
+:root[data-site="ib"] .sheet-dim {
+  background: rgba(14, 16, 17, 0.6);
 }
 /* A quiet pill under the name where e621's Follow pill sits: it opens the artist on Inkbunny (UX §3) */
 .follow-pill.ib-watch {

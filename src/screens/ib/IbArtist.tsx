@@ -3,8 +3,8 @@
 /**
  * `/ib-artist/<name>` (docs/inkbunny/UX.md §3, §4): the e621 artist page's layout with the artist's own
  * avatar, the name, "Inkbunny · 1.2k submissions", Gallery · Scraps · Favorites, the chips, then the
- * posts as a feed or a grid. Segment and chips are in the URL. A guest reads; there's no Watch pill until
- * S2. A name Inkbunny doesn't know is its own state, decided by one `username_autosuggest` check, made
+ * posts as a feed or a grid. Segment and chips are in the URL. A guest reads; a member with a website session
+ * gets Watch (IbWatch.tsx), anyone else the small "Watch on Inkbunny ↗". A name Inkbunny doesn't know is its own state, decided by one `username_autosuggest` check, made
  * only when a feed comes back empty.
  */
 import { Link2, MoreHorizontal, Search } from "lucide-react";
@@ -28,11 +28,12 @@ import { getFeeds } from "@/state/feeds";
 import { useStore } from "@/state/store";
 import { copyText, openIbSignIn } from "@/screens/actions";
 import { getIbFlags } from "@/state/ibFlags";
-import { getIbWatches } from "@/state/ibWatches";
 import { ibArtistUrl } from "@/lib/ib/ids";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { IbArtistBridge } from "./ArtistBridge";
 import { IbChips } from "./IbChips";
+import { IbSuggests, knownIcon, unwatchSheetOf, UnwatchSheet, useCanWatch, useWatching, WatchButton } from "./IbWatch";
+import type { WebMember } from "@/lib/ib/web";
 import { openIbSearch, replaceScreen } from "./nav";
 import { artistSpec, countLine, decodeArtist, emptyKind, ibNoMatch, encodeArtist, SEGMENT_LABEL, type IbArtistView, type Segment } from "./params";
 import { onIbTag } from "./tags";
@@ -75,19 +76,6 @@ export function userKnown(name: string, call: typeof ibCall = ibCall): Promise<K
   return p;
 }
 
-/** Whether you watch this artist on Inkbunny (S2c, UX §3): null while signed out or the list isn't known; asks for the list once a visit. */
-function useWatching(name: string): boolean | null {
-  const user = useStore(getIbFlags().store, (f) => f.user);
-  const w = getIbWatches();
-  const state = useStore(w.store, (s) => s);
-  useEffect(() => {
-    if (user) void w.ensure();
-  }, [user, w]);
-  if (!user || state.user !== user.toLowerCase() || state.status !== "ready") return null;
-  const n = name.toLowerCase();
-  return state.watches.some((x) => x.name.toLowerCase() === n);
-}
-
 export function IbArtistScreen({ name, params }: { name: string; params: string }) {
   const { entry, sheet } = useScreen();
   const view = useMemo(() => decodeArtist(params), [params]);
@@ -97,6 +85,13 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   useStore(feed?.version ?? reg.generation, (v) => v);
   const signedOut = useStore(getIbFlags().store, (f) => f.user === null);
   const watching = useWatching(name);
+  // Watch writes with a website session; without one (signed out, Reading only) the small pill opens Inkbunny
+  const canWatch = useCanWatch();
+  // "Inkbunny suggests", after a watch made with the button on this visit to the page; Hide or Undo closes it
+  const [suggestedFor, setSuggestedFor] = useState<{ name: string; members: WebMember[] } | null>(null);
+  // kept with the artist they came for, so a screen reused for another artist shows none of them
+  const suggested = suggestedFor?.name === name.toLowerCase() ? suggestedFor.members : null;
+  const setSuggested = (members: WebMember[] | null) => setSuggestedFor(members ? { name: name.toLowerCase(), members } : null);
   const [grid, setGrid] = useState(false);
   const route = entry.route;
   const q = feed?.queue;
@@ -230,15 +225,17 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
             {shown.replaceAll("_", " ")}
           </h1>
           <span className="hero-handle ib-hero-line" data-testid="ib-artist-count">
-            {(line ? `Inkbunny · ${line}` : "Inkbunny") + (watching ? " · You watch them" : "")}
+            {(line ? `Inkbunny · ${line}` : "Inkbunny") + (watching && !canWatch ? " · You watch them" : "")}
           </span>
-          {/* watching from the app is Tier 3: the pill opens their page on Inkbunny (UX §3) */}
-          {watching === false && ibArtistUrl(name) && (
+          {canWatch && watching !== null && <WatchButton name={name} icon={who?.icon ?? null} watching={watching} onWatched={setSuggested} onUndo={() => setSuggested(null)} />}
+          {/* signed out or Reading only: the pill opens their page on Inkbunny (UX §3) */}
+          {!canWatch && watching === false && ibArtistUrl(name) && (
             <a className="follow-pill ib-watch" href={ibArtistUrl(name)!} target="_blank" rel="noopener noreferrer" data-testid="ib-watch">
               Watch on Inkbunny ↗
             </a>
           )}
         </div>
+        {suggested && suggested.length > 0 && <IbSuggests members={suggested} onHide={() => setSuggested(null)} />}
         <IbArtistBridge name={name} />
         <div className="ib-segs">
           <Seg<Segment>
@@ -263,6 +260,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
         <PlayFab feed={feed} route={route} />
         {sheet === MENU && <ArtistMenu name={name} shown={shown} icon={who?.icon ?? null} />}
         {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}
+        {unwatchSheetOf(sheet) && <UnwatchSheet name={unwatchSheetOf(sheet)!} icon={unwatchSheetOf(sheet)!.toLowerCase() === key ? (who?.icon ?? null) : knownIcon(unwatchSheetOf(sheet)!)} />}
       </div>
     </GridSet>
   );

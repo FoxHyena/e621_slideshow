@@ -228,7 +228,7 @@ describe("the inbox with memory", () => {
     expect(list(USER).map(([id]) => id)).toEqual(["11", "10"]);
   });
 
-  it("a window of 1000 remembered posts is taken a details call at a time, up to the cap", async () => {
+  it("a window of 1000 remembered posts is taken a details call at a time; the inbox is never held by the hour's limit", async () => {
     remembered(...Array.from({ length: 1000 }, (_, i) => [100 + i, 100 + i] as [number, number]));
     const q = inbox(call());
     await q.ensure(0);
@@ -236,9 +236,10 @@ describe("the inbox with memory", () => {
     expect(q.posts).toHaveLength(100);
     expect(q.exhausted).toBe(false);
     await drain(q);
-    expect(q.posts).toHaveLength(ib.IB_CAP);
+    // the inbox never counts toward the hour's limit (#77): the whole memory shows, still 100 ids a call
+    expect(q.posts).toHaveLength(1000);
     expect(q.exhausted).toBe(true);
-    expect(q.cause).toBe("cap");
+    expect(q.cause).not.toBe("cap");
     expect(detailCalls().every((c) => c.fields.submission_ids.split(",").length <= 100)).toBe(true);
     const times = q.posts.map((p) => p.ib!.inbox!);
     expect(times).toEqual([...times].sort().reverse());

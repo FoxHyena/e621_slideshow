@@ -12,29 +12,30 @@ const subs = (): IbMockSub[] => [
   { id: 8000, artist: "Shy_Artist", blocked: "guest" },
 ];
 
-test("the sign-out question reads in full at 375, its buttons under it (finding 1)", async ({ page }) => {
+test("the sign-out question reads in full at 375, in the titled sheet with its one wide button (finding 1; owner 2026-12-01)", async ({ page }) => {
   await mockE621(page);
   const mock = await mockInkbunny(page, subs());
   await ibSignedIn(page, mock);
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signout").click();
-  const row = page.getByTestId("sources-ib-account");
-  const head = row.locator("b");
-  await expect(head).toHaveText("Sign out of Inkbunny?");
-  expect(await head.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-  const sub = row.locator("small");
-  expect(await sub.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
-  const [t, b] = await Promise.all([head.boundingBox(), page.getByTestId("sources-ib-signout-confirm").boundingBox()]);
-  expect(b!.y).toBeGreaterThan(t!.y + t!.height - 1);
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signout").click();
+  const sheet = page.getByTestId("sheet-sign-out-ib");
+  await expect(sheet).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Sign out of Inkbunny?" })).toBeVisible();
+  const note = sheet.locator(".sheet-note");
+  await expect(note).toHaveText("You can sign in again at any time.");
+  expect(await note.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  const b = await page.getByTestId("sign-out-confirm-ib").boundingBox();
+  expect(b!.x).toBeGreaterThanOrEqual(0);
   expect(b!.x + b!.width).toBeLessThanOrEqual(375);
+  expect(b!.width).toBeGreaterThan(300);
 });
 
 test("the signed-out Sources row's line isn't cut off at 375 (finding 7)", async ({ page }) => {
   await mockE621(page);
   await mockInkbunny(page, subs());
   await ibOn(page);
-  await page.goto("/settings/sources");
-  const small = page.getByTestId("sources-ib-guest").locator("small");
+  await page.goto("/settings/account");
+  const small = page.getByTestId("account-ib-out").locator("small");
   await expect(small).toHaveText("Inbox, favorites and hearts");
   expect(await small.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 });
@@ -43,8 +44,8 @@ test("Reading only: the row says 'Until then, hearts open Inkbunny' (finding 9)"
   await mockE621(page);
   const mock = await mockInkbunny(page, subs());
   await ibSignedIn(page, mock, IB_TEST_USER, null);
-  await page.goto("/settings/sources");
-  await expect(page.getByTestId("sources-ib-reading")).toContainText("Until then, hearts open Inkbunny");
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("account-ib-reading")).toContainText("Until then, hearts open Inkbunny");
 });
 
 test("the compact Sign in on a blocked well reaches 44 tall (finding 5)", async ({ page }) => {
@@ -108,8 +109,8 @@ test("the sign-in sheet's setup step is underlined, and a disabled Sign in has i
   await mockE621(page);
   await mockInkbunny(page, subs());
   await ibOn(page);
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signin").click();
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signin").click();
   await expect(page.getByTestId("sheet-ib-sign-in")).toBeVisible();
   expect(await page.getByTestId("ib-sign-in-settings").evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("underline");
   const [bg, sheet] = await Promise.all([

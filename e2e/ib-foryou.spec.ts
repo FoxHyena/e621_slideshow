@@ -160,10 +160,10 @@ test("signing out of Inkbunny takes the seeds out of the profile and forgets wha
   await page.getByTestId("open-tune").click();
   await expect(page.getByTestId("rec-synced")).toContainText("5 more from Inkbunny", { timeout: 15_000 });
   await expect.poll(() => keptKeys(page)).toContain("ib-seeds:some_one");
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signout").click();
-  await page.getByTestId("sources-ib-signout-confirm").click();
-  await expect(page.getByTestId("sources-ib-account")).toHaveCount(0);
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signout").click();
+  await page.getByTestId("sign-out-confirm-ib").click();
+  await expect(page.getByTestId("account-ib")).toHaveCount(0);
   await page.goto("/for-you");
   await firstRanked(page);
   await page.getByTestId("open-tune").click();
@@ -184,8 +184,8 @@ test("Settings › Sources says the favorites help For You, only while Inkbunny 
 test("Sources for a guest, or with Inkbunny off, has no such line", async ({ page, hosts }) => {
   hosts.allowE621();
   await setup(page, { ib: "guest" });
-  await page.goto("/settings/sources");
-  await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("account-ib-signin")).toBeVisible();
   await expect(page.getByTestId("sources-foryou-note")).toHaveCount(0);
 });
 

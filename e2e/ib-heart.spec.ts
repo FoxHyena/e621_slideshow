@@ -177,8 +177,8 @@ test("a robot check at a heart is Reading only: the pill becomes 'Open on Inkbun
   // survives a reload: no website session is kept, and Sources says so
   await page.reload();
   await expect(card(page, 9001).getByTestId("card-fav")).toHaveAttribute("data-open", "true");
-  await page.goto("/settings/sources");
-  await expect(page.getByTestId("sources-ib-account")).toContainText("Reading only");
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("account-ib")).toContainText("Reading only");
 });
 
 test("`changed` and `off` at a heart are Reading only too, each with its own line (UX §2)", async ({ page, hosts }) => {
@@ -335,9 +335,10 @@ test("Artists with only Inkbunny signed in and nobody watched: the state, with t
   await expect(page.getByTestId("ib-watch-none")).toContainText("You don't watch anyone on Inkbunny yet");
 });
 
-test("an artist you watch says so; one you don't has the 'Watch on Inkbunny' pill, which opens Inkbunny (UX §3)", async ({ page, hosts }) => {
+test("Reading only: an artist you watch says so; one you don't has the 'Watch on Inkbunny' pill, which opens Inkbunny (UX §3)", async ({ page, hosts }) => {
   hosts.allowE621();
-  const mock = await setup(page, { signedIn: true });
+  // with a website session the page has Watch instead (ib-watch.spec.ts)
+  const mock = await setup(page, { signedIn: "reading" });
   mock.watches = [{ id: "12", name: ARTIST }];
   await page.goto(`/ib-artist/${ARTIST}`);
   await expect(page.getByTestId("ib-artist-count")).toContainText("You watch them");
@@ -396,10 +397,10 @@ test("after signing out and in as someone else a post shows what Inkbunny says (
   const pill = card(page, 9001).getByTestId("card-fav");
   await pill.click();
   await expect(pill).toHaveAttribute("aria-pressed", "true");
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signout").click();
-  await page.getByTestId("sources-ib-signout-confirm").click();
-  await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signout").click();
+  await page.getByTestId("sign-out-confirm-ib").click();
+  await expect(page.getByTestId("account-ib-signin")).toBeVisible();
   await page.goto(`/ib-artist/${ARTIST}`);
   await expect(card(page, 9001).getByTestId("card-fav")).toHaveAttribute("aria-pressed", "false");
 });

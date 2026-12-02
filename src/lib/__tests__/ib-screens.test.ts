@@ -129,6 +129,7 @@ describe("is there such an artist? (S1f round 1)", () => {
 describe("what a feed counts against itself (S1f round 1)", () => {
   const run = async (subs: ReturnType<typeof submission>[], ratings = ALL) => {
     ib.resetIbCap();
+    ib.resetSubmissions();
     const c = vi.fn(async (script: string) =>
       script === "search" ? { rid: "r", pages_count: "1", submissions: subs.map((s) => ({ submission_id: s.submission_id })) } : { submissions: subs },
     );
@@ -209,6 +210,7 @@ describe("the URL codec of the artist page and Results", () => {
 describe("IbQueue: the total and Try now", () => {
   it("reads results_count_all from the first search", async () => {
     ib.resetIbCap();
+    ib.resetSubmissions();
     const c = vi.fn(async (script: string) =>
       script === "search" ? { rid: "r1", pages_count: "1", results_count_all: "1234", submissions: [{ submission_id: "1000" }] } : { submissions: [submission(1000)] },
     );

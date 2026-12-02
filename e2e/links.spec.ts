@@ -111,6 +111,11 @@ test("Copy share link: the search, and your sign-in only in the fragment when Ac
   await expect(p2.getByTestId("settings-page-account")).toContainText("On a shared link, for this tab");
   await expect(p2.getByTestId("share-sign-in")).toHaveCount(0); // a borrowed key can't be re-shared
   expect(await p2.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:creds")!))).toEqual({ username: "mine", apiKey: "goodkey" });
+  // its Sign out asks too, ends the borrowing for this tab, and leaves the visitor's own saved key alone
+  await p2.getByTestId("sign-out").click();
+  await p2.getByTestId("sign-out-confirm-e6").click();
+  await expect(p2.getByTestId("account-signed-out")).toBeVisible();
+  expect(await p2.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:creds")!))).toEqual({ username: "mine", apiKey: "goodkey" });
   await visitor.close();
 });
 
@@ -121,6 +126,7 @@ test("signing out turns sharing the sign-in back off", async ({ page }) => {
   await page.getByTestId("share-sign-in").check();
   expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:shareSignIn"))).toBe("true");
   await page.getByTestId("sign-out").click();
+  await page.getByTestId("sign-out-confirm-e6").click();
   await expect(page.getByTestId("account-signed-out")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:shareSignIn"))).toBeNull();
 });

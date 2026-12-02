@@ -224,7 +224,8 @@ test("Search on Inkbunny: autocomplete rows, a keyword search, Recent, and Resul
   await expect(page.getByTestId("chip-sort")).toHaveCount(0);
 
   // the share link is the page's own address, never e621 tags
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  // the toolbar's More, not a card's (a feed whose posts were just kept shows its cards at once)
+  await page.locator('button.toolbar-circle[aria-label="More"]').click();
   await page.getByTestId("copy-share-link").click();
 
   // back on Search: Recent on Inkbunny holds the keyword
@@ -365,7 +366,7 @@ test.describe("every cause, by its words (UX §12)", () => {
     await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
-  test("the per-visit cap: the feed ends on 'You've seen a lot from Inkbunny this visit', no button", async ({ page }) => {
+  test("the hour's cap: the feed ends on 'You've seen a lot from Inkbunny this hour', with when to come back, no button", async ({ page }) => {
     test.setTimeout(150_000);
     await setup(page, ibSubs(650).map((s) => ({ ...s, artist: ARTIST })));
     await page.goto(`/ib-artist/${ARTIST}`);
@@ -375,8 +376,8 @@ test.describe("every cause, by its words (UX §12)", () => {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await expect(end).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 120_000, intervals: [500] });
-    await expect(end).toContainText("You've seen a lot from Inkbunny this visit");
-    await expect(end).toContainText("More next time.");
+    await expect(end).toContainText("You've seen a lot from Inkbunny this hour");
+    await expect(end).toContainText(/More in (59|60) min\./);
     await expect(end.getByRole("button")).toHaveCount(0);
     // the posts shown stay; e621's "That's everything" isn't said
     await expect(page.getByTestId("feed-end")).toHaveCount(0);

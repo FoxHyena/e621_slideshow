@@ -31,7 +31,7 @@ published page before Phase 4.
 ## 1. Settings › Sources (new row and page)
 
 Settings root gains one row in the main group, after Content: icon well (layers glyph), "Sources",
-value "e621" / "e621, Inkbunny". The page:
+value "e621" / "e621, Inkbunny", line "Inkbunny is on" / "Inkbunny is off". The page:
 
 ```
   ‹  Sources
@@ -39,23 +39,30 @@ value "e621" / "e621, Inkbunny". The page:
   ┌ e621                Always on ┐   a plain row, no switch (For You and the bridge need it)
   ┌ Inkbunny                  [off]┐
   └ Inkbunny is a separate art site. Its posts come through this app. e621 stays on: For You needs it. ┘
-  Inkbunny account
-  ┌ (ib) Sign in to Inkbunny        [Sign in] ┐    signed out
-  ┌ (avatar) someone · Signed in   Sign out › ┐    signed in
+  Inkbunny sign-in            (only while Inkbunny is on)
+  ┌ Inkbunny sign-in   someone / Not signed in   Account › ┐   opens Settings › Account
 ```
+
+The sign-in itself is on **Settings › Account** (owner, 2026-12-01: "A. One list"; DESIGN.md "Account holds
+both sign-ins"): one 60-tall row for each site, e621 then Inkbunny, each with its side's mark in the 32 well,
+the name, a muted line ("e621 · 42 follows", "Inkbunny") and a small raised Sign out, which asks in the titled
+sheet "Sign out of Inkbunny?" / "Your e621 sign-in stays." (or "You can sign in again at any time.") with one wide
+Sign out. A signed-out site is a row "Sign in to Inkbunny" / "Inbox, favorites and hearts" with a small raised
+(never gold) Sign in. Sources shows the two sites with the sides' marks, "Always on", the switch and its notes.
 
 - Turning Inkbunny on loads the Inkbunny chunk (a 200 ms busy dot on the switch), then shows the account
   group. Turning it off hides Inkbunny everywhere; a signed-in Inkbunny account stays signed in (off is
-  not sign-out): the row "Signed in as someone · Sign out" stays, with the footnote "Turning Inkbunny off
-  doesn't sign you out."
-- **Inkbunny sign-in is its own row here** (Q3), not under the e621 account row.
+  not sign-out): its row on Account stays, "Inkbunny is off · still signed in", and Sources keeps the footnote
+  "Turning Inkbunny off doesn't sign you out."
+- **Inkbunny's sign-in is on the Account page, with e621's** (owner, 2026-12-01; it was its own row on Sources,
+  Q3, 2026-11-29). Sources keeps one row, "Inkbunny sign-in", while Inkbunny is on.
 - **Turning Inkbunny on fails** (offline, or its code doesn't load): the switch slides back off and a
   footnote under it says "Couldn't load Inkbunny. Check your connection and try again."
 - **Turning Inkbunny off** while a chip or Search was on Inkbunny: those fall back to e621 the next
   time they show, with no toast (the switch you just turned explains it).
 - **Signed in but hearts can't work** (Reading only: the website refused the sign-in, asked for a robot
   check, or changed shape; or this site's server can't keep a website session, `off` on hearts): the account row reads
-  "someone · Reading only" and a row under it, "Sign in again" with the line "Hearts open Inkbunny until you do" (built S2a; the longer wording was cut off at 375), opens the
+  "Inkbunny · Reading only" on Account and a row under the group, "Sign in to Inkbunny again" / "Until then, hearts open Inkbunny", opens the
   sign-in sheet (the website sign-in needs the password, which is never kept). Reading only lasts while
   there's no website session, so it survives a reload and a new visit until a sign-in gets one.
 - Inkbunny not set up on this site (`NEXT_PUBLIC_IB_WORKER` unset, as in production before launch):
@@ -63,9 +70,9 @@ value "e621" / "e621, Inkbunny". The page:
 
 | State | Shows |
 |---|---|
-| Off | the e621 row and the Inkbunny switch; no account group, except when still signed in: one row "Signed in as someone · Sign out" under the switch |
-| On, guest | account group signed out; Inkbunny feeds browse as guest |
-| On, signed in | avatar, name, "Signed in"; Sign out (asks: "Sign out of Inkbunny? Your e621 sign-in stays.") |
+| Off | the e621 row and the Inkbunny switch; no "Inkbunny sign-in" row. On Account: no Inkbunny row, except when still signed in ("Inkbunny is off · still signed in") |
+| On, guest | "Inkbunny sign-in" / "Not signed in" / Account; on Account a "Sign in to Inkbunny" row; Inkbunny feeds browse as guest |
+| On, signed in | "Inkbunny sign-in" / the name; on Account the Inkbunny row with Sign out (asks in a sheet: "Sign out of Inkbunny? Your e621 sign-in stays.") |
 | Inkbunny slow or off (429, busy, off) | after a turn-on, sign-in or feed got that answer this visit (the page itself asks nothing): footnote under the switch, "Inkbunny asked us to slow down" or "Inkbunny isn't available right now". Switch still works |
 
 ## 2. Inkbunny sign-in sheet
@@ -109,7 +116,7 @@ A titled sheet (DESIGN "Sheets with a title"): "Sign in to Inkbunny".
 - One toast after sign-in: "Signed in to Inkbunny as someone", or one of the two Reading only toasts
   above. A sign-in started from a heart's toast also does that heart, with no second toast (§9).
 - **Remember off**: the Inkbunny sign-in lives in this tab's memory only, as e621's does; a reload
-  signs you out of Inkbunny (Sources shows "Sign in to Inkbunny", no Reading only).
+  signs you out of Inkbunny (Account shows "Sign in to Inkbunny", no Reading only).
 
 ## 3. Inkbunny artist page `/ib-artist/<name>`
 
@@ -119,9 +126,13 @@ of the Bends mark, name, a muted line "Inkbunny · 1.2k submissions", then a seg
 Newest / Popular). Play floats as usual.
 
 - ⋯ (top right): "Open on Inkbunny ↗", "Copy link".
-- Signed in and not watching: a quiet pill under the name where e621's Follow pill sits, "Watch on
-  Inkbunny ↗" (opens their Inkbunny page; watching from the app is Tier 3). Signed in and already
-  watched: no pill, and the muted line adds "· You watch them".
+- Signed in with a website session (owner-locked 2026-12-01, DESIGN.md "Watch on an Inkbunny artist's
+  page"): the wide 44 button as e621's Follow, "Watch" / "✓ Watching". A watch shows at once, with the toast
+  "Watching <name>" and Undo; after it, "Inkbunny suggests" opens under the button as artist cards with
+  previews (Hide closes it). Watching asks first ("Unwatch <name>?"). Failures put it back and say why.
+- Signed in for reading only (no website session): a quiet pill under the name where e621's Follow pill
+  sits, "Watch on Inkbunny ↗" (opens their Inkbunny page). Already watched: no pill, and the muted line
+  adds "· You watch them".
 - Avatars: Inkbunny's own; a missing one, or one of an artist the blacklist hides, falls back to the
   Bends mark.
 - From a post's artist name or mark on an Inkbunny post → this page (never the e621 artist page).
@@ -187,7 +198,7 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
   well reads "Comic · 12 pages ›" when Inkbunny types it a Comic, else "12 pages ›"; both open the
   reader at `/ib-comic/<sub>`. **Play and the viewer step through every page** of a submission before
   the next post, so a set of variants isn't cut to page one; the player's "next" skip goes to the next
-  post, swiping goes page by page. The per-visit cap counts posts, not pages (600 posts, §12).
+  post, swiping goes page by page. The hour's limit counts posts, not pages (600 distinct posts an hour, §12).
 - Videos: play and seek like e621 videos. A video that fails through the pass-through shows the
   "can't be shown" well with "Open on Inkbunny".
 - The post page for an Inkbunny post: the same page, "Open on Inkbunny ↗" in place of "Open on e621",
@@ -274,8 +285,11 @@ toast.
 ## 10. Both (S4)
 
 - Both is offered only when both sites are signed in (§16). Default: Both.
-- Cross-posted art shows once (the e621 post, with "Also on Inkbunny" in its footnote); multi-page and
-  link-only cross-posts are linked, not dropped.
+- Cross-posted art shows once. The same art is the same bytes (any page, any of Inkbunny's four hashes) or an
+  e621 source linking to the Inkbunny submission (owner 2026-12-01, "Pages + source links"). A single-page cross-post
+  shows as the first copy the feed reaches (usually the e621 post, with "Also on Inkbunny"; an Inkbunny survivor says
+  "Also on e621" and its heart favorites both). A multi-page submission keeps its pages: its e621 copies go, unless one
+  was already shown before the submission was loaded (nothing shown is taken back).
 - **The site row**: when one site can't give posts, the other's show with one row at the top. Its words
   and action come from §12's cause table (couldn't reach → Retry; slowing down → retries by itself; off,
   or the cap → no action), plus **signed out of Inkbunny → "Inkbunny signed you out · Sign in"** and
@@ -306,7 +320,7 @@ Each cause says what happened; e621 is never affected by any of them.
 | Our server or Inkbunny unreachable (502, network error, a timeout) | "Couldn't reach Inkbunny" · Try again | e621 + row "Inkbunny posts are missing · Retry" | rolls back, "Couldn't reach Inkbunny" |
 | Inkbunny asked us to slow down (429, busy) | Snooze · "Inkbunny asked us to slow down" · "Trying again in 30 s." · Try now | e621 + the missing row, which retries itself after 30 s | rolls back, "Inkbunny asked us to slow down. Try again in a minute." |
 | Switched off (`off`) | "Inkbunny isn't available right now" · no button | e621 + row "Inkbunny isn't available right now" (no Retry) | the API off: rolls back, same words; `off` on hearts alone is Reading only (§9) |
-| The per-visit cap (600 posts; a 40-page post counts once) | "You've seen a lot from Inkbunny this visit" · "More next time." · no button | e621 + row "Inkbunny limit reached for this visit" (no Retry) | unaffected |
+| The hour's limit (600 distinct posts in any 60 minutes; a 40-page post counts once, a post seen again counts nothing; Following never counts or stops) | "You've seen a lot from Inkbunny this hour" · "More in N min." (rounded up, "1 min." at the end) · no button; the feed goes on by itself when the time passes | e621 + row "You've seen a lot from Inkbunny this hour. More in N min." (no Retry; the row retries itself at the time) | unaffected |
 
 **The player at the cap**: it finishes the current slide, then plays on with e621 posts if the feed is
 Both, else stops on the cap block, with a toast either way.
@@ -396,7 +410,7 @@ Not used: Inkbunny's orange (`#f57900`, its watch links) and link blue (`#3465a4
 | Part | e621 post | Inkbunny post |
 |---|---|---|
 | Footer counts | ♥ favorites · ▲ score | ♥ favorites only (no score on Inkbunny) |
-| Follow pill | e621 tag subscription | none (watching is Tier 3) |
+| Follow pill | e621 tag subscription | none on cards; Watch only on the artist page (DESIGN.md) |
 | ⋯ menu | Open post · Share · Open on e621 · Play from here · Blacklist this artist | Open post · Share · Open on Inkbunny · Play from here · Blacklist this artist |
 | Rating letter | s / q / e | General → s, Mature → q, Adult → e (PLAN P5); Settings › Content › Ratings applies |
 | Blacklist | e621 tags | the same blacklist, matched against keywords (lower-cased, spaces → `_`) and `ib:<artist name>`; e621-only metatags (`id:`, `score:`…) never match (PLAN P6) |
@@ -446,8 +460,9 @@ For You is e621-only in every row.
 One app-wide choice, **eLicks21 · stInkBunny · Both**, in place of Following's chip, Favorites' chip and Search's switch. Only while
 Inkbunny is on (§1); with it off there is no switch and the app is as before. Saved as one key (`site`).
 
-- **Where.** A phone: the tab bar's right end after a divider, 66 wide (the four tabs 65.5 instead of 84): the side's mark and its
-  name, nothing else. A computer (owner 2026-12-01, "Menu"; design `7692d22`): the sidebar's first row IS the switch, with no extra row:
+- **Where.** A phone: the tab bar's right end after a divider, 46 wide (owner 2026-12-01, "Yes, every phone"): the side's mark
+  alone, 24 and centred, no name (the four tabs 70.5 at a 375 phone instead of 84; 56.8 at 320, 84.2 at 430). The name is in the
+  bubbles, the first-time toast, the spoken label and a computer's sidebar. A computer (owner 2026-12-01, "Menu"; design `7692d22`): the sidebar's first row IS the switch, with no extra row:
   the side's mark (36) where the app's stood, its name in the wordmark's type, an up-down chevron (16, muted) 8 from the row's end
   (mark alone below 1100 px). Hover and open wear the 5% row wash, 4 past the row each side. With Inkbunny off the row is the app's,
   not a button.
@@ -463,7 +478,7 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
   wheel does not change sides.
 - **Marks.** eLicks21 the app's hexagon; stInkBunny the hexagon in Inkbunny's grey, a green Play and two ears; Both half and half
   (navy left, grey right, Play half gold half green, no ears). The name: "st" in the link colour (muted), "InkBunny" plain.
-- **First arrival** (owner 2026-12-01): turning Inkbunny on in Settings moves the tabs to their narrower places (65.5 wide, the last 6 short of the divider), grows the switch in at the bar's end and fades the divider in; the app stays on eLicks21. One toast once ever: "Inkbunny is on" / "Change sides at the end of the bar" ("at the top of the sidebar" on a computer; it replaces "Inkbunny turned on · Undo" that time). No tour. Turning it off: the divider and switch fade out (160 ms), then the tabs move back to 84; no toast. The same arrival and welcome play whatever turned Inkbunny on (a link, a post, a keyword), and the user stays on the screen they asked for.
+- **First arrival** (owner 2026-12-01): turning Inkbunny on in Settings moves the tabs to their narrower places (70.5 wide at 375, the last 6 short of the divider), grows the switch in at the bar's end and fades the divider in; the app stays on eLicks21. One toast once ever: "Inkbunny is on" / "Change sides at the end of the bar" ("at the top of the sidebar" on a computer; it replaces "Inkbunny turned on · Undo" that time). No tour. Turning it off: the divider and switch fade out (160 ms), then the tabs move back to 84; no toast. The same arrival and welcome play whatever turned Inkbunny on (a link, a post, a keyword), and the user stays on the screen they asked for.
 - **Changing side.** The new colours are uncovered, never faded: a circle from the switch after a pick (560 ms), a rise from the bar
   after a flick (640 ms), by a View Transition (on a computer the circle comes from the mark and the key's or flick's sweep from the sidebar, 720 ms); the tab bar's own colours change at once. Reduced motion: at once.
 - **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on

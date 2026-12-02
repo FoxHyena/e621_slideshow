@@ -9,7 +9,7 @@ import { useSwitch } from "@/state/site";
 import { liveGoo, type GooBar } from "./gooLive";
 import { LazyCapInk, LazySiteSwitch } from "./LazySiteSwitch";
 import { useRail } from "./rail";
-import { CAP_GAP, CAP_MARK, TAB_COUNT, capWidth, capAngle, tabAngle, tabTransform, trackPath, tubeGeo, type TubeGeo } from "./tube";
+import { CAP, CAP_GAP, TAB_COUNT, capAngle, tabAngle, tabTransform, trackPath, tubeGeo, type TubeGeo } from "./tube";
 
 const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "following", label: "Following", Icon: Rss },
@@ -97,7 +97,7 @@ function Tube({ current, onTab, hidden }: Props) {
   // the switch stands at the right end while Inkbunny is on (S5); the four tabs share what is left
   const { shown: sw, choice } = useSwitch();
   const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? { tab: t.tab, label: "Popular", Icon: Flame } : t)) : TABS;
-  const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? capWidth(W) + CAP_GAP : 0), [W, sw]);
+  const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? CAP + CAP_GAP : 0), [W, sw]);
   const uid = useId().replace(/:/g, "");
   const nav = useRef<HTMLElement>(null);
   const gg = useRef<SVGGElement>(null);
@@ -403,7 +403,7 @@ function Tube({ current, onTab, hidden }: Props) {
             </g>
           </g>
           {/* the switch shows through where goo covers it, as a tab does: it never scrolls with the tabs */}
-          {sw && <LazyCapInk uid={uid} x={W / 2} transform={capRot} site={choice} mark={g.sw === CAP_MARK} />}
+          {sw && <LazyCapInk uid={uid} x={W / 2} transform={capRot} site={choice} />}
         </g>
       </svg>
       <span ref={blade} className="tube-blade" />

@@ -3,6 +3,7 @@ import * as client from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { lookupMatches, resetBridgeMemo, bridgeSubmission, within } from "@/lib/ib/bridgeFeed";
 import { IbQueue } from "@/lib/ib/queue";
+import { resetSubmissions } from "@/lib/ib/submission";
 import { ibKey, type PostId } from "@/lib/ib/ids";
 import { artists } from "@/lib/feed/format";
 import { blacklistedBy, parseBlacklist } from "@/lib/query/blacklist";
@@ -39,6 +40,7 @@ beforeEach(() => {
   session.creds = null;
   asked = [];
   resetBridgeMemo();
+  resetSubmissions();
   vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("raw fetch"))));
 });
 afterEach(() => {

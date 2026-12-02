@@ -237,6 +237,7 @@ test("signing out while For You is still ranking (hidden behind Settings) stops 
   await expect.poll(() => mock.searches.filter((s) => rankPage(s.tags)).length, { timeout: 15_000 }).toBeGreaterThan(0);
   await page.getByTestId("tab-settings").click();
   await page.getByTestId("sign-out").click();
+  await page.getByTestId("sign-out-confirm-e6").click();
   await expect(page.getByTestId("sign-out")).toHaveCount(0);
   const asked = mock.searches.filter((s) => s.auth && rankPage(s.tags)).length;
   // a ranking left running asks for its next page as soon as the slow one answers

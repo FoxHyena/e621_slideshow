@@ -976,3 +976,76 @@ Under a 360 viewport (a bar under 328, `NARROW_BAR` in `src/shell/tube.ts`) the 
 **Rejected.** Listing every watched artist's posts to find the read ones: one `api_search` per artist (38 watched artists is 38 searches a visit, against the lane's one a second): the request cost. Asking Inkbunny for read submissions: its inbox API has no "read" list. Keeping the memory on a server: it is the account's reading history and stays on this device.
 
 **Known limits.** The memory is per device and holds the last 1000 posts the app was sent: a post the app never saw as unread (read on the website before the app loaded it) isn't in it. A post re-added to the inbox with a newer time, and not yet reached by the unread pages, shows at its remembered older time until its unread page comes, then not twice.
+## 2026-12-01 — Both sign-ins on the Account page (owner: "A. One list", "yes lock a"; design 380c32f, INKBUNNY-SWITCH §8c)
+
+Built as drawn: Account's first group has a 60-tall row for each site (e621, then Inkbunny) with the side's mark,
+the account name, "e621 · N follows" / "Inkbunny", and a small raised Sign out that asks in a titled sheet (one wide
+raised Sign out; Close keeps the sign-in; e621's sign-out asks now too). Signed-out sites are rows with a small raised
+Sign in (never gold). Sources keeps the sites (with marks), "Always on", the switch and its notes, and gains the one
+"Inkbunny sign-in" row to Account. Where the design was silent:
+
+- **Sign-out sheets are Account's own, not a route.** `sign-out-e6` / `sign-out-ib` are sheet names rendered by the
+  Account page (as Following renders "mark-all"), so they open over Account only; the sheet's testids are
+  `sheet-sign-out-e6` / `-ib`. The Inkbunny sign-out still loads its chunk when asked (`ibCore()` from `shell/lazy`).
+  A sheet whose sign-in is already gone renders nothing.
+- **State block rule.** The block "Not signed in" shows when e621 is signed out and Inkbunny has no row. With
+  Inkbunny on and both signed out the page is the two sign-in rows (a block would hide Inkbunny's).
+- **Row name.** The headline is the account's name ("tester", "some_one"), as the mock's `who()` does; an e621 shared
+  link keeps "On a shared link, for this tab" as its line and still has a Sign out (it was the wide button's job).
+- **Your favorites.** Shown when e621 is signed in, or Inkbunny is signed in and on. Both signed in: `bothFavLine`
+  when the Inkbunny count has been read this visit, else "On e621 and Inkbunny" (the design's fallback; the count is
+  filled only after Inkbunny's favorites are opened, so a cold Account page usually says the fallback). e621 alone
+  keeps "N posts" / "On e621"; Inkbunny alone "N on Inkbunny" / "On Inkbunny". The row opens Favorites as before.
+- **Reading only** with Inkbunny off keeps the row's line "Inkbunny is off · still signed in" (the off line wins),
+  and the "Sign in to Inkbunny again" row shows only while Inkbunny is signed in (either way).
+- **Settings' account row** reads "Signed in to e621 and Inkbunny" instead of "Signed in to e621 · N follows" when
+  both are signed in (the follow count is on Account's row). On a shared link it keeps its own line.
+- **Sources notes** (For You, Both, "Turning Inkbunny off doesn't sign you out") are as before but now show on the
+  Inkbunny sign-in being held, not on the row that left; "Sign in to e621 too…" is unchanged.
+- **Sources' Inkbunny sign-in row** is a plain row (no well), the name in its line and "Account" as its value; it
+  pushes Settings › Account from Settings (a back returns to Sources).
+- **Marks in wells** are the 20 `SiteMark` in the 32 well, with the lucide nudge off (`.row-well .sitemark`).
+- **Tests.** The old in-row ask, "Sign in again" and the Sources sign-in testids moved: `account-ib*` and
+  `sign-out-confirm-ib` for Inkbunny, `sources-ib-account` is now the new Sources row. New: `e2e/account-both.spec.ts`.
+- **Review round 1 (2026-12-01).** Settings' account row opens Account whenever either site is signed in (e621 out,
+  Inkbunny in: "Signed in to Inkbunny", Inkbunny's name on the avatar), and Sources' "Inkbunny sign-in" row shows
+  while Inkbunny is on or still signed in, so a sign-in held with Inkbunny off can always be removed. Account waits
+  for e621's key only for e621's own parts. A sign-out sheet whose sign-in is gone closes itself with a Back. The two
+  Sign in buttons are named "Sign in to e621" / "Sign in to Inkbunny".
+## 2026-12-01 — the visit limit counts each post once, an hour at a time (owner: "Fair count + timer")
+
+Replaces the per-visit 600 (a module counter, +1 per post accepted into any queue, reset by a reload), which an owner scrolling Popular reached and which then also cut off Following's Inkbunny half. Built in `src/lib/ib/visit.ts`, `queue.ts`, `submission.ts`. My calls:
+
+- **Count each submission once.** The record is submission id → when first counted. A post met again (another feed, a reopened or rebuilt feed, Popular Week then Month) is free; it is looked up at accept time, not fetch time. Counted when a feed accepts it (after ratings, blacklist, media), so what the filters drop never counts.
+- **600 in any trailing 60 minutes.** Entries older than an hour are pruned on each read. When a new post doesn't fit, that post and the rest of the page wait in the queue (`held`, nothing lost) and it ends with cause "cap" and `resumeAt` = the oldest entry's time + 60 min (the simplest honest answer; one slot frees then, and the next-oldest sets the next `resumeAt`). A full window still fetches one page to find out whether it holds only counted posts, which stay free.
+- **Kept in sessionStorage** (`e621.ib.seen`, try/catch, memory only without storage; unreadable data is an empty record), so a reload no longer resets it; a new tab starts clean (sessionStorage is per tab; a deliberate choice, noted for the owner). Clock-skewed future entries are dropped.
+- **Following never counts and is never stopped**: queues with `opts.inbox` (Following; Both Following's Inkbunny child, which is the same `ibQueue({kind:"inbox"})`) skip the record entirely.
+- **It resumes by itself.** A feed screen (`FeedView`) retries at `resumeAt` (same `retry` as busy's), Both's row (`BothRow`) retries the Both feed at it, the player lifts its end card, unpauses and asks for more. `IbQueue.retry()` on a cap un-ends the feed (`exhausted` back to false unless the search really has no more pages). Words: "You've seen a lot from Inkbunny this hour" / "More in N min." (rounded up, "1 min." at the end, ticking every 15 s, no button); Both's row and the player's toast and card use the same.
+- **Suggestion cards: skipped.** `IbWatch.tsx` (`useFill`) is not on main (it is in the unmerged PR #74), so nothing was changed there. When it lands: `api_search`'s `submissions_per_page` is documented in this repo (ENGINEERING §2 uses it; queue.ts sends 100), so a card can ask for 3 to 5 and its queue should be made with `inbox`-style no-count (a `noCount` option) rather than counting card posts.
+- **Reuse what is fetched.** `IbQueue.details()` takes a submission from `rememberSubmission`'s memory instead of asking, only if it was kept within 3 minutes (`FRESH_MS`, `Entry.at`), the queue isn't the inbox (it stamps its own times, and `again`, on the post) and isn't `hideFaved` (a kept `favorite` could be minutes stale and that filter reads it). Otherwise it asks as before. A heart toggled meanwhile shows through the favs overlay (`favs.ts` keys by post id), and anything changed on Inkbunny itself shows within 3 minutes. A reused post is not re-kept (its age is its first fetch's, not renewed by a bridged copy). Accepted cost: a feed opened within 3 minutes of another shows posts at once with no details call; one e2e (Search on Inkbunny) clicked a card's More by mistake because cards were then already there, and now names the toolbar's.
+- Tests inject the clock (`setIbClock`) and simulate a reload (`resetIbCap(true)`).
+
+**Review round 1 fixes (same entry, 2026-12-01).** Both: the limit lifting resumes Inkbunny's child in place (`MergedQueue.lift("ib")`, the child's own `retry`); the merge is not restarted, so nothing under the reader moves (principle 2). Resume waits until a page's worth of places is free (`IB_RESUME_SLOTS` = 100): `resumeAt` is the 100th-oldest count plus an hour, so one freed place no longer gives "More in 1 min." again and again. A new blacklist rule also filters the posts the limit holds back (counted as blacklisted). A heart (`IbQueue.patch`) makes the kept entry stale (`staleSubmission`), so a feed opened within 3 minutes asks for it again; the favs overlay (`favs.ts`) alone shows a heart on a reused post otherwise, and `favs.ts` is not changed (it must not import the Inkbunny chunk). The lift timers fire only while the screen (FeedView, BothRow) or the page (Player: `document.hidden`) is showing, and at once when it comes back if the time has passed; between the time and the timer the words read "More in a moment."
+## 2026-12-01 — stInkBunny's mark, centred with its ears (owner: "C. Between"; design `380c32f`, INKBUNNY-SWITCH §8b)
+Built as drawn: wherever `SiteMark` draws stInkBunny (`[data-site-mark="ib"]`: the tab bar, the bubbles, the fields, the menus, the wells) its svg takes `transform: translateY(15.9%) scale(.88)`; the goo's ink copy (`CapInk`) takes the same two numbers in the mark's units (`translate(0 .318) scale(.88)`, the box being 2). The press's `scale(.9)` stays on the span, so the two don't fight. eLicks21's and Both's marks are unchanged. Measured in the search field (a 20 mark in a 44 field): 10.2 above the ears, 10.5 below the hexagon (the design says 10.2 each; the ears' rotated boxes make the difference), was 5 and 12.2; e2e `ib-switch.spec.ts` "stInkBunny's mark is centred with its ears". Not checked: a real phone.
+## 2026-12-01 — Both shows a cross-post once by any page or a source link (owner: "Pages + source links")
+
+The owner saw duplicates in Favorites on Both (B2/B3). P9 dropped only a single-page Inkbunny copy with the same bytes; the likely misses were Inkbunny submissions with alt pages and e621 copies of another file (P9's own measure: 8% of cross-posts). The owner chose to widen the match. Built (`twins.ts`, `merge.ts`):
+- **Same art** = the e621 MD5 equals any of the four hashes of **any page**, or an e621 source links to the submission: `inkbunny.net/s/123` (with `-p2`, `#pictop` and the like) or `submissionview.php?…id=123`, on inkbunny.net or www only. Nothing else is read from a source (a user page, a file URL, another host never match).
+- **Single page:** the copy the feed reaches second is dropped, as before, now also by source link. When the Inkbunny post went out first and the bridge had not named its e621 copy (other bytes), the dropped e621 post's heart rides on it (`both`, so one heart favorites both) and its footnote says "Also on e621".
+- **Multi-page:** the submission is never dropped (it keeps its pages). Its e621 copies are: when the submission was emitted first, or when it is already loaded in Inkbunny's buffer as the e621 copy comes up (the merge always holds Inkbunny's next post, so a copy close in time is caught). No shared heart (a heart is per submission, a copy is one page).
+- **Call: nothing shown is taken back.** An e621 copy emitted before its multi-page submission was even loaded stays, and so does the submission (the remaining duplicate, rare: the two must be further apart in time than Inkbunny's loaded page). Removing a shown post would move what is being read (principle 2).
+- **Cost:** no request; one pass over Inkbunny's loaded buffer per e621 post taken (≤ a few hundred posts).
+- **Following on Both:** a copy stands in for its twin only in the same part of the order (New, or the seen ones below the divider), so a New post is never dropped for a copy the merge would reach among the seen ones (review round 1).
+- **Known, for the owner:** an e621 edit, colourisation or variant that cites the original submission as its source counts as the same art and is dropped (its heart then rides on the Inkbunny post); a copy dropped for a post that later leaves the feed (a picture that fails, a new blacklist line) is not brought back.
+
+## 2026-12-01 — W: Watch on an Inkbunny artist's page, built (owner: "Yes, lock it"; design `cfe1bb3`)
+Built to DESIGN.md "Watch on an Inkbunny artist's page" and QUESTIONS Q11's measurements.
+- **One route, not two.** `POST /ib/web/watch` (`session`, `name`, `user_id`, `mode` add/remove, `suggest` yes) reads the session's token from the artist's page, posts `watchuser_process.php` as the page's script does, and, after a watch with `suggest`, posts `suggestedmembers_process.php` with the same token. Q11's plan had a separate `/web/suggested`; one call saves Inkbunny a page read per watch, and the suggestions are only ever asked for right after a watch (rule 4). A failed suggestion call costs the watch nothing (no members). Hearts and watches share the website-write limit (`FAV_LIMIT`, 30 a minute per client).
+- **The artist's id.** Posts don't carry it. The watch list has it for anyone you watch; anyone else is looked up once a visit by `username_autosuggest` (exact name), at tap time, not on page open, so a visit costs nothing until Watch is pressed.
+- **The change shows at once** in `ibWatches` (A to Z kept) and is taken back on any failure; the list is read again the next time a screen asks, not right after the write (a read could land before Inkbunny has it).
+- **Card previews** are the artist feed's own queue (first page only: one search and its details), so the blacklist, your ratings and the media setting apply as on their page; it starts when the card comes into view and is thrown away with the card. Nothing to see, or a failed read: the empty Well collage, "Inkbunny", no retry (the designer's rule (b), agreed with me; not owner-picked).
+- **Calls where the design was silent:** unwatch failures say "Couldn't unwatch <name>" and "Sign in again to unwatch" (the drawing names the watch's); a robot check or changed site shows the heart's Reading only toast, whose line mentions hearts; Undo of an Unwatch watches again with no suggestions; Sources says once, under the Inkbunny account, "A watch you make here is public on Inkbunny, as one made there is." (Q11 rule 4; the words are mine).
+- **Not built (not drawn):** the page on Both and on a computer use the same parts unchanged.
+## 2026-12-01 — S5: on every phone the switch is its mark alone (owner: "Yes, every phone"; design note 11)
+Supersedes the 66-wide switch with its name and the "narrower than 360" rule above (`NARROW_BAR`, `CAP_MARK`, `capWidth` are gone). On every phone the switch is 46 wide (`CAP` in `src/shell/tube.ts`), the mark alone, 24 and centred; the divider and the 6 before it are unchanged and the four tabs share the rest: 56.8 at 320, 70.5 at 375, 84.2 at 430 (the designer's figures; measured the same in the e2e). The name stays in the bubbles, the first-time toast, the spoken label ("Showing stInkBunny. Choose a side…") and a computer's sidebar row. The goo's ink copy (`CapInk`) is the mark alone at every width. CSS only lost rules (the bar's name size, the ink copy's text). Earlier entries that give 66 or 65.5 are history.

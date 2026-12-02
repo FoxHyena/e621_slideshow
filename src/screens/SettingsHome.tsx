@@ -24,7 +24,7 @@ import { useStore } from "@/state/store";
 /** What each Settings group holds, in a muted line under its name (DESIGN.md "Settings"). */
 const SECTION_ROW: Record<Exclude<SettingsSection, "account">, { icon: LucideIcon; line: string }> = {
   content: { icon: Shield, line: "Ratings and blacklist" },
-  sources: { icon: Layers, line: "Inkbunny and its sign-in" },
+  sources: { icon: Layers, line: "Inkbunny is off" }, // (the row says "Inkbunny is on" while it is)
   slideshow: { icon: Play, line: "Style, timing and videos" },
   "for-you": { icon: Sparkles, line: "What For You searches" },
   app: { icon: Smartphone, line: "Install, data and about" },
@@ -37,7 +37,9 @@ const SECTION_ROW: Record<Exclude<SettingsSection, "account">, { icon: LucideIco
 function AccountRow({ open }: { open: (e: React.MouseEvent) => void }) {
   const { user, link } = useStore(getSession().store, (s) => s);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
-  if (!user)
+  const ibUser = useStore(getIbFlags().store, (f) => f.user);
+  const ibIn = ibUser !== null && IB_WORKER !== null;
+  if (!user && !ibIn)
     return (
       <div className="list-group" role="group" aria-label="Account">
         <div className="list-row" data-testid="settings-account">
@@ -54,15 +56,17 @@ function AccountRow({ open }: { open: (e: React.MouseEvent) => void }) {
         </div>
       </div>
     );
+  // e621 signed out but Inkbunny still signed in: the row opens Account all the same, or that sign-in could not be removed
+  const name = user ? user.name : ibUser!;
   return (
     <ul className="list-group" aria-label="Account">
       <li>
         {/* the app's own router handles it (onClick), like every in-app link */}
         <a href={`/settings/${"account" satisfies SettingsSection}`} className="list-row" data-account="" onClick={open} data-testid="settings-account">
-          <Avatar seed={user.name} className="row-mark-l" />
+          <Avatar seed={name} className="row-mark-l" />
           <span className="row-text">
-            <b>{user.name.replaceAll("_", " ")}</b>
-            <small>{`${link ? "On a shared link" : "Signed in to e621"}${follows !== null && !link ? ` · ${follows.toLocaleString("en")} follows` : ""}`}</small>
+            <b>{name.replaceAll("_", " ")}</b>
+            <small data-testid="settings-account-line">{!user ? "Signed in to Inkbunny" : ibIn && !link ? "Signed in to e621 and Inkbunny" : `${link ? "On a shared link" : "Signed in to e621"}${follows !== null && !link ? ` · ${follows.toLocaleString("en")} follows` : ""}`}</small>
           </span>
           <ChevronRight aria-hidden className="row-chev" />
         </a>
@@ -108,7 +112,7 @@ export function SettingsHome({ onSection }: { onSection: (s: SettingsSection) =>
                 </span>
                 <span className="row-text">
                   <b>{SECTION_LABEL[s]}</b>
-                  <small>{line}</small>
+                  <small data-testid={`settings-line-${s}`}>{s === "sources" ? (ibOn ? "Inkbunny is on" : "Inkbunny is off") : line}</small>
                 </span>
                 {s === "slideshow" && <span className="row-value">{seconds} s</span>}
                 {s === "sources" && <span className="row-value">{ibOn ? "e621, Inkbunny" : "e621"}</span>}
