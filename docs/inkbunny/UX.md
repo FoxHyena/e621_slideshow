@@ -196,9 +196,12 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
   viewer use the full file (ENGINEERING §8).
 - **Multi-page submissions.** A feed shows a multi-page submission once, by its first page. Its card
   well reads "Comic · 12 pages ›" when Inkbunny types it a Comic, else "12 pages ›"; both open the
-  reader at `/ib-comic/<sub>`. **Play and the viewer step through every page** of a submission before
-  the next post, so a set of variants isn't cut to page one; the player's "next" skip goes to the next
-  post, swiping goes page by page. The hour's limit counts posts, not pages (600 distinct posts an hour, §12).
+  reader at `/ib-comic/<sub>`. **The viewer steps through every page** of a submission. **Play plays every
+  page only from Your favorites** (stInkBunny or Both) while Settings › Slideshow › "Every page in favorites"
+  is on (the default); every other feed, and Off, play one slide per post, its first page, and the capsule
+  reads "5 pages" and opens the reader on page 1 (DESIGN.md "Inkbunny sets in Play"). In the full mode the
+  capsule reads "Page 3 of 5", the top count counts posts, the player's "next" skip goes to the next post,
+  swiping and the arrow keys go page by page. The hour's limit counts posts, not pages (600 distinct posts an hour, §12).
 - Videos: play and seek like e621 videos. A video that fails through the pass-through shows the
   "can't be shown" well with "Open on Inkbunny".
 - The post page for an Inkbunny post: the same page, "Open on Inkbunny ↗" in place of "Open on e621",
@@ -290,13 +293,22 @@ toast.
   shows as the first copy the feed reaches (usually the e621 post, with "Also on Inkbunny"; an Inkbunny survivor says
   "Also on e621" and its heart favorites both). A multi-page submission keeps its pages: its e621 copies go, unless one
   was already shown before the submission was loaded (nothing shown is taken back).
-- **The site row**: when one site can't give posts, the other's show with one row at the top. Its words
-  and action come from §12's cause table (couldn't reach → Retry; slowing down → retries by itself; off,
-  or the cap → no action), plus **signed out of Inkbunny → "Inkbunny signed you out · Sign in"** and
-  **Reading only** (no row: hearts only). Nothing slots into what you're reading.
+- **Notices on Both (owner 2026-12-01, "A. Yes, toasts"): a toast when there is nothing to press, a row when there is a button.**
+  When one site can't give posts, the other's show. A notice that stays true and has a button is a row under the chips, the
+  app's two-line banner (the sunk capsule, a 36 button at its right end): **"Inkbunny posts are missing" / "e621 posts are
+  missing" · Retry**; **"Inkbunny asked us to slow down" / "Trying again in 30 s." · Retry** (it counts the 30 s it retries
+  itself in, at the top of the list); **"Inkbunny signed you out" · Sign in**. The row goes the moment its cause does.
+  **Reading only** has no row (hearts only). Nothing slots into what you're reading, and nothing is plain text under the chips.
+- **Two toasts** (the app's own: a round mark, the message, no button, 4 s, one at a time): the hour's limit, a clock mark,
+  "You've seen a lot from Inkbunny this hour" / "More in N min.", once when it is reached and once when a screen is first
+  shown while it is on (not on coming back to the tab; the minutes are a snapshot); and "Inkbunny isn't available right now",
+  an info mark, once per visit to the app, not per screen. e621's posts go on; Inkbunny's return in place when the limit lifts.
 - **First paint**: the e621 side keeps its saved first page (instant, as today). Both waits at most
-  1.5 s for Inkbunny; after that it shows e621 with the row "Loading Inkbunny…", and Inkbunny's posts
-  arrive behind the new-posts pill, never into the list you're reading.
+  1.5 s for Inkbunny; after that it shows e621 and a **chip** at the right end of Following's status line (owner 2026-12-01,
+  "A. Chip"): the late site's mark at 16, its name ("Inkbunny") and a 12 ring, in a 28 Well capsule that takes no room of its
+  own. A status (`role=status`, "Loading Inkbunny"), not a button; with reduced motion the ring holds still. It goes when the
+  site answers (its posts arrive behind the new-posts pill, never into the list you're reading) or fails (the missing row).
+  An answer inside the 1.5 s never shows it.
 - Both is a position of the one site switch (§18): one choice for the whole app, not a chip per screen.
 - The "Sign in to Inkbunny" rows of §16 have a "Not now" that hides them for 30 days.
 
@@ -319,8 +331,8 @@ Each cause says what happened; e621 is never affected by any of them.
 | Offline | the app's offline banner (as e621) | same | rolls back, "You're offline" |
 | Our server or Inkbunny unreachable (502, network error, a timeout) | "Couldn't reach Inkbunny" · Try again | e621 + row "Inkbunny posts are missing · Retry" | rolls back, "Couldn't reach Inkbunny" |
 | Inkbunny asked us to slow down (429, busy) | Snooze · "Inkbunny asked us to slow down" · "Trying again in 30 s." · Try now | e621 + the missing row, which retries itself after 30 s | rolls back, "Inkbunny asked us to slow down. Try again in a minute." |
-| Switched off (`off`) | "Inkbunny isn't available right now" · no button | e621 + row "Inkbunny isn't available right now" (no Retry) | the API off: rolls back, same words; `off` on hearts alone is Reading only (§9) |
-| The hour's limit (600 distinct posts in any 60 minutes; a 40-page post counts once, a post seen again counts nothing; Following never counts or stops) | "You've seen a lot from Inkbunny this hour" · "More in N min." (rounded up, "1 min." at the end) · no button; the feed goes on by itself when the time passes | e621 + row "You've seen a lot from Inkbunny this hour. More in N min." (no Retry; the row retries itself at the time) | unaffected |
+| Switched off (`off`) | "Inkbunny isn't available right now" · no button | e621 + a toast with an info mark, once per visit (no row) | the API off: rolls back, same words; `off` on hearts alone is Reading only (§9) |
+| The hour's limit (600 distinct posts in any 60 minutes; a 40-page post counts once, a post seen again counts nothing; Following never counts or stops) | "You've seen a lot from Inkbunny this hour" · the feed's foot (owner 2026-12-01, "A. Foot of the feed"): a clock in a 40 Well disc between two rules, the headline, "More in N min." (rounded up, redrawn once a minute, then "More in under a minute."); no button; it goes by itself at zero and the feed loads more | e621 + a toast with a clock, once (no row; the limit lifts by itself at the time) | unaffected |
 
 **The player at the cap**: it finishes the current slide, then plays on with e621 posts if the feed is
 Both, else stops on the cap block, with a toast either way.
@@ -495,3 +507,5 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
   are left untouched.
 
 - **Waiting pictures and the artist page's wells (owner, 2026-12-01: "Every one", "Yes, lock it").** A picture on its way wears the light band on its empty Well (a tile, a card's picture, the viewer, an artist card's three previews, an Inkbunny artist's round picture, a comic's thumbnails); it starts after 200 ms, stops after 20 s, and with reduced motion is a steady lighter tone. The artist page shows "posts" and "last post" (and "you faved" when signed in with one) from the start, each with a bar where its number goes, as tall as it will be; no empty panel. Inkbunny's artist line reads "Inkbunny" until the count.
+## 19. The one-time "Inkbunny is here" sheet (owner, 2026-12-01: "sheet, once"; released by `NEXT_PUBLIC_IB_ANNOUNCE=1`)
+- Once per device, the app's sheet over a clear first screen, only while Inkbunny is off: stInkBunny's mark (24) in a 44 Well disc, "Inkbunny is here" / "New in this app", the Close, three sentences, one wide raised "Turn on Inkbunny" (not gold). The button turns Inkbunny on (the switch's first arrival and the "Inkbunny is on" toast) and opens Settings › Account, where Inkbunny's row has its Sign in; nothing is pressed for the person. Close, a tap outside, a drag down and Back mean "not now"; every answer ends it for good. Absent in any build without the gate (DECISIONS 2026-12-01).

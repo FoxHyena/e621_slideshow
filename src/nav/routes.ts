@@ -12,6 +12,8 @@ const IB_BUILD = IB_WORKER !== null;
 export const SIGN_IN_SHEET = "sign-in";
 /** Inkbunny's sign-in sheet (docs/inkbunny/UX.md §2): its own name, its own site's colours. */
 export const IB_SIGN_IN_SHEET = "ib-sign-in";
+/** The one-time "Inkbunny is here" sheet (src/screens/IbAnnounce.tsx): named here so the shell can tell a restored entry for it from one it can show. */
+export const IB_ANNOUNCE_SHEET = "ib-announce";
 
 export type Tab = "following" | "for-you" | "artists" | "settings";
 export const TABS: Tab[] = ["following", "for-you", "artists", "settings"];

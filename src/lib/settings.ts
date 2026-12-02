@@ -91,6 +91,8 @@ export interface PlaybackSettings {
   /** 0 = play videos to their end */
   videoMaxSec: number;
   loop: boolean;
+  /** Your favorites plays every page of an Inkbunny post (DESIGN.md "Inkbunny sets in Play"); off plays its first page */
+  everyPage: boolean;
   /** a comic's page in the reader (DESIGN.md "Comics, part two"): its own time, not `intervalSec` */
   comicPageSec: number;
 }
@@ -119,5 +121,6 @@ export const DEFAULT_PLAYBACK: PlaybackSettings = {
   videoMuted: true,
   videoMaxSec: 60,
   loop: true,
+  everyPage: true,
   comicPageSec: 20,
 };

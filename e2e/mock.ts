@@ -167,6 +167,8 @@ export interface E621Mock {
   followLimit: number;
   /** tags e621 doesn't know: a follow skips them with "does not exist" */
   unknownTags: string[];
+  /** ms the follows read waits before answering */
+  subscriptionsDelay: number;
   /** GET /tag_subscriptions.json calls */
   subscriptionReads: number;
   /** e621's pools (GET /pools.json?search[id]=…) */
@@ -216,6 +218,7 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     meDelay: 0,
     searchFails: () => false,
     subscriptions: null,
+    subscriptionsDelay: 0,
     lastSeen: 0,
     visits: 0,
     visitMoves: true,
@@ -348,6 +351,7 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     if (url.pathname === "/tag_subscriptions.json" && req.method() === "GET") {
       if (!auth) return json(route, { success: false, reason: "Access denied" }, 403);
       state.subscriptionReads++;
+      if (state.subscriptionsDelay) await new Promise((r) => setTimeout(r, state.subscriptionsDelay));
       return json(route, [...(state.subscriptions ?? [])].sort().map(subRow));
     }
 

@@ -357,7 +357,8 @@ export async function ibSignedIn(page: Page, mock: IbMock, user = IB_TEST_USER, 
 
 /** Hosts the mocks own: this app, the fake Worker and e621's (e2e/mock.ts). Anything else is a stray request. */
 const PORT = Number(process.env.E6_PORT ?? 3621);
-const OWNED = new RegExp(`^(localhost:${PORT}|ib-worker\\.test|(static1\\.)?e621\\.net)$`);
+const ANNOUNCE_PORT = Number(process.env.E6_ANNOUNCE_PORT ?? PORT + 100);
+const OWNED = new RegExp(`^(localhost:(${PORT}|${ANNOUNCE_PORT})|ib-worker\\.test|(static1\\.)?e621\\.net)$`);
 const E621 = /(^|\.)e621\.net$/;
 
 /**

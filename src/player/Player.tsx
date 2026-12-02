@@ -25,6 +25,7 @@ import { revealY, setLockedY } from "@/nav/scroll";
 import { getFavs, favedOf, heartLands, heartOf, heartPops, opensInstead } from "@/state/favs";
 import { heartLabelCount } from "./heartLabel";
 import { getGoo } from "@/state/goo";
+import { useBound } from "@/state/useBound";
 import { getFeeds } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
@@ -39,7 +40,8 @@ import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
 import { idNumber, siteOf, type PostId } from "@/lib/ib/ids";
-import { capOnce, cardId, moveTarget, ownerIndex, slidesOf } from "@/lib/slideshow/pages";
+import { capOnce, cardId, moveTarget, ownerIndex, reseat, slidesOf } from "@/lib/slideshow/pages";
+import { playsEveryPage } from "@/lib/slideshow/scope";
 import { ibStateWords, useNow } from "@/components/StatePanels";
 import { postLabel } from "@/nav/postLinks";
 import { sitePostUrl } from "@/nav/siteLinks";
@@ -92,15 +94,19 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   useStore(getSession().store, (s) => s.ready);
-  const feed = reg.bound(base.key);
+  // (the screen under the show may bind its feed after this renders)
+  const feed = useBound(base.key);
   const version = useStore(feed?.version ?? reg.generation, (v) => v);
   const queue = feed?.queue ?? null;
   const posts = queue?.posts ?? [];
-  // The slides: an Inkbunny submission is its pages, one after another (UX §6); e621's are its posts.
+  const playback = usePlayback(base);
+  // an Inkbunny set plays in full only when Play was started from Your favorites and the setting is on; everywhere else its first page
+  // latched when the player opens (it is keyed on its entry): the setting changing under a show doesn't re-cut its slides
+  const [everyPage] = useState(() => playsEveryPage(base, playback));
+  // The slides: an Inkbunny submission is its pages when `everyPage` (DESIGN.md "Inkbunny sets in Play"); else its first page. e621's are its posts.
   // The queue's posts array can grow in place, so the memo goes by its length and the feed's version.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `posts` is read through its length and `version`
-  const slides = useMemo(() => slidesOf(posts), [posts, posts.length, version]);
-  const playback = usePlayback(base);
+  const slides = useMemo(() => slidesOf(posts, everyPage), [posts, posts.length, version, everyPage]);
   /** the comic reader, opened from a slide's capsule, stands over the show and holds it */
   const reading = !!top.route.read;
   // (its sheets are its own)
@@ -108,7 +114,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
 
   const wanted = top.route.play ?? "first";
   const wantedId = paramId(wanted);
-  const found = wanted === "first" ? (slides.length ? 0 : -1) : slides.findIndex((p) => p.id === wantedId);
+  // a reload on a page the show no longer plays on its own (Off, another feed) lands on its post's first page
+  const found = wanted === "first" ? (slides.length ? 0 : -1) : slides.findIndex((p) => p.id === wantedId || (!everyPage && wantedId !== null && cardId(p.id) === cardId(wantedId)));
   const index = Math.max(0, found);
   const current: Post | undefined = found >= 0 ? slides[index] : undefined;
   /** where this slide's post sits in the queue (the counter, and what `ensure` takes): the same as `index` for e621 */
@@ -179,7 +186,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   // `first` (a link) or an id from a reload: settle on a real post id, loading pages to find it.
   const looked = useRef(0);
   /** the last post we were on, and where: if it leaves the queue (blacklisted, failed), move on from there */
-  const placed = useRef<{ id: string; index: number } | null>(null);
+  const placed = useRef<{ id: string; post: number } | null>(null);
   useEffect(() => {
     if (!queue || reading) return;
     if (wanted === "first") {
@@ -188,12 +195,15 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       return;
     }
     if (found >= 0) {
-      placed.current = { id: wanted, index };
+      // the URL names the slide on screen: a page this show doesn't play on its own is its post's first page
+      const shown = postParam(slides[index].id);
+      if (shown !== wanted) return void nav.replace({ screen: top.route.screen, play: shown });
+      placed.current = { id: wanted, post: postAt };
       return;
     }
     if (placed.current?.id === wanted) {
       // We were showing it and it's gone: the post that took its place, no searching.
-      if (slides.length) nav.replace({ screen: top.route.screen, play: postParam(slides[Math.min(placed.current.index, slides.length - 1)].id) });
+      if (slides.length) nav.replace({ screen: top.route.screen, play: postParam(slides[reseat(posts, slides, placed.current.post)].id) });
       else if (!queue.loading && !queue.exhausted && !queue.error) void queue.ensure(0);
       return;
     }
@@ -225,7 +235,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (here !== null) return show(here);
     await queue.ensure(postAt);
     // asked again after the wait: the queue has grown (and, for Inkbunny, grown in pages)
-    const live = slidesOf(queue.posts);
+    const live = slidesOf(queue.posts, everyPage);
     const target = moveTarget(live, index, 1, by);
     if (target !== null) return show(target, live);
     if (queue.exhausted && queue.posts.length > 0) {
@@ -627,7 +637,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         >
           {/* the artist and the comic's capsule: one cell on a computer (globals.css), two rows on a phone */}
           <div className="player-lead">
-            {current && comic && <ComicBar comic={comic} onRead={read} />}
+            {current && comic && <ComicBar comic={comic} onRead={read} everyPage={everyPage} />}
             {current && (
               <div className="player-who">
                 <Avatar seed={by ?? `post:${current.id}`} photo={current.ib?.icon} className="post-avatar" />

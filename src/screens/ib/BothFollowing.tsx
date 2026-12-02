@@ -39,6 +39,7 @@ import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import { BothRow } from "./BothRow";
+import { LateChip } from "./LateChip";
 import { EmptyInbox } from "./EmptyInbox";
 
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
@@ -411,6 +412,8 @@ function BothFeed({
 
   const caughtNote = ibs.marked ? "Inkbunny still shows them as unread" : fs.marked === "e621" ? "Marked as seen on e621" : fs.marked === "local" ? "Marked as seen on this device" : ibs.olderNote ? "Older posts are below." : undefined;
   const lateIb = q?.late.find((l) => l.site === "ib");
+  // a site that has not answered yet, past the 1.5 s Both waits: its chip stands at the end of the status line
+  const waiting = q?.late.find((l) => !l.ready);
   const followCount = fs.anchor?.tag_count ?? null;
 
   const tools = (
@@ -431,26 +434,24 @@ function BothFeed({
       <Suspense fallback={null}>
         <PullToRefresh enabled={visible && !sheet && !play} onRefresh={pull} />
       </Suspense>
-      <p className="screen-sub" aria-live="polite" data-testid="following-status">
-        {label && unseen > 0 ? (
-          <>
-            <b>{label}</b> since your last visit
-          </>
-        ) : (
-          label
-        )}
-      </p>
+      <div className="both-status" data-late={waiting ? "" : undefined}>
+        <p className="screen-sub" aria-live="polite" data-testid="following-status">
+          {label && unseen > 0 ? (
+            <>
+              <b>{label}</b> since your last visit
+            </>
+          ) : (
+            label
+          )}
+        </p>
+        {waiting && <LateChip site={waiting.site} />}
+      </div>
       <ChipsRow filters={filters} chips={[...CHIPS]} onChange={change} />
-      {q && <BothRow failures={failures} retry={() => {
+      {q && <BothRow failures={failures} lift={() => q.lift("ib")} retry={() => {
         // e621's marker never came: read it again and start afresh; any other failed side (Inkbunny's) starts over too
         if (e6FailedAtStart && failures.some((f) => f.site === "e6")) onStartRetry();
         if (!e6FailedAtStart || failures.some((f) => f.site !== "e6")) q.retry();
       }} />}
-      {lateIb && !lateIb.ready && (
-        <div className="feed-more-row both-row" role="status" data-testid="both-loading-ib">
-          <span>Loading Inkbunny…</span>
-        </div>
-      )}
       {(fs.newer || fs.stale || ibs.newer || newer || lateIb?.ready) && (
         <div className="top-pill-row">
           <button type="button" className="top-pill" onClick={showNewer} data-testid="new-posts-pill">

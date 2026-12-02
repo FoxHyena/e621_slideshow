@@ -35,16 +35,7 @@ import { askError, autoAllowed, type IbAskError } from "@/components/IbAskPanel"
 import { ibCore } from "@/shell/lazy";
 import { postScreen } from "@/nav/postLinks";
 import { WaitImg } from "@/feed/picWait";
-
-/** The pages glyph (the mock's "frames": a page with one behind it), at 2.2 stroke like the player's glass. */
-function Pages(props: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...props}>
-      <rect x="3" y="7" width="14" height="14" rx="3" />
-      <path d="M7 3h11a3 3 0 0 1 3 3v11" />
-    </svg>
-  );
-}
+import { PagesGlyph as Pages } from "./tileMark";
 
 // ---- pools ---------------------------------------------------------------------
 
@@ -507,8 +498,15 @@ export async function closeOntoComic(id: number, entries: number) {
  * The viewer's comic bar: the comic's name and the page; it opens the Pages sheet. In a slideshow
  * (`onRead`) it says "Read from page 3" and opens the reader there, its chevron pointing on.
  */
-export function ComicBar({ comic, onRead, up }: { comic: Comic; onRead?: () => void; up?: boolean }) {
-  const words = onRead ? `Read from page ${comic.page}` : `Page ${comic.page} of ${comic.total}`;
+export function ComicBar({ comic, onRead, up, everyPage }: { comic: Comic; onRead?: () => void; up?: boolean; everyPage?: boolean }) {
+  // an Inkbunny set in Play says where it is ("Page 3 of 5") when every page plays, else how long it is ("5 pages");
+  // the reader opens on that page either way (DESIGN.md "Inkbunny sets in Play")
+  // `everyPage` is only ever given by Play's capsule (`onRead`); the viewer's bar always says "Page 3 of 5"
+  const ib = isIbPool(comic.pool.id);
+  const read = `Read from page ${comic.page}`;
+  const words = onRead ? (ib ? (everyPage ? `Page ${comic.page} of ${comic.total}` : `${comic.total} pages`) : read) : `Page ${comic.page} of ${comic.total}`;
+  // the name includes what the capsule shows (WCAG 2.5.3); e621's stays as it was
+  const label = onRead ? (ib ? `${comic.name}. ${words}. ${read}` : `${comic.name}. ${read}`) : `${comic.name}. Show all pages`;
   return (
     <button
       type="button"
@@ -516,7 +514,7 @@ export function ComicBar({ comic, onRead, up }: { comic: Comic; onRead?: () => v
       data-go={onRead ? "" : undefined}
       data-up={up || undefined}
       data-site={isIbPool(comic.pool.id) ? "ib" : undefined}
-      aria-label={`${comic.name}. ${onRead ? words : "Show all pages"}`}
+      aria-label={label}
       onClick={onRead ?? (() => getNav().openSheet("comic-pages"))}
       data-testid={onRead ? "slide-comic" : "viewer-comic"}
     >

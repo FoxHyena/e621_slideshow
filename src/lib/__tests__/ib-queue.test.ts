@@ -385,7 +385,100 @@ describe("IbQueue", () => {
     ib.setIbAccount("member");
     await q.ensure(0);
     expect(call).not.toHaveBeenCalled();
+    // silent on purpose: the registry replaces a queue of a left account, and a Retry on it would fail the same way again
+    expect([q.error, q.cause]).toEqual([null, null]);
     ib.setIbAccount(null);
+  });
+
+  it("a lane abort nobody asked for, the account unchanged, is asked again, and only a third in a row is a failure Retry can mend", async () => {
+    const abort = () => new DOMException("aborted", "AbortError");
+    // one blip: it heals by itself, nothing shown
+    let blips = 1;
+    const inner = fake(10);
+    const flaky = vi.fn(async (script: string, fields: Record<string, string>) => {
+      if (blips > 0) {
+        blips--;
+        throw abort();
+      }
+      return inner(script, fields);
+    });
+    const q = queue(flaky as never);
+    await q.ensure(0);
+    expect([q.error, q.cause, q.loading, q.posts.length]).toEqual([null, null, false, 10]);
+    // gone for good: after the third ask it says so
+    let drop = true;
+    const gone = vi.fn(async (script: string, fields: Record<string, string>) => {
+      if (drop) throw abort();
+      return inner(script, fields);
+    });
+    const g = queue(gone as never);
+    await g.ensure(0);
+    expect(gone).toHaveBeenCalledTimes(4);
+    expect([g.error, g.cause, g.loading, g.posts.length]).toEqual(["Couldn't reach Inkbunny", "unreachable", false, 0]);
+    drop = false;
+    g.retry();
+    await g.ensure(0);
+    expect([g.error, g.posts.length]).toEqual([null, 10]);
+  });
+
+  it("an abort met because the account changed says nothing: the registry replaces the queue (setIbAccount then dropWhere in one turn)", async () => {
+    const reg = (await import("@/state/feeds")).createRegistry(() => vi.fn().mockResolvedValue([]));
+    let release: () => void = () => {};
+    const call = vi.fn(async () => {
+      await new Promise<void>((r) => (release = r));
+      throw new DOMException("aborted", "AbortError");
+    });
+    const feed = reg.custom("ib:old", () => queue(call as never));
+    const q = feed.queue as InstanceType<typeof ib.IbQueue>;
+    const asking = q.ensure(0);
+    await Promise.resolve();
+    const g = reg.generation.get();
+    // as state/ib.ts does it, with no await between
+    ib.setIbAccount("member");
+    reg.dropWhere("ib:");
+    release();
+    await asking;
+    expect([q.error, q.cause]).toEqual([null, null]);
+    expect(reg.generation.get()).toBeGreaterThan(g);
+    expect(reg.peek("ib:old")).toBeUndefined();
+    ib.setIbAccount(null);
+  });
+
+  it("Both: a child that meets one foreign abort (same account) heals and its lane is not dead; one gone for good is dead for that merge, and only a restart brings it back", async () => {
+    const { MergedQueue } = await import("@/lib/ib/merge");
+    const abort = () => new DOMException("aborted", "AbortError");
+    const make = (failures: number) => {
+      let left = failures;
+      const inner = fake(5);
+      const call = vi.fn(async (script: string, fields: Record<string, string>) => {
+        if (left > 0) {
+          if (failures < 100) left--;
+          throw abort();
+        }
+        return inner(script, fields);
+      });
+      const child = queue(call as never);
+      return new MergedQueue("both:t", () => [{ site: "ib", queue: child, key: (p: Post) => String(p.id) }]);
+    };
+    const blip = make(1);
+    await blip.ensure(0);
+    expect(blip.failures).toEqual([]);
+    expect(blip.posts).toHaveLength(5);
+    const gone = make(1000);
+    await gone.ensure(0);
+    expect(gone.failures).toMatchObject([{ site: "ib", cause: "unreachable", message: "Couldn't reach Inkbunny" }]);
+    // dead is sticky for the life of that merge: nothing asks the child again (a retry restarts the whole feed)
+    await gone.ensure(0);
+    expect(gone.failures).toHaveLength(1);
+    expect(gone.posts).toHaveLength(0);
+  });
+
+  it("an abort the queue itself asked for (cancel) says nothing", async () => {
+    const q = queue(fake(10));
+    const p = q.ensure(0);
+    q.cancel();
+    await p;
+    expect([q.error, q.cause]).toEqual([null, null]);
   });
 
   it("remove and patch find a submission by any of its pages (hearts are per submission)", async () => {
