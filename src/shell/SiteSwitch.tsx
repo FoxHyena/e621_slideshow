@@ -82,14 +82,17 @@ export function CapInk({ uid, x, transform, site, mark = false }: { uid: string;
       </defs>
       {/* mark alone (a phone narrower than 360): the mark in the middle of the tab's 54, as the switch has it */}
       <g transform={`translate(${x} ${mark ? 32 : 23}) scale(12)`}>
-        {/* stInkBunny's two ears, as its mark has them, in the one colour */}
-        {site === "ib" &&
-          [-1, 1].map((d) => (
-            <g key={d} transform={`translate(${d * 0.44} -.6) rotate(${d * 10})`}>
-              <rect x="-.21" y="-1.08" width=".42" height="1.25" rx=".21" />
-            </g>
-          ))}
-        <path d={HEX} mask={`url(#goo-play-${uid})`} />
+        {/* stInkBunny's mark at 88% and lowered 15.9% of its box (2 units), as the switch draws it (INKBUNNY-SWITCH §8b) */}
+        <g transform={site === "ib" ? "translate(0 .318) scale(.88)" : undefined}>
+          {/* stInkBunny's two ears, as its mark has them, in the one colour */}
+          {site === "ib" &&
+            [-1, 1].map((d) => (
+              <g key={d} transform={`translate(${d * 0.44} -.6) rotate(${d * 10})`}>
+                <rect x="-.21" y="-1.08" width=".42" height="1.25" rx=".21" />
+              </g>
+            ))}
+          <path d={HEX} mask={`url(#goo-play-${uid})`} />
+        </g>
       </g>
       {!mark && (
         <text x={x} y={49} textAnchor="middle">
