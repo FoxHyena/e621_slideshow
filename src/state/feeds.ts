@@ -93,7 +93,8 @@ export interface Registry {
   dropKept(): void;
   /**
    * Stop and drop every feed whose key starts so (Inkbunny's `ib:` feeds when the Inkbunny account
-   * changes: what one account saw is not served to the next). Screens ask again.
+   * changes: what one account saw is not served to the next). Screens ask again: `generation` bumps even when no
+   * feed matched, since a screen may hold one the registry evicted.
    */
   dropWhere(prefix: string): void;
   peek(key: string): Feed | undefined;
@@ -102,8 +103,14 @@ export interface Registry {
   setBlacklist(text: string): void;
   /** bumps when feeds were dropped, so screens ask again */
   generation: Store<number>;
-  /** Which feed a history entry shows, so the player over it can page the same queue. */
+  /**
+   * Which feed a history entry shows, so the player over it can page the same queue. A screen binds as it renders,
+   * which may be after the player over it rendered (their chunks come in either order): `bindings` bumps then, so
+   * whoever reads `bound` asks again.
+   */
   bind(entryKey: string, feed: Feed): void;
+  /** bumps (after the render that bound) when an entry's feed changed: a reader of `bound` subscribes to it */
+  bindings: Store<number>;
   bound(entryKey: string): Feed | undefined;
 }
 
@@ -117,8 +124,9 @@ export function createRegistry(
    * The feed each history entry shows. Holds the feed itself, not its key: a hidden screen keeps
    * paging a feed the registry evicted, and its player must find that same one.
    */
-  const bindings = new Map<string, Feed>();
+  const bound = new Map<string, Feed>();
   const generation = createStore(0);
+  const bindings = createStore(0);
   let rules = parseBlacklist(blacklist);
 
   // Dropping only forgets the feed: a hidden screen (and its player) may still hold and page it.
@@ -129,8 +137,8 @@ export function createRegistry(
     f.queue.cancel?.();
   };
   /** Stop and drop the feeds that match (the account changed: what one account saw is not served to the next). Screens ask again. */
-  const dropMatching = (test: (f: Feed) => boolean) => {
-    let any = false;
+  const dropMatching = (test: (f: Feed) => boolean, always = false) => {
+    let any = always;
     for (const f of [...feeds.values()]) {
       if (!test(f)) continue;
       f.queue.dispose?.();
@@ -164,6 +172,7 @@ export function createRegistry(
 
   return {
     generation,
+    bindings,
     get(spec, env) {
       const key = feedKey(spec, env);
       return add(key, spec, (onChange) => {
@@ -192,7 +201,8 @@ export function createRegistry(
       generation.set((g) => g + 1);
     },
     dropKept: () => dropMatching((f) => f.keep),
-    dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix)),
+    // always says so: a feed evicted earlier is no longer here to match, yet a hidden screen still holds it (and its queue of the old account)
+    dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix), true),
     peek: (key) => feeds.get(key),
     size: () => feeds.size,
     setBlacklist(text) {
@@ -210,16 +220,18 @@ export function createRegistry(
       for (const f of feeds.values()) f.queue.setRules(next);
     },
     bind(entryKey, f) {
-      if (bindings.get(entryKey) === f) return;
-      bindings.delete(entryKey);
-      bindings.set(entryKey, f);
+      if (bound.get(entryKey) === f) return;
+      bound.delete(entryKey);
+      bound.set(entryKey, f);
       // Entries long gone from history: keep the newest few dozen.
-      for (const k of bindings.keys()) {
-        if (bindings.size <= MAX_BINDINGS) break;
-        bindings.delete(k);
+      for (const k of bound.keys()) {
+        if (bound.size <= MAX_BINDINGS) break;
+        bound.delete(k);
       }
+      // Bound while a screen renders: the readers (a player over it) hear of it after the render, not during it.
+      queueMicrotask(() => bindings.set((n) => n + 1));
     },
-    bound: (entryKey) => bindings.get(entryKey),
+    bound: (entryKey) => bound.get(entryKey),
   };
 }
 

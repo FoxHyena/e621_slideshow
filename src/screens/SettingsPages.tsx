@@ -522,6 +522,7 @@ const SHEET = "choose:";
 function Slideshow() {
   const prefs = getPrefs();
   const p = useStore(prefs.store, (x) => x.playback);
+  const ibOn = useStore(getIbFlags().store, (f) => f.on);
   const { sheet } = useScreen();
   const set = (patch: Partial<PlaybackSettings>) => prefs.setPlayback({ ...prefs.store.get().playback, ...patch });
   const open = (k: ChoiceKey) => getNav().openSheet(`${SHEET}${k}`);
@@ -584,6 +585,7 @@ function Slideshow() {
       </div>
       <div className="list-group" data-flat>
         <SwitchRow title="Loop at the end" line="Off stops on the last post" on={p.loop} set={(loop) => set({ loop })} testId="slideshow-loop" />
+        {ibOn && <SwitchRow title="Every page in favorites" line="Inkbunny posts. Off plays the first page" on={p.everyPage} set={(everyPage) => set({ everyPage })} testId="slideshow-every-page" />}
         {choiceRow("preloadCount")}
       </div>
       <button type="button" className="text-btn settings-reset" onClick={() => set({ ...DEFAULT_PLAYBACK })} data-testid="slideshow-reset">

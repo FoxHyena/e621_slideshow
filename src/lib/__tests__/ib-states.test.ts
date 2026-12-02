@@ -17,12 +17,14 @@ describe("the words by cause", () => {
     // UX §12: just the headline, no button
     expect(ibStateWords("off")).toMatchObject({ head: "Inkbunny isn't available right now", text: "", action: null });
     expect(ibStateWords("cap")).toMatchObject({ head: "You've seen a lot from Inkbunny this hour", text: "More soon.", action: null });
-    // the hour's limit says when: whole minutes, rounded up, 1 at the end
+    // the hour's limit says when: whole minutes, rounded up, and "under a minute" for the last one
     const at = 1_000_000_000_000;
     expect(ibStateWords("cap", at + 12 * 60_000, at).text).toBe("More in 12 min.");
     expect(ibStateWords("cap", at + 12 * 60_000 - 1, at).text).toBe("More in 12 min.");
     expect(ibStateWords("cap", at + 61_000, at).text).toBe("More in 2 min.");
-    expect(ibStateWords("cap", at + 1, at).text).toBe("More in 1 min.");
+    expect(ibStateWords("cap", at + 60_001, at).text).toBe("More in 2 min.");
+    expect(ibStateWords("cap", at + 60_000, at).text).toBe("More in under a minute.");
+    expect(ibStateWords("cap", at + 1, at).text).toBe("More in under a minute.");
     // the time has come, and the screen has yet to ask again
     expect(ibStateWords("cap", at - 5000, at).text).toBe("More in a moment.");
     expect(ibStateWords("bug")).toMatchObject({ head: "Something went wrong", action: "again" });
@@ -69,22 +71,40 @@ describe("the words by cause", () => {
     expect(at(Date.now() + 200)).toContain("Trying again in 1 s.");
   });
 
-  it("the hour's limit counts in minutes on the panel and on Both's row (it lifts by itself)", async () => {
+  it("the hour's limit counts in minutes on the panel (it lifts by itself)", async () => {
     const { SitePanel } = await import("@/components/StatePanels");
-    const { bothRowWords } = await import("@/screens/ib/BothRow");
     const html = renderToStaticMarkup(createElement(SitePanel, { cause: "cap", waitMs: 30_000, until: Date.now() + 7 * 60_000 - 5000, onNow: () => {}, onRetry: () => {}, row: false }));
     expect(html).toContain("You&#x27;ve seen a lot from Inkbunny this hour");
     expect(html).toMatch(/More in [67] min\./);
     expect(html).not.toContain("<button");
-    const at = 1_000_000_000_000;
-    expect(bothRowWords({ site: "ib", cause: "cap", message: "", resumeAt: at + 90_000 }, at)).toEqual({ text: "You've seen a lot from Inkbunny this hour. More in 2 min.", action: null });
   });
 
-  it("the same words as a row under the posts shown; the cap's is the end of the feed", async () => {
-    const cap = await panel("cap", true);
-    expect(cap).toContain("You&#x27;ve seen a lot from Inkbunny this hour. More soon.");
-    expect(cap).toContain("feed-more-row");
+  it("the minutes are redrawn once a minute: at the edge of the minute shown, and at the end of the wait", async () => {
+    const { nextCapRedraw, capMore } = await import("@/components/StatePanels");
+    const at = 1_000_000_000_000;
+    // 42 min 30 s left shows 43; the shown minute ends 30 s from now, where it reads 42
+    expect(nextCapRedraw(at + 42.5 * 60_000, at)).toBe(30_000);
+    expect(capMore(at + 42.5 * 60_000 - 30_000, at)).toBe("More in 42 min.");
+    // exactly on a minute: the next change is a whole minute away
+    expect(nextCapRedraw(at + 5 * 60_000, at)).toBe(60_000);
+    // 90 s left shows 2; at 60 s it says under a minute; then nothing changes until zero
+    expect(nextCapRedraw(at + 90_000, at)).toBe(30_000);
+    expect(nextCapRedraw(at + 40_000, at)).toBe(40_000);
+    // no wait, or a wait over: nothing to redraw
+    expect(nextCapRedraw(null, at)).toBeNull();
+    expect(nextCapRedraw(at, at)).toBeNull();
+  });
+
+  it("the hour's limit at the foot of the posts shown is the end-of-feed block with a clock, no button; the minutes are in it", async () => {
+    const cap = (await panel("cap", true)).replaceAll("&#x27;", "'");
+    expect(cap).toContain("feed-limit");
+    expect(cap).toContain('data-testid="ib-state-cap"');
+    expect(cap.replace(/<[^>]+>/g, "")).toBe("You've seen a lot from Inkbunny this hourMore soon.");
     expect(cap).not.toContain("<button");
+    expect(cap).not.toContain("feed-more-row");
+  });
+
+  it("the same words as a row under the posts shown for the others", async () => {
     const busy = await panel("busy", true);
     expect(busy.replace(/<[^>]+>/g, "")).toContain("Inkbunny asked us to slow down. Trying again in 30 s.");
     expect(busy).toContain("Try now");
