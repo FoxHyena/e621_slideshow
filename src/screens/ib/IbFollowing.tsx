@@ -161,6 +161,11 @@ function InboxFeed({
   const watchesNone = useStore(getIbWatches().store, (w) => w.status === "ready" && w.watches.length === 0);
   const label = watchesNone ? "" : newCountLabel(unseen, more);
   useEffect(() => newOnFollowing.set({ user, count: unseen, more, site: "ib" }), [user, unseen, more]);
+  // remembered posts of an artist you no longer watch go once the watch list is known (one `api_watchlist` call a visit)
+  const remembered = q?.memoryCount ?? 0;
+  useEffect(() => {
+    if (q && remembered > 0) void getIbWatches().ensure().then(() => q.pruneUnwatched());
+  }, [q, remembered]);
 
   const rowsFor = useCallback(
     (list: Post[], exhausted: boolean) => feedRows(list, inShape, dividerIndex(list, inShape, exhausted), expanded),

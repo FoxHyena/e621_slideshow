@@ -222,6 +222,9 @@ it follow §16.
 ```
 
 - **Feed:** the Inkbunny "New Submissions" inbox, newest added first (PLAN P7).
+- **Remembered posts** (owner, 2026-12-01: "Remember seen posts"): a post you read on Inkbunny's website leaves Inkbunny's unread
+  list, but Following keeps showing it, in its place by inbox time, like e621's "seen or not". The app remembers the last 1000
+  inbox posts per account on this device (cleared at sign-out); posts by an artist you stopped watching go.
 - **New** = added to the inbox after the session's threshold T. One divider; the divider and the folded
   runs stay put for the feed's life, while marked posts lose their dots (merge of main, 2026-12-01: e621
   Following's rule). **Updated** submissions (a new page or file) come back as New with "Updated" as the

@@ -1722,6 +1722,21 @@ The owner opened `/artist/cobaltsnow` from an Inkbunny artist and saw "0 posts".
 ## The bridge's "Same artist on e621?" follows aliases too (owner: "Yes, fix both"; code review, fresh agent)
 `artistLink.ts` offered a same-name e621 artist only when its own tag had posts, so an aliased name (`cobaltsnow`) was never offered. It now asks with empty tags shown, follows `/tag_aliases.json` on a 0 count, and offers the tag the alias points to if it is an artist with posts; a failed alias lookup is asked again. The question's second line says "On e621 this name leads to x." when the offered name isn't the Inkbunny one (the review's one nit). Not changed: the comic page's count, which reads its artist from a post's own tags (e621 applies aliases there, so it never meets an aliased name). Review: no bugs. 17 unit tests (three fail with the alias step removed); 21 e2e (ib-bridge, artist-page).
 
+## Following remembers inbox posts (code review, fresh agent)
+Round 1, on 6ea4229. Eight findings, all taken.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | On the last page, or an empty unread inbox, every remembered id (up to 1000) was fetched in one refill: about 10 sequential details calls before first paint and a 1000-post bridge lookup | Fixed: a refill takes at most 100 ids (unread plus remembered); the rest of the window is carried to the next turn; `exhausted` only once the search is over and the window drained; IB_CAP applies. Test: 1000 remembered, empty unread: first refill is one call of 100, paging goes on to the cap (`cause` "cap") |
+| 2 | Session expiry wiped the memory (`clearInboxMemory` ran in the shared `forget()`, also on `onIbSignedOut`) | Fixed: cleared only on a deliberate sign-out and when another account signs in over it. Tests in `ibSession.test.ts`: sign-out clears, a switch clears the old account only, expiry keeps |
+| 3 | An unwatched artist's remembered posts were forgotten from storage | Fixed: hidden, never forgotten; only when the watch list is read and not empty (`knownWatching`; empty or malformed is unknown); `pruneUnwatched` removes from the list only; ids any unread page listed are never remembered-only (`unreadIds`, also covers the boundary tie). Tests: empty list hides nothing, watching again restores on the next feed, an unread post is never hidden |
+| 4 | A parse failure or an empty reply could forget an id | Fixed: forgotten only when a non-empty reply lacks the id. Test with an empty reply and an unparsable submission |
+| 5 | `remember` rewrote storage when nothing changed after the cap | Fixed: compares the capped result with what was there. Test spies on `setItem` |
+| 6 | Remembered posts newer than the marker count as New | Kept, as e621's Following (New is the app's marker); one line added to DECISIONS |
+| 7 | Missing tests | Added: a page whose unread times are all null (no window until the search is over), storage that throws at queue level (the feed works), `inboxTop` is the remembered post's time when it is newer than every unread one (what `markIfDue` marks) |
+| 8 | This log | This table |
+
+Not checked: a real account.
 ## Both sign-ins on the Account page (code review, fresh agent, one round; 223e46a)
 Findings and what was done: (1) with e621 out and Inkbunny in then off, nothing opened Account and Sources' row was
 gated on "on", so the sign-in and its sealed website session could not be removed: Settings' row now opens Account

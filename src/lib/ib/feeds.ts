@@ -2,6 +2,7 @@ import type { Rating } from "@/lib/e621/types";
 import type { BlacklistRule } from "@/lib/query/blacklist";
 import type { SearchSettings } from "@/lib/settings";
 import type { Feed, Registry } from "@/state/feeds";
+import { getIbWatches, type IbWatchesApi } from "@/state/ibWatches";
 import { lookupMatches } from "./bridgeFeed";
 import { ibCall, type IbCallOpts } from "./client";
 import { IbQueue, type IbCall, type IbSearchFields } from "./queue";
@@ -115,6 +116,16 @@ export function searchFields(spec: IbFeedSpec, call: IbCall = ibCall): IbSearchF
   };
 }
 
+/**
+ * Whether you watch an artist, for the remembered posts only: unknown (null) until the list is read, and for a list with no one in it
+ * (an empty or malformed reply says nothing reliable; hiding every remembered post on it would be worse than showing one too many).
+ */
+export function knownWatching(w: Pick<IbWatchesApi, "watching" | "store">, name: string): boolean | null {
+  const r = w.watching(name);
+  return r === false && w.store.get().watches.length === 0 ? null : r;
+}
+const watchingKnown = (name: string) => knownWatching(getIbWatches(), name);
+
 /** A spec's queue, not in the registry: the feed's own (`ibFeed`), or a child of Both's (`bothFeeds.ts`). */
 export function ibQueue(spec: IbFeedSpec, env: IbFeedEnv, rules: BlacklistRule[], onChange: () => void, call: IbCall = ibCall, extraRules: BlacklistRule[] = []): IbQueue {
   return new IbQueue(describe(spec), searchFields(spec, call), {
@@ -125,6 +136,8 @@ export function ibQueue(spec: IbFeedSpec, env: IbFeedEnv, rules: BlacklistRule[]
     onChange,
     call,
     inbox: spec.kind === "inbox",
+    memory: spec.kind === "inbox" ? env.user : null,
+    watching: spec.kind === "inbox" ? watchingKnown : undefined,
     hideFaved: env.hideFaved,
     bridge: env.bridge === false ? undefined : (posts, signal) => lookupMatches(posts, { signal, lane: "page" }),
   });
