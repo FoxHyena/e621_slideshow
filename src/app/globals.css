@@ -2910,7 +2910,7 @@ img[data-pic-in] {
 .viewer-well-tile {
   width: min(100cqw, calc(100cqh * var(--r, 1)));
 }
-.collage-tile {
+.collage-front {
   container-type: size;
 }
 /* the picture is in: the place waits until it is opaque (--place-after), then fades out over 240 ms */

@@ -14,8 +14,14 @@ import { leavingOf, type StageProps } from "../Stage";
 export default function ReflectionsStage(props: StageProps) {
   const { post, playback, onReady, onError, currentReady, back } = props;
   // The waiting slide follows the framing: the plate stands in with the stand-in on it before the picture is in.
-  const [upId, setUpId] = useState<PostId | null>(null);
-  const here = currentReady || upId === post.id;
+  // (reset when the post changes: a plate coming back, still unloaded, waits off the screen until its stand-in is drawn)
+  const [seen, setSeen] = useState<PostId>(post.id);
+  const [up, setUp] = useState(false);
+  if (seen !== post.id) {
+    setSeen(post.id);
+    setUp(false);
+  }
+  const here = currentReady || up;
   const previous = leavingOf(props);
   // forward: in from the right, out to the left; back (←) the other way
   const side = back ? -110 : 110;
@@ -36,7 +42,7 @@ export default function ReflectionsStage(props: StageProps) {
         key={String(post.id)}
         post={post}
         offset={here ? 0 : side}
-        onShown={() => setUpId(post.id)}
+        onShown={() => setUp(true)}
         ready={currentReady}
         playback={playback}
         onReady={(d) => onReady(post.id, d)}

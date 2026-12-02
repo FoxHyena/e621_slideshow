@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Post } from "@/lib/e621/types";
 
+/** Reduce motion is on: a layer that fades in must appear at once, so the place can go at once with no dip. */
+export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /**
  * A picture's waiting place in the viewer and the slideshow (DESIGN.md "The viewer's waiting picture"; owner:
  * "B but blurred I think", "Yes, the same"): the picture's own shape, in the side's Well wearing the band until
