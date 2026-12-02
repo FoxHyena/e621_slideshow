@@ -11,7 +11,8 @@ import { mockE621 } from "./mock";
 const MARKER = "ib-chunk-v1";
 
 /** Hold back every script that carries the Inkbunny core's marker until `release()`, so the screen under the show binds its feed late. */
-async function holdIbCore(page: Page): Promise<() => void> {
+async function holdIbCore(page: Page): Promise<{ release: () => void; held: () => number }> {
+  let held = 0;
   let release = () => {};
   const released = new Promise<void>((r) => (release = r));
   await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => {
@@ -21,13 +22,16 @@ async function holdIbCore(page: Page): Promise<() => void> {
       for (let n = 0; !res && n < 4; n++) res = await route.fetch().catch(() => null);
       if (!res) return await route.continue();
       const body = await res.text();
-      if (body.includes(MARKER)) await released;
+      if (body.includes(MARKER)) {
+        held++;
+        await released;
+      }
       await route.fulfill({ response: res, body });
     } catch {
       // the page went away while a script was held
     }
   });
-  return release;
+  return { release, held: () => held };
 }
 
 test("a cold /favorites?play= on Inkbunny: the show opened before the screen bound its feed still gets it", async ({ page, hosts }) => {
@@ -36,11 +40,13 @@ test("a cold /favorites?play= on Inkbunny: the show opened before the screen bou
   const mock = await mockInkbunny(page, [{ id: 9002 }, { id: 9001 }, { id: 9000 }]);
   mock.favorites["4242"] = [9002, 9001, 9000];
   await ibSignedIn(page, mock);
-  const release = await holdIbCore(page);
+  const { release, held } = await holdIbCore(page);
   void page.goto("/favorites?play=ib9001.0").catch(() => {});
   // the show is up with no feed under it yet; only then does the screen come
   await expect(page.getByTestId("player")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("counter")).toHaveText("1 / 0");
+  // the order this test is about only exists if the core was really held (a change in how the chunks are cut would void it)
+  expect(held(), "no script carrying the Inkbunny core marker was held: the test no longer forces the order").toBeGreaterThan(0);
   release();
   await expect(page.getByTestId("counter")).toHaveText(/^\d+ \/ 3/, { timeout: 15_000 });
   await expect(page.getByTestId("player")).toHaveAttribute("data-post-id", String(-(9001 * 10_000)));

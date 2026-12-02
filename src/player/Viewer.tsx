@@ -28,6 +28,7 @@ import { revealY, setLockedY } from "@/nav/scroll";
 import { getFavs, favedOf, heartLands, heartOf, heartPops, opensInstead } from "@/state/favs";
 import { heartLabelCount } from "./heartLabel";
 import { getGoo } from "@/state/goo";
+import { useBound } from "@/state/useBound";
 import { getFeeds } from "@/state/feeds";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
@@ -84,8 +85,7 @@ const VIDEO_WAIT_MS = 400;
 function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; ibAsk: { sub: number; error: IbAskError; auto: boolean; retry: () => void; retryNow: () => void } | null } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
-  useStore(reg.bindings, (n) => n);
-  const feed = reg.bound(base.key);
+  const feed = useBound(base.key);
   useStore(feed?.version ?? reg.generation, (v) => v);
   const viewedId = paramId(id);
   // an Inkbunny page past the first isn't a feed post: it is looked for in its submission's pages
