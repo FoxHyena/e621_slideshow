@@ -275,8 +275,11 @@ toast.
 ## 10. Both (S4)
 
 - Both is offered only when both sites are signed in (§16). Default: Both.
-- Cross-posted art shows once (the e621 post, with "Also on Inkbunny" in its footnote); multi-page and
-  link-only cross-posts are linked, not dropped.
+- Cross-posted art shows once. The same art is the same bytes (any page, any of Inkbunny's four hashes) or an
+  e621 source linking to the Inkbunny submission (owner 2026-12-01, "Pages + source links"). A single-page cross-post
+  shows as the first copy the feed reaches (usually the e621 post, with "Also on Inkbunny"; an Inkbunny survivor says
+  "Also on e621" and its heart favorites both). A multi-page submission keeps its pages: its e621 copies go, unless one
+  was already shown before the submission was loaded (nothing shown is taken back).
 - **The site row**: when one site can't give posts, the other's show with one row at the top. Its words
   and action come from §12's cause table (couldn't reach → Retry; slowing down → retries by itself; off,
   or the cap → no action), plus **signed out of Inkbunny → "Inkbunny signed you out · Sign in"** and
