@@ -175,11 +175,12 @@ export function bothFollowing(registry: Registry, env: BothFollowingEnv): Feed {
           e6 = q;
         }
         return [
-          { site: "e6", queue: e6, key: (p: Post) => `${e6T !== null && e6Number(p.id) > e6T ? "1" : "0"}|${timeKey(p.created_at)}` },
+          { site: "e6", queue: e6, key: (p: Post) => `${e6T !== null && e6Number(p.id) > e6T ? "1" : "0"}|${timeKey(p.created_at)}`, bucket: (p: Post) => (e6T !== null && e6Number(p.id) > e6T ? "1" : "0") },
           {
             site: "ib",
             queue: ibQueue({ kind: "inbox" }, ibEnv, rules, changed),
             key: (p: Post) => `${isNewIb(p, ibT) ? "1" : "0"}|${timeKey(p.ib?.inbox ?? p.ib?.created)}`,
+            bucket: (p: Post) => (isNewIb(p, ibT) ? "1" : "0"),
             firstWaitMs: env.patient ? undefined : IB_FIRST_PAINT_MS,
           },
         ];

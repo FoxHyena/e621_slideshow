@@ -25,6 +25,11 @@ export interface MergeChild {
    * merge (its posts would belong above ones already shown), and offered behind the new-posts pill when it arrives (UX §10).
    */
   firstWaitMs?: number;
+  /**
+   * The part of the order a copy must share to stand in for its twin (Following's New or not): a cross-post is dropped for a copy
+   * the merge will reach only when both fall in the same part, so a New post is never dropped for a copy among the seen ones. One part when left out.
+   */
+  bucket?(post: Post): string;
 }
 
 /** Why a site stopped giving posts (UX §10's row): its own cause and words. */
@@ -338,7 +343,7 @@ export class MergedQueue implements SlideQueue {
         return;
       }
       // a multi-page Inkbunny copy waiting in its child's buffer keeps its pages: this copy goes (owner 2026-12-01, "Pages + source links")
-      if (this.multiAhead(post)) {
+      if (this.multiAhead(post, l)) {
         this.dropped++;
         return;
       }
@@ -347,7 +352,7 @@ export class MergedQueue implements SlideQueue {
       this.emit(post);
       return;
     }
-    const seen = this.seenWith();
+    const seen = this.seenWith(this.bucketOf(l, post));
     if (isTwin(post, seen)) {
       this.dropped++;
       for (const e of e621Copies(post, seen)) {
@@ -371,17 +376,23 @@ export class MergedQueue implements SlideQueue {
   }
 
   /** A multi-page Inkbunny submission the merge will reach (loaded, not yet taken) that this e621 post is a copy of. */
-  private multiAhead(e6: Post): boolean {
+  private multiAhead(e6: Post, e6Lane: Lane): boolean {
     const l = this.lanes.find((x) => x.child.site === "ib");
     // a late child's posts don't join this feed: nothing of it stands in for a copy
     if (!l || l.late) return false;
     const list = l.child.queue.posts;
+    const bucket = this.bucketOf(e6Lane, e6);
+    const cited = citedSubmissions(e6);
     this.head(l);
     for (let i = l.at; i < list.length; i++) {
       const p = list[i];
-      if ((p.ib?.pageCount ?? 1) > 1 && !l.taken.has(p.id) && isCopyOf(e6, p)) return true;
+      if ((p.ib?.pageCount ?? 1) > 1 && !l.taken.has(p.id) && this.bucketOf(l, p) === bucket && isCopyOf(e6, p, cited)) return true;
     }
     return false;
+  }
+
+  private bucketOf(l: Lane, post: Post): string {
+    return l.child.bucket?.(post) ?? "";
   }
 
   private noteIb(post: Post) {
@@ -408,7 +419,9 @@ export class MergedQueue implements SlideQueue {
       if (post.ib?.pageCount !== 1) return post;
       if (!e) {
         // its e621 copy (other bytes, by source link) was dropped here: that post's heart
-        const d = this.e6Dropped.get(post.id);
+        const was = this.e6Dropped.get(post.id);
+        // the dropped post as e621's child holds it now (a heart elsewhere patches it there)
+        const d = was && (this.child("e6")?.posts.find((p) => p.id === was.id) ?? was);
         return d ? { ...post, both: { id: d.id, faved: d.stats.is_favorited, favs: d.stats.fav_count } } : post;
       }
       return { ...post, both: { id: e, faved: !!st && st.faved && st.reader === e621User(), favs: st?.favs ?? 0 } };
@@ -423,7 +436,7 @@ export class MergedQueue implements SlideQueue {
    * child's buffer): an Inkbunny post arriving before its e621 twin is the twin's duplicate too. Both are posts that passed
    * the child's blacklist and media filters.
    */
-  private seenWith(): { has(md5: string): boolean; get(md5: string): E6Id | undefined; citing(sub: number): E6Id | undefined } {
+  private seenWith(bucket: string): { has(md5: string): boolean; get(md5: string): E6Id | undefined; citing(sub: number): E6Id | undefined } {
     const l = this.lanes.find((x) => x.child.site === "e6");
     const by = new Map<string, E6Id>();
     const bySub = new Map<number, E6Id>();
@@ -432,6 +445,8 @@ export class MergedQueue implements SlideQueue {
       const list = l.child.queue.posts;
       this.head(l);
       for (let i = l.at; i < list.length; i++) {
+        // a copy the merge reaches in another part of the order (Following's seen ones, for a New post) doesn't stand in for it
+        if (this.bucketOf(l, list[i]) !== bucket) continue;
         const md5 = cleanMd5(list[i].files?.meta?.md5);
         if (md5 && !by.has(md5)) by.set(md5, list[i].id as E6Id);
         for (const sub of citedSubmissions(list[i])) if (!bySub.has(sub)) bySub.set(sub, list[i].id as E6Id);
@@ -515,7 +530,7 @@ export class MergedQueue implements SlideQueue {
         changed = true;
         this.origin.set(p.id, q);
         next.push(this.decorate(q));
-      } else if (this.twinsOf.has(p.id as E6Id)) {
+      } else if (this.twinsOf.has(p.id as E6Id) || this.e6Dropped.has(p.id)) {
         // the survivor's Inkbunny twin may have changed (a heart): its `both` is read again
         const d = this.decorate(q);
         if (d.both?.faved !== p.both?.faved || d.both?.favs !== p.both?.favs) changed = true;

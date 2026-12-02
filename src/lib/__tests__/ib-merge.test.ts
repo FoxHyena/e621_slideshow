@@ -290,6 +290,53 @@ describe("O9.1–O9.3 in the feed: twins dropped by the P9 rule, nothing wrongly
     expect(q.posts[0].both).toBeUndefined(); // a heart is per submission: no shared heart for a page
   });
 
+  it("O9.2 · a multi-page submission already taken (emitted) is not 'ahead': only a loaded, untaken one makes the copy go", async () => {
+    // the submission went out first (newer); a second e621 post with other bytes and no link stays
+    const q = merged(new Fake([e6At(11, 2, hex(5))]), new Fake([multiAt(1, 3, 9)]));
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([ibKey(1, 0), e6Id(11)]);
+  });
+
+  it("O9.2 · a late Inkbunny side (left out of this merge) never stands in for an e621 copy", async () => {
+    const i = new Fake([multiAt(1, 3, 8)]);
+    let resolve!: () => void;
+    const gate = new Promise<void>((r) => (resolve = r));
+    const slow: SlideQueue = Object.assign(Object.create(Object.getPrototypeOf(i)), i, { ensure: async (n: number) => { await gate; return i.ensure.call(slow, n); } });
+    const q = new MergedQueue("both:test", (): MergeChild[] => [
+      { site: "e6", queue: new Fake([e6At(10, 9, hex(101))]), key: keyOf },
+      { site: "ib", queue: slow, key: keyOf, firstWaitMs: 5 },
+    ]);
+    await drain(q, 3);
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(10)]);
+    resolve();
+  });
+
+  it("Following: a New post is never dropped for a copy among the seen ones; the art shows once, in New", async () => {
+    const fol = (e: SlideQueue, i: SlideQueue) =>
+      new MergedQueue("both:test", (): MergeChild[] => [
+        { site: "e6", queue: e, key: (p) => `${p.id === e6Id(10) ? "1" : "0"}|${keyOf(p)}`, bucket: (p) => (p.id === e6Id(10) ? "1" : "0") },
+        { site: "ib", queue: i, key: (p) => `${p.ib?.sub === 2 ? "1" : "0"}|${keyOf(p)}`, bucket: (p) => (p.ib?.sub === 2 ? "1" : "0") },
+      ]);
+    // the New e621 copy (10) of a seen multi-page submission (1) waiting in Inkbunny's buffer: both stay
+    const a = fol(new Fake([e6At(10, 5, hex(101))]), new Fake([multiAt(1, 3, 8)]));
+    await drain(a);
+    expect(a.posts.map((p) => p.id)).toEqual([e6Id(10), ibKey(1, 0)]);
+    // a New single-page Inkbunny post (2) whose copy (11, by source) waits among the seen e621 posts: the New one stays, the seen copy goes
+    const b = fol(new Fake([cites(11, 9, "https://inkbunny.net/s/2")]), new Fake([ibAt(2, 3)]));
+    await drain(b);
+    expect(b.posts.map((p) => p.id)).toEqual([ibKey(2, 0)]);
+  });
+
+  it("the survivor's shared heart follows the dropped e621 post as e621's side changes", async () => {
+    const e = new Fake([e6At(11, 2), cites(10, 1, "https://inkbunny.net/s/1")], 1);
+    const q = merged(e, new Fake([ibAt(1, 9)]));
+    await drain(q);
+    expect(q.posts[0].both).toMatchObject({ id: e6Id(10), faved: false });
+    e.patch(e6Id(10), { stats: { score: { up: 0, down: 0, total: 0 }, fav_count: 3, is_favorited: true } });
+    q.setRules([]); // syncs, as the child's change callback does in the app
+    expect(q.posts[0].both).toEqual({ id: e6Id(10), faved: true, favs: 3 });
+  });
+
   it("O9.3 · a source naming another submission, or another site, is no match", async () => {
     for (const src of ["https://inkbunny.net/s/12", "https://inkbunny.net/user/1", "https://example.com/inkbunny.net/s/1", "https://inkbunny.net/s/1abc"]) {
       const q = merged(new Fake([cites(10, 9, src)]), new Fake([ibAt(1, 8)]));

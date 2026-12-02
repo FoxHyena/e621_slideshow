@@ -109,10 +109,10 @@ export function e621Copies(ibPost: Post, shown: Pick<ShownMd5s, "get" | "citing"
 }
 
 /** An e621 post that is a copy of this Inkbunny submission: its MD5 is one of any page's hashes, or a source links to it. */
-export function isCopyOf(e6: Post, ibPost: Post): boolean {
+export function isCopyOf(e6: Post, ibPost: Post, cited: readonly number[] = citedSubmissions(e6)): boolean {
   if (!ibPost.ib || isIb(e6.id)) return false;
   const md5 = cleanMd5(e6.files?.meta?.md5);
-  return (md5 !== null && submissionHashes(ibPost).includes(md5)) || citedSubmissions(e6).includes(ibPost.ib.sub);
+  return (md5 !== null && submissionHashes(ibPost).includes(md5)) || cited.includes(ibPost.ib.sub);
 }
 
 export interface TwinVerdict {
