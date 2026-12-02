@@ -1732,3 +1732,5 @@ Correctness, all fixed:
 5. **Suggestions belonged to the screen, not the artist.** Kept with the name they came for.
 Tests: unit 1194; e2e ib-watch (10), ib-heart, ib-screens, ib-chunk, settings: 75 pass; budgets: e621-only first load 201.0 KB (210).
 Full Inkbunny e2e set (ib-*.spec.ts, artist-page): 318 passed, 1 failed: `ib-switch.spec.ts:409` (the switch's arrival timing). Not this change: it fails 2 times in 5 on plain main as well (a timing flake under load).
+## The switch is its mark alone on every phone (owner: "Yes, every phone"; code review, fresh agent)
+No bugs found. Nits, all taken: the `capAngle` comment no longer says 66; the centring folded into `.tube-cap` and the "narrower than 360" rule went; the dead `.goo-ink-cap text` and `.sw-face .wm` size rules went; the `.sw-face` comment now says the bar shows the mark alone; UX.md §16 says 46 and the new tab widths; `markOnly` became `bar`. e2e (ib-switch, ib-goo, video) and 12 tube unit tests pass. Not checked: a real phone.

@@ -1222,18 +1222,14 @@ html {
   transform-origin: 50% calc(13px + var(--R));
   pointer-events: none;
 }
+/* on every phone the switch is its mark alone, 46 wide, the mark in the middle (owner "A. Mark only", then "Yes, every phone") */
 .tube-cap {
-  justify-content: flex-end;
-  padding: 0 0 7px;
+  justify-content: center;
+  padding: 0;
   border: 0;
   background: none;
   touch-action: none;
   cursor: pointer;
-}
-/* a phone narrower than 360: the switch is its mark alone, 46 wide, the mark in the middle (owner "A. Mark only") */
-.tube-cap[data-mark-only] {
-  justify-content: center;
-  padding-bottom: 0;
 }
 .sitemark {
   display: block;
@@ -1258,7 +1254,7 @@ html {
     transform: scaleY(0);
   }
 }
-/* the face: the mark, and the name under it (the tab bar's) or beside it (the sidebar's) */
+/* the face: the mark alone on the tab bar; in the sidebar the mark and the name beside it (`.side-switch .sw-face`) */
 .sw-face {
   display: flex;
   flex-direction: column;
@@ -1275,10 +1271,6 @@ html {
   font-weight: 500;
   color: var(--color-fg);
   letter-spacing: normal;
-}
-.sw-face .wm {
-  font-size: var(--text-tab);
-  line-height: var(--text-tab--line-height);
 }
 .sw-face .wm i,
 .sw-bub .wm i,
@@ -1666,14 +1658,6 @@ html {
 .goo-ink-cap path,
 .goo-ink-cap rect {
   fill: var(--color-goo-ink);
-}
-.goo-ink-cap text {
-  fill: var(--color-goo-ink);
-  font-family: var(--font-rounded);
-  font-size: var(--text-tab);
-  font-weight: 500;
-  --ls-footnote: normal;
-  letter-spacing: normal;
 }
 .goo-ink-tab[data-on] svg {
   color: var(--color-goo-ink-on);
