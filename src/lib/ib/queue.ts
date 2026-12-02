@@ -8,6 +8,7 @@ import { BRIDGE_WAIT_MS, e621User, within } from "./bridgeFeed";
 import { ibCall, ibEpoch, IbError, ibPausedUntil, isIbAbort, skipIbBackOff, type IbCallOpts, type IbLane } from "./client";
 import { isUpdated, LONG_AGO, laterTime, normTime } from "./following";
 import { ibKey, submissionOf, type PostId } from "./ids";
+import { forget as forgetRemembered, list as remembered, remember } from "./inboxMemory";
 import { rememberSubmission } from "./submission";
 
 /** Most submissions one visit shows across every Inkbunny feed (O12.4, UX §12). */
@@ -45,6 +46,13 @@ export interface IbQueueOpts {
   bridge?: (posts: Post[], signal: AbortSignal) => Promise<ReadonlyMap<PostId, Post>>;
   /** the signed-in inbox: each post is stamped with its inbox time (`unread_datetime`, from the search page), PLAN P7 */
   inbox?: boolean;
+  /**
+   * The inbox only: the account whose remembered posts mix back in (`inboxMemory.ts`: Following keeps what the inbox once held,
+   * after Inkbunny drops a post that was read on the website). Left out, the feed is the unread inbox alone.
+   */
+  memory?: string | null;
+  /** Whether you watch this artist (`getIbWatches().watching`): false, null while the list isn't known */
+  watching?: (artist: string) => boolean | null;
   /** Hide favorited (S2c): a post the account has favorited on Inkbunny (`favorite`) is passed over, as e621's `-fav:you` does */
   hideFaved?: boolean;
 }
@@ -84,6 +92,10 @@ export class IbQueue implements SlideQueue {
   inboxTop: string | null = null;
   /** after a re-search: the inbox's newest time before it; later arrivals aren't part of this feed */
   private cutoff: string | null = null;
+  /** the inbox with memory: the oldest unread time of the page before (the next window's upper bound, exclusive) */
+  private upper: string | null = null;
+  /** posts shown only because they are remembered (no longer unread) */
+  private fromMemory = new Set<PostId>();
   readonly site = "ib" as const;
 
   private seen = new Set<PostId>();
@@ -225,6 +237,7 @@ export class IbQueue implements SlideQueue {
             if (this.opts.inbox) this.cutoff = this.inboxTop;
             this.rid = null;
             this.page = 1;
+            this.upper = null;
             continue;
           }
           throw e;
@@ -236,17 +249,23 @@ export class IbQueue implements SlideQueue {
         const unseen = ids
           .filter((id) => !this.seen.has(ibKey(Number(id), 0)) && !(this.cutoff !== null && (times?.get(id) ?? "") > this.cutoff))
           .slice(0, PAGE_SIZE);
-        const fresh = await this.bridged(unseen.length ? await this.details(unseen, call, times) : [], signal);
+        const last = ids.length === 0 || !Number.isFinite(pages) || this.page + 1 > pages;
+        const win = times ? this.window(ids, times, last) : null;
+        const order = win ? this.mix(unseen, win.ids, times!, win.hi) : unseen;
+        const got = order.length ? await this.detailsAll(order, call, times) : [];
+        const back = this.keepRemembered(got, new Set(win?.ids), unseen, times);
+        const fresh = await this.bridged(back, signal);
         // the page counts as read only once its posts are in hand: a failed or cancelled details call
         // asks for the same page again (S1d round 1, #1)
         if (signal.aborted) return;
+        if (win) this.upper = win.next ?? this.upper;
         this.page++;
-        if (ids.length === 0 || !Number.isFinite(pages) || this.page > pages) this.exhausted = true;
+        if (last) this.exhausted = true;
         const take = fresh.filter((p) => this.accept(p)).slice(0, Math.max(0, IB_CAP - shown));
         shown += take.length;
         this.posts.push(...take);
         if (take.length > 0) break;
-        if (researched && ids.length > 0 && unseen.length === 0 && skipped < MAX_SKIPPED) skipped++;
+        if (researched && ids.length > 0 && order.length === 0 && skipped < MAX_SKIPPED) skipped++;
         else i++;
       }
     } catch (e) {
@@ -323,6 +342,99 @@ export class IbQueue implements SlideQueue {
   }
 
   /**
+   * The remembered posts that belong to this unread page (the inbox with memory, `inboxMemory.ts`): those whose inbox time falls in
+   * the page's window. Page 1 has no upper bound; a later page's is the page before's oldest unread time (exclusive); the lower
+   * bound is this page's oldest unread time (inclusive), and none once the search is over, so what is left comes in. Posts already
+   * unread on this page, shown, or newer than the cutoff stay out. `next` is the upper bound for the page after.
+   */
+  private window(ids: string[], times: Map<string, string | null>, last: boolean): { ids: string[]; hi: string | null; next: string | null } | null {
+    const user = this.opts.memory;
+    if (!user) return null;
+    let oldest: string | null = null;
+    for (const id of ids) {
+      const at = times.get(id) ?? null;
+      if (at !== null && (oldest === null || at < oldest)) oldest = at;
+    }
+    // a page with no time we can read gives the window no floor: it opens when the search is over
+    if (!last && oldest === null) return { ids: [], hi: this.upper, next: null };
+    const hi = this.upper;
+    const here = new Set(ids);
+    const mine = remembered(user).filter(
+      ([id, at]) =>
+        (hi === null || at < hi) &&
+        (last || at >= oldest!) &&
+        !here.has(id) &&
+        !this.seen.has(ibKey(Number(id), 0)) &&
+        !(this.cutoff !== null && at > this.cutoff),
+    );
+    for (const [id, at] of mine) times.set(id, at);
+    return { ids: mine.map(([id]) => id), hi, next: last ? null : oldest };
+  }
+
+  /** The page's unread ids and its remembered ones, newest inbox time first (ties: higher id first); the unread keep the search's order. */
+  private mix(unread: string[], memory: string[], times: Map<string, string | null>, hi: string | null): string[] {
+    if (memory.length === 0) return unread;
+    // an unread post whose time can't be read sits where the search put it: after the one before
+    let carry = hi ?? "9999-12-31 23:59:59.999999";
+    const rows = unread.map((id) => ({ id, at: (carry = times.get(id) ?? carry) }));
+    const out: string[] = [];
+    let u = 0;
+    for (const id of memory) {
+      const at = times.get(id)!;
+      while (u < rows.length && (rows[u].at > at || (rows[u].at === at && Number(rows[u].id) > Number(id)))) out.push(rows[u++].id);
+      out.push(id);
+    }
+    while (u < rows.length) out.push(rows[u++].id);
+    return out;
+  }
+
+  /**
+   * What came back for a page: the unread posts are remembered (their id and inbox time); a remembered id that Inkbunny no longer
+   * returns (deleted, or friends-only now), or by an artist you stopped watching, is forgotten and not shown. Remembered posts
+   * that stay also move `inboxTop`, so marking seen covers them.
+   */
+  private keepRemembered(got: Post[], mem: Set<string>, unread: string[], times: Map<string, string | null> | null): Post[] {
+    const user = this.opts.memory;
+    if (!user || !times) return got;
+    const gone = new Set(mem);
+    const out: Post[] = [];
+    const add: [string, string | null][] = [];
+    for (const p of got) {
+      const sub = String(submissionOf(p.id));
+      if (!mem.has(sub)) {
+        out.push(p);
+        if (unread.includes(sub)) add.push([sub, times.get(sub) ?? null]);
+        continue;
+      }
+      if (this.opts.watching?.(p.uploader_name ?? "") === false) continue;
+      gone.delete(sub);
+      this.fromMemory.add(p.id);
+      this.inboxTop = laterTime(this.inboxTop, p.ib?.inbox ?? null);
+      out.push(p);
+    }
+    remember(user, add);
+    if (gone.size) forgetRemembered(user, gone);
+    return out;
+  }
+
+  /** how many shown posts are only here because they are remembered (the screens ask for the watch list when there are some) */
+  get memoryCount(): number {
+    return this.fromMemory.size;
+  }
+
+  /** You stopped watching an artist (the list came in after the posts did): their remembered posts go from the list and the memory. */
+  pruneUnwatched() {
+    const user = this.opts.memory;
+    const watching = this.opts.watching;
+    if (!user || !watching || this.fromMemory.size === 0) return;
+    const gone = this.posts.filter((p) => this.fromMemory.has(p.id) && watching(p.uploader_name ?? "") === false);
+    if (gone.length === 0) return;
+    this.posts = this.posts.filter((p) => !gone.includes(p));
+    forgetRemembered(user, gone.map((p) => String(submissionOf(p.id))));
+    this.onChange();
+  }
+
+  /**
    * "Anything newer in the inbox than what's loaded?" (the new-posts pill, and the check before marking
    * seen): one search for the first page, counting the posts above `inboxTop`. `more`: all of them were newer,
    * so there may be more past the page.
@@ -343,6 +455,13 @@ export class IbQueue implements SlideQueue {
       return at !== null && at > top;
     }).length;
     return { count, more: rows.length >= limit && count === rows.length };
+  }
+
+  /** `details` in calls of at most 100 ids (a window with remembered posts can hold more), in order. */
+  private async detailsAll(ids: string[], call: IbCallOpts, times: Map<string, string | null> | null): Promise<Post[]> {
+    const out: Post[] = [];
+    for (let i = 0; i < ids.length; i += PAGE_SIZE) out.push(...(await this.details(ids.slice(i, i + PAGE_SIZE), call, times)));
+    return out;
   }
 
   /** One `api_submissions` call for up to 100 ids, in the search's order. */

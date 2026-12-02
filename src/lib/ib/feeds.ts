@@ -2,6 +2,7 @@ import type { Rating } from "@/lib/e621/types";
 import type { BlacklistRule } from "@/lib/query/blacklist";
 import type { SearchSettings } from "@/lib/settings";
 import type { Feed, Registry } from "@/state/feeds";
+import { getIbWatches } from "@/state/ibWatches";
 import { lookupMatches } from "./bridgeFeed";
 import { ibCall, type IbCallOpts } from "./client";
 import { IbQueue, type IbCall, type IbSearchFields } from "./queue";
@@ -125,6 +126,8 @@ export function ibQueue(spec: IbFeedSpec, env: IbFeedEnv, rules: BlacklistRule[]
     onChange,
     call,
     inbox: spec.kind === "inbox",
+    memory: spec.kind === "inbox" ? env.user : null,
+    watching: spec.kind === "inbox" ? (name) => getIbWatches().watching(name) : undefined,
     hideFaved: env.hideFaved,
     bridge: env.bridge === false ? undefined : (posts, signal) => lookupMatches(posts, { signal, lane: "page" }),
   });

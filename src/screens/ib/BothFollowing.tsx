@@ -34,6 +34,7 @@ import { feedQuery, getFeeds, type FeedSpec } from "@/state/feeds";
 import { getFollowing, newOnFollowing, RETRY_FAILED_MS } from "@/state/following";
 import { getIbFlags } from "@/state/ibFlags";
 import { getIbFollowing } from "@/state/ibFollowing";
+import { getIbWatches } from "@/state/ibWatches";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
@@ -218,6 +219,12 @@ function BothFeed({
   const unseen = newCount;
   const label = newCountLabel(unseen, more);
   useEffect(() => newOnFollowing.set({ user: e6User, count: unseen, more }), [e6User, unseen, more]);
+  // remembered posts of an artist you no longer watch go once the watch list is known
+  const ibChild = q?.child("ib") as { pruneUnwatched?: () => void; memoryCount?: number } | undefined;
+  const remembered = ibChild?.memoryCount ?? 0;
+  useEffect(() => {
+    if (ibChild?.pruneUnwatched && remembered > 0) void getIbWatches().ensure().then(() => ibChild.pruneUnwatched?.());
+  }, [ibChild, remembered]);
   const filtered = !isDefaultFilters(filters);
 
   const rowsFor = useCallback((list: Post[], exhausted: boolean) => feedRows(list, inShape, dividerIndex(list, inShape, exhausted), expanded), [inShape, expanded]);

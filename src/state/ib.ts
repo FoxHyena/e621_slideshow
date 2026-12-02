@@ -11,6 +11,7 @@
  * both sessions, each whatever the other says; it can't be left half done by a slow answer.
  */
 import { IbError, ibLogin, ibLogout, onIbSignedOut, setIbAccount } from "@/lib/ib/client";
+import { clearInboxMemory } from "@/lib/ib/inboxMemory";
 import { webLogin, type WebLogin } from "@/lib/ib/web";
 import { webQueue } from "@/lib/ib/webQueue";
 import { toast } from "@/shell/toast";
@@ -112,6 +113,8 @@ export function createIbSession(): IbSessionApi {
     // a heart still in flight for this account is void: its reply never puts a session back
     webQueue.bump();
     const was = store.get();
+    // which posts were in the inbox is the account's own: it doesn't outlive the sign-in
+    clearInboxMemory(was.user);
     store.set(SIGNED_OUT);
     // another tab may have signed in again since: only the sign-in being left is removed from the device
     persist(SIGNED_OUT, was.sid);
@@ -181,6 +184,8 @@ export function createIbSession(): IbSessionApi {
       }
 
       const before = store.get();
+      // one account replacing another without a sign-out: the first one's memory goes
+      if (before.user && before.user.toLowerCase() !== username.toLowerCase()) clearInboxMemory(before.user);
       const next: IbSession = {
         sid: api.sid,
         user: username,

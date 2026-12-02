@@ -403,3 +403,20 @@ test("the inbox's requests stay within the lane: one call a second at most (O12.
   await expect.poll(() => mock.calls.filter((c) => c.script === "submissions").length).toBeGreaterThan(0);
   for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThan(850);
 });
+
+test("a post read on Inkbunny's website leaves the unread inbox, and Following still shows it, in its time order (remembered posts, 2026-12-01)", async ({ page }) => {
+  const { mock, subs } = await inboxOnly(page);
+  mock.watches = [{ id: "11", name: "Fox_Painter" }, { id: "12", name: "Otter_Inks" }];
+  await page.goto("/following");
+  await expect(status(page)).toHaveText("3 new since your last visit");
+  expect((await subsOnShow(page)).slice(0, 3)).toEqual([9100, 9101, 9102]);
+  expect(await page.evaluate(() => localStorage.getItem("e621.ib.inbox:some_one"))).toContain('"9101"');
+  // read on the website: Inkbunny's unread list no longer has the middle one (the mock stops listing it)
+  subs.find((s) => s.id === 9101)!.unread = undefined;
+  await page.reload();
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  // it is still there, between its neighbours, and its time is what it was
+  expect((await subsOnShow(page)).slice(0, 4)).toEqual([9100, 9101, 9102, 9000]);
+  // still New (its inbox time is after the threshold): the count didn't lose it
+  await expect(page.getByTestId("card-new")).toHaveCount(3);
+});

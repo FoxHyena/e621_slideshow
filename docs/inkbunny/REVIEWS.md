@@ -1721,3 +1721,6 @@ The owner opened `/artist/cobaltsnow` from an Inkbunny artist and saw "0 posts".
 
 ## The bridge's "Same artist on e621?" follows aliases too (owner: "Yes, fix both"; code review, fresh agent)
 `artistLink.ts` offered a same-name e621 artist only when its own tag had posts, so an aliased name (`cobaltsnow`) was never offered. It now asks with empty tags shown, follows `/tag_aliases.json` on a 0 count, and offers the tag the alias points to if it is an artist with posts; a failed alias lookup is asked again. The question's second line says "On e621 this name leads to x." when the offered name isn't the Inkbunny one (the review's one nit). Not changed: the comic page's count, which reads its artist from a post's own tags (e621 applies aliases there, so it never meets an aliased name). Review: no bugs. 17 unit tests (three fail with the alias step removed); 21 e2e (ib-bridge, artist-page).
+
+## Following remembers inbox posts (code review, fresh agent)
+To come. The branch is `claude/ib-inbox-memory`; ask the reviewer for the window rules (`IbQueue.window`/`mix`), the sign-out clearing, the Both Following path and the first-load size.

@@ -341,3 +341,6 @@ button's touch area (a pseudo-element past its box) counts in its scroll width (
 The whole owner's half: the L, F, H, W, FY and B tables above (real sign-in, the real inbox, hearts on real posts, the real
 `api_watchlist`, For You's seeds, Both on real accounts). Not walked here, by the rules: any real request, any real password, session or
 robot check.
+
+## Following remembers inbox posts (owner: "Remember seen posts", 2026-12-01)
+Mocked. Unit: `ib-inbox-memory.test.ts` (cap of 1000, per account, newer time wins, forget, clear, corrupt and throwing storage) and `ib-inbox-merge.test.ts` (interleaving across two unread pages, the tail after the search is over, an empty unread list showing remembered posts, a deleted id forgotten, the cutoff, one post both unread and remembered, an artist you stopped watching, `api_submissions` in calls of at most 100). E2e: `ib-following.spec.ts` "a post read on Inkbunny's website leaves the unread inbox, and Following still shows it". Owner's check on the real inbox: read a post on inkbunny.net, reload Following: it is still there, in its place by time; sign out, sign in: none remembered at first. Not walked here: a real account.
