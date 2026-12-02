@@ -1775,7 +1775,7 @@ No bugs found. Nits, all taken: the `capAngle` comment no longer says 66; the ce
 
 ## 2026-12-01 — Review round 1 of "A mark for sets and comics on a grid tile" (`aff0009`)
 
-Reviewer: the coordinator's review agent. Only the findings the coordinator's message to the builder spelled out are listed in full (1 to 5, 9, 10); findings 6 to 8 were not passed on to the builder in that message, so they are not recorded here and need the coordinator's copy.
+Reviewer: a fresh code-review agent. Findings 6 to 8 needed no change (added from the coordinator's copy).
 
 | # | Finding | Change |
 |---|---|---|
@@ -1784,5 +1784,8 @@ Reviewer: the coordinator's review agent. Only the findings the coordinator's me
 | 3 | Same cause: the e2e had no collection fixture | Fixture added (pool 88, `category: "collection"`); the tile shows the glyph and says "in a pool"; unit test follows |
 | 4 | The aria-label order (name, score, favorites, then the pages words) | Left as it is: it ends ", in a pool" or ", 5 pages" |
 | 5 | Left and right in the CSS are wrong in a right-to-left page | `inset-inline-start`, `padding-inline`, `margin-inline-start: auto` |
+| 6 | Stacking and press: the capsule paints over the picture, no z-index fight with the video disc, sinks with the press scale; one extra 12 px backdrop blur per marked tile | None (checked) |
+| 7 | Lazy-chunk rule: `tileMark.tsx` imports only the `Post` type; nothing new from `lib/ib` or `screens/ib`; `post.ib?.pageCount` is safe for e621 | None (checked) |
+| 8 | Unrelated failures (desktop.spec.ts:130, screens-v6.spec.ts:166, :476): no tile layout assertions; this change can't affect them | None (they fail on main too) |
 | 9 | Tests: `force: true`, no video, no two-digit count, no held state, no 320, no waiting tile | A click at the capsule's own coordinates; a video tile with its disc beside the capsule (no overlap); a count of 12; the held state (the capsule scales with `.tile-art`, 0.96); 320 wide; a waiting tile and a failed picture |
 | 10 | A waiting tile showed the capsule before its picture | The capsule shows only once the tile's image is loaded (`onLoad`, or already complete at ref time) and never when it fails |
