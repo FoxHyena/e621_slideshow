@@ -5,7 +5,7 @@
  * e621's slow down. Their own chunk (src/components/State.tsx loads it), so a cold
  * load doesn't carry them; it is fetched when the page is idle.
  */
-import { RotateCw } from "lucide-react";
+import { Clock, RotateCw } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { QueueCause } from "@/lib/slideshow/queue";
 import type { GooMood } from "./Goo";
@@ -115,12 +115,53 @@ export function ibStateWords(cause: QueueCause, until?: number | null, now: numb
   }
 }
 
-/** "More in N min." for the hour's limit: whole minutes, rounded up, never under 1 (it comes back by itself). */
+/**
+ * "More in N min." for the hour's limit: whole minutes, rounded up; the last minute says "under a minute" (DESIGN.md "The hour's
+ * limit on stInkBunny": 42 min., then under a minute). It comes back by itself, so there is never a 0.
+ */
 export function capMore(until: number | null | undefined, now: number = Date.now()): string {
   if (until == null) return "More soon.";
   // the time has come and the screen has yet to ask again
   if (until <= now) return "More in a moment.";
-  return `More in ${Math.max(1, Math.ceil((until - now) / 60_000))} min.`;
+  const left = until - now;
+  if (left <= 60_000) return "More in under a minute.";
+  return `More in ${Math.ceil(left / 60_000)} min.`;
+}
+
+/** When the minutes `capMore` shows next change: the end of the minute shown now, or the end of the wait (null: not waiting). */
+export function nextCapRedraw(until: number | null | undefined, now: number = Date.now()): number | null {
+  if (until == null || until <= now) return null;
+  const left = until - now;
+  if (left <= 60_000) return left;
+  return left - 60_000 * (Math.ceil(left / 60_000) - 1);
+}
+
+/** The time now, redrawn when the hour's minutes change (once a minute, not by the second) and at the end of the wait. */
+export function useCapNow(until: number | null | undefined): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    // a new end of the wait: the time is read again, not the one the last wait left
+    let t: ReturnType<typeof setTimeout>;
+    const next = (first = false) => {
+      if (first) {
+        t = setTimeout(() => {
+          setNow(Date.now());
+          next();
+        }, 0);
+        return;
+      }
+      const wait = nextCapRedraw(until, Date.now());
+      // a hair past the edge, so the redraw lands in the new minute
+      if (wait !== null)
+        t = setTimeout(() => {
+          setNow(Date.now());
+          next();
+        }, wait + 20);
+    };
+    next(true);
+    return () => clearTimeout(t);
+  }, [until]);
+  return now;
 }
 
 /** The time now, ticking every `everyMs` (0: not at all). */
@@ -128,8 +169,13 @@ export function useNow(everyMs: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!everyMs) return;
+    // the time is read again as it starts (a screen coming back has missed the ticks), then every `everyMs`
+    const first = setTimeout(() => setNow(Date.now()), 0);
     const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [everyMs]);
   return now;
 }
@@ -146,14 +192,25 @@ function Countdown({ waitMs, until }: { waitMs: number; until?: number | null })
  * actions, 4 under the main one (Open on Inkbunny, UX §0.5), or the only one where the cause has none (off).
  */
 export function SitePanel({ cause, waitMs, until, onNow, onRetry, row, extra }: { cause: QueueCause; waitMs: number; until?: number | null; onNow: () => void; onRetry: () => void; row: boolean; extra?: ReactNode | ((lone: boolean) => ReactNode) }) {
-  // the hour's limit counts down in minutes
-  const now = useNow(cause === "cap" ? 15_000 : 0);
+  // the hour's limit counts down in minutes, redrawn once a minute
+  const now = useCapNow(cause === "cap" ? until : null);
   const words = ibStateWords(cause, until, now);
   // a function gets whether the panel has no main action, so a lone way out can be tonal (a quiet button never stands alone)
   const out = typeof extra === "function" ? extra(!words.action) : extra;
   const text = words.text === null ? <Countdown waitMs={waitMs} until={until} /> : words.text;
   const label = words.action === "now" ? "Try now" : "Try again";
   const act = words.action === "now" ? onNow : onRetry;
+  // the hour's limit at the foot of the posts shown: the end-of-feed moment with a clock, nothing to press (DESIGN.md "The hour's limit on stInkBunny")
+  if (row && cause === "cap")
+    return (
+      <div className="feed-caught feed-limit" role="status" data-testid="ib-state-cap">
+        <span className="feed-limit-mark">
+          <Clock aria-hidden />
+        </span>
+        <b>{words.head}</b>
+        <small aria-live="off">{words.text}</small>
+      </div>
+    );
   if (row)
     return (
       <div className="feed-more-row" role={cause === "cap" ? "status" : "alert"} data-testid={`ib-state-${cause}`}>

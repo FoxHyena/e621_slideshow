@@ -126,7 +126,8 @@ test("a failed side's row sits on the cards' edge and its Retry isn't Inkbunny-g
   const row = page.getByTestId("both-row-ib");
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("post-card").first()).toBeVisible();
-  const [r, c] = await Promise.all([row.locator("span").boundingBox(), page.getByTestId("post-card").first().boundingBox()]);
+  // the row is the two-line banner: its own capsule stands on the card's edge
+  const [r, c] = await Promise.all([row.boundingBox(), page.getByTestId("post-card").first().boundingBox()]);
   expect(Math.abs(r!.x - c!.x)).toBeLessThanOrEqual(1);
   // no Inkbunny theme on the row's button
   await expect(row).not.toHaveAttribute("data-site", /.+/);
