@@ -34,8 +34,8 @@ function watchPassword(page: Page) {
 }
 
 async function openSheet(page: Page) {
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signin").click();
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signin").click();
   await expect(page.getByTestId("sheet-ib-sign-in")).toBeVisible();
   await page.waitForTimeout(350); // the sheet's rise
 }
@@ -64,11 +64,16 @@ test("on a phone, Settings has a Sources row, and its page is where Inkbunny tur
   await row.click();
   await expect(page).toHaveURL(/\/settings\/sources$/);
   await expect(page.getByTestId("sources-e6")).toContainText("Always on");
-  // Inkbunny is off: no account group at all
-  await expect(page.getByTestId("sources-ib-signin")).toHaveCount(0);
+  // Inkbunny is off: no sign-in row at all
+  await expect(page.getByTestId("sources-ib-account")).toHaveCount(0);
   await page.getByTestId("sources-ib-switch").check();
-  await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
   await expect(page.getByTestId("sources-ib-switch")).toBeChecked();
+  // the sign-in is on Account (owner, 2026-12-01): Sources has one row that says who and goes there
+  await expect(page.getByTestId("sources-ib-account")).toContainText("Inkbunny sign-in");
+  await expect(page.getByTestId("sources-ib-account")).toContainText("Not signed in");
+  await page.getByTestId("sources-ib-account").click();
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  await expect(page.getByTestId("account-ib-signin")).toBeVisible();
 });
 
 test("signing in: the sheet, both sessions, the one toast, the account row (UX §2; OD.3)", async ({ page }) => {
@@ -88,8 +93,8 @@ test("signing in: the sheet, both sessions, the one toast, the account row (UX �
   await page.getByTestId("ib-sign-in-submit").click();
   await expect(page.getByTestId("sheet-ib-sign-in")).toHaveCount(0);
   await expect(page.getByText(`Signed in to Inkbunny as ${IB_TEST_USER}`)).toBeVisible();
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
-  await expect(page.getByTestId("sources-ib-account")).toContainText("Signed in");
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-ib")).toContainText("Inkbunny");
 
   // the API sign-in, then the website's, each with the name and password once, in a POST body
   expect(mock.calls.filter((c) => c.script === "login").map((c) => c.fields)).toEqual([{ username: IB_TEST_USER, password: IB_TEST_PASSWORD }]);
@@ -109,24 +114,24 @@ test("a kept sign-in is still there after a reload; without Remember, a reload s
   await openSheet(page);
   await fill(page);
   await page.getByTestId("ib-sign-in-submit").click();
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
   await page.reload();
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
 
   // another: Remember off
   await page.evaluate((k) => localStorage.removeItem(k), KEPT);
   await page.reload();
-  await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
-  await page.getByTestId("sources-ib-signin").click();
+  await expect(page.getByTestId("account-ib-signin")).toBeVisible();
+  await page.getByTestId("account-ib-signin").click();
   await page.waitForTimeout(350);
   await fill(page);
   await page.getByTestId("ib-sign-in-remember").uncheck();
   await page.getByTestId("ib-sign-in-submit").click();
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
   await page.reload();
-  await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
-  await expect(page.getByTestId("sources-ib-name")).toHaveCount(0);
+  await expect(page.getByTestId("account-ib-signin")).toBeVisible();
+  await expect(page.getByTestId("account-ib-name")).toHaveCount(0);
 });
 
 test("Inkbunny didn't accept it: the three causes by name, the password cleared, nothing kept, the website never asked (O3.3)", async ({ page }) => {
@@ -192,20 +197,20 @@ test("the website's refusal: signed in for reading, one toast, and the heart's w
   await fill(page);
   await page.getByTestId("ib-sign-in-submit").click();
   await expect(page.getByText("Signed in. Inkbunny asked for a robot check, which this app doesn't get past, so hearts open Inkbunny until you sign in again.")).toBeVisible();
-  await expect(page.getByTestId("sources-ib-account")).toContainText("Reading only");
+  await expect(page.getByTestId("account-ib")).toContainText("Reading only");
   const kept = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEPT))!);
   expect(kept).toMatchObject({ username: IB_TEST_USER, session: null });
   // it lasts: a reload is still Reading only, and the row under it signs in again
   await page.reload();
-  await expect(page.getByTestId("sources-ib-account")).toContainText("Reading only");
+  await expect(page.getByTestId("account-ib")).toContainText("Reading only");
   mock.web = "ok";
-  await page.getByTestId("sources-ib-reading").click();
+  await page.getByTestId("account-ib-reading").click();
   await page.waitForTimeout(350);
   await expect(page.getByTestId("ib-sign-in-username")).toHaveValue(IB_TEST_USER);
   await page.getByTestId("ib-sign-in-password").fill(IB_TEST_PASSWORD);
   await page.getByTestId("ib-sign-in-submit").click();
-  await expect(page.getByTestId("sources-ib-account")).not.toContainText("Reading only");
-  await expect(page.getByTestId("sources-ib-reading")).toHaveCount(0);
+  await expect(page.getByTestId("account-ib")).not.toContainText("Reading only");
+  await expect(page.getByTestId("account-ib-reading")).toHaveCount(0);
   // the sign-in it replaced is ended on Inkbunny
   await expect.poll(() => mock.calls.filter((c) => c.script === "logout").map((c) => c.fields.sid)).toEqual([memberSid(1)]);
 });
@@ -222,7 +227,7 @@ test("the sheet can't be dismissed while it signs in, and says so when Inkbunny 
   await expect(page.getByTestId("sheet-close")).toBeDisabled();
   await expect(page.getByTestId("ib-sign-in-slow")).toHaveText("Inkbunny can take a little while to sign in.", { timeout: 6000 });
   await expect(page.getByTestId("sheet-ib-sign-in")).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
 });
 
 test("signing out asks first, forgets at once, and ends both sessions on Inkbunny (UX §1; O7)", async ({ page }) => {
@@ -230,28 +235,30 @@ test("signing out asks first, forgets at once, and ends both sessions on Inkbunn
   await openSheet(page);
   await fill(page);
   await page.getByTestId("ib-sign-in-submit").click();
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
 
-  await page.getByTestId("sources-ib-signout").click();
-  await expect(page.getByTestId("sources-ib-account")).toContainText("Sign out of Inkbunny?");
-  await expect(page.getByTestId("sources-ib-account")).toContainText("Your e621 sign-in stays.");
-  await page.getByTestId("sources-ib-keep").click();
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
+  await page.getByTestId("account-ib-signout").click();
+  // e621 is signed out here, so there is nothing that "stays"
+  await expect(page.getByRole("dialog", { name: "Sign out of Inkbunny?" })).toContainText("You can sign in again at any time.");
+  await page.getByTestId("sheet-close").click();
+  await expect(page.getByTestId("sheet-sign-out-ib")).toHaveCount(0);
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
+  expect(mock.calls.filter((c) => c.script === "logout")).toEqual([]);
 
-  await page.getByTestId("sources-ib-signout").click();
-  await page.getByTestId("sources-ib-signout-confirm").click();
-  await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
+  await page.getByTestId("account-ib-signout").click();
+  await page.getByTestId("sign-out-confirm-ib").click();
+  await expect(page.getByTestId("account-ib-signin")).toBeVisible();
   await expect.poll(() => mock.webCalls.filter((c) => c.path === "logout").map((c) => c.fields)).toEqual([{ session: "sealed-session-1" }]);
   await expect.poll(() => mock.calls.filter((c) => c.script === "logout").map((c) => c.fields)).toEqual([{ sid: memberSid(1) }]);
   expect(mock.live.size).toBe(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
   // the question is about that sign-in: the next one doesn't open on it
-  await page.getByTestId("sources-ib-signin").click();
+  await page.getByTestId("account-ib-signin").click();
   await page.waitForTimeout(350);
   await fill(page);
   await page.getByTestId("ib-sign-in-submit").click();
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
-  await expect(page.getByTestId("sources-ib-account")).not.toContainText("Sign out of Inkbunny?");
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("sheet-sign-out-ib")).toHaveCount(0);
 });
 
 test("Inkbunny off but still signed in: the account row stays, and Sign out loads the chunk it needs (UX §1)", async ({ page }) => {
@@ -266,14 +273,17 @@ test("Inkbunny off but still signed in: the account row stays, and Sign out load
     [KEPT, JSON.stringify({ username: IB_TEST_USER, sid: "member-sid-9", session: "sealed-session-1", userId: "4242" })] as const,
   );
   await page.goto("/settings/sources");
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
   await expect(page.getByTestId("sources-foot")).toBeVisible();
   await expect(page.getByText(/Turning Inkbunny off doesn.t sign you out\./)).toBeVisible();
   await expect(page.getByTestId("sources-ib-switch")).not.toBeChecked();
-  await page.getByTestId("sources-ib-signout").click();
-  await page.getByTestId("sources-ib-signout-confirm").click();
-  // Inkbunny is off, so with the sign-in gone there is no account group at all
   await expect(page.getByTestId("sources-ib-account")).toHaveCount(0);
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-ib-line")).toHaveText("Inkbunny is off \u00b7 still signed in");
+  await page.getByTestId("account-ib-signout").click();
+  await page.getByTestId("sign-out-confirm-ib").click();
+  // Inkbunny is off, so with the sign-in gone there is no account group at all
+  await expect(page.getByTestId("account-ib")).toHaveCount(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
   await expect.poll(() => mock.calls.filter((c) => c.script === "logout").length).toBe(1);
   expect(mock.webCalls.map((c) => c.path)).toEqual(["logout"]);
@@ -284,7 +294,7 @@ test("a session that dies: 'Inkbunny signed you out' once, with the way back in 
   await openSheet(page);
   await fill(page);
   await page.getByTestId("ib-sign-in-submit").click();
-  await expect(page.getByTestId("sources-ib-name")).toHaveText(IB_TEST_USER);
+  await expect(page.getByTestId("account-ib-name")).toHaveText(IB_TEST_USER);
   // Inkbunny drops the session; the next thing the app asks finds out
   mock.live.clear();
   await page.goto("/ib-artist/Fox_Painter");
@@ -294,8 +304,8 @@ test("a session that dies: 'Inkbunny signed you out' once, with the way back in 
   expect(await page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
   // signed out: the page reads as the guest from here (Sources offers Sign in)
   await page.keyboard.press("Escape");
-  await page.goto("/settings/sources");
-  await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("account-ib-signin")).toBeVisible();
 });
 
 test("the compact Sign in on a guest-blocked post and artist opens the sheet; signed in, the post shows (UX §11)", async ({ page }) => {
@@ -323,8 +333,8 @@ test("the compact Sign in on a guest-blocked post and artist opens the sheet; si
 test("the sheet opens over an e621 screen in Inkbunny's colours and leaves e621's own sheet alone (UX §14)", async ({ page, hosts }) => {
   hosts.allowE621();
   await setup(page);
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signin").click();
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signin").click();
   const sheet = page.getByTestId("sheet-ib-sign-in");
   await expect(sheet).toHaveAttribute("data-site", "ib");
   await page.waitForTimeout(350);
@@ -371,10 +381,10 @@ for (const [tag, viewport] of [
     await page.setViewportSize(viewport);
     const mock = await setup(page);
     const shot = (name: string) => page.screenshot({ path: `${out}/${tag}-${name}.png` });
-    await page.goto("/settings/sources");
-    await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
+    await page.goto("/settings/account");
+    await expect(page.getByTestId("account-ib-signin")).toBeVisible();
     await shot("sources-signed-out");
-    await page.getByTestId("sources-ib-signin").click();
+    await page.getByTestId("account-ib-signin").click();
     await page.waitForTimeout(450);
     await shot("sheet");
     await fill(page, IB_TEST_USER, "wrong-password");
@@ -384,10 +394,10 @@ for (const [tag, viewport] of [
     await fill(page);
     mock.web = "robot";
     await page.getByTestId("ib-sign-in-submit").click();
-    await expect(page.getByTestId("sources-ib-reading")).toBeVisible();
+    await expect(page.getByTestId("account-ib-reading")).toBeVisible();
     await page.waitForTimeout(300);
     await shot("sources-reading-only");
-    await page.getByTestId("sources-ib-signout").click();
+    await page.getByTestId("account-ib-signout").click();
     await shot("sources-sign-out-question");
   });
 }

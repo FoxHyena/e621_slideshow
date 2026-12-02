@@ -177,8 +177,8 @@ test("a robot check at a heart is Reading only: the pill becomes 'Open on Inkbun
   // survives a reload: no website session is kept, and Sources says so
   await page.reload();
   await expect(card(page, 9001).getByTestId("card-fav")).toHaveAttribute("data-open", "true");
-  await page.goto("/settings/sources");
-  await expect(page.getByTestId("sources-ib-account")).toContainText("Reading only");
+  await page.goto("/settings/account");
+  await expect(page.getByTestId("account-ib")).toContainText("Reading only");
 });
 
 test("`changed` and `off` at a heart are Reading only too, each with its own line (UX §2)", async ({ page, hosts }) => {
@@ -396,10 +396,10 @@ test("after signing out and in as someone else a post shows what Inkbunny says (
   const pill = card(page, 9001).getByTestId("card-fav");
   await pill.click();
   await expect(pill).toHaveAttribute("aria-pressed", "true");
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signout").click();
-  await page.getByTestId("sources-ib-signout-confirm").click();
-  await expect(page.getByTestId("sources-ib-signin")).toBeVisible();
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signout").click();
+  await page.getByTestId("sign-out-confirm-ib").click();
+  await expect(page.getByTestId("account-ib-signin")).toBeVisible();
   await page.goto(`/ib-artist/${ARTIST}`);
   await expect(card(page, 9001).getByTestId("card-fav")).toHaveAttribute("aria-pressed", "false");
 });

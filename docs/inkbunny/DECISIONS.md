@@ -956,3 +956,35 @@ Wherever the switch names a side (the bar's 11 px name, the bubbles' names, the 
 
 ## 2026-12-01 — S5: on a phone narrower than 360 the switch is its mark alone (owner: "A. Mark only"; design `a53d56f`)
 Under a 360 viewport (a bar under 328, `NARROW_BAR` in `src/shell/tube.ts`) the switch is 46 wide instead of 66 (`CAP_MARK`, `capWidth`): the mark alone, still 24 and centred, no name; the divider and the 6 gap before it are unchanged, and the tabs share the 20 it gives back. At 360 and wider nothing changes. The sizes and the 360 line are the designer's. The switch's spoken name ("Showing stInkBunny. Choose a side…") and the bubbles' names are unchanged; the goo's ink copy (`CapInk`) drops its name and centres the mark the same way (`mark`), which the designer hadn't drawn. `TubeGeo` gained `sw` (the switch's own width, `cap - 6`) so `capAngle` and the bar no longer assume 60. Measured at 320: the switch 46, a tab 57 (was 52), the gap 6.1; at 359 a tab 67; at 360 a tab 62 with the 66 switch. Resizing across the line changes it at once.
+
+## 2026-12-01 — Both sign-ins on the Account page (owner: "A. One list", "yes lock a"; design 380c32f, INKBUNNY-SWITCH §8c)
+
+Built as drawn: Account's first group has a 60-tall row for each site (e621, then Inkbunny) with the side's mark,
+the account name, "e621 · N follows" / "Inkbunny", and a small raised Sign out that asks in a titled sheet (one wide
+raised Sign out; Close keeps the sign-in; e621's sign-out asks now too). Signed-out sites are rows with a small raised
+Sign in (never gold). Sources keeps the sites (with marks), "Always on", the switch and its notes, and gains the one
+"Inkbunny sign-in" row to Account. Where the design was silent:
+
+- **Sign-out sheets are Account's own, not a route.** `sign-out-e6` / `sign-out-ib` are sheet names rendered by the
+  Account page (as Following renders "mark-all"), so they open over Account only; the sheet's testids are
+  `sheet-sign-out-e6` / `-ib`. The Inkbunny sign-out still loads its chunk when asked (`ibCore()` from `shell/lazy`).
+  A sheet whose sign-in is already gone renders nothing.
+- **State block rule.** The block "Not signed in" shows when e621 is signed out and Inkbunny has no row. With
+  Inkbunny on and both signed out the page is the two sign-in rows (a block would hide Inkbunny's).
+- **Row name.** The headline is the account's name ("tester", "some_one"), as the mock's `who()` does; an e621 shared
+  link keeps "On a shared link, for this tab" as its line and still has a Sign out (it was the wide button's job).
+- **Your favorites.** Shown when e621 is signed in, or Inkbunny is signed in and on. Both signed in: `bothFavLine`
+  when the Inkbunny count has been read this visit, else "On e621 and Inkbunny" (the design's fallback; the count is
+  filled only after Inkbunny's favorites are opened, so a cold Account page usually says the fallback). e621 alone
+  keeps "N posts" / "On e621"; Inkbunny alone "N on Inkbunny" / "On Inkbunny". The row opens Favorites as before.
+- **Reading only** with Inkbunny off keeps the row's line "Inkbunny is off · still signed in" (the off line wins),
+  and the "Sign in to Inkbunny again" row shows only while Inkbunny is signed in (either way).
+- **Settings' account row** reads "Signed in to e621 and Inkbunny" instead of "Signed in to e621 · N follows" when
+  both are signed in (the follow count is on Account's row). On a shared link it keeps its own line.
+- **Sources notes** (For You, Both, "Turning Inkbunny off doesn't sign you out") are as before but now show on the
+  Inkbunny sign-in being held, not on the row that left; "Sign in to e621 too…" is unchanged.
+- **Sources' Inkbunny sign-in row** is a plain row (no well), the name in its line and "Account" as its value; it
+  pushes Settings › Account from Settings (a back returns to Sources).
+- **Marks in wells** are the 20 `SiteMark` in the 32 well, with the lucide nudge off (`.row-well .sitemark`).
+- **Tests.** The old in-row ask, "Sign in again" and the Sources sign-in testids moved: `account-ib*` and
+  `sign-out-confirm-ib` for Inkbunny, `sources-ib-account` is now the new Sources row. New: `e2e/account-both.spec.ts`.

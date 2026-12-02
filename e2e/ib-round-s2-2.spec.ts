@@ -26,8 +26,8 @@ test("the sign-in sheet's Show button reaches 44 tall (finding 2)", async ({ pag
   await mockE621(page);
   await mockInkbunny(page, subs());
   await ibOn(page);
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signin").click();
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signin").click();
   const show = page.getByTestId("ib-sign-in-show");
   await expect(show).toBeVisible();
   const reach = await show.evaluate((e) => parseFloat(getComputedStyle(e, "::before").height) || 0);

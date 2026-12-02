@@ -4,10 +4,12 @@
  * Settings' sub-pages (UX.md "Settings", DESIGN.md "Settings" and "Settings: Account, Content, For
  * You, App"): each a pushed screen with Back, the large title, then groups. Their own chunk.
  */
-import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Heart, Keyboard, KeyRound, Link2, LogOut, Minus, Plus, RefreshCw, Send, Share, SlidersHorizontal, SquarePlus, Smartphone } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Heart, Keyboard, KeyRound, Link2, Minus, Plus, RefreshCw, Send, Share, SlidersHorizontal, SquarePlus, Smartphone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { ibCore } from "@/shell/lazy";
 import { toast } from "@/shell/toast";
 import Avatar from "@/components/Avatar";
+import { SiteMark } from "@/components/SiteMark";
 import { Menu, MenuRow } from "@/components/Menu";
 import { StateBlock } from "@/components/State";
 import { Seg, Stepper, SwitchRow } from "@/components/v6";
@@ -25,12 +27,13 @@ import { underRow } from "@/shell/rowMenu";
 import { Sheet } from "@/shell/Sheet";
 import { getArtists } from "@/state/artists";
 import { getFollows } from "@/state/follows";
+import { bothFavLine, ibFavCount } from "@/state/favTotals";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { promptInstall, pwa, reloadToUpdate, type InstallWay } from "@/shell/pwa";
 import { shallow, useStore } from "@/state/store";
-import { copyText, openArtist, openSignIn } from "./actions";
+import { copyText, openArtist, openIbSignIn, openSignIn } from "./actions";
 import { GooRow } from "./GooRow";
 import { Sources } from "./Sources";
 import { IB_WORKER } from "@/lib/ib/worker";
@@ -70,7 +73,7 @@ export function SettingsAll() {
           <h2 id={`settings-h-${s}`} className="settings-section-title">
             {SECTION_LABEL[s]}
           </h2>
-          {s === "account" ? <Account onePage /> : s === "content" ? <Content /> : s === "sources" ? <Sources /> : s === "slideshow" ? <Slideshow /> : s === "for-you" ? <ForYouPage /> : <AppPage />}
+          {s === "account" ? <Account /> : s === "content" ? <Content /> : s === "sources" ? <Sources /> : s === "slideshow" ? <Slideshow /> : s === "for-you" ? <ForYouPage /> : <AppPage />}
         </section>
       ))}
       {/* the last group, under App, with no heading (owner: "Approve"); a plain row: the sidebar's pool is the jar */}
@@ -91,17 +94,23 @@ const Note = ({ children, warn, testId }: { children: ReactNode; warn?: boolean;
 
 // ---- Account ------------------------------------------------------------------
 
-function Account({ onePage = false }: { onePage?: boolean }) {
+function Account() {
   const s = useStore(getSession().store, (x) => ({ user: x.user, creds: x.creds, remember: x.remember, link: x.link, shareSignIn: x.shareSignIn, ready: x.ready }), shallow);
+  const ib = useStore(getIbFlags().store, (f) => f);
+  const ibFavs = useStore(ibFavCount, (c) => (c.user !== null && c.user === ib.user ? c.n : null));
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
   const followsUser = useStore(getFollows().store, (f) => f.user);
+  const { sheet } = useScreen();
   useEffect(() => {
     void getFollows().ensure();
   }, [followsUser]);
   // known once your favorites have been read (Artists › Suggested, the first run); not read for this
   const favCount = useStore(getArtists().store, (a) => (a.user === s.user?.name ? a.favorites : 0));
   if (!s.ready) return null;
-  if (!s.user || !s.creds)
+  const e6In = !!s.user && !!s.creds;
+  // Inkbunny has a row while it is on, or while a sign-in is still held (so it can be signed out); off and signed out: none
+  const ibRow = IB_WORKER !== null && (ib.on || ib.user !== null);
+  if (!e6In && !ibRow)
     return (
       <StateBlock
         mood="wave"
@@ -117,37 +126,115 @@ function Account({ onePage = false }: { onePage?: boolean }) {
       />
     );
   const session = getSession();
+  const ibIn = ibRow && ib.user !== null;
+  const e6Line = s.link ? "On a shared link, for this tab" : `e621${follows !== null ? ` · ${follows.toLocaleString("en-US")} follow${follows === 1 ? "" : "s"}` : ""}`;
+  const ibLine = !ib.on ? "Inkbunny is off · still signed in" : ib.hearts === "open" ? "Inkbunny · Reading only" : "Inkbunny";
+  // the favorites line: both counts, or that site's (Inkbunny's when it cannot be had: just the names)
+  const favLine =
+    e6In && ibIn
+      ? ibFavs !== null
+        ? bothFavLine(favCount, ibFavs)
+        : "On e621 and Inkbunny"
+      : e6In
+        ? favCount
+          ? `${favCount.toLocaleString("en-US")} post${favCount === 1 ? "" : "s"}`
+          : "On e621"
+        : ibFavs !== null
+          ? `${ibFavs.toLocaleString("en-US")} on Inkbunny`
+          : "On Inkbunny";
+  const askOut = (site: "e6" | "ib") => getNav().openSheet(`sign-out-${site}`);
   return (
     <>
-      <div className="list-group" data-flat>
-        <div className="list-row" data-account="">
-          <Avatar seed={s.user.name} className="row-mark-l" />
-          <span className="row-text">
-            <b data-testid="account-name">{label(s.user.name)}</b>
-            <small>{s.link ? "On a shared link, for this tab" : `Signed in to e621${follows !== null ? ` · ${follows.toLocaleString("en-US")} follow${follows === 1 ? "" : "s"}` : ""}`}</small>
-          </span>
-          {onePage && (
-            <button type="button" className="btn-tonal" data-size="compact" onClick={() => session.signOut()} data-testid="sign-out">
-              Sign out
-            </button>
-          )}
-        </div>
-      </div>
-      <ul className="list-group">
-        <li>
-          <button type="button" className="list-row" onClick={() => getNav().push({ screen: { kind: "favorites", params: "" }, play: null })} data-testid="account-favorites">
-            <span className="row-well" data-tone="pink" aria-hidden>
-              <Heart />
+      <div className="list-group" data-flat role="group" aria-label="Signed in">
+        {e6In ? (
+          <div className="list-row" data-site-row="" data-testid="account-e6">
+            <span className="row-well" aria-hidden>
+              <SiteMark site="e6" />
             </span>
             <span className="row-text">
-              <b>Your favorites</b>
-              <small>{favCount ? `${favCount.toLocaleString("en-US")} post${favCount === 1 ? "" : "s"}` : "On e621"}</small>
+              <b data-testid="account-name">{label(s.user!.name)}</b>
+              <small>{e6Line}</small>
             </span>
-            <ChevronRight aria-hidden className="row-chev" />
-          </button>
-        </li>
-      </ul>
-      {!s.link && (
+            <button type="button" className="btn-tonal" data-size="compact" aria-label="Sign out of e621" onClick={() => askOut("e6")} data-testid="sign-out">
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <div className="list-row" data-site-row="" data-testid="account-e6-out">
+            <span className="row-well" aria-hidden>
+              <SiteMark site="e6" />
+            </span>
+            <span className="row-text">
+              <b>Sign in to e621</b>
+              <small>Favorites, Following and For You</small>
+            </span>
+            <button type="button" className="btn-tonal" data-size="compact" onClick={openSignIn} data-testid="account-sign-in">
+              Sign in
+            </button>
+          </div>
+        )}
+        {ibRow &&
+          (ib.user !== null ? (
+            <div className="list-row" data-site-row="" data-testid="account-ib">
+              <span className="row-well" aria-hidden>
+                <SiteMark site="ib" />
+              </span>
+              <span className="row-text">
+                <b data-testid="account-ib-name">{ib.user}</b>
+                <small data-testid="account-ib-line">{ibLine}</small>
+              </span>
+              <button type="button" className="btn-tonal" data-size="compact" aria-label="Sign out of Inkbunny" onClick={() => askOut("ib")} data-testid="account-ib-signout">
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <div className="list-row" data-site-row="" data-testid="account-ib-out">
+              <span className="row-well" aria-hidden>
+                <SiteMark site="ib" />
+              </span>
+              <span className="row-text">
+                <b>Sign in to Inkbunny</b>
+                <small>Inbox, favorites and hearts</small>
+              </span>
+              <button type="button" className="btn-tonal" data-size="compact" onClick={openIbSignIn} data-testid="account-ib-signin">
+                Sign in
+              </button>
+            </div>
+          ))}
+      </div>
+      {ibIn && ib.hearts === "open" && (
+        <ul className="list-group" data-flat>
+          <li>
+            <button type="button" className="list-row" onClick={openIbSignIn} data-testid="account-ib-reading">
+              <span className="row-well" aria-hidden>
+                <KeyRound />
+              </span>
+              <span className="row-text">
+                <b>Sign in to Inkbunny again</b>
+                <small>Until then, hearts open Inkbunny</small>
+              </span>
+              <ChevronRight aria-hidden className="row-chev" />
+            </button>
+          </li>
+        </ul>
+      )}
+      {(e6In || (ibIn && ib.on)) && (
+        <ul className="list-group">
+          <li>
+            <button type="button" className="list-row" onClick={() => getNav().push({ screen: { kind: "favorites", params: "" }, play: null })} data-testid="account-favorites">
+              <span className="row-well" data-tone="pink" aria-hidden>
+                <Heart />
+              </span>
+              <span className="row-text">
+                <b>Your favorites</b>
+                <small data-testid="account-favorites-line">{favLine}</small>
+              </span>
+              <ChevronRight aria-hidden className="row-chev" />
+            </button>
+          </li>
+        </ul>
+      )}
+      {e6In && !s.link && (
         <>
           <div className="list-group">
             <SwitchRow
@@ -157,7 +244,7 @@ function Account({ onePage = false }: { onePage?: boolean }) {
                 </span>
               }
               title="Sign-in links"
-              line="Links can sign in as you"
+              line="Links can sign in to e621 as you"
               on={s.shareSignIn}
               set={(on) => session.setShareSignIn(on)}
               testId="share-sign-in"
@@ -173,7 +260,7 @@ function Account({ onePage = false }: { onePage?: boolean }) {
                   <KeyRound />
                 </span>
                 <span className="row-text">
-                  <b>API key</b>
+                  <b>e621 API key</b>
                   <small>{s.remember ? "Saved on this device" : "Kept for this tab only"}</small>
                 </span>
                 <span className="row-value">Change</span>
@@ -183,13 +270,40 @@ function Account({ onePage = false }: { onePage?: boolean }) {
           </ul>
         </>
       )}
-      {!onePage && (
-        <button type="button" className="btn-tonal settings-wide" onClick={() => session.signOut()} data-testid="sign-out">
-          <LogOut aria-hidden className="state-icon" />
+      {sheet === "sign-out-e6" && e6In && <SignOutSheet site="e6" other={ibIn} />}
+      {sheet === "sign-out-ib" && ibIn && <SignOutSheet site="ib" other={e6In} />}
+    </>
+  );
+}
+
+/** "Sign out of Inkbunny?" in the app's titled sheet, for either site: the other's sign-in stays, and Close keeps this one. */
+function SignOutSheet({ site, other }: { site: "e6" | "ib"; other: boolean }) {
+  const name = site === "e6" ? "e621" : "Inkbunny";
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      if (site === "e6") getSession().signOut();
+      else await (await ibCore()).getIbSession().signOut();
+    } catch {
+      toast("Couldn't sign out of Inkbunny. Check your connection and try again.", { id: "ib-sign-out" });
+    } finally {
+      setBusy(false);
+      if (getNav().current().sheet === `sign-out-${site}`) await getNav().back();
+    }
+  };
+  return (
+    <Sheet
+      title={`Sign out of ${name}?`}
+      testId={`sheet-sign-out-${site}`}
+      footer={
+        <button type="button" className="btn-tonal sheet-wide" disabled={busy} aria-busy={busy || undefined} onClick={() => void go()} data-testid={`sign-out-confirm-${site}`}>
           Sign out
         </button>
-      )}
-    </>
+      }
+    >
+      <p className="sheet-note">{other ? `Your ${site === "e6" ? "Inkbunny" : "e621"} sign-in stays.` : "You can sign in again at any time."}</p>
+    </Sheet>
   );
 }
 

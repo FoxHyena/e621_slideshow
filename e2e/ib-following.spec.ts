@@ -341,9 +341,9 @@ test("signing out of Inkbunny leaves the inbox: e621's landing and the row, no i
   const { mock } = await inboxOnly(page);
   await page.goto("/following");
   await expect(status(page)).toHaveText("3 new since your last visit");
-  await page.goto("/settings/sources");
-  await page.getByTestId("sources-ib-signout").click();
-  await page.getByTestId("sources-ib-signout-confirm").click();
+  await page.goto("/settings/account");
+  await page.getByTestId("account-ib-signout").click();
+  await page.getByTestId("sign-out-confirm-ib").click();
   const before = searches(mock).length;
   await page.goto("/following");
   await expect(page.getByTestId("following-signed-out")).toBeVisible();

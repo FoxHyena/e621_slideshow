@@ -24,7 +24,7 @@ import { useStore } from "@/state/store";
 /** What each Settings group holds, in a muted line under its name (DESIGN.md "Settings"). */
 const SECTION_ROW: Record<Exclude<SettingsSection, "account">, { icon: LucideIcon; line: string }> = {
   content: { icon: Shield, line: "Ratings and blacklist" },
-  sources: { icon: Layers, line: "Inkbunny and its sign-in" },
+  sources: { icon: Layers, line: "Inkbunny is off" }, // (the row says "Inkbunny is on" while it is)
   slideshow: { icon: Play, line: "Style, timing and videos" },
   "for-you": { icon: Sparkles, line: "What For You searches" },
   app: { icon: Smartphone, line: "Install, data and about" },
@@ -37,6 +37,7 @@ const SECTION_ROW: Record<Exclude<SettingsSection, "account">, { icon: LucideIco
 function AccountRow({ open }: { open: (e: React.MouseEvent) => void }) {
   const { user, link } = useStore(getSession().store, (s) => s);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
+  const ibIn = useStore(getIbFlags().store, (f) => f.user !== null) && IB_WORKER !== null;
   if (!user)
     return (
       <div className="list-group" role="group" aria-label="Account">
@@ -62,7 +63,7 @@ function AccountRow({ open }: { open: (e: React.MouseEvent) => void }) {
           <Avatar seed={user.name} className="row-mark-l" />
           <span className="row-text">
             <b>{user.name.replaceAll("_", " ")}</b>
-            <small>{`${link ? "On a shared link" : "Signed in to e621"}${follows !== null && !link ? ` · ${follows.toLocaleString("en")} follows` : ""}`}</small>
+            <small data-testid="settings-account-line">{ibIn && !link ? "Signed in to e621 and Inkbunny" : `${link ? "On a shared link" : "Signed in to e621"}${follows !== null && !link ? ` · ${follows.toLocaleString("en")} follows` : ""}`}</small>
           </span>
           <ChevronRight aria-hidden className="row-chev" />
         </a>
@@ -108,7 +109,7 @@ export function SettingsHome({ onSection }: { onSection: (s: SettingsSection) =>
                 </span>
                 <span className="row-text">
                   <b>{SECTION_LABEL[s]}</b>
-                  <small>{line}</small>
+                  <small data-testid={`settings-line-${s}`}>{s === "sources" ? (ibOn ? "Inkbunny is on" : "Inkbunny is off") : line}</small>
                 </span>
                 {s === "slideshow" && <span className="row-value">{seconds} s</span>}
                 {s === "sources" && <span className="row-value">{ibOn ? "e621, Inkbunny" : "e621"}</span>}

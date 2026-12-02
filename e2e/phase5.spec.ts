@@ -294,10 +294,10 @@ for (const { tag, viewport } of SIZES) {
         await shot(page, tag, `w-${name}`, settle);
         for (const p of await audit(page)) problems.push(`${name}: ${p}`);
       };
-      await page.goto("/settings/sources");
-      await look("sources-long-name", "sources-ib-account");
-      await page.getByTestId("sources-ib-signout").click();
-      await look("sources-long-name-signout-ask", "sources-ib-signout-confirm", 600);
+      await page.goto("/settings/account");
+      await look("account-long-name", "account-ib");
+      await page.getByTestId("account-ib-signout").click();
+      await look("sources-long-name-signout-ask", "sign-out-confirm-ib", 600);
       await page.goto("/artists");
       await look("artists-following-long", "ib-watch-row");
       await page.goto("/following");
@@ -330,8 +330,8 @@ for (const { tag, viewport } of SIZES) {
       for (const p of await audit(page)) problems.push(`inbox-0: ${p}`);
       // the sheet, signed out, with a name that doesn't fit
       await page.evaluate(() => localStorage.removeItem("e6ss:v1:ib-creds"));
-      await page.goto("/settings/sources");
-      await page.getByTestId("sources-ib-signin").click();
+      await page.goto("/settings/account");
+      await page.getByTestId("account-ib-signin").click();
       await page.getByTestId("sheet-ib-sign-in").waitFor();
       await page.getByTestId("ib-sign-in-username").fill(`${LONG_NAME}${LONG_NAME}`);
       await page.getByTestId("ib-sign-in-password").fill(IB_TEST_PASSWORD);

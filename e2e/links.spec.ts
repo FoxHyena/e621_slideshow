@@ -121,6 +121,7 @@ test("signing out turns sharing the sign-in back off", async ({ page }) => {
   await page.getByTestId("share-sign-in").check();
   expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:shareSignIn"))).toBe("true");
   await page.getByTestId("sign-out").click();
+  await page.getByTestId("sign-out-confirm-e6").click();
   await expect(page.getByTestId("account-signed-out")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:shareSignIn"))).toBeNull();
 });
