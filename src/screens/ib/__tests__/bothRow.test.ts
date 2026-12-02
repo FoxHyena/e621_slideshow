@@ -34,7 +34,7 @@ describe("Both's rows", () => {
   });
 
   it("slowing down: a second line that counts the 30 s, and Retry", async () => {
-    const html = await rows([fail("ib", "busy")]);
+    const html = await rows([fail("ib", "busy", Date.now() + 30_000)]);
     expect(text(html)).toBe("|Inkbunny asked us to slow down|Trying again in 30 s.|");
     expect(html).toContain('data-testid="both-retry"');
   });

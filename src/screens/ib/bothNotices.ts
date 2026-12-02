@@ -23,3 +23,32 @@ export function offToastDue(told: boolean, on: boolean, visible: boolean): { tol
 export function isToastCause(site: "e6" | "ib", cause: string): boolean {
   return site === "ib" && (cause === "cap" || cause === "off");
 }
+
+/**
+ * Inkbunny's back-off ends at `end`: retry once then, and only when the tab shows (a hidden one waits, and retries once as it is
+ * shown) and the list is at the top (a scrolled list is left alone: nothing slots into what you read). Returns the cancel.
+ */
+export function scheduleBusyRetry(
+  end: number,
+  o: { hidden: () => boolean; atTop: () => boolean; onShow: (go: () => void) => () => void; fire: () => void },
+): () => void {
+  let done = false;
+  let off = () => {};
+  const go = () => {
+    if (done) return;
+    off();
+    off = () => {};
+    if (o.hidden()) {
+      off = o.onShow(go);
+      return;
+    }
+    done = true;
+    if (o.atTop()) o.fire();
+  };
+  const t = setTimeout(go, Math.max(0, end - Date.now()));
+  return () => {
+    done = true;
+    clearTimeout(t);
+    off();
+  };
+}

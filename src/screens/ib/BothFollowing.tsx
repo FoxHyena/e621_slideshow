@@ -447,7 +447,7 @@ function BothFeed({
         {waiting && <LateChip site={waiting.site} />}
       </div>
       <ChipsRow filters={filters} chips={[...CHIPS]} onChange={change} />
-      {q && <BothRow failures={failures} retry={() => {
+      {q && <BothRow failures={failures} lift={() => q.lift("ib")} retry={() => {
         // e621's marker never came: read it again and start afresh; any other failed side (Inkbunny's) starts over too
         if (e6FailedAtStart && failures.some((f) => f.site === "e6")) onStartRetry();
         if (!e6FailedAtStart || failures.some((f) => f.site !== "e6")) q.retry();

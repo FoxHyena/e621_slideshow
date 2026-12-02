@@ -140,8 +140,16 @@ export function nextCapRedraw(until: number | null | undefined, now: number = Da
 export function useCapNow(until: number | null | undefined): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    // a new end of the wait: the time is read again, not the one the last wait left
     let t: ReturnType<typeof setTimeout>;
-    const next = () => {
+    const next = (first = false) => {
+      if (first) {
+        t = setTimeout(() => {
+          setNow(Date.now());
+          next();
+        }, 0);
+        return;
+      }
       const wait = nextCapRedraw(until, Date.now());
       // a hair past the edge, so the redraw lands in the new minute
       if (wait !== null)
@@ -150,7 +158,7 @@ export function useCapNow(until: number | null | undefined): number {
           next();
         }, wait + 20);
     };
-    next();
+    next(true);
     return () => clearTimeout(t);
   }, [until]);
   return now;
@@ -161,8 +169,13 @@ export function useNow(everyMs: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!everyMs) return;
+    // the time is read again as it starts (a screen coming back has missed the ticks), then every `everyMs`
+    const first = setTimeout(() => setNow(Date.now()), 0);
     const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [everyMs]);
   return now;
 }

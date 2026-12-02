@@ -262,5 +262,29 @@ test.describe("notices on Both", () => {
     // none of these is a toast
     await expect(toasts(page)).toHaveCount(0);
   });
+});
 
+test.describe("the chip on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("at 375 the line's words give way to the chip: they do not run under it, and the chip stays on the line", async ({ page, hosts }, info) => {
+    hosts.allowE621();
+    await followingSetup(page);
+    const release = await holdInkbunny(page);
+    await page.goto("/following");
+    const chip = page.getByTestId("both-loading");
+    await expect(chip).toBeVisible({ timeout: 15_000 });
+    // the longest line the status can say
+    const line = page.getByTestId("following-status");
+    await line.evaluate((el) => {
+      el.textContent = "12 new from 5 artists since your last visit";
+    });
+    const [c, l, wrap] = await Promise.all([chip.boundingBox(), line.boundingBox(), page.locator(".both-status").boundingBox()]);
+    expect(l!.x + l!.width).toBeLessThanOrEqual(c!.x + 1);
+    expect(Math.round(c!.height)).toBe(28);
+    expect(c!.y).toBeGreaterThanOrEqual(wrap!.y - 0.5);
+    expect(c!.y + c!.height).toBeLessThanOrEqual(wrap!.y + wrap!.height + 0.5);
+    await page.screenshot({ path: process.env.E6_SHOT_DIR ? `${process.env.E6_SHOT_DIR}/chip-375.png` : info.outputPath("chip-375.png") });
+    release(200);
+  });
 });

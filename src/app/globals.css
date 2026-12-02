@@ -6748,24 +6748,26 @@ a.btn-quiet {
 .feed-limit b {
   text-wrap: balance;
 }
-/* A site that is still coming, on Both (DESIGN.md "A site that is still coming, on Both"): a chip at the status line's right end; it takes no room of its own */
-.both-status {
-  position: relative;
-}
+/* A site that is still coming, on Both (DESIGN.md "A site that is still coming, on Both"): a chip at the status line's right end; the line is 28 tall while it shows, and its words give way to it */
 .both-status[data-late] {
-  min-height: var(--text-footnote--line-height);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.both-status[data-late] > .screen-sub {
+  flex: 1;
+  min-width: 0;
 }
 .late-chip {
-  position: absolute;
-  top: 50%;
-  right: 0;
+  flex: none;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 28px;
   padding: 0 10px 0 6px;
   border-radius: 999px;
-  transform: translateY(-50%);
   background: var(--color-well);
   box-shadow: var(--shadow-sunk);
   color: var(--color-link);
