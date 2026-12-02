@@ -6712,25 +6712,88 @@ a.btn-quiet {
     display: none;
   }
 }
-/* Both when one site can't give posts (src/screens/ib/BothRow.tsx, UX §10): one row above the other site's posts */
-.feed-more-row.both-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  margin: 4px 0 8px;
-  /* on the chips' and cards' own edge (the feed already has its gutter; S4 round 1) */
-  padding-inline: 0;
-}
-.both-row > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+/* Both when one site can't give posts (src/screens/ib/BothRow.tsx, UX §10): the two-line banner, one per site, with its button */
+.both-rows {
+  margin: 4px 0 0;
 }
 /* The end of a feed: the caught-up moment with other words. */
 .feed-caught.feed-end-moment {
   width: 100%;
   padding-top: 0;
+}
+/* The hour's limit at stInkBunny's foot (DESIGN.md "The hour's limit on stInkBunny"): the end-of-feed moment with a clock in a 40 well disc */
+.feed-caught.feed-limit {
+  width: 100%;
+  padding: 8px 0 24px;
+  background:
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-link) 22%, transparent)) 0 27px / calc(50% - 36px) 2px no-repeat,
+    linear-gradient(270deg, transparent, color-mix(in srgb, var(--color-link) 22%, transparent)) 100% 27px / calc(50% - 36px) 2px no-repeat;
+}
+.feed-limit-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  background: var(--color-well);
+  box-shadow: var(--shadow-sunk);
+  color: var(--color-link);
+}
+.feed-limit-mark svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.2;
+}
+.feed-limit b {
+  text-wrap: balance;
+}
+/* A site that is still coming, on Both (DESIGN.md "A site that is still coming, on Both"): a chip at the status line's right end; it takes no room of its own */
+.both-status {
+  position: relative;
+}
+.both-status[data-late] {
+  min-height: var(--text-footnote--line-height);
+}
+.late-chip {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: var(--color-well);
+  box-shadow: var(--shadow-sunk);
+  color: var(--color-link);
+  font-family: var(--font-rounded);
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  word-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.late-chip .sitemark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.late-chip-spin {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-top-color: #fff;
+  animation: spin 800ms linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .late-chip-spin {
+    animation: none;
+  }
 }
 /* Play waits until the landing card has scrolled away. */
 .play-fab[data-gated] {
