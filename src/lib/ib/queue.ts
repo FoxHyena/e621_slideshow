@@ -17,6 +17,8 @@ export { IB_CAP, resetIbCap } from "./visit";
 
 /** Pages pulled in one refill when the filters eat whole pages. */
 const MAX_PAGES_PER_REFILL = 5;
+/** Asks again after a lane abort nobody asked for, as `ibSubmission` does (submission.ts), before it is a failure. */
+const REASKS = 3;
 /** Pages already shown, passed over after an expired search, on top of those (a search call each). */
 const MAX_SKIPPED = 50;
 
@@ -113,6 +115,8 @@ export class IbQueue implements SlideQueue {
   private rid: string | null = null;
   private page = 1;
   private inflight: Promise<void> | null = null;
+  /** lane aborts nobody asked for, in a row (a refill that gets through starts it over) */
+  private reasks = 0;
   private abort = new AbortController();
   private rules: BlacklistRule[];
   private readonly epoch = ibEpoch();
@@ -132,12 +136,10 @@ export class IbQueue implements SlideQueue {
   ensure(index: number): Promise<void> {
     if (this.exhausted || this.error) return Promise.resolve();
     if (this.posts.length - 1 - index > REFILL_THRESHOLD) return Promise.resolve();
-    if (this.epoch !== ibEpoch()) {
-      // made for an account that has left: nothing it asks could be answered. Said, not skipped, so a screen still holding it
-      // shows a failure rather than loading for good (the registry drops it on every account change, so a screen asks again)
-      if (!this.error) this.fail(new IbError("Couldn't reach Inkbunny", "unreachable"));
-      return Promise.resolve();
-    }
+    // Silent on purpose: a queue of an account that has left is replaced, not mended. The registry drops it on every account
+    // change (`dropWhere` always bumps `generation`), so the screen asks a new queue. An error here would have a Retry that
+    // fails the same way again.
+    if (this.epoch !== ibEpoch()) return Promise.resolve();
     if (!this.inflight) {
       const p: Promise<void> = this.refill().finally(() => {
         if (this.inflight === p) this.inflight = null;
@@ -231,11 +233,12 @@ export class IbQueue implements SlideQueue {
     return acceptPost(post, { seen: this.seen, media: this.opts.media, rules: this.rules, ctx: this.opts.ctx ?? {}, stats: this.stats });
   }
 
-  private async refill() {
+  private async refill(): Promise<void> {
     const signal = this.abort.signal;
     this.loading = true;
     this.onChange();
     let researched = false;
+    let again = false;
     // pages after a re-search that were all shown already: they cost a search each, not a details call
     let skipped = 0;
     try {
@@ -320,11 +323,19 @@ export class IbQueue implements SlideQueue {
         if (researched && !carrying && ids.length > 0 && order.length === 0 && skipped < MAX_SKIPPED) skipped++;
         else i++;
       }
+      this.reasks = 0;
     } catch (e) {
       if (!signal.aborted) {
-        // an abort nobody here asked for (the lane dropped the call: the account changed) is an answer that can't come: said, so
-        // Retry works, never a feed that waits for good with nothing shown
-        this.fail(isIbAbort(e) ? new IbError("Couldn't reach Inkbunny", "unreachable") : e);
+        if (isIbAbort(e)) {
+          // an abort nobody here asked for. The account changed: this queue is being replaced (the registry drops it), say nothing.
+          // Otherwise the lane dropped the call: ask again, as `ibSubmission` does, and only a third in a row is a failure
+          if (this.epoch === ibEpoch()) {
+            if (this.reasks < REASKS) {
+              this.reasks++;
+              again = true;
+            } else this.fail(new IbError("Couldn't reach Inkbunny", "unreachable"));
+          }
+        } else this.fail(e);
       }
     } finally {
       if (!signal.aborted) {
@@ -332,6 +343,7 @@ export class IbQueue implements SlideQueue {
         this.onChange();
       }
     }
+    if (again && !signal.aborted) return this.refill();
   }
 
   /** Stop the feed on this failure, in the lane's own words (anything else is "Something went wrong"). */
