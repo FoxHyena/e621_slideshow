@@ -5,7 +5,7 @@
  * /following stays inside the JS budget (ENGINEERING.md §5). They're fetched when the browser is
  * idle after boot, so a tap rarely waits.
  */
-import { lazy, type ComponentType } from "react";
+import { lazy, useSyncExternalStore, type ComponentType } from "react";
 import { getIbFlags } from "@/state/ibFlags";
 
 const feedScreens = () => import("@/screens/FeedScreens");
@@ -80,6 +80,34 @@ export const IbArtistBridge = ibPart("IbArtistBridge");
 export const IbComicScreen = ibPart("IbComicScreen");
 /** Inkbunny's sign-in sheet (S2a, UX §2). */
 export const IbSignInSheet = ibPart("IbSignInSheet");
+
+/**
+ * The one-time "Inkbunny is here" sheet (docs/inkbunny/UX.md "The announcement"), behind the release gate: only a build made with
+ * `NEXT_PUBLIC_IB_ANNOUNCE=1` has it. The bundler reads the variable as a build-time constant, so with the gate off this is
+ * `null` and the import below is dropped with its chunk: nothing of it is in anyone's first load, and nothing in the browser can
+ * switch it on. The variable is spelled out here so it is inlined (docs/inkbunny/DECISIONS.md, 2026-12-01).
+ */
+const ANNOUNCE_GATE = process.env.NEXT_PUBLIC_IB_ANNOUNCE === "1";
+/** A chunk that can't come (offline, a deploy since) is no sheet, never an error in the shell. */
+export const IbAnnounce = ANNOUNCE_GATE ? lazy(() => import("@/screens/IbAnnounce").catch(() => ({ default: () => null }))) : null;
+/**
+ * Whether the shell mounts the sheet's host: only with the gate on, and only on a device that has not seen it (the key is
+ * `ANNOUNCED_KEY` in src/state/announceIb.ts, read here inline so that file stays out of the first load). Read once, on the
+ * client (the server renders "no", and so does the first client render, so they agree); a device that cannot read storage
+ * never gets it. Read once so the host stays mounted while it shows, after the sheet has marked the device.
+ */
+let wantedOnce: boolean | undefined;
+const readWanted = () =>
+  (wantedOnce ??= (() => {
+    if (!ANNOUNCE_GATE) return false;
+    try {
+      return localStorage.getItem("e6ss:v1:ib-announced") === null;
+    } catch {
+      return false;
+    }
+  })());
+const noSubscription = () => () => {};
+export const useIbAnnounceWanted = (): boolean => useSyncExternalStore(noSubscription, readWanted, () => false);
 
 export const ResultsScreen = lazy(() => feedScreens().then((m) => ({ default: m.ResultsScreen })));
 export const FavoritesScreen = lazy(() => feedScreens().then((m) => ({ default: m.FavoritesScreen })));

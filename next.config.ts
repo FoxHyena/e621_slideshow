@@ -82,6 +82,10 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // the e2e server with the announcement's gate on builds beside the ordinary one (playwright.config.ts); unset, the default
+  ...(process.env.E6_DIST_DIR ? { distDir: process.env.E6_DIST_DIR } : {}),
+  // ... and keeps its own tsconfig, so Next's habit of adding the build folder's types to the file never touches the tracked one
+  ...(process.env.E6_TSCONFIG ? { typescript: { tsconfigPath: process.env.E6_TSCONFIG } } : {}),
   // the link preview card reads its font from disk (src/lib/e621/previewCard.tsx)
   outputFileTracingIncludes: { "/post/[id]/card": ["./assets/fonts/Fredoka-SemiBold.ttf"] },
   // A pnpm-workspace.yaml further up the tree would otherwise be picked as the root.
@@ -102,6 +106,10 @@ const nextConfig: NextConfig = {
     APP_VERSION_LONG: commit ? `${version} · ${commit}` : version,
     // The service worker's cache names and the update check carry it: one per deploy.
     NEXT_PUBLIC_BUILD_ID: buildId(),
+    // The "Inkbunny is here" release gate (docs/inkbunny/DECISIONS.md, 2026-12-01): "1" or "0", always defined. An unset
+    // NEXT_PUBLIC_ variable is not inlined at all (the bundler would keep a runtime lookup and the sheet's chunk), so it is
+    // fixed here: only the exact value 1 is on, and with "0" the bundler folds the gate away and drops the chunk.
+    NEXT_PUBLIC_IB_ANNOUNCE: process.env.NEXT_PUBLIC_IB_ANNOUNCE === "1" ? "1" : "0",
   },
   /**
    * The picture viewer's Save (DESIGN.md "A post on its own"): e621's file host lets only e621.net

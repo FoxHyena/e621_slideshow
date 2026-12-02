@@ -2938,14 +2938,16 @@ html {
 /* Disabled (DESIGN.md "Buttons"): Panel fill, Muted label, the panel's top light, no lip, no icon. It
    says why in its own label. (Until the drift audit, 2026-11-28, a button at 50%.) */
 .btn-gold:disabled,
-.btn-tonal:disabled {
+.btn-tonal:disabled,
+.btn-tonal[aria-disabled="true"] {
   background: var(--color-panel);
   color: var(--color-muted);
   box-shadow: var(--inset-shadow-lit);
   pointer-events: none;
 }
 .btn-gold:disabled svg,
-.btn-tonal:disabled svg {
+.btn-tonal:disabled svg,
+.btn-tonal[aria-disabled="true"] svg {
   display: none;
 }
 
@@ -3471,6 +3473,23 @@ html {
 .sheet-ctx .row-text > small:not([data-plain]) .post-site,
 .info-who .row-text > small:not([data-site]) .post-site {
   font-size: 12px;
+}
+/* The "Inkbunny is here" sheet: stInkBunny's mark, 24, in a 44 Well disc, and the text under the context row. */
+.announce-well {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--spacing-control);
+  height: var(--spacing-control);
+  border-radius: 999px;
+  background: var(--color-well);
+  box-shadow: var(--shadow-sunk);
+}
+.announce-text {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  color: var(--color-muted);
 }
 .well-group {
   border-radius: var(--radius-art);
