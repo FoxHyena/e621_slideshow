@@ -34,16 +34,7 @@ import { ownerOf } from "@/lib/slideshow/pages";
 import { askError, autoAllowed, type IbAskError } from "@/components/IbAskPanel";
 import { ibCore } from "@/shell/lazy";
 import { postScreen } from "@/nav/postLinks";
-
-/** The pages glyph (the mock's "frames": a page with one behind it), at 2.2 stroke like the player's glass. */
-function Pages(props: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...props}>
-      <rect x="3" y="7" width="14" height="14" rx="3" />
-      <path d="M7 3h11a3 3 0 0 1 3 3v11" />
-    </svg>
-  );
-}
+import { PagesGlyph as Pages } from "./tileMark";
 
 // ---- pools ---------------------------------------------------------------------
 
