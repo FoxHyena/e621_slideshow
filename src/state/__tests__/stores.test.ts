@@ -365,6 +365,17 @@ describe("feed registry", () => {
     expect(r.generation.get()).toBe(g + 1);
   });
 
+  it("an account change tells the screens to ask again even when no feed of it is left to drop (a hidden screen still holds an evicted one)", () => {
+    const r = createRegistry(() => vi.fn().mockResolvedValue([]));
+    const queue = { posts: [], exhausted: false, loading: false, error: null, stats: { hidden: 0, blacklisted: 0 }, query: "", ensure: async () => {}, remove() {}, patch() {}, retry() {}, setRules() {} };
+    const f = r.custom("ib:x", () => queue);
+    r.drop(f.key);
+    expect(r.peek("ib:x")).toBeUndefined();
+    const g = r.generation.get();
+    r.dropWhere("ib:");
+    expect(r.generation.get()).toBe(g + 1);
+  });
+
   it("tells a reader of `bound` when a screen binds its feed, after the render that bound it, and not for the same feed again", async () => {
     const r = createRegistry(() => vi.fn().mockResolvedValue([]));
     const f = r.get(spec("wolf"), env);
