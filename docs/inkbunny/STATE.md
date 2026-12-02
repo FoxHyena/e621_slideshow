@@ -16,7 +16,7 @@ No slice is left to build. What is left is the owner's:
 1. The real-account checks in TESTING (L6, L10, L11, F3, F8, F9, H2, H5–H7, W3, B1–B8).
 2. Releasing the announcement: set `NEXT_PUBLIC_IB_ANNOUNCE=1` in Vercel's Production environment and redeploy (it is read at build).
 
-Since the 2026-12-01 release check, main has #73–#87: notices (the chip on Both, the hour's limit at the foot, toasts), the announcement sheet behind `NEXT_PUBLIC_IB_ANNOUNCE`, the loading band and the blurred stand-in, Inkbunny sets in Play, the pages mark on a tile, and the feed-bind and stuck-feed fixes. Budgets (production build): e621-only 202.3 KB (limit 210), Inkbunny on 232.3 KB (guard 234).
+Since the 2026-12-01 release check, main has #73–#87: notices (the chip on Both, the hour's limit at the foot, toasts), the announcement sheet behind `NEXT_PUBLIC_IB_ANNOUNCE`, the loading band and the blurred stand-in, Inkbunny sets in Play, the pages mark on a tile, and the feed-bind and stuck-feed fixes. Budgets (production build): e621-only 202.4 KB (limit 210), Inkbunny on 232.4 KB (guard 234; measured again after the follow-ups).
 
 Lessons from the live run, already in the code: Inkbunny's own `general-loggedin` input tells signed in from out (the sign-out is a script, not a link); picture hosts are regional mirrors (`va.` from Vercel, `sf.` from home), so the P5 adapter keeps only the path.
 
