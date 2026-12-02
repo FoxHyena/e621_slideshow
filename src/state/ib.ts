@@ -113,8 +113,9 @@ export function createIbSession(): IbSessionApi {
     // a heart still in flight for this account is void: its reply never puts a session back
     webQueue.bump();
     const was = store.get();
-    // which posts were in the inbox is the account's own: it doesn't outlive the sign-in
-    clearInboxMemory(was.user);
+    // which posts were in the inbox is the account's own: it doesn't outlive a deliberate sign-out. An expired session
+    // (`endsSignIn` false) keeps it: the member signs in again and Following is as they left it.
+    if (endsSignIn) clearInboxMemory(was.user);
     store.set(SIGNED_OUT);
     // another tab may have signed in again since: only the sign-in being left is removed from the device
     persist(SIGNED_OUT, was.sid);

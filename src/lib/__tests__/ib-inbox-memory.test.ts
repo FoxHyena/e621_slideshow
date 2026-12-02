@@ -51,6 +51,16 @@ describe("inboxMemory", () => {
     expect(list("some_one")).toEqual([["10", t(9)]]);
   });
 
+  it("doesn't write when nothing changes, or when what is new falls under the cap", () => {
+    remember("some_one", Array.from({ length: MEMORY_CAP }, (_, i) => [String(1000 + i), t(i + 100)] as const));
+    const set = vi.spyOn(localStorage, "setItem");
+    remember("some_one", [["1000", t(100)], ["5", t(100)]]);
+    remember("some_one", [["1001", t(1)]]);
+    expect(set).not.toHaveBeenCalled();
+    remember("some_one", [["9999", t(5000)]]);
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves out an id or a time that isn't one", () => {
     remember("some_one", [["0", t(1)], ["12345678901", t(1)], ["abc", t(1)], ["7", "garbage"], ["8", null], ["9", t(1)]]);
     expect(list("some_one")).toEqual([["9", t(1)]]);

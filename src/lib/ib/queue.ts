@@ -96,6 +96,17 @@ export class IbQueue implements SlideQueue {
   private upper: string | null = null;
   /** posts shown only because they are remembered (no longer unread) */
   private fromMemory = new Set<PostId>();
+  /** the unread search is over (its last page was read); the feed is over when the rest of its window is taken too */
+  private searchDone = false;
+  /** the window's ids that didn't fit one details call, newest first, and their inbox times */
+  private carry: string[] = [];
+  private carryTimes = new Map<string, string | null>();
+  /** every id any unread page of this feed has listed: never a "remembered only" post */
+  private unreadIds = new Set<string>();
+  /** the ids the window took from the memory (not from the unread search) */
+  private memPicked = new Set<string>();
+  /** ids a details reply (a non-empty one) didn't have: gone from Inkbunny, as far as that reply says */
+  private absent = new Set<string>();
   readonly site = "ib" as const;
 
   private seen = new Set<PostId>();
@@ -223,49 +234,72 @@ export class IbQueue implements SlideQueue {
         }
         const lane: IbLane = this.posts.length === 0 ? "user" : "page";
         const call: IbCallOpts = { lane, signal, epoch: this.epoch };
-        let found: SearchReply;
-        try {
-          found = await this.search(call);
-        } catch (e) {
-          // a cancelled refill leaves the paging to the one after it (S1d round 2, #3)
-          if (signal.aborted) return;
-          // the search expired: once per refill, search again from the top; `seen` skips what was shown
-          if (e instanceof IbError && e.kind === "rid" && !researched) {
-            researched = true;
-            // posts that entered the inbox since the first search are above what's loaded: a refresh brings them in (the pill), never
-            // appended below the older ones
-            if (this.opts.inbox) this.cutoff = this.inboxTop;
-            this.rid = null;
-            this.page = 1;
-            this.upper = null;
-            continue;
+        // the rest of a window that was too big for one go (the inbox with memory) is taken before another search
+        const carrying = this.carry.length > 0;
+        let ids: string[] = [];
+        let times: Map<string, string | null> | null = carrying ? this.carryTimes : null;
+        let order: string[] = this.carry;
+        let last = false;
+        let win: ReturnType<IbQueue["window"]> = null;
+        if (!carrying) {
+          let found: SearchReply;
+          try {
+            found = await this.search(call);
+          } catch (e) {
+            // a cancelled refill leaves the paging to the one after it (S1d round 2, #3)
+            if (signal.aborted) return;
+            // the search expired: once per refill, search again from the top; `seen` skips what was shown
+            if (e instanceof IbError && e.kind === "rid" && !researched) {
+              researched = true;
+              // posts that entered the inbox since the first search are above what's loaded: a refresh brings them in (the pill), never
+              // appended below the older ones
+              if (this.opts.inbox) this.cutoff = this.inboxTop;
+              this.rid = null;
+              this.page = 1;
+              this.upper = null;
+              this.searchDone = false;
+              continue;
+            }
+            throw e;
           }
-          throw e;
+          if (signal.aborted) return;
+          ids = (found.submissions ?? []).map((s) => String(s.submission_id)).filter((s) => /^[1-9]\d{0,9}$/.test(s));
+          const pages = Number(found.pages_count ?? 0);
+          times = this.opts.inbox ? this.noteTimes(found) : null;
+          const unseen = ids
+            .filter((id) => !this.seen.has(ibKey(Number(id), 0)) && !(this.cutoff !== null && (times?.get(id) ?? "") > this.cutoff))
+            .slice(0, PAGE_SIZE);
+          last = ids.length === 0 || !Number.isFinite(pages) || this.page + 1 > pages;
+          win = times ? this.window(ids, times, last) : null;
+          order = win ? this.mix(unseen, win.ids, times!, win.hi) : unseen;
         }
-        if (signal.aborted) return;
-        const ids = (found.submissions ?? []).map((s) => String(s.submission_id)).filter((s) => /^[1-9]\d{0,9}$/.test(s));
-        const pages = Number(found.pages_count ?? 0);
-        const times = this.opts.inbox ? this.noteTimes(found) : null;
-        const unseen = ids
-          .filter((id) => !this.seen.has(ibKey(Number(id), 0)) && !(this.cutoff !== null && (times?.get(id) ?? "") > this.cutoff))
-          .slice(0, PAGE_SIZE);
-        const last = ids.length === 0 || !Number.isFinite(pages) || this.page + 1 > pages;
-        const win = times ? this.window(ids, times, last) : null;
-        const order = win ? this.mix(unseen, win.ids, times!, win.hi) : unseen;
-        const got = order.length ? await this.detailsAll(order, call, times) : [];
-        const back = this.keepRemembered(got, new Set(win?.ids), unseen, times);
+        // one details call's worth at a time; what is left waits for the next turn
+        const batch = order.slice(0, PAGE_SIZE);
+        const rest = order.slice(PAGE_SIZE);
+        const got = batch.length ? await this.detailsAll(batch, call, times) : [];
+        const back = this.keepRemembered(got, batch, times);
         const fresh = await this.bridged(back, signal);
         // the page counts as read only once its posts are in hand: a failed or cancelled details call
         // asks for the same page again (S1d round 1, #1)
         if (signal.aborted) return;
-        if (win) this.upper = win.next ?? this.upper;
-        this.page++;
-        if (last) this.exhausted = true;
+        if (!carrying) {
+          if (win) this.upper = win.next ?? this.upper;
+          this.page++;
+          if (last) this.searchDone = true;
+          for (const id of ids) {
+            this.unreadIds.add(id);
+            // unread after all: no longer only a remembered post
+            this.fromMemory.delete(ibKey(Number(id), 0));
+          }
+        }
+        this.carry = rest;
+        this.carryTimes = rest.length && times ? times : new Map();
+        this.exhausted = this.searchDone && rest.length === 0;
         const take = fresh.filter((p) => this.accept(p)).slice(0, Math.max(0, IB_CAP - shown));
         shown += take.length;
         this.posts.push(...take);
         if (take.length > 0) break;
-        if (researched && ids.length > 0 && order.length === 0 && skipped < MAX_SKIPPED) skipped++;
+        if (researched && !carrying && ids.length > 0 && order.length === 0 && skipped < MAX_SKIPPED) skipped++;
         else i++;
       }
     } catch (e) {
@@ -364,10 +398,14 @@ export class IbQueue implements SlideQueue {
         (hi === null || at < hi) &&
         (last || at >= oldest!) &&
         !here.has(id) &&
+        !this.unreadIds.has(id) &&
         !this.seen.has(ibKey(Number(id), 0)) &&
         !(this.cutoff !== null && at > this.cutoff),
     );
-    for (const [id, at] of mine) times.set(id, at);
+    for (const [id, at] of mine) {
+      times.set(id, at);
+      this.memPicked.add(id);
+    }
     return { ids: mine.map(([id]) => id), hi, next: last ? null : oldest };
   }
 
@@ -389,31 +427,32 @@ export class IbQueue implements SlideQueue {
   }
 
   /**
-   * What came back for a page: the unread posts are remembered (their id and inbox time); a remembered id that Inkbunny no longer
-   * returns (deleted, or friends-only now), or by an artist you stopped watching, is forgotten and not shown. Remembered posts
-   * that stay also move `inboxTop`, so marking seen covers them.
+   * What came back for a batch: the unread posts are remembered (their id and inbox time); a remembered id that a non-empty
+   * `api_submissions` reply lacks (deleted, or friends-only now) is forgotten; one by an artist you don't watch (the list is
+   * known and not empty) is hidden, never forgotten. Remembered posts that stay also move `inboxTop`, so marking seen covers them.
    */
-  private keepRemembered(got: Post[], mem: Set<string>, unread: string[], times: Map<string, string | null> | null): Post[] {
+  private keepRemembered(got: Post[], batch: string[], times: Map<string, string | null> | null): Post[] {
     const user = this.opts.memory;
     if (!user || !times) return got;
-    const gone = new Set(mem);
+    const mem = new Set(batch.filter((id) => this.memPicked.has(id)));
     const out: Post[] = [];
     const add: [string, string | null][] = [];
     for (const p of got) {
       const sub = String(submissionOf(p.id));
       if (!mem.has(sub)) {
         out.push(p);
-        if (unread.includes(sub)) add.push([sub, times.get(sub) ?? null]);
+        add.push([sub, times.get(sub) ?? null]);
         continue;
       }
       if (this.opts.watching?.(p.uploader_name ?? "") === false) continue;
-      gone.delete(sub);
       this.fromMemory.add(p.id);
       this.inboxTop = laterTime(this.inboxTop, p.ib?.inbox ?? null);
       out.push(p);
     }
     remember(user, add);
-    if (gone.size) forgetRemembered(user, gone);
+    const gone = [...mem].filter((id) => this.absent.has(id));
+    if (gone.length) forgetRemembered(user, gone);
+    for (const id of mem) this.memPicked.delete(id);
     return out;
   }
 
@@ -422,15 +461,14 @@ export class IbQueue implements SlideQueue {
     return this.fromMemory.size;
   }
 
-  /** You stopped watching an artist (the list came in after the posts did): their remembered posts go from the list and the memory. */
+  /** The watch list came in after the posts did: remembered posts of an artist you don't watch leave the list (the memory keeps them). */
   pruneUnwatched() {
-    const user = this.opts.memory;
     const watching = this.opts.watching;
-    if (!user || !watching || this.fromMemory.size === 0) return;
+    if (!this.opts.memory || !watching || this.fromMemory.size === 0) return;
     const gone = this.posts.filter((p) => this.fromMemory.has(p.id) && watching(p.uploader_name ?? "") === false);
     if (gone.length === 0) return;
     this.posts = this.posts.filter((p) => !gone.includes(p));
-    forgetRemembered(user, gone.map((p) => String(submissionOf(p.id))));
+    for (const p of gone) this.fromMemory.delete(p.id);
     this.onChange();
   }
 
@@ -460,6 +498,7 @@ export class IbQueue implements SlideQueue {
   /** `details` in calls of at most 100 ids (a window with remembered posts can hold more), in order. */
   private async detailsAll(ids: string[], call: IbCallOpts, times: Map<string, string | null> | null): Promise<Post[]> {
     const out: Post[] = [];
+    this.absent = new Set();
     for (let i = 0; i < ids.length; i += PAGE_SIZE) out.push(...(await this.details(ids.slice(i, i + PAGE_SIZE), call, times)));
     return out;
   }
@@ -472,6 +511,8 @@ export class IbQueue implements SlideQueue {
       call,
     );
     const byId = new Map((r.submissions ?? []).map((s) => [String(s.submission_id), s]));
+    // only a reply that has something says an id is gone; an empty one (or a parse failure below) says nothing
+    if (byId.size > 0) for (const id of ids) if (!byId.has(id)) this.absent.add(id);
     // one odd submission is dropped on its own, never the page of 100 with it; it counts as seen, so a
     // search again after an expiry doesn't ask for it again (S1d round 3, #4)
     return ids.flatMap((id) => {

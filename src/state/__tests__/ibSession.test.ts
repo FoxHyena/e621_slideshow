@@ -45,7 +45,7 @@ const inkbunny = (script: string, f: Record<string, string>): Reply => {
   if (script === "login") {
     if (f.username === "guest") return { body: { sid: "guest-sid", user_id: "0" } };
     // every sign-in is a new session, as Inkbunny makes them
-    return f.username === "some_one" && f.password === PASSWORD ? { body: { sid: logins++ === 0 ? "member-sid" : `member-sid-${logins}`, user_id: "4242", ratingsmask: "11111" } } : { body: { error_code: 0, error_message: "no" } };
+    return (f.username === "some_one" || f.username === "other_one") && f.password === PASSWORD ? { body: { sid: logins++ === 0 ? "member-sid" : `member-sid-${logins}`, user_id: "4242", ratingsmask: "11111" } } : { body: { error_code: 0, error_message: "no" } };
   }
   if (script === "userrating") return { body: { sid: f.sid } };
   if (script === "logout") return { body: { sid: f.sid, logout: "success" } };
@@ -371,6 +371,39 @@ describe("what a sign-out leaves on the device (review round 1)", () => {
     await run(ib.signIn("some_one", PASSWORD, true));
     await run(ib.signOut());
     expect(ls.has("e6ss:anchor:ib:x")).toBe(false);
+  });
+});
+
+describe("the inbox memory follows the sign-in (Following remembers inbox posts)", () => {
+  const KEY = "e621.ib.inbox:some_one";
+  const keep = () => ls.set(KEY, JSON.stringify([["10", "2026-11-29 12:00:00.000001"]]));
+
+  it("a deliberate sign-out clears it", async () => {
+    const ib = mod.getIbSession();
+    await run(ib.signIn("some_one", PASSWORD, true));
+    keep();
+    await run(ib.signOut());
+    expect(ls.has(KEY)).toBe(false);
+  });
+
+  it("another account signing in over it clears the first one's, and only that", async () => {
+    const ib = mod.getIbSession();
+    await run(ib.signIn("some_one", PASSWORD, true));
+    keep();
+    ls.set("e621.ib.inbox:third", "[]");
+    await run(ib.signIn("other_one", PASSWORD, true));
+    expect(ls.has(KEY)).toBe(false);
+    expect(ls.has("e621.ib.inbox:third")).toBe(true);
+  });
+
+  it("a session that expires keeps it: signing in again finds Following as it was", async () => {
+    const ib = mod.getIbSession();
+    await run(ib.signIn("some_one", PASSWORD, true));
+    keep();
+    api = (s, f) => (s === "logout" ? inkbunny(s, f) : { body: { error_code: 2, error_message: "Invalid Session ID" } });
+    await run(lane.ibCall("search", { n: "1" }).catch(() => null));
+    expect(ib.store.get()).toMatchObject({ sid: null, user: null });
+    expect(ls.has(KEY)).toBe(true);
   });
 });
 

@@ -51,17 +51,18 @@ function save(user: string, rows: Remembered[]): void {
 
 /** Remember posts: a newer time for an id already held wins (Inkbunny re-adds an updated submission with a new time). */
 export function remember(user: string, entries: Iterable<readonly [string, string | null | undefined]>): void {
-  const now = new Map<string, string>(list(user));
-  let changed = false;
+  const before = list(user);
+  const now = new Map<string, string>(before);
   for (const [id, raw] of entries) {
     const at = normTime(raw);
     if (!ID.test(id) || at === null) continue;
     const had = now.get(id);
-    if (had !== undefined && had >= at) continue;
-    now.set(id, at);
-    changed = true;
+    if (had === undefined || had < at) now.set(id, at);
   }
-  if (changed) save(user, [...now].sort((a, b) => newestFirst(a, b)));
+  const next = [...now].sort((a, b) => newestFirst(a, b)).slice(0, MEMORY_CAP);
+  // nothing new that fits under the cap: leave the storage alone
+  if (next.length === before.length && next.every((r, i) => r[0] === before[i][0] && r[1] === before[i][1])) return;
+  save(user, next);
 }
 
 /** Forget posts (deleted, hidden from you, or by an artist you no longer watch). */
