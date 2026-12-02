@@ -1786,3 +1786,5 @@ Ten findings.
 10. **Tests added.** Viewer well appearing, clearing and failing; the video disc; below the fold; a failed picture; a cached one; stats when the newest read fails; unit tests for `usePicWait` and `WaitImg` (error, cached, a reused element given another src). The trivial `.hero-stats-wait` count check is gone.
 ## The viewer's waiting picture, small file blurred (code review, fresh agent)
 Pending: to be reviewed before the draft PR (the owner's rule).
+## The slideshow's waiting slide (code review, fresh agent)
+Pending: to be reviewed before the draft PR (the owner's rule). Player.tsx changes are three hunks (the import, the Loader's condition, the place), to rebase over `claude/ib-sets-play`.

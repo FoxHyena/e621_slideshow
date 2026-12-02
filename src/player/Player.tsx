@@ -17,7 +17,8 @@ import { FollowPill } from "@/feed/FollowPill";
 import { DEFAULT_PLAYBACK, type PlaybackSettings } from "@/lib/settings";
 import { displayUrl, Preloader } from "@/lib/slideshow/media";
 import Avatar from "@/components/Avatar";
-import { ImageIcon, Loader, VideoIcon } from "@/components/Loader";
+import { Loader, VideoIcon } from "@/components/Loader";
+import { PicturePlace } from "./PicturePlace";
 import Stage from "@/components/Stage";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
@@ -553,15 +554,21 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
           />
         </div>
       )}
-      {current && !isReady && (
+      {current && mediaKind(current) !== "video" && (
+        // a picture slide waits as the viewer does: its small file, blurred, then the picture (no spinner)
+        <div className="player-place">
+          <PicturePlace key={String(current.id)} post={current} done={isReady} fade late />
+        </div>
+      )}
+      {current && !isReady && mediaKind(current) === "video" && (
         <div className="player-center" data-testid="slide-loading">
           <Loader
             step={{ phase: "media" }}
             size="md"
             bare
             delayMs={600}
-            label={mediaKind(current) === "video" ? "Loading video" : "Loading image"}
-            icons={[mediaKind(current) === "video" ? VideoIcon : ImageIcon]}
+            label="Loading video"
+            icons={[VideoIcon]}
           />
         </div>
       )}
