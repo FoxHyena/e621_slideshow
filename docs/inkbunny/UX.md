@@ -196,9 +196,12 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
   viewer use the full file (ENGINEERING §8).
 - **Multi-page submissions.** A feed shows a multi-page submission once, by its first page. Its card
   well reads "Comic · 12 pages ›" when Inkbunny types it a Comic, else "12 pages ›"; both open the
-  reader at `/ib-comic/<sub>`. **Play and the viewer step through every page** of a submission before
-  the next post, so a set of variants isn't cut to page one; the player's "next" skip goes to the next
-  post, swiping goes page by page. The hour's limit counts posts, not pages (600 distinct posts an hour, §12).
+  reader at `/ib-comic/<sub>`. **The viewer steps through every page** of a submission. **Play plays every
+  page only from Your favorites** (stInkBunny or Both) while Settings › Slideshow › "Every page in favorites"
+  is on (the default); every other feed, and Off, play one slide per post, its first page, and the capsule
+  reads "5 pages" and opens the reader on page 1 (DESIGN.md "Inkbunny sets in Play"). In the full mode the
+  capsule reads "Page 3 of 5", the top count counts posts, the player's "next" skip goes to the next post,
+  swiping and the arrow keys go page by page. The hour's limit counts posts, not pages (600 distinct posts an hour, §12).
 - Videos: play and seek like e621 videos. A video that fails through the pass-through shows the
   "can't be shown" well with "Open on Inkbunny".
 - The post page for an Inkbunny post: the same page, "Open on Inkbunny ↗" in place of "Open on e621",

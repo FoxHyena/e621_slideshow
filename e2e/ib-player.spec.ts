@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, ibOn, ibSubs, mockInkbunny, test, type IbMockSub } from "./ib-mock";
+import { expect, ibOn, ibSignedIn, ibSubs, mockInkbunny, siteIs, test, type IbMockSub } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -25,6 +25,15 @@ async function setup(page: Page, list: IbMockSub[] = subs()) {
   await ibOn(page);
   return mock;
 }
+/** Signed in to Inkbunny with every submission favorited, on stInkBunny: Your favorites, where a set plays in full (DESIGN.md "Inkbunny sets in Play") */
+async function setupFavs(page: Page, list: IbMockSub[] = subs()) {
+  await mockE621(page);
+  const mock = await mockInkbunny(page, list);
+  mock.favorites["4242"] = list.map((s) => s.id);
+  await ibSignedIn(page, mock);
+  await siteIs(page, "ib");
+  return mock;
+}
 const player = (page: Page) => page.getByTestId("player");
 const shell = (page: Page) => page.locator(".shell");
 const cards = (page: Page) => page.getByTestId("post-card");
@@ -38,20 +47,22 @@ async function play(page: Page, url = `/ib-artist/${A}`) {
   await expect(player(page)).toBeVisible();
   await at(page, 9000, 0);
 }
+/** Play from the top of Your favorites (set up with `setupFavs`) */
+const playFavs = (page: Page) => play(page, "/favorites");
 
 test.describe("the player steps through every page (UX §6)", () => {
-  test("→ and a swipe go page by page, then to the next post; the label says the page, the counter counts posts", async ({ page }) => {
-    await setup(page);
-    await play(page);
+  test("in Your favorites → and a swipe go page by page, then to the next post; the capsule says the page, the counter counts posts", async ({ page }) => {
+    await setupFavs(page);
+    await playFavs(page);
     await expect(player(page).locator(".post-time")).toContainText("#9000");
-    await expect(player(page).getByTestId("slide-comic")).toContainText("Read from page 1");
+    await expect(player(page).getByTestId("slide-comic")).toContainText("Page 1 of 3");
     await expect(page.getByTestId("counter")).toHaveText(/^1 \/ \d+\+?$/);
     await page.keyboard.press("ArrowRight");
     await at(page, 9000, 1);
     await expect(page).toHaveURL(/[?&]play=ib9000\.1(&|$)/);
     await expect(player(page).locator(".post-time")).not.toContainText("page");
     // the pill says the page the bar no longer does
-    await expect(player(page).getByTestId("slide-comic")).toContainText("page 2");
+    await expect(player(page).getByTestId("slide-comic")).toContainText("Page 2 of 3");
     // a swipe left (touch) turns the page too; a swipe right turns back
     const swipe = (from: number, to: number) =>
       page.evaluate(
@@ -78,8 +89,8 @@ test.describe("the player steps through every page (UX §6)", () => {
   });
 
   test("Next skips the post, Previous restarts it and then goes back a post; Shift+→ skips too", async ({ page }) => {
-    await setup(page);
-    await play(page);
+    await setupFavs(page);
+    await playFavs(page);
     await page.keyboard.press("ArrowRight");
     await at(page, 9000, 1);
     await page.getByTestId("next-button").click();
@@ -101,18 +112,18 @@ test.describe("the player steps through every page (UX §6)", () => {
 
   test("the slide timer turns the pages, then moves on", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("e6ss:v1:playback", JSON.stringify({ intervalSec: 2 })));
-    await setup(page);
-    await play(page);
+    await setupFavs(page);
+    await playFavs(page);
     await at(page, 9000, 1);
     await at(page, 9000, 2);
     await at(page, 8999, 0);
   });
 
   test("pictures are the screen file, never the full one (O12.2), and the next page's is preloaded", async ({ page }) => {
-    await setup(page);
+    await setupFavs(page);
     const seen: string[] = [];
     page.on("request", (r) => void (r.url().startsWith("https://ib-worker.test/img/") && seen.push(r.url())));
-    await play(page);
+    await playFavs(page);
     await page.keyboard.press("ArrowRight");
     await at(page, 9000, 1);
     await expect.poll(() => seen.some((u) => u.endsWith("/files/screen/1/9000_1.png"))).toBe(true);
@@ -122,8 +133,8 @@ test.describe("the player steps through every page (UX §6)", () => {
   });
 
   test("a reload on page 2 comes back to page 2; closing on page 3 lands the feed on its card", async ({ page }) => {
-    await setup(page);
-    await page.goto(`/ib-artist/${A}?play=ib9000.1`);
+    await setupFavs(page);
+    await page.goto("/favorites?play=ib9000.1");
     await expect(player(page)).toBeVisible();
     await at(page, 9000, 1);
     await page.keyboard.press("ArrowRight");
@@ -131,7 +142,7 @@ test.describe("the player steps through every page (UX §6)", () => {
     await page.keyboard.press("Escape");
     await expect(player(page)).toHaveCount(0);
     await expect(cards(page).first()).toBeInViewport();
-    await expect(page).toHaveURL(new RegExp(`/ib-artist/${A}$`));
+    await expect(page).toHaveURL(/\/favorites$/);
   });
 });
 
@@ -235,8 +246,8 @@ test.describe("the card's well and the comic page (UX §6)", () => {
   });
 
   test("the player's capsule opens the reader on this page, over the show, with no ask of its own", async ({ page }) => {
-    const mock = await setup(page);
-    await play(page);
+    const mock = await setupFavs(page);
+    await playFavs(page);
     await page.keyboard.press("ArrowRight");
     await at(page, 9000, 1);
     await page.getByTestId("slide-comic").click();

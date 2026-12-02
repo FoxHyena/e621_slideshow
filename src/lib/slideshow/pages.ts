@@ -16,11 +16,13 @@ export function cardId(id: PostId): PostId {
 export const sameCard = (a: PostId, b: PostId) => cardId(a) === cardId(b);
 
 /**
- * The feed's posts as slides: each Inkbunny submission as its pages. The same array when no post has
- * pages (every e621 feed), so e621's slides are its posts.
+ * The feed's posts as slides. With `everyPage` (Play started from Your favorites with "Every page in
+ * favorites" on: DESIGN.md "Inkbunny sets in Play") each Inkbunny submission is its pages, a favorited
+ * Comic too; otherwise an Inkbunny post is one slide, its first page, as an e621 comic's page is. The
+ * same array when nothing is expanded (every e621 feed, and Off), so those slides are the posts.
  */
-export function slidesOf(posts: Post[]): Post[] {
-  if (!posts.some((p) => p.ib?.pages)) return posts;
+export function slidesOf(posts: Post[], everyPage = false): Post[] {
+  if (!everyPage || !posts.some((p) => p.ib?.pages)) return posts;
   return posts.flatMap((p) => p.ib?.pages ?? [p]);
 }
 

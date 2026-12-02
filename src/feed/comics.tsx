@@ -507,8 +507,12 @@ export async function closeOntoComic(id: number, entries: number) {
  * The viewer's comic bar: the comic's name and the page; it opens the Pages sheet. In a slideshow
  * (`onRead`) it says "Read from page 3" and opens the reader there, its chevron pointing on.
  */
-export function ComicBar({ comic, onRead, up }: { comic: Comic; onRead?: () => void; up?: boolean }) {
-  const words = onRead ? `Read from page ${comic.page}` : `Page ${comic.page} of ${comic.total}`;
+export function ComicBar({ comic, onRead, up, everyPage }: { comic: Comic; onRead?: () => void; up?: boolean; everyPage?: boolean }) {
+  // an Inkbunny set in Play says where it is ("Page 3 of 5") when every page plays, else how long it is ("5 pages");
+  // the reader opens on that page either way (DESIGN.md "Inkbunny sets in Play")
+  const ib = isIbPool(comic.pool.id);
+  const read = `Read from page ${comic.page}`;
+  const words = onRead ? (ib ? (everyPage ? `Page ${comic.page} of ${comic.total}` : `${comic.total} pages`) : read) : `Page ${comic.page} of ${comic.total}`;
   return (
     <button
       type="button"
@@ -516,7 +520,7 @@ export function ComicBar({ comic, onRead, up }: { comic: Comic; onRead?: () => v
       data-go={onRead ? "" : undefined}
       data-up={up || undefined}
       data-site={isIbPool(comic.pool.id) ? "ib" : undefined}
-      aria-label={`${comic.name}. ${onRead ? words : "Show all pages"}`}
+      aria-label={`${comic.name}. ${onRead ? read : "Show all pages"}`}
       onClick={onRead ?? (() => getNav().openSheet("comic-pages"))}
       data-testid={onRead ? "slide-comic" : "viewer-comic"}
     >

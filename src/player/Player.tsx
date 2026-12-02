@@ -82,7 +82,7 @@ export function usePlayback(base: Entry): PlaybackSettings {
     if (screen.kind !== "results") return saved;
     const link = decodeResults(screen.params).link;
     if (link?.kind !== "share") return saved;
-    return { ...DEFAULT_PLAYBACK, ...link.playback, preloadCount: saved.preloadCount, comicPageSec: saved.comicPageSec, videoMuted: true, ...visit };
+    return { ...DEFAULT_PLAYBACK, ...link.playback, preloadCount: saved.preloadCount, comicPageSec: saved.comicPageSec, everyPage: saved.everyPage, videoMuted: true, ...visit };
   }, [saved, screen, visit]);
 }
 
@@ -95,11 +95,13 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const version = useStore(feed?.version ?? reg.generation, (v) => v);
   const queue = feed?.queue ?? null;
   const posts = queue?.posts ?? [];
-  // The slides: an Inkbunny submission is its pages, one after another (UX §6); e621's are its posts.
+  const playback = usePlayback(base);
+  // an Inkbunny set plays in full only when Play was started from Your favorites and the setting is on; everywhere else its first page
+  const everyPage = playback.everyPage && base.route.screen.kind === "favorites";
+  // The slides: an Inkbunny submission is its pages when `everyPage` (DESIGN.md "Inkbunny sets in Play"); else its first page. e621's are its posts.
   // The queue's posts array can grow in place, so the memo goes by its length and the feed's version.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `posts` is read through its length and `version`
-  const slides = useMemo(() => slidesOf(posts), [posts, posts.length, version]);
-  const playback = usePlayback(base);
+  const slides = useMemo(() => slidesOf(posts, everyPage), [posts, posts.length, version, everyPage]);
   /** the comic reader, opened from a slide's capsule, stands over the show and holds it */
   const reading = !!top.route.read;
   // (its sheets are its own)
@@ -107,7 +109,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
 
   const wanted = top.route.play ?? "first";
   const wantedId = paramId(wanted);
-  const found = wanted === "first" ? (slides.length ? 0 : -1) : slides.findIndex((p) => p.id === wantedId);
+  // a reload on a page the show no longer plays on its own (Off, another feed) lands on its post's first page
+  const found = wanted === "first" ? (slides.length ? 0 : -1) : slides.findIndex((p) => p.id === wantedId || (!everyPage && wantedId !== null && cardId(p.id) === cardId(wantedId)));
   const index = Math.max(0, found);
   const current: Post | undefined = found >= 0 ? slides[index] : undefined;
   /** where this slide's post sits in the queue (the counter, and what `ensure` takes): the same as `index` for e621 */
@@ -224,7 +227,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (here !== null) return show(here);
     await queue.ensure(postAt);
     // asked again after the wait: the queue has grown (and, for Inkbunny, grown in pages)
-    const live = slidesOf(queue.posts);
+    const live = slidesOf(queue.posts, everyPage);
     const target = moveTarget(live, index, 1, by);
     if (target !== null) return show(target, live);
     if (queue.exhausted && queue.posts.length > 0) {
@@ -610,7 +613,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         >
           {/* the artist and the comic's capsule: one cell on a computer (globals.css), two rows on a phone */}
           <div className="player-lead">
-            {current && comic && <ComicBar comic={comic} onRead={read} />}
+            {current && comic && <ComicBar comic={comic} onRead={read} everyPage={everyPage} />}
             {current && (
               <div className="player-who">
                 <Avatar seed={by ?? `post:${current.id}`} photo={current.ib?.icon} className="post-avatar" />

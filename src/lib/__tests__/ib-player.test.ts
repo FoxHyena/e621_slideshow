@@ -37,14 +37,14 @@ describe("slides and steps (UX §6)", () => {
     const a = sub(100, 3);
     const b = sub(200, 1);
     const e6 = makePost({ id: ids.e6Id(5) });
-    const slides = pages.slidesOf([a, b, e6]);
+    const slides = pages.slidesOf([a, b, e6], true);
     expect(slides.map((p) => String(p.id))).toEqual([ids.ibKey(100, 0), ids.ibKey(100, 1), ids.ibKey(100, 2), ids.ibKey(200, 0), e6.id].map(String));
     const only = [e6, makePost({ id: ids.e6Id(6) })];
     expect(pages.slidesOf(only)).toBe(only);
   });
 
   it("a page step goes page by page; a post step skips to the next post's first page", () => {
-    const slides = pages.slidesOf([sub(100, 3), sub(200, 2), sub(300, 1)]);
+    const slides = pages.slidesOf([sub(100, 3), sub(200, 2), sub(300, 1)], true);
     // [100.0 100.1 100.2 200.0 200.1 300.0]
     expect(pages.moveTarget(slides, 0, 1, "page")).toBe(1);
     expect(pages.moveTarget(slides, 2, 1, "page")).toBe(3);
@@ -58,7 +58,7 @@ describe("slides and steps (UX §6)", () => {
   });
 
   it("Previous restarts the post you are further into, then goes to the previous one, and is never dead mid-post", () => {
-    const slides = pages.slidesOf([sub(100, 3), sub(200, 2)]);
+    const slides = pages.slidesOf([sub(100, 3), sub(200, 2)], true);
     expect(pages.moveTarget(slides, 2, -1, "post")).toBe(0);
     expect(pages.moveTarget(slides, 1, -1, "post")).toBe(0);
     expect(pages.moveTarget(slides, 0, -1, "post")).toBeNull();
@@ -95,6 +95,76 @@ describe("slides and steps (UX §6)", () => {
   });
 });
 
+describe("Inkbunny sets in Play (DESIGN.md \"Inkbunny sets in Play\")", () => {
+  const feed = () => [sub(100, 3), makePost({ id: ids.e6Id(5) }), sub(200, 2, { type_name: "Comic" }), sub(300, 1)];
+  const keys = (list: Post[]) => list.map((p) => String(p.id));
+
+  it("Your favorites on: every page of a set plays in the post's order, a Comic too, e621's posts and one-page posts stay one slide", () => {
+    const posts = feed();
+    expect(keys(pages.slidesOf(posts, true))).toEqual([ids.ibKey(100, 0), ids.ibKey(100, 1), ids.ibKey(100, 2), ids.e6Id(5), ids.ibKey(200, 0), ids.ibKey(200, 1), ids.ibKey(300, 0)].map(String));
+  });
+
+  it("Off, and every other feed (the flag is false there): an Inkbunny post is one slide, its first page, still carrying its pages for the capsule", () => {
+    const posts = feed();
+    const slides = pages.slidesOf(posts, false);
+    expect(slides).toBe(posts);
+    expect(pages.slidesOf(posts)).toBe(posts);
+    expect(slides[0].ib?.pages).toHaveLength(3);
+    expect(slides[2].ib?.comic).toBe(true);
+  });
+
+  it("e621 is never expanded, on or off", () => {
+    const only = [makePost({ id: ids.e6Id(5) }), makePost({ id: ids.e6Id(6) })];
+    expect(pages.slidesOf(only, true)).toBe(only);
+    expect(pages.slidesOf(only, false)).toBe(only);
+  });
+
+  it("the top count counts posts and holds still through a set", () => {
+    const posts = feed();
+    const slides = pages.slidesOf(posts, true);
+    expect([0, 1, 2].map((i) => pages.ownerIndex(posts, slides[i]))).toEqual([0, 0, 0]);
+    expect(pages.ownerIndex(posts, slides[3])).toBe(1);
+    expect([4, 5].map((i) => pages.ownerIndex(posts, slides[i]))).toEqual([2, 2]);
+    expect(pages.ownerIndex(posts, slides[6])).toBe(3);
+  });
+
+  it("Next and Previous skip the post; a page step turns one page", () => {
+    const slides = pages.slidesOf(feed(), true);
+    // [100.0 100.1 100.2 e6 200.0 200.1 300.0]
+    expect(pages.moveTarget(slides, 1, 1, "post")).toBe(3);
+    expect(pages.moveTarget(slides, 3, 1, "post")).toBe(4);
+    expect(pages.moveTarget(slides, 5, -1, "post")).toBe(4);
+    expect(pages.moveTarget(slides, 4, -1, "post")).toBe(3);
+    expect(pages.moveTarget(slides, 1, 1, "page")).toBe(2);
+    expect(pages.moveTarget(slides, 2, 1, "page")).toBe(3);
+  });
+
+  it("with the first page only, a page step and a post step are the same step", () => {
+    const slides = pages.slidesOf(feed(), false);
+    for (const by of ["page", "post"] as const) {
+      expect(pages.moveTarget(slides, 0, 1, by)).toBe(1);
+      expect(pages.moveTarget(slides, 3, 1, by)).toBeNull();
+      expect(pages.moveTarget(slides, 2, -1, by)).toBe(1);
+    }
+  });
+});
+
+describe("the capsule's words in Play", () => {
+  const capsule = (everyPage: boolean, at = 2) => {
+    const owner = sub(100, 5, { title: "Moonlit, five ways" });
+    const comic = comics.ibComicOf(owner, at)!;
+    return renderToStaticMarkup(createElement(comics.ComicBar, { comic, onRead: () => {}, everyPage }));
+  };
+  it('reads "Page 3 of 5" while every page plays, and "5 pages" for the first page alone; either opens the reader on its page', () => {
+    const on = capsule(true);
+    expect(on).toContain("Page 3 of 5");
+    expect(on).toContain("Moonlit, five ways. Read from page 3");
+    const off = capsule(false, 0);
+    expect(off).toContain("5 pages");
+    expect(off).toContain("Moonlit, five ways. Read from page 1");
+  });
+});
+
 describe("the cap counts posts, not pages (O12.4)", () => {
   /** Inkbunny with `n` submissions of `pagesEach` pages */
   function fake(n: number, pagesEach: number) {
@@ -119,7 +189,7 @@ describe("the cap counts posts, not pages (O12.4)", () => {
     });
     for (let i = 0; i < 8 && !q.exhausted; i++) await q.ensure(q.posts.length - 1);
     expect(q.posts).toHaveLength(ibm.IB_CAP);
-    expect(pages.slidesOf(q.posts)).toHaveLength(ibm.IB_CAP * 4);
+    expect(pages.slidesOf(q.posts, true)).toHaveLength(ibm.IB_CAP * 4);
     expect(q.cause).toBe("cap");
     expect(q.exhausted).toBe(true);
   });
