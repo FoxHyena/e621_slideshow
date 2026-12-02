@@ -327,14 +327,16 @@ test.describe("on a phone", () => {
       const top = Math.min(...[...svg.querySelectorAll(".sitemark-ear rect")].map((r) => r.getBoundingClientRect().top));
       const hex = svg.querySelector(":scope > path")!.getBoundingClientRect();
       const box = mark.getBoundingClientRect();
-      return { above: top - field.top, below: field.bottom - hex.bottom, hexH: hex.height, box: box.height };
+      return { above: top - field.top, below: field.bottom - hex.bottom, hexH: hex.height, box: box.height, field: field.height };
     });
     // the 20 mark in a 44 field: about 10.2 above the ears and below the hexagon (the design's numbers; measured 10.2 and 10.5, the ears'
     // rotated boxes), the hexagon 88% of the box's ink (0.94 × 2 × 0.88). Before the fix: 5 and 12.2.
+    expect(m.field).toBe(44);
+    expect(m.box).toBe(20);
     expect(Math.abs(m.above - m.below)).toBeLessThan(0.8);
     expect(m.above).toBeGreaterThan(9.4);
     expect(m.above).toBeLessThan(11);
-    expect(m.hexH / m.box).toBeCloseTo(0.94 * 0.88, 1);
+    expect(m.hexH / m.box).toBeCloseTo(0.94 * 0.88, 2);
   });
 
   test("Following follows the switch: stInkBunny is the inbox, signed in or not", async ({ page }) => {
