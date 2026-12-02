@@ -11,7 +11,7 @@
 import { PicturePlace } from "./PicturePlace";
 import { paramId, postParam } from "@/nav/routes";
 import { ChevronLeft, ChevronRight, CircleAlert, Download, EyeOff, Heart, Info, Maximize, Minimize, Pause, Play, RefreshCw, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
 import { turnMark } from "@/feed/motion";
 import { postPageUrl, searchPosts } from "@/lib/e621/client";
@@ -319,6 +319,15 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const stage = useRef<HTMLDivElement>(null);
   const pic = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
+  // a picture already there when it is drawn (a feed showed this file: cached) has none of the waiting; decided once, at mount
+  const imgRef = useCallback((el: HTMLImageElement | null) => {
+    img.current = el;
+    if (el?.complete && el.naturalWidth > 0 && !arrived.current) {
+      arrived.current = true;
+      setLoaded(true);
+      setCached(true);
+    }
+  }, []);
   const view = useRef<View>(FIT);
   /** the picture's (or the video's) box at fit, for keeping a zoomed picture over the screen */
   const fitBox = () => {
@@ -378,6 +387,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   }, [picShown]);
   /** Zoom to `s` keeping the screen point (cx, cy), from the stage's centre, where it is. */
   const zoomAt = (s: number, cx: number, cy: number, animate: boolean) => {
+    // the wheel, the keys and a double tap all wait for the real picture (a video has none to wait for)
+    if (!video && !loaded) return;
     const v = view.current;
     const k = Math.min(MAX_ZOOM, Math.max(1, s)) / v.s;
     paint(clamp({ s: v.s * k, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }), animate);
@@ -678,6 +689,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const onPointerUp = (e: React.PointerEvent) => {
     if (!pointers.current.delete(e.pointerId)) return;
     const g = gesture.current;
+    // a second finger that landed before the picture was in gave the gesture up: the last finger up puts the picture back
+    if (!g && pointers.current.size === 0) paint(FIT, true);
     if (g?.kind === "pinch") {
       // the finger left on the glass carries on as a pan from here
       const [rest] = [...pointers.current.values()];
@@ -907,7 +920,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           <div ref={pic} className="viewer-pic" data-testid="viewer-pic">
             {/* the picture's waiting place (DESIGN.md "The viewer's waiting picture"): its own shape, in Well wearing the band; the
                 small file fills it, blurred, once it has come; the real picture fades in over it (it sits first, so it is under) */}
-            {!video && !vid && !cached && <PicturePlace post={post} failed={picFailed} done={loaded} />}
+            {!video && !vid && !cached && <PicturePlace post={post} real={src} failed={picFailed} done={loaded} after={reducedMotion() ? 0 : 240} />}
             {/* eslint-disable @next/next/no-img-element -- e621's CDN, shown as is */}
             {vid && failed ? (
               poster && <img src={poster} alt="" draggable={false} className="video-failed" data-testid="video-failed" />
@@ -965,15 +978,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
               />
             ) : (
               <img
-                ref={(el) => {
-                  img.current = el;
-                  // already there (a feed showed this file: cached): none of the waiting
-                  if (el?.complete && el.naturalWidth > 0 && !arrived.current) {
-                    arrived.current = true;
-                    setLoaded(true);
-                    setCached(true);
-                  }
-                }}
+                ref={imgRef}
                 src={src}
                 alt=""
                 draggable={false}

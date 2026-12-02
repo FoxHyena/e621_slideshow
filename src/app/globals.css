@@ -2899,12 +2899,14 @@ img[data-pic-in] {
   overflow: hidden;
   pointer-events: none;
 }
-.viewer-well[data-fade][data-done] {
+/* the picture is in: the place waits until it is opaque (--place-after), then fades out over 240 ms */
+.viewer-well[data-done] {
   opacity: 0;
-  transition: opacity 240ms ease-out;
+  transition: opacity 240ms ease-out var(--place-after, 0ms);
 }
+/* a slide's place fades in over the slide's own transition, so what it covers crosses into it */
 .viewer-well[data-late] {
-  animation: place-in 1ms 150ms backwards;
+  animation: place-in var(--place-in, 0ms) ease-out;
 }
 @keyframes place-in {
   from {
@@ -2919,11 +2921,15 @@ img[data-pic-in] {
   pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .viewer-well[data-fade][data-done] {
+  .viewer-well[data-done] {
     transition: none;
+  }
+  .viewer-well[data-late] {
+    animation: none;
   }
 }
 /* the small file stands in, blurred 20 and cut at the picture's edge (a little larger, so the blur has no soft rim) */
+.viewer-pic img.viewer-small,
 .viewer-small {
   display: block;
   width: 100%;

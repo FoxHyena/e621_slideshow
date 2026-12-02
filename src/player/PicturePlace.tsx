@@ -7,21 +7,48 @@ import type { Post } from "@/lib/e621/types";
  * A picture's waiting place in the viewer and the slideshow (DESIGN.md "The viewer's waiting picture"; owner:
  * "B but blurred I think", "Yes, the same"): the picture's own shape, in the side's Well wearing the band until
  * the post's small file has come (e621's preview, Inkbunny's thumbnail); then that file fills it, blurred 20 and
- * cut at the shape's edge. No spinner: the real picture comes in over (the viewer) or this fades away (the slide).
- * `failed`: the picture will not come, so the well stays still. `done`: the picture is in, so this goes (a place
- * that is `done` when drawn is never drawn). `fade`: it fades out over 240 ms as it goes (the slide; the viewer's
- * real picture comes in over it instead). `late`: it is drawn only after 150 ms, so a picture that was nearly there
- * (a preloaded slide) never shows it.
+ * cut at the shape's edge. No spinner. A post whose small file is the very file being waited for (an Inkbunny
+ * post with no thumbnail) shows the Well alone.
+ *
+ * - `real`: the address of the picture being waited for.
+ * - `failed`: it will not come, so the well stays still.
+ * - `done`: it is in. The place waits `after` ms (the picture's own fade-in, so it is opaque), fades out over 240 ms
+ *   and goes. A place that is `done` when drawn is never drawn.
+ * - `late`: drawn only after 150 ms (in script, so a preloaded slide never fetches the small file), and then
+ *   fading in over `fadeIn` ms, so the slide it covers crosses into it instead of cutting.
+ * Hidden from assistive tech: it is a picture's stand-in. Its test id (`viewer-well`) is the slide's too.
  */
-export function PicturePlace({ post, failed = false, done = false, fade = false, late = false }: { post: Post; failed?: boolean; done?: boolean; fade?: boolean; late?: boolean }) {
+export function PicturePlace({
+  post,
+  real,
+  failed = false,
+  done = false,
+  after = 0,
+  late = false,
+  fadeIn = 0,
+}: {
+  post: Post;
+  real: string | null;
+  failed?: boolean;
+  done?: boolean;
+  after?: number;
+  late?: boolean;
+  fadeIn?: number;
+}) {
   const [small, setSmall] = useState(false);
+  const [shown, setShown] = useState(!late);
   const [gone, setGone] = useState(done);
   useEffect(() => {
-    if (!done) return;
-    const t = setTimeout(() => setGone(true), 300);
+    if (!late || done) return;
+    const t = setTimeout(() => setShown(true), 150);
     return () => clearTimeout(t);
-  }, [done]);
-  if (gone) return null;
+  }, [late, done]);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setGone(true), after + 300);
+    return () => clearTimeout(t);
+  }, [done, after]);
+  if (gone || !shown) return null;
   const { width, height } = post.files.original;
   const preview = post.files.preview.jpg;
   return (
@@ -31,12 +58,12 @@ export function PicturePlace({ post, failed = false, done = false, fade = false,
       data-pic-wait={small || failed || done ? undefined : ""}
       data-pic-view=""
       data-done={done || undefined}
-      data-fade={fade || undefined}
       data-late={late || undefined}
-      style={{ "--r": width > 0 && height > 0 ? width / height : 1 } as CSSProperties}
+      aria-hidden
+      style={{ "--r": width > 0 && height > 0 ? width / height : 1, "--place-after": `${after}ms`, "--place-in": `${fadeIn}ms` } as CSSProperties}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- the small file, as is */}
-      {preview && !failed && <img className="viewer-small" src={preview} alt="" draggable={false} onLoad={() => setSmall(true)} data-testid="viewer-small" />}
+      {preview && preview !== real && !failed && <img className="viewer-small" src={preview} alt="" draggable={false} onLoad={() => setSmall(true)} data-testid="viewer-small" />}
     </span>
   );
 }

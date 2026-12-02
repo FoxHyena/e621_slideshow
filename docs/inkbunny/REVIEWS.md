@@ -1784,7 +1784,16 @@ Ten findings.
 8. **Fixed.** `Avatar`'s Suspense fallback for an Inkbunny photo is the same waiting disc, so there is no mark, then disc, then photo.
 9. **Fixed (small, pre-existing).** The viewer's image has `onError`: the band and the spinner stop and the still well stays.
 10. **Tests added.** Viewer well appearing, clearing and failing; the video disc; below the fold; a failed picture; a cached one; stats when the newest read fails; unit tests for `usePicWait` and `WaitImg` (error, cached, a reused element given another src). The trivial `.hero-stats-wait` count check is gone.
-## The viewer's waiting picture, small file blurred (code review, fresh agent)
-Pending: to be reviewed before the draft PR (the owner's rule).
-## The slideshow's waiting slide (code review, fresh agent)
-Pending: to be reviewed before the draft PR (the owner's rule). Player.tsx changes are three hunks (the import, the Loader's condition, the place), to rebase over `claude/ib-sets-play`.
+## The viewer's and the slideshow's waiting picture, round 1 (code review, fresh agent)
+Ten findings on d6d1ad8..7c279c9; one commit.
+1. **Fixed.** A pinch dropped before the picture was in left the stand-in dimmed and shifted: the last finger up now puts it back (`paint(FIT)`).
+2. **Fixed.** The wheel, +/- and a double tap zoomed a picture not yet there: `zoomAt` waits for `loaded` (a video has none to wait for).
+3. **Fixed.** The slide's place fell out in 240 ms while the real picture was still fading in, so the stage dipped to black. The place now waits for the picture to be opaque (`--place-after`, the Stage Transition) and then fades out. Test samples every frame.
+4. **Fixed.** A slide's place came in with a cut over the last slide: it fades in over the Transition (`--place-in`).
+5. **Fixed.** A preloaded or quick slide fetched the small file for nothing: the place is mounted 150 ms late, in script (not CSS), so it never draws or fetches. Test: a MutationObserver counts zero places on preloaded slides.
+6. **Fixed.** An Inkbunny post with no thumbnail would blur its own big file: the small img is skipped when it is the file being waited for.
+7. **Fixed.** The ref callback ran on every render; it is a stable `useCallback`, deciding "cached" once at mount.
+8. **Fixed.** `.viewer-small` lost to `.viewer-pic img` rules: raised to match.
+9. **Fixed.** Reduced motion: the place's fades are off; the band holds the steady tone.
+10. **Tests added** (shared `e2e/hold.ts`): the pinch, wheel and keys, an Inkbunny post's viewer, no mounts when preloaded, rapid Next x5 held, no dip, a swipe on the comic reader while waiting, Collage, Prints and Ken Burns waiting slides.
+Seen in Collage, Prints and Ken Burns: the place is the picture's own shape at "contain" (a centred Well rectangle behind the controls), no spinner, controls work; it is an approximation of each style's own framing, for the designer.

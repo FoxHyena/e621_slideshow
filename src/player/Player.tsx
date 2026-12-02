@@ -557,7 +557,16 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       {current && mediaKind(current) !== "video" && (
         // a picture slide waits as the viewer does: its small file, blurred, then the picture (no spinner)
         <div className="player-place">
-          <PicturePlace key={String(current.id)} post={current} done={isReady} fade late />
+          <PicturePlace
+            key={String(current.id)}
+            post={current}
+            real={displayUrl(current, playback.quality)}
+            done={isReady}
+            late
+            // the slide's own fade (the Stage's Transition) is the time the place comes in over the last slide, and the time the picture needs to be opaque
+            fadeIn={playback.transition === "fade" ? 400 : 0}
+            after={playback.transition === "fade" ? 400 : 0}
+          />
         </div>
       )}
       {current && !isReady && mediaKind(current) === "video" && (

@@ -1,4 +1,5 @@
-import { expect, test as plain, type Page, type Route } from "@playwright/test";
+import { expect, test as plain, type Page } from "@playwright/test";
+import { gate, hold } from "./hold";
 import { IB_WORKER, ibOn, ibSubs, mockInkbunny, test as ibTest } from "./ib-mock";
 import { mockE621, type MockPostSpec } from "./mock";
 
@@ -7,19 +8,6 @@ import { mockE621, type MockPostSpec } from "./mock";
  * and "The artist page while it loads", owner: "Every one", "Yes, lock it"). Answers are held with the mocks
  * (a later `page.route` runs first and lets go with `fallback`); nothing leaves for a real site.
  */
-
-/** A gate: requests wait here until `open()`. */
-function gate() {
-  let open!: () => void;
-  const opened = new Promise<void>((r) => (open = r));
-  return { open, opened };
-}
-const hold = (page: Page, url: string | RegExp, g: ReturnType<typeof gate>, only?: (r: Route) => boolean) =>
-  page.route(url, async (route) => {
-    if (only && !only(route)) return route.fallback();
-    await g.opened;
-    return route.fallback();
-  });
 
 function posts(): MockPostSpec[] {
   return Array.from({ length: 12 }, (_, i) => ({ id: 1150 - i, artist: "fox_artist" }));
@@ -284,7 +272,7 @@ plain("a picture already there (opened from a feed, the same file) shows none of
   await page.goto("/artist/fox_artist");
   const card = page.getByTestId("card-media").first();
   await expect(card.locator("img")).toBeVisible();
-  await page.waitForTimeout(300);
+  await expect.poll(() => card.locator("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   await card.click();
   await expect(page.getByTestId("viewer-pic").locator("> img").first()).toBeVisible();
   await page.waitForTimeout(500);
@@ -315,4 +303,67 @@ plain("the stats when the newest-post read fails, or finds none: the well leaves
   await expect(stats.locator(".hero-stat").first()).toContainText("1.2K");
   await expect(stats).toHaveAttribute("aria-busy", "false");
   await expect(stats.locator('[data-stat="last"]')).toHaveCount(0);
+});
+
+plain("a pinch dropped before the picture is in: the stand-in is put back, centred and undimmed", async ({ browser }) => {
+  const ctx = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await mockE621(page, posts());
+  const pics = gate();
+  await hold(page, SAMPLE, pics);
+  await openViewer(page);
+  await expect(page.getByTestId("viewer-well")).toBeVisible();
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type: "touchStart" | "touchEnd" | "touchMove" | "touchCancel", pts: { x: number; y: number }[]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ ...p, id })) });
+  // one finger drags down; a second lands (the gate gives the gesture up); both lift
+  await touch("touchStart", [{ x: 195, y: 400 }]);
+  await touch("touchMove", [{ x: 195, y: 480 }]);
+  await touch("touchMove", [{ x: 195, y: 540 }]);
+  await touch("touchStart", [{ x: 195, y: 540 }, { x: 250, y: 600 }]);
+  await touch("touchEnd", []);
+  await page.waitForTimeout(500);
+  const state = await page.evaluate(() => {
+    const v = document.querySelector<HTMLElement>("[data-testid=viewer]")!;
+    const p = document.querySelector<HTMLElement>("[data-testid=viewer-pic]")!;
+    return { drop: v.style.getPropertyValue("--drop"), transform: getComputedStyle(p).transform };
+  });
+  expect(["", "0"]).toContain(state.drop);
+  expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(state.transform);
+  pics.open();
+  await ctx.close();
+});
+
+plain("the wheel and the +/- keys wait for the real picture too", async ({ page }) => {
+  await mockE621(page, posts());
+  const pics = gate();
+  await hold(page, SAMPLE, pics);
+  await openViewer(page);
+  await expect(page.getByTestId("viewer-small")).toBeVisible();
+  const stage = (await page.getByTestId("viewer-stage").boundingBox())!;
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2);
+  await page.mouse.wheel(0, -600);
+  await page.keyboard.press("+");
+  await page.waitForTimeout(400);
+  await expect(page.getByTestId("viewer")).not.toHaveAttribute("data-zoomed", "true");
+  pics.open();
+  await expect(page.getByTestId("viewer-well")).toHaveCount(0);
+  await page.mouse.wheel(0, -600);
+  await expect(page.getByTestId("viewer")).toHaveAttribute("data-zoomed", "true");
+});
+
+ibTest("an Inkbunny post's viewer waits the same way: the place, no spinner, then the picture", async ({ page }) => {
+  await ibOn(page);
+  await mockE621(page);
+  await mockInkbunny(page, ibSubs(4).map((s) => ({ ...s, artist: "Fox_Painter" })));
+  const pics = gate();
+  await hold(page, `${IB_WORKER}/img/**`, pics);
+  await page.goto("/ib-artist/Fox_Painter");
+  const card = page.getByTestId("card-media").first();
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.getByTestId("viewer-well")).toBeVisible();
+  await expect(page.getByLabel("Loading image")).toHaveCount(0);
+  pics.open();
+  await expect(page.getByTestId("viewer-well")).toHaveCount(0);
+  await expect(page.getByTestId("viewer-pic").locator("> img").first()).toBeVisible();
 });
