@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AGE_MS, BACKOFF_MS, isAbort, resetLane, searchPosts, skipBackOff } from "../e621/client";
+import { AGE_MS, BACKOFF_MS, E621Error, isAbort, resetLane, searchPosts, skipBackOff } from "../e621/client";
 
 /** The request lane (ENGINEERING §3): one at a time, by priority with aging, a shared back-off. */
 
@@ -87,5 +87,15 @@ describe("request lane", () => {
     await a;
     expect(isAbort(await b)).toBe(true);
     expect(started.map((s) => s.tags)).toEqual(["first"]);
+  });
+});
+
+describe("a non-JSON answer", () => {
+  it("reads as e621 being unreachable (E621Error, status 0), not a SyntaxError", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Just a moment...</html>", { status: 200 })));
+    const e = await run("x", "user");
+    await vi.runAllTimersAsync();
+    expect(e).toBeInstanceOf(E621Error);
+    expect(e).toMatchObject({ status: 0 });
   });
 });

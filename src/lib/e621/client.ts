@@ -204,7 +204,14 @@ export async function request<T>(path: string, opts: RequestOpts): Promise<T> {
       if (!res.ok) throw new E621Error(await errorMessage(res), res.status);
       if (res.status === 204) return undefined as T;
       const text = await res.text();
-      return (text ? JSON.parse(text) : undefined) as T;
+      if (!text) return undefined as T;
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        // A 200 that isn't JSON is a Cloudflare challenge or an HTML page: e621 is blocked or
+        // unreachable (status 0, like a timeout), so screens show their normal can't-load state.
+        throw new E621Error("e621 sent a page instead of data (it may be blocked)", 0);
+      }
     },
     opts.lane,
     opts.signal,
