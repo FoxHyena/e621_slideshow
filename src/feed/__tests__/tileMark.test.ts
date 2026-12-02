@@ -14,9 +14,9 @@ describe("tilePages: what a grid tile's pages mark says", () => {
   it("an Inkbunny post of one page has no mark", () => {
     expect(tilePages(ib(1))).toBeNull();
   });
-  it("an e621 post in a pool has the glyph alone, and says it is in a comic", () => {
-    expect(tilePages(e6([77]))).toEqual({ count: null, say: "in a comic" });
-    expect(tilePages(e6([77, 88]))).toEqual({ count: null, say: "in a comic" });
+  it("an e621 post in a pool has the glyph alone, and says it is in a pool", () => {
+    expect(tilePages(e6([77]))).toEqual({ count: null, say: "in a pool" });
+    expect(tilePages(e6([77, 88]))).toEqual({ count: null, say: "in a pool" });
   });
   it("an e621 post in no pool has no mark", () => {
     expect(tilePages(e6([]))).toBeNull();

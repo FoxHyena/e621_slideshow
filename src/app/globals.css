@@ -5998,13 +5998,14 @@ button.field6:focus-visible {
    left and the bottom of the picture; it sinks with the picture. */
 .tile-pages {
   position: absolute;
-  left: 6px;
+  inset-inline-start: 6px;
   bottom: 6px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
   height: 20px;
-  padding: 0 7px 0 5px;
+  padding-block: 0;
+  padding-inline: 5px 7px;
   border-radius: 999px;
   font-family: var(--font-rounded);
   font-size: 12px;
@@ -6044,7 +6045,7 @@ button.field6:focus-visible {
   color: var(--color-score);
 }
 .tile-favs {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--color-heart);
 }
 .tile-favs[data-on] svg {

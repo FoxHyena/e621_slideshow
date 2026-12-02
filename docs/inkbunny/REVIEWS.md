@@ -1772,3 +1772,17 @@ Tests: unit 1194; e2e ib-watch (10), ib-heart, ib-screens, ib-chunk, settings: 7
 Full Inkbunny e2e set (ib-*.spec.ts, artist-page): 318 passed, 1 failed: `ib-switch.spec.ts:409` (the switch's arrival timing). Not this change: it fails 2 times in 5 on plain main as well (a timing flake under load).
 ## The switch is its mark alone on every phone (owner: "Yes, every phone"; code review, fresh agent)
 No bugs found. Nits, all taken: the `capAngle` comment no longer says 66; the centring folded into `.tube-cap` and the "narrower than 360" rule went; the dead `.goo-ink-cap text` and `.sw-face .wm` size rules went; the `.sw-face` comment now says the bar shows the mark alone; UX.md §16 says 46 and the new tab widths; `markOnly` became `bar`. e2e (ib-switch, ib-goo, video) and 12 tube unit tests pass. Not checked: a real phone.
+
+## 2026-12-01 — Review round 1 of "A mark for sets and comics on a grid tile" (`aff0009`)
+
+Reviewer: the coordinator's review agent. Only the findings the coordinator's message to the builder spelled out are listed in full (1 to 5, 9, 10); findings 6 to 8 were not passed on to the builder in that message, so they are not recorded here and need the coordinator's copy.
+
+| # | Finding | Change |
+|---|---|---|
+| 1 | `post.pools` has no category: a tile can't tell a series from a collection, so "in a comic" is wrong for a collection | Glyph stays for any pool (the design). Spoken words for e621 are "in a pool"; Inkbunny keeps "N pages". No request, no category store. DECISIONS notes why |
+| 2 | Same cause: a collection post's tile and its card disagree | Same as 1 |
+| 3 | Same cause: the e2e had no collection fixture | Fixture added (pool 88, `category: "collection"`); the tile shows the glyph and says "in a pool"; unit test follows |
+| 4 | The aria-label order (name, score, favorites, then the pages words) | Left as it is: it ends ", in a pool" or ", 5 pages" |
+| 5 | Left and right in the CSS are wrong in a right-to-left page | `inset-inline-start`, `padding-inline`, `margin-inline-start: auto` |
+| 9 | Tests: `force: true`, no video, no two-digit count, no held state, no 320, no waiting tile | A click at the capsule's own coordinates; a video tile with its disc beside the capsule (no overlap); a count of 12; the held state (the capsule scales with `.tile-art`, 0.96); 320 wide; a waiting tile and a failed picture |
+| 10 | A waiting tile showed the capsule before its picture | The capsule shows only once the tile's image is loaded (`onLoad`, or already complete at ref time) and never when it fails |

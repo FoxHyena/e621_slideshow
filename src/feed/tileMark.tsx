@@ -20,7 +20,7 @@ export function PagesGlyph(props: { className?: string }) {
 export interface TilePages {
   /** the page count when the site sent it (Inkbunny), null for the glyph alone */
   count: number | null;
-  /** what the tile's spoken name gains */
+  /** what the tile's spoken name gains (e621: "in a pool", since a series can't be told from a collection without a request) */
   say: string;
 }
 
@@ -28,5 +28,5 @@ export interface TilePages {
 export function tilePages(post: Pick<Post, "pools" | "ib">): TilePages | null {
   const n = post.ib?.pageCount ?? 1;
   if (post.ib) return n > 1 ? { count: n, say: `${n} pages` } : null;
-  return post.pools?.length ? { count: null, say: "in a comic" } : null;
+  return post.pools?.length ? { count: null, say: "in a pool" } : null;
 }
