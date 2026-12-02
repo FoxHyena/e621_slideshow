@@ -97,12 +97,14 @@ export async function visit(
   form?: URLSearchParams,
   accept = "text/html",
   repeatable = !form,
+  extra: Record<string, string> = {},
 ): Promise<Page> {
   let url = `${IB}${path}`;
   let body: URLSearchParams | undefined = form;
   let emptyTries = 0;
   for (let hop = 0; ; hop++) {
     const headers: Record<string, string> = {
+      ...extra,
       "User-Agent": UA,
       Accept: accept,
     };
@@ -276,6 +278,109 @@ export async function webFav(
   if (!busy(check) && !signedIn(check.text) && signedOutPage(check))
     return done("signed-out");
   // "refused" only for Inkbunny's own JSON answer saying no; any other page is "changed".
+  return done(j ? "refused" : "changed");
+}
+
+/** One of Inkbunny's suggested members: a name (the `IB_NAME` rule) and an icon on its picture hosts. */
+export type Member = { name: string; icon: string };
+export type WatchResult = Omit<FavResult, "result"> & {
+  result: "ok" | "signed-out" | "robot" | "refused" | "changed" | "busy";
+  members?: Member[];
+};
+/** An Inkbunny member name, as the app's own `IB_NAME` (src/lib/storage.ts). */
+export const MEMBER_NAME = /^[\w-]{1,64}$/;
+/** Suggestions kept at most; the website shows six. */
+export const MEMBERS_MAX = 12;
+/** An icon URL the app may show: https, on Inkbunny's picture hosts, under /usericons/. Else null. */
+export function memberIcon(src: string): string | null {
+  try {
+    const u = new URL(src.replaceAll("&amp;", "&"));
+    return u.protocol === "https:" && /^[a-z0-9-]+\.ib\.metapix\.net$/.test(u.hostname) && u.pathname.startsWith("/usericons/") && !u.username && !u.password && !u.port
+      ? u.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+/**
+ * The members in `suggestedmembers_process.php`'s HTML fragment (QUESTIONS Q11, measured): each an
+ * `<a href='https://inkbunny.net/<name>'>` holding an `<img src='…usericons…'>`. Only those pairs are
+ * kept, name and icon checked; the HTML itself never leaves the server. `self` (the artist just
+ * watched) is left out, and so is a name met twice.
+ */
+export function parseMembers(html: string, self = ""): Member[] {
+  const out: Member[] = [];
+  const seen = new Set([self.toLowerCase()]);
+  const link = /<a\b[^>]*?\bhref\s*=\s*["']https:\/\/inkbunny\.net\/([^"'/?#]+)["'][^>]*>\s*<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi;
+  for (const m of html.matchAll(link)) {
+    const name = m[1];
+    const icon = memberIcon(m[2]);
+    if (!MEMBER_NAME.test(name) || !icon || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    out.push({ name, icon });
+    if (out.length >= MEMBERS_MAX) break;
+  }
+  return out;
+}
+
+/**
+ * Watch or unwatch a member with the website's own background call (QUESTIONS Q11, measured): the
+ * artist's page for the session's form token, then `watchuser_process.php` (`token`, `mode`, `user_id`)
+ * as the page's script sends it. No notice options: Inkbunny's defaults stand. After a watch, when
+ * `suggest` is set, the page's next call too, `suggestedmembers_process.php`, and its members; a
+ * failure there costs the watch nothing (no members).
+ */
+export async function webWatch(
+  up: Upstream,
+  jar: Jar,
+  name: string,
+  userId: string,
+  add: boolean,
+  suggest: boolean,
+): Promise<WatchResult> {
+  const before = serializeJar(jar);
+  const done = async (result: WatchResult["result"], members?: Member[]): Promise<WatchResult> => {
+    const now = serializeJar(jar);
+    const extra = members ? { members } : {};
+    if (now === before || !jar.size) return { result, ...extra };
+    if (now.length > JAR_MAX) {
+      await webLogout(up, jar).catch(() => undefined);
+      return { result, ...extra };
+    }
+    return { result, cookie: now, ...extra };
+  };
+  const page = await visit(up, `/${name}`, jar);
+  if (busy(page)) return { result: "busy" };
+  if (!signedIn(page.text))
+    return { result: robot(page) ? "robot" : signedOutPage(page) ? "signed-out" : "changed" };
+  const token = formToken(page.text);
+  if (!token) return robot(page) ? { result: "robot" } : done("changed");
+  const xhr = { Referer: `${IB}/${name}`, "X-Requested-With": "XMLHttpRequest" };
+  // a watch or unwatch is safe to repeat (it states the end it wants), so an empty answer is tried again
+  const r = await visit(
+    up,
+    "/watchuser_process.php",
+    jar,
+    new URLSearchParams({ token, mode: add ? "add" : "remove", user_id: userId }),
+    "application/json",
+    true,
+    xhr,
+  );
+  if (busy(r)) return done("busy");
+  const j = unwrapSecure(r.text);
+  if (j?.success === "yes") {
+    if (!add || !suggest) return done("ok");
+    const s = await visit(up, "/suggestedmembers_process.php", jar, new URLSearchParams({ token, user_id: userId }), "application/json", true, xhr).catch(
+      () => null,
+    );
+    const results = s && !busy(s) ? (unwrapSecure(s.text) as { success?: string; results?: unknown } | null) : null;
+    return done("ok", results?.success === "yes" && typeof results.results === "string" ? parseMembers(results.results, name) : []);
+  }
+  if (robot(r)) return done("robot");
+  if (r.retried) return done("busy");
+  if (r.status < 200 || r.status >= 300) return done("changed");
+  const check = await visit(up, "/s/1", jar);
+  if (!busy(check) && !signedIn(check.text) && signedOutPage(check)) return done("signed-out");
   return done(j ? "refused" : "changed");
 }
 

@@ -119,9 +119,13 @@ of the Bends mark, name, a muted line "Inkbunny · 1.2k submissions", then a seg
 Newest / Popular). Play floats as usual.
 
 - ⋯ (top right): "Open on Inkbunny ↗", "Copy link".
-- Signed in and not watching: a quiet pill under the name where e621's Follow pill sits, "Watch on
-  Inkbunny ↗" (opens their Inkbunny page; watching from the app is Tier 3). Signed in and already
-  watched: no pill, and the muted line adds "· You watch them".
+- Signed in with a website session (owner-locked 2026-12-01, DESIGN.md "Watch on an Inkbunny artist's
+  page"): the wide 44 button as e621's Follow, "Watch" / "✓ Watching". A watch shows at once, with the toast
+  "Watching <name>" and Undo; after it, "Inkbunny suggests" opens under the button as artist cards with
+  previews (Hide closes it). Watching asks first ("Unwatch <name>?"). Failures put it back and say why.
+- Signed in for reading only (no website session): a quiet pill under the name where e621's Follow pill
+  sits, "Watch on Inkbunny ↗" (opens their Inkbunny page). Already watched: no pill, and the muted line
+  adds "· You watch them".
 - Avatars: Inkbunny's own; a missing one, or one of an artist the blacklist hides, falls back to the
   Bends mark.
 - From a post's artist name or mark on an Inkbunny post → this page (never the e621 artist page).
@@ -396,7 +400,7 @@ Not used: Inkbunny's orange (`#f57900`, its watch links) and link blue (`#3465a4
 | Part | e621 post | Inkbunny post |
 |---|---|---|
 | Footer counts | ♥ favorites · ▲ score | ♥ favorites only (no score on Inkbunny) |
-| Follow pill | e621 tag subscription | none (watching is Tier 3) |
+| Follow pill | e621 tag subscription | none on cards; Watch only on the artist page (DESIGN.md) |
 | ⋯ menu | Open post · Share · Open on e621 · Play from here · Blacklist this artist | Open post · Share · Open on Inkbunny · Play from here · Blacklist this artist |
 | Rating letter | s / q / e | General → s, Mature → q, Adult → e (PLAN P5); Settings › Content › Ratings applies |
 | Blacklist | e621 tags | the same blacklist, matched against keywords (lower-cased, spaces → `_`) and `ib:<artist name>`; e621-only metatags (`id:`, `score:`…) never match (PLAN P6) |
@@ -446,8 +450,9 @@ For You is e621-only in every row.
 One app-wide choice, **eLicks21 · stInkBunny · Both**, in place of Following's chip, Favorites' chip and Search's switch. Only while
 Inkbunny is on (§1); with it off there is no switch and the app is as before. Saved as one key (`site`).
 
-- **Where.** A phone: the tab bar's right end after a divider, 66 wide (the four tabs 65.5 instead of 84): the side's mark and its
-  name, nothing else. A computer (owner 2026-12-01, "Menu"; design `7692d22`): the sidebar's first row IS the switch, with no extra row:
+- **Where.** A phone: the tab bar's right end after a divider, 46 wide (owner 2026-12-01, "Yes, every phone"): the side's mark
+  alone, 24 and centred, no name (the four tabs 70.5 at a 375 phone instead of 84; 56.8 at 320, 84.2 at 430). The name is in the
+  bubbles, the first-time toast, the spoken label and a computer's sidebar. A computer (owner 2026-12-01, "Menu"; design `7692d22`): the sidebar's first row IS the switch, with no extra row:
   the side's mark (36) where the app's stood, its name in the wordmark's type, an up-down chevron (16, muted) 8 from the row's end
   (mark alone below 1100 px). Hover and open wear the 5% row wash, 4 past the row each side. With Inkbunny off the row is the app's,
   not a button.
@@ -463,7 +468,7 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
   wheel does not change sides.
 - **Marks.** eLicks21 the app's hexagon; stInkBunny the hexagon in Inkbunny's grey, a green Play and two ears; Both half and half
   (navy left, grey right, Play half gold half green, no ears). The name: "st" in the link colour (muted), "InkBunny" plain.
-- **First arrival** (owner 2026-12-01): turning Inkbunny on in Settings moves the tabs to their narrower places (65.5 wide, the last 6 short of the divider), grows the switch in at the bar's end and fades the divider in; the app stays on eLicks21. One toast once ever: "Inkbunny is on" / "Change sides at the end of the bar" ("at the top of the sidebar" on a computer; it replaces "Inkbunny turned on · Undo" that time). No tour. Turning it off: the divider and switch fade out (160 ms), then the tabs move back to 84; no toast. The same arrival and welcome play whatever turned Inkbunny on (a link, a post, a keyword), and the user stays on the screen they asked for.
+- **First arrival** (owner 2026-12-01): turning Inkbunny on in Settings moves the tabs to their narrower places (70.5 wide at 375, the last 6 short of the divider), grows the switch in at the bar's end and fades the divider in; the app stays on eLicks21. One toast once ever: "Inkbunny is on" / "Change sides at the end of the bar" ("at the top of the sidebar" on a computer; it replaces "Inkbunny turned on · Undo" that time). No tour. Turning it off: the divider and switch fade out (160 ms), then the tabs move back to 84; no toast. The same arrival and welcome play whatever turned Inkbunny on (a link, a post, a keyword), and the user stays on the screen they asked for.
 - **Changing side.** The new colours are uncovered, never faded: a circle from the switch after a pick (560 ms), a rise from the bar
   after a flick (640 ms), by a View Transition (on a computer the circle comes from the mark and the key's or flick's sweep from the sidebar, 720 ms); the tab bar's own colours change at once. Reduced motion: at once.
 - **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on

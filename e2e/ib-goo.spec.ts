@@ -103,7 +103,7 @@ test("a sideways drag or scroll that starts on the switch does nothing to the ta
   await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
 });
 
-test("goo that covers the switch shows it through in Goo Ink: a one-colour mark with the Play cut out, and the name; stInkBunny's is its grey", async ({ page }) => {
+test("goo that covers the switch shows it through in Goo Ink: a one-colour mark with the Play cut out, no name (the switch has none on a phone); stInkBunny's is its grey", async ({ page }) => {
   await setup(page, 60);
   await page.goto("/settings");
   await expect(bar(page)).toHaveAttribute("data-goo", "", { timeout: 6000 });
@@ -117,13 +117,12 @@ test("goo that covers the switch shows it through in Goo Ink: a one-colour mark 
   expect(over).toBe(true);
   if (process.env.E6_SHOTS) await bar(page).screenshot({ path: `${process.env.E6_SHOTS}/goo-switch.png` });
   const ink = bar(page).locator(".goo-ink-cap");
-  await expect(ink.locator("text")).toHaveText("eLicks21");
+  await expect(ink.locator("text")).toHaveCount(0);
   await expect(ink.locator("g > path")).toHaveAttribute("mask", /goo-play/);
   const fill = (n: string) => ink.locator(n).evaluate((e) => getComputedStyle(e).fill);
   expect(await fill("g > path")).toBe("rgb(53, 82, 127)");
-  expect(await fill("text")).toBe("rgb(53, 82, 127)");
   // the ink sits where the switch does (not scrolled with the tabs)
-  const a = (await ink.locator("text").boundingBox())!;
+  const a = (await ink.locator("g > path").boundingBox())!;
   const b = (await sw(page).boundingBox())!;
   expect(Math.abs(a.x + a.width / 2 - (b.x + b.width / 2))).toBeLessThan(4);
   // the lit tab's copy is the deeper navy, and there are no ears on eLicks21's mark
@@ -132,9 +131,7 @@ test("goo that covers the switch shows it through in Goo Ink: a one-colour mark 
   await expect(ink.locator("g g > rect")).toHaveCount(0);
   // on stInkBunny's grey bar the copies are dark grey (#555753; #2E3436 for the lit tab), the mark has its two ears, and the second tab is Popular's flame
   await pickSite(page, "ib");
-  await expect(ink.locator("text")).toHaveText("stInkBunny");
-  expect(await fill("g > path")).toBe("rgb(85, 87, 83)");
-  expect(await fill("text")).toBe("rgb(85, 87, 83)");
+  await expect.poll(() => fill("g > path")).toBe("rgb(85, 87, 83)");
   await expect(ink.locator("g g > rect")).toHaveCount(2);
   expect(await ink.locator("g g > rect").first().evaluate((e) => getComputedStyle(e).fill)).toBe("rgb(85, 87, 83)");
   expect(await lit()).toBe("rgb(46, 52, 54)");
