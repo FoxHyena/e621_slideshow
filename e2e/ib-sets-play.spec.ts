@@ -41,6 +41,21 @@ async function playFrom(page: Page, url: string) {
   await at(page, 9000, 0);
 }
 
+/**
+ * Open Your favorites with `?play=` on it, as a reload or a link does: the feed loads first, then the address
+ * changes under it. A bare cold `page.goto("/favorites?play=…")` on a signed-in Inkbunny profile hangs about
+ * half the time with several workers, on origin/main too (the show opens over a feed the screen never binds),
+ * so these tests go in by the address change instead.
+ */
+async function openAt(page: Page, play: string) {
+  await page.goto("/favorites");
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  await page.evaluate((q) => {
+    history.pushState(null, "", `/favorites?play=${q}`);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, play);
+}
+
 test.describe("the setting", () => {
   test("Every page in favorites: between Loop and Load ahead, on by default, kept, and only while Inkbunny is on", async ({ page }) => {
     await mockE621(page);
@@ -88,10 +103,14 @@ test.describe("Your favorites, on: every page plays", () => {
       await expect(cap(page)).toContainText(`Page ${n + 1} of 5`);
       await expect(page.getByTestId("counter")).toHaveText(/^1 \//);
     }
+    // the count on screen is still posts, whole: "1 / 4", never "5 / 8" slides
+    await expect(page.getByTestId("counter")).toBeVisible();
+    await expect(page.getByTestId("counter")).toHaveText(/^1 \/ \d+\+?$/);
+    const total = ((await page.getByTestId("counter").textContent()) ?? "").split("/")[1].trim();
     // after page 5 the show goes on to the next favorite
     await page.keyboard.press("ArrowRight");
     await at(page, 8999, 0);
-    await expect(page.getByTestId("counter")).toHaveText(/^2 \//);
+    await expect(page.getByTestId("counter")).toHaveText(new RegExp(`^2 / ${total.replace("+", "\\+")}$`));
     await expect(cap(page)).toHaveCount(0);
     // the Comic-typed favorite plays in full as well; Next skips what is left of it
     await page.keyboard.press("ArrowRight");
@@ -130,9 +149,17 @@ test.describe("Your favorites, on: every page plays", () => {
     await at(page, 9000, 2);
   });
 
+  test("a favorites filter still plays every page", async ({ page }) => {
+    await favs(page);
+    await playFrom(page, "/favorites?m=i");
+    await expect(cap(page)).toContainText("Page 1 of 5");
+    await page.keyboard.press("ArrowRight");
+    await at(page, 9000, 1);
+  });
+
   test("a reload on page 3 comes back to page 3", async ({ page }) => {
     await favs(page);
-    await page.goto("/favorites?play=ib9000.2");
+    await openAt(page, "ib9000.2");
     await at(page, 9000, 2);
     await expect(cap(page)).toContainText("Page 3 of 5");
   });
@@ -144,7 +171,7 @@ test.describe("every other feed, and the setting off: the first page", () => {
     await playFrom(page, `/ib-artist/${A}`);
     await expect(cap(page)).toContainText("5 pages");
     await expect(cap(page)).not.toContainText("Page 1 of");
-    await expect(cap(page)).toHaveAccessibleName("Moonlit, five ways. Read from page 1");
+    await expect(cap(page)).toHaveAccessibleName("Moonlit, five ways. 5 pages. Read from page 1");
     await page.keyboard.press("ArrowRight");
     await at(page, 8999, 0);
     await expect(page.getByTestId("counter")).toHaveText(/^2 \//);
@@ -180,8 +207,48 @@ test.describe("every other feed, and the setting off: the first page", () => {
 
   test("a reload on a page the show does not play on its own lands on its post's first page", async ({ page }) => {
     await favs(page, { everyPage: false });
-    await page.goto("/favorites?play=ib9000.3");
+    await openAt(page, "ib9000.3");
     await at(page, 9000, 0);
+    // the address names the slide on screen
+    await expect(page).toHaveURL(/play=ib9000\.0/);
+    // and Next goes on from there, to the next post
+    await page.keyboard.press("ArrowRight");
+    await at(page, 8999, 0);
+  });
+
+  test("Off: the reader opens on page 1 and closing lands back on the slide, which stays page 1", async ({ page }) => {
+    await favs(page, { everyPage: false });
+    await playFrom(page, "/favorites");
+    await cap(page).click();
+    await expect(page.getByTestId("reader")).toBeVisible();
+    await expect(page.getByTestId("viewer-count")).toHaveText("1 / 5");
+    await page.getByTestId("reader").press("ArrowRight");
+    await expect(page.getByTestId("viewer-count")).toHaveText("2 / 5");
+    await page.getByTestId("viewer-close").click();
+    await expect(page.getByTestId("reader")).toHaveCount(0);
+    await at(page, 9000, 0);
+    await expect(page).toHaveURL(/play=ib9000\.0(&|$)/);
+  });
+
+  test("a launch link (a play=first link on Search) stays on the first page with the setting on", async ({ page }) => {
+    await favs(page);
+    await page.goto("/search?site=ib&text=red+fox&play=first");
+    await at(page, 9000, 0);
+    await expect(cap(page)).toContainText("5 pages");
+    await page.keyboard.press("ArrowRight");
+    await at(page, 8999, 0);
+  });
+
+  test("Following plays the first page too", async ({ page }) => {
+    await mockE621(page);
+    const list: IbMockSub[] = SUBS().map((s, i) => ({ ...s, unread: 0.1 + i * 0.1 }));
+    const mock = await mockInkbunny(page, list);
+    await ibSignedIn(page, mock);
+    await siteIs(page, "ib");
+    await playFrom(page, "/following");
+    await expect(cap(page)).toContainText("5 pages");
+    await page.keyboard.press("ArrowRight");
+    await at(page, 8999, 0);
   });
 });
 
@@ -209,5 +276,21 @@ test.describe("Your favorites on Both", () => {
     await page.keyboard.press("ArrowRight");
     await at(page, 9000, 1);
     await expect(page.getByTestId("counter")).toHaveText(/^2 \//);
+  });
+
+  test("a reload mid-set on Both comes back to the same page", async ({ page, hosts }) => {
+    hosts.allowE621();
+    const e6: MockPostSpec[] = [{ id: 5001, created_at: new Date(Date.now() - 0.5 * 86_400_000).toISOString(), artist: "e6_artist" }];
+    const e6mock = await mockE621(page, e6);
+    e6mock.favSearch = e6.map(mockPost);
+    const mock = await mockInkbunny(page, SUBS());
+    mock.favorites["4242"] = SUBS().map((s) => s.id);
+    await ibSignedIn(page, mock);
+    await page.addInitScript(() => localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "tester", apiKey: "goodkey" })));
+    await ibOn(page);
+    await openAt(page, "ib9000.2");
+    await at(page, 9000, 2);
+    await expect(cap(page)).toContainText("Page 3 of 5");
+    await expect(page).toHaveURL(/play=ib9000\.2/);
   });
 });

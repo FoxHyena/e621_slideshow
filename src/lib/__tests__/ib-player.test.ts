@@ -149,6 +149,38 @@ describe("Inkbunny sets in Play (DESIGN.md \"Inkbunny sets in Play\")", () => {
   });
 });
 
+describe("a post that leaves the show re-seats on the next post's first slide (review 1)", () => {
+  it("a set removed on its page 3 lands on page 1 of the next set, not page 3", () => {
+    const before = [sub(100, 5), sub(200, 4), sub(300, 1)];
+    // the show was on 100's page 3 (post index 0); 100 goes
+    const posts = before.slice(1);
+    const slides = pages.slidesOf(posts, true);
+    const at = pages.reseat(posts, slides, 0);
+    expect(String(slides[at].id)).toBe(String(ids.ibKey(200, 0)));
+    // the middle post removed while on its page 2: the post that took its place, from its first page
+    const posts2 = [before[0], before[2]];
+    const slides2 = pages.slidesOf(posts2, true);
+    expect(String(slides2[pages.reseat(posts2, slides2, 1)].id)).toBe(String(ids.ibKey(300, 0)));
+    // the last post removed: the last slide
+    const posts3 = [before[0]];
+    const slides3 = pages.slidesOf(posts3, true);
+    expect(pages.reseat(posts3, slides3, 1)).toBe(slides3.length - 1);
+  });
+});
+
+describe("where a set plays in full (playsEveryPage)", () => {
+  const on = { everyPage: true };
+  const at = (kind: string) => ({ route: { screen: { kind } } });
+  it("only Your favorites (stInkBunny, Both, e621, filtered or not), with the setting on", async () => {
+    const { playsEveryPage } = await import("@/lib/slideshow/scope");
+    // every site's Your favorites is the one `favorites` screen; a filter is only its params
+    expect(playsEveryPage(at("favorites"), on)).toBe(true);
+    for (const kind of ["results", "artist", "ibArtist", "tab", "root", "search", "post", "ibComic"]) expect(playsEveryPage(at(kind), on)).toBe(false);
+    // the setting off: favorites plays the first page too
+    expect(playsEveryPage(at("favorites"), { everyPage: false })).toBe(false);
+  });
+});
+
 describe("the capsule's words in Play", () => {
   const capsule = (everyPage: boolean, at = 2) => {
     const owner = sub(100, 5, { title: "Moonlit, five ways" });
@@ -158,10 +190,10 @@ describe("the capsule's words in Play", () => {
   it('reads "Page 3 of 5" while every page plays, and "5 pages" for the first page alone; either opens the reader on its page', () => {
     const on = capsule(true);
     expect(on).toContain("Page 3 of 5");
-    expect(on).toContain("Moonlit, five ways. Read from page 3");
+    expect(on).toContain("Moonlit, five ways. Page 3 of 5. Read from page 3");
     const off = capsule(false, 0);
     expect(off).toContain("5 pages");
-    expect(off).toContain("Moonlit, five ways. Read from page 1");
+    expect(off).toContain("Moonlit, five ways. 5 pages. Read from page 1");
   });
 });
 

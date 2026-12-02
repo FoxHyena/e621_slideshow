@@ -81,6 +81,16 @@ export function ownerIndex(posts: Post[], slide: Post): number {
 }
 
 /**
+ * Where to settle when the post the show was on has left the queue (a failed picture, a new blacklist
+ * line): the first slide of the post that took its place, by the post's index, not the slide's, so a
+ * set removed on its page 3 does not land on page 3 of the next set. The last slide when none is left.
+ */
+export function reseat(posts: Post[], slides: Post[], postAt: number): number {
+  const i = slides.findIndex((s) => ownerIndex(posts, s) >= postAt);
+  return i >= 0 ? i : slides.length - 1;
+}
+
+/**
  * The slide a move lands on, or null past an end. `page`: one slide on or back (the timer, a swipe, ←/→).
  * `post`: the skip buttons and Shift+←/→. On, that is the next post's first page. Back, it is this
  * post's first page when you are further in, else the previous post's first page, so the button never

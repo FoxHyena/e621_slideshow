@@ -510,9 +510,12 @@ export async function closeOntoComic(id: number, entries: number) {
 export function ComicBar({ comic, onRead, up, everyPage }: { comic: Comic; onRead?: () => void; up?: boolean; everyPage?: boolean }) {
   // an Inkbunny set in Play says where it is ("Page 3 of 5") when every page plays, else how long it is ("5 pages");
   // the reader opens on that page either way (DESIGN.md "Inkbunny sets in Play")
+  // `everyPage` is only ever given by Play's capsule (`onRead`); the viewer's bar always says "Page 3 of 5"
   const ib = isIbPool(comic.pool.id);
   const read = `Read from page ${comic.page}`;
   const words = onRead ? (ib ? (everyPage ? `Page ${comic.page} of ${comic.total}` : `${comic.total} pages`) : read) : `Page ${comic.page} of ${comic.total}`;
+  // the name includes what the capsule shows (WCAG 2.5.3); e621's stays as it was
+  const label = onRead ? (ib ? `${comic.name}. ${words}. ${read}` : `${comic.name}. ${read}`) : `${comic.name}. Show all pages`;
   return (
     <button
       type="button"
@@ -520,7 +523,7 @@ export function ComicBar({ comic, onRead, up, everyPage }: { comic: Comic; onRea
       data-go={onRead ? "" : undefined}
       data-up={up || undefined}
       data-site={isIbPool(comic.pool.id) ? "ib" : undefined}
-      aria-label={`${comic.name}. ${onRead ? read : "Show all pages"}`}
+      aria-label={label}
       onClick={onRead ?? (() => getNav().openSheet("comic-pages"))}
       data-testid={onRead ? "slide-comic" : "viewer-comic"}
     >

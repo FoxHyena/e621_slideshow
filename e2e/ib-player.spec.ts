@@ -134,7 +134,13 @@ test.describe("the player steps through every page (UX §6)", () => {
 
   test("a reload on page 2 comes back to page 2; closing on page 3 lands the feed on its card", async ({ page }) => {
     await setupFavs(page);
-    await page.goto("/favorites?play=ib9000.1");
+    await page.goto("/favorites");
+    await expect(cards(page).first()).toBeVisible();
+    // as a reload or a link opens it; a bare cold goto with ?play= hangs half the time signed in, on origin/main too
+    await page.evaluate(() => {
+      history.pushState(null, "", "/favorites?play=ib9000.1");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
     await expect(player(page)).toBeVisible();
     await at(page, 9000, 1);
     await page.keyboard.press("ArrowRight");

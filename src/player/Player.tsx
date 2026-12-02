@@ -38,7 +38,8 @@ import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
 import { idNumber, siteOf, type PostId } from "@/lib/ib/ids";
-import { capOnce, cardId, moveTarget, ownerIndex, slidesOf } from "@/lib/slideshow/pages";
+import { capOnce, cardId, moveTarget, ownerIndex, reseat, slidesOf } from "@/lib/slideshow/pages";
+import { playsEveryPage } from "@/lib/slideshow/scope";
 import { ibStateWords, useNow } from "@/components/StatePanels";
 import { postLabel } from "@/nav/postLinks";
 import { sitePostUrl } from "@/nav/siteLinks";
@@ -82,7 +83,7 @@ export function usePlayback(base: Entry): PlaybackSettings {
     if (screen.kind !== "results") return saved;
     const link = decodeResults(screen.params).link;
     if (link?.kind !== "share") return saved;
-    return { ...DEFAULT_PLAYBACK, ...link.playback, preloadCount: saved.preloadCount, comicPageSec: saved.comicPageSec, everyPage: saved.everyPage, videoMuted: true, ...visit };
+    return { ...DEFAULT_PLAYBACK, ...link.playback, preloadCount: saved.preloadCount, comicPageSec: saved.comicPageSec, videoMuted: true, ...visit };
   }, [saved, screen, visit]);
 }
 
@@ -97,7 +98,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const posts = queue?.posts ?? [];
   const playback = usePlayback(base);
   // an Inkbunny set plays in full only when Play was started from Your favorites and the setting is on; everywhere else its first page
-  const everyPage = playback.everyPage && base.route.screen.kind === "favorites";
+  // latched when the player opens (it is keyed on its entry): the setting changing under a show doesn't re-cut its slides
+  const [everyPage] = useState(() => playsEveryPage(base, playback));
   // The slides: an Inkbunny submission is its pages when `everyPage` (DESIGN.md "Inkbunny sets in Play"); else its first page. e621's are its posts.
   // The queue's posts array can grow in place, so the memo goes by its length and the feed's version.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `posts` is read through its length and `version`
@@ -181,7 +183,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   // `first` (a link) or an id from a reload: settle on a real post id, loading pages to find it.
   const looked = useRef(0);
   /** the last post we were on, and where: if it leaves the queue (blacklisted, failed), move on from there */
-  const placed = useRef<{ id: string; index: number } | null>(null);
+  const placed = useRef<{ id: string; post: number } | null>(null);
   useEffect(() => {
     if (!queue || reading) return;
     if (wanted === "first") {
@@ -190,12 +192,15 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       return;
     }
     if (found >= 0) {
-      placed.current = { id: wanted, index };
+      // the URL names the slide on screen: a page this show doesn't play on its own is its post's first page
+      const shown = postParam(slides[index].id);
+      if (shown !== wanted) return void nav.replace({ screen: top.route.screen, play: shown });
+      placed.current = { id: wanted, post: postAt };
       return;
     }
     if (placed.current?.id === wanted) {
       // We were showing it and it's gone: the post that took its place, no searching.
-      if (slides.length) nav.replace({ screen: top.route.screen, play: postParam(slides[Math.min(placed.current.index, slides.length - 1)].id) });
+      if (slides.length) nav.replace({ screen: top.route.screen, play: postParam(slides[reseat(posts, slides, placed.current.post)].id) });
       else if (!queue.loading && !queue.exhausted && !queue.error) void queue.ensure(0);
       return;
     }
