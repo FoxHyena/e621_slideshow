@@ -399,6 +399,85 @@ describe("feed registry", () => {
     expect(r.bound("entry")).toBe(g);
   });
 
+  describe("a feed nobody holds any more is cancelled", () => {
+    const fake = () => ({
+      posts: [],
+      exhausted: false,
+      loading: false,
+      error: null,
+      stats: { hidden: 0, blacklisted: 0 },
+      query: "",
+      ensure: async () => {},
+      remove() {},
+      patch() {},
+      retry() {},
+      setRules() {},
+      cancel: vi.fn(),
+    });
+    const make = (r: ReturnType<typeof createRegistry>, key: string, opts?: { keep?: boolean }) => {
+      const q = fake();
+      return { f: r.custom(key, () => q, opts), q };
+    };
+
+    it("when its last screen lets go and no history entry is bound to it", () => {
+      const r = createRegistry(() => vi.fn().mockResolvedValue([]));
+      const { f, q } = make(r, "ib:a");
+      const release = r.retain(f);
+      release();
+      expect(q.cancel).toHaveBeenCalledOnce();
+      // still there, with what it loaded: tapped back, it is found
+      expect(r.peek("ib:a")).toBe(f);
+    });
+
+    it("not while another screen shows it, nor while a (hidden) entry is bound to it", () => {
+      const r = createRegistry(() => vi.fn().mockResolvedValue([]));
+      const { f, q } = make(r, "ib:a");
+      const one = r.retain(f);
+      const two = r.retain(f);
+      one();
+      expect(q.cancel).not.toHaveBeenCalled();
+      r.bind("hidden-entry", f);
+      two();
+      // a hidden screen's effects are off (refs 0) yet its player still pages this feed
+      expect(q.cancel).not.toHaveBeenCalled();
+    });
+
+    it("when a chip change moves the entry's binding to another feed, and nothing else holds the old one", () => {
+      const r = createRegistry(() => vi.fn().mockResolvedValue([]));
+      const a = make(r, "ib:a");
+      const b = make(r, "ib:b");
+      r.bind("entry", a.f);
+      const release = r.retain(a.f);
+      // the screen renders with the new feed (binds), then its effect lets the old one go
+      r.bind("entry", b.f);
+      // the old screen's effect hasn't let go yet
+      expect(a.q.cancel).not.toHaveBeenCalled();
+      release();
+      expect(a.q.cancel).toHaveBeenCalledOnce();
+      expect(b.q.cancel).not.toHaveBeenCalled();
+    });
+
+    it("another entry still bound to the old feed keeps it", () => {
+      const r = createRegistry(() => vi.fn().mockResolvedValue([]));
+      const a = make(r, "ib:a");
+      const b = make(r, "ib:b");
+      r.bind("under", a.f);
+      r.bind("entry", a.f);
+      r.bind("entry", b.f);
+      expect(a.q.cancel).not.toHaveBeenCalled();
+    });
+
+    it("never a kept feed (For You's rankings), and a bump of `generation` by dropWhere still always happens", () => {
+      const r = createRegistry(() => vi.fn().mockResolvedValue([]));
+      const { f, q } = make(r, "ranked", { keep: true });
+      r.retain(f)();
+      expect(q.cancel).not.toHaveBeenCalled();
+      const g = r.generation.get();
+      r.dropWhere("nothing:");
+      expect(r.generation.get()).toBe(g + 1);
+    });
+  });
+
   it("stops and drops For You's kept rankings when the account leaves, and only those", () => {
     const r = createRegistry(() => vi.fn().mockResolvedValue([]));
     const dispose = vi.fn();

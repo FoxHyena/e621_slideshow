@@ -158,6 +158,17 @@ export function createRegistry(
     f.lastUsed = now();
     return f;
   };
+  /**
+   * A feed nobody holds any more: no screen showing it (`refs`) and no history entry bound to it (a hidden screen keeps
+   * its feed bound while its effects are off, and the player over it pages that feed). A kept feed is its owner's to drop.
+   * Its call under way is cancelled (an Inkbunny call holds a lane slot until it answers); it stays in the registry with
+   * what it loaded, and paging it again asks afresh, so a chip tapped back finds it.
+   */
+  const unheld = (f: Feed) => {
+    if (f.refs > 0 || f.keep) return;
+    for (const b of bound.values()) if (b === f) return;
+    f.queue.cancel?.();
+  };
   const evict = (keep: Feed) => {
     const t = now();
     const idle = [...feeds.values()].filter((f) => f !== keep && f.refs === 0 && !f.keep).sort((a, b) => a.lastUsed - b.lastUsed);
@@ -192,6 +203,7 @@ export function createRegistry(
         held = false;
         f.refs--;
         f.lastUsed = now();
+        unheld(f);
       };
     },
     drop(key) {
@@ -220,9 +232,12 @@ export function createRegistry(
       for (const f of feeds.values()) f.queue.setRules(next);
     },
     bind(entryKey, f) {
-      if (bound.get(entryKey) === f) return;
+      const old = bound.get(entryKey);
+      if (old === f) return;
       bound.delete(entryKey);
       bound.set(entryKey, f);
+      // the entry moved on (a chip, a span): the feed it left may be held by nobody now
+      if (old) unheld(old);
       // Entries long gone from history: keep the newest few dozen.
       for (const k of bound.keys()) {
         if (bound.size <= MAX_BINDINGS) break;
