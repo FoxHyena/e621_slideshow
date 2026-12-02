@@ -90,6 +90,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
   const nav = getNav();
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
+  // (the screen under the show may bind its feed after this renders)
+  useStore(reg.bindings, (n) => n);
   useStore(getSession().store, (s) => s.ready);
   const feed = reg.bound(base.key);
   const version = useStore(feed?.version ?? reg.generation, (v) => v);

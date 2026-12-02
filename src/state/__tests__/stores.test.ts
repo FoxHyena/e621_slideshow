@@ -365,6 +365,29 @@ describe("feed registry", () => {
     expect(r.generation.get()).toBe(g + 1);
   });
 
+  it("tells a reader of `bound` when a screen binds its feed, after the render that bound it, and not for the same feed again", async () => {
+    const r = createRegistry(() => vi.fn().mockResolvedValue([]));
+    const f = r.get(spec("wolf"), env);
+    // the show over a screen reads before the screen has bound: nothing there yet
+    expect(r.bound("entry")).toBeUndefined();
+    const heard = vi.fn();
+    r.bindings.subscribe(heard);
+    r.bind("entry", f);
+    // a screen binds while it renders: a store set then would be a setState inside another component's render
+    expect(heard).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(heard).toHaveBeenCalledOnce();
+    expect(r.bound("entry")).toBe(f);
+    r.bind("entry", f);
+    await Promise.resolve();
+    expect(heard).toHaveBeenCalledOnce();
+    const g = r.get(spec("fox"), env);
+    r.bind("entry", g);
+    await Promise.resolve();
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(r.bound("entry")).toBe(g);
+  });
+
   it("stops and drops For You's kept rankings when the account leaves, and only those", () => {
     const r = createRegistry(() => vi.fn().mockResolvedValue([]));
     const dispose = vi.fn();

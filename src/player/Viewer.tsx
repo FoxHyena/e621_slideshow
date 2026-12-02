@@ -84,6 +84,7 @@ const VIDEO_WAIT_MS = 400;
 function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; ibAsk: { sub: number; error: IbAskError; auto: boolean; retry: () => void; retryNow: () => void } | null } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
+  useStore(reg.bindings, (n) => n);
   const feed = reg.bound(base.key);
   useStore(feed?.version ?? reg.generation, (v) => v);
   const viewedId = paramId(id);
