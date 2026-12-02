@@ -10,7 +10,7 @@ import { IbPhotoMark } from "@/shell/lazy";
  * favourite or follow (`turnMark` in `src/feed/motion.ts`), so it's wrapped: the wrapper holds
  * the size and the gold New dot, the svg spins inside it.
  */
-export default function Avatar({ seed, className, fresh = false, photo }: { seed: string; className?: string; fresh?: boolean; photo?: string | null }) {
+export default function Avatar({ seed, className, fresh = false, photo, waiting = false }: { seed: string; className?: string; fresh?: boolean; photo?: string | null; waiting?: boolean }) {
   const b = useMemo(() => bendsFor(seed), [seed]);
   // an Inkbunny artist's own avatar (UX §0.3), from the Inkbunny chunk; the Bends mark stands in until it comes, and when there's none or it won't load
   const [broken, setBroken] = useState<string | null>(null);
@@ -23,6 +23,9 @@ export default function Avatar({ seed, className, fresh = false, photo }: { seed
       </svg>
     </span>
   );
+  // an Inkbunny artist's picture whose address isn't known yet: the empty disc wears the band (DESIGN.md "A waiting picture wears the band")
+  if (waiting && !photo)
+    return <span className={`mark mark-photo mark-wait ${className ?? ""}`} data-wait="" data-testid="avatar" data-seed={seed} aria-hidden />;
   if (photo && broken !== photo)
     return (
       <Suspense fallback={mark}>

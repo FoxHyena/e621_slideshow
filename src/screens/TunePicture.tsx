@@ -16,6 +16,7 @@ import type { Profile } from "@/lib/recommend/profile";
 import { getSession } from "@/state/session";
 import type { SearchSettings } from "@/lib/settings";
 import { e6Number } from "@/lib/ib/ids";
+import { WaitImg } from "@/feed/picWait";
 
 /** A tag's weight against the strongest tag's, in fifths, rounded up; a pinned tag has five, a muted one none. */
 export function pipsOf(weight: number, max: number, pinned: boolean): number {
@@ -283,8 +284,13 @@ export function TunePicture({
               <div className="tg-thumbs" data-testid="tg-thumbs">
                 {Array.from({ length: THUMBS }, (_, k) => {
                   const p = thumbs?.[k];
-                  // eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails
-                  return p ? <img key={String(p.id)} src={p.files.preview.jpg ?? undefined} alt="" loading="lazy" decoding="async" /> : <i key={`e${k}`} />;
+                  return p ? (
+                    <span key={String(p.id)} className="tg-thumb">
+                      <WaitImg src={p.files.preview.jpg ?? undefined} />
+                    </span>
+                  ) : (
+                    <i key={`e${k}`} />
+                  );
                 })}
               </div>
             </Stop>

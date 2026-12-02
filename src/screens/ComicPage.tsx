@@ -32,6 +32,7 @@ import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { copyText, openArtist } from "./actions";
 import { Toolbar, useStepAside } from "./feedParts";
+import { WaitImg } from "@/feed/picWait";
 
 /** e621's pool page. */
 const poolUrl = (id: number) => `https://e621.net/pools/${id}`;
@@ -333,8 +334,7 @@ function Tile({
     >
       <span className="comic-pic" data-empty={!src || undefined} style={src && ratio ? { aspectRatio: ratio } : undefined}>
         {src ? (
-          // eslint-disable-next-line @next/next/no-img-element -- e621's CDN thumbnails
-          <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />
+          <WaitImg src={src} />
         ) : missing ? (
           <Lock aria-hidden />
         ) : hidden ? (

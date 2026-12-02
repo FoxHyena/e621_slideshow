@@ -2855,6 +2855,78 @@ html {
   overflow: hidden;
   background: var(--color-well);
 }
+/* A waiting picture wears the band (DESIGN.md, owner "Every one"): the empty well a picture is on its way to
+   carries data-wait until the file answers (src/feed/picWait.tsx). The skeleton's own band, on the side's own
+   Well and Link. It starts after 200 ms, so a cached picture never shows it, and stops after 20 s (14 laps);
+   a picture that fails leaves the well as it is, still. On a mark the band is ::before (::after is its New dot). */
+[data-wait]:not(.mark)::after,
+.mark[data-wait]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-link) 10%, transparent) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: sk-band 1.4s ease-in-out 200ms 14;
+}
+:is(.tile-art, .post-media, .sugg-tile, .comic-pic, .pages-pic, .comic-thumb, .tg-thumb, .hero-stat, .mark-photo)[data-wait] {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-well);
+}
+.mark-photo[data-wait] img {
+  background: transparent;
+}
+/* the picture arrives over the well in 160 ms */
+img[data-in] {
+  animation: pic-in 160ms ease-out;
+}
+@keyframes pic-in {
+  from {
+    opacity: 0;
+  }
+}
+/* the viewer's waiting picture: its own shape, in Well */
+.viewer-well {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100%, calc(100dvh * var(--r, 1)));
+  aspect-ratio: var(--r, 1);
+  max-height: 100%;
+  border-radius: var(--radius-art);
+  background: var(--color-well);
+  overflow: hidden;
+  pointer-events: none;
+}
+.tg-thumb {
+  position: relative;
+  overflow: hidden;
+}
+.tg-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* reduced motion: no band; a waiting well holds a steady lighter tone (Link at 8%), after the same 200 ms */
+@media (prefers-reduced-motion: reduce) {
+  [data-wait]:not(.mark)::after,
+  .mark[data-wait]::before {
+    transform: none;
+    opacity: 0;
+    background: color-mix(in srgb, var(--color-link) 8%, transparent);
+    animation: pic-rest 1ms 200ms forwards;
+  }
+  img[data-in] {
+    animation: none;
+  }
+}
+@keyframes pic-rest {
+  to {
+    opacity: 1;
+  }
+}
 .sk-band::after {
   content: "";
   position: absolute;
@@ -6984,6 +7056,8 @@ li[data-state="done"] .first-step-n svg,
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ground) 60%, transparent);
 }
 .sugg-tile {
+  position: relative;
+  overflow: hidden;
   min-height: 0;
   background: var(--color-well);
 }
@@ -7223,10 +7297,9 @@ li[data-state="done"] .first-step-n svg,
   background: var(--color-panel);
   box-shadow: var(--inset-shadow-lit), var(--inset-shadow-lit-b);
 }
-.hero-stats-wait {
-  opacity: 0.5;
-}
 .hero-stat {
+  position: relative;
+  overflow: hidden;
   flex: 1;
   min-width: 0;
   padding: 8px 4px;
@@ -7257,6 +7330,21 @@ li[data-state="done"] .first-step-n svg,
 .hero-stat b svg {
   width: 16px;
   height: 16px;
+}
+/* a waiting well (DESIGN.md "The artist page while it loads"): the glyph in Muted, a 24 × 10 bar at Link 16%
+   where the number goes, and the band (above). As tall as a full one, so nothing moves when the number lands. */
+.hero-stat b {
+  min-height: 1lh;
+}
+.hero-stat[data-wait] b svg {
+  color: var(--color-muted);
+}
+.hero-stat-bar {
+  display: block;
+  width: 24px;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-link) 16%, transparent);
 }
 .hero-stat small {
   font-size: var(--text-footnote);

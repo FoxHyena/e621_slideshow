@@ -493,3 +493,5 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
 - **Mixed search on Both** is S6 (§5). **Not built:** a stInkBunny For You; a tap on the field's mark opening the three sides (not drawn).
 - **Migration.** An older build's saved chips become the first pick (Following's, else Favorites'), until one is made; the old keys
   are left untouched.
+
+- **Waiting pictures and the artist page's wells (owner, 2026-12-01: "Every one", "Yes, lock it").** A picture on its way wears the light band on its empty Well (a tile, a card's picture, the viewer, an artist card's three previews, an Inkbunny artist's round picture, a comic's thumbnails); it starts after 200 ms, stops after 20 s, and with reduced motion is a steady lighter tone. The artist page shows "posts" and "last post" (and "you faved" when signed in with one) from the start, each with a bar where its number goes, as tall as it will be; no empty panel. Inkbunny's artist line reads "Inkbunny" until the count.

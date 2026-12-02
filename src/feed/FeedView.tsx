@@ -24,6 +24,7 @@ import { isLocked, registerRevealer, scrollY } from "@/nav/scroll";
 import { applyTuck } from "./tuck";
 import { AppMark } from "@/components/Avatar";
 import { PostCard } from "./PostCard";
+import { usePicWait } from "./picWait";
 import { RAIL_QUERY } from "@/shell/rail";
 import { ANCHOR_PREFIX } from "@/lib/storage";
 
@@ -687,6 +688,7 @@ function useTallCap(): number {
 /** A grid tile (DESIGN.md "Grid view"): the picture cropped square, the score and favs under it. */
 function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boolean; style: React.CSSProperties; onOpen: () => void; onMenu: () => void }) {
   const src = post.files.preview.jpg ?? post.files.sample.jpg;
+  const { wait, img: pic } = usePicWait(src, () => pictureLoaded(post.id, true), () => pictureLoaded(post.id, false));
   const favs = getFavs();
   const faved = useStore(favs.store, (s) => favedOf(s, post));
   const count = useStore(favs.store, (s) => favCountOf(s, post));
@@ -756,9 +758,9 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
       data-post-id={post.id}
       data-new={fresh || undefined}
     >
-      <span className="tile-art" style={{ height: (style.width as number) || undefined }}>
+      <span className="tile-art" style={{ height: (style.width as number) || undefined }} data-wait={wait}>
         {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
-        {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => pictureLoaded(post.id, true)} onError={() => pictureLoaded(post.id, false)} />}
+        {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} {...pic} />}
         {mediaKind(post) === "video" && (
           <span className="tile-video" aria-hidden>
             <Play />

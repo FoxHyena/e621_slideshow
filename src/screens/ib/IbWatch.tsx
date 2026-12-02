@@ -24,6 +24,7 @@ import { getIbSession } from "@/state/ib";
 import { getIbWatches } from "@/state/ibWatches";
 import { blacklistOf, getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
+import { PreviewWell } from "@/feed/picWait";
 import { openIbArtist } from "./nav";
 import { countLine, decodeArtist } from "./params";
 
@@ -191,10 +192,7 @@ function SuggestCard({ m }: { m: WebMember }) {
           const p = fill.posts[i];
           const src = p ? (i === 0 ? (p.files.sample.jpg ?? p.files.preview.jpg) : (p.files.preview.jpg ?? p.files.sample.jpg)) : null;
           return (
-            <span key={i} className="sugg-tile">
-              {/* eslint-disable-next-line @next/next/no-img-element -- Inkbunny's thumbnails through the Worker */}
-              {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />}
-            </span>
+            <PreviewWell key={i} src={src} pending={!fill.done} />
           );
         })}
       </button>

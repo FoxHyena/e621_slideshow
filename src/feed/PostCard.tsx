@@ -27,6 +27,7 @@ import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
 import { ComicWell, IbOpenPill, motionFx } from "@/shell/lazy";
+import { usePicWait } from "@/feed/picWait";
 import { handVideo } from "@/player/intent";
 import { siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
 import { artistScreen, isPostScreen, postRef, postScreen, postShareUrl } from "@/nav/postLinks";
@@ -126,6 +127,11 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
   const clip = useRef<HTMLVideoElement>(null);
   const [burst, setBurst] = useState(0);
   const [failed, setFailed] = useState(false);
+  const picSrc = kind === "video" ? poster : src;
+  const { wait, img: pic } = usePicWait(picSrc, () => pictureLoaded(post.id, true), () => {
+    setFailed(true);
+    pictureLoaded(post.id, false);
+  });
   const lastTap = useRef(0);
   const single = useRef<ReturnType<typeof setTimeout>>(undefined);
   // A card windowed out mid double-tap window mustn't open the player afterwards.
@@ -158,7 +164,7 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
   };
 
   return (
-    <div className="post-media" style={{ height }} onClick={onTap} data-testid="card-media">
+    <div className="post-media" style={{ height }} onClick={onTap} data-testid="card-media" data-wait={failed || playing ? undefined : wait}>
       {/* eslint-disable @next/next/no-img-element -- remote CDN media, no Next image optimization wanted */}
       {failed || !src ? (
         <span className="post-media-gone">Can&rsquo;t show this one</span>
@@ -181,16 +187,12 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
         />
       ) : (
         <img
-          src={kind === "video" ? poster : src}
+          src={picSrc ?? undefined}
           alt=""
           loading="lazy"
           decoding="async"
           draggable={false}
-          onLoad={() => pictureLoaded(post.id, true)}
-          onError={() => {
-            setFailed(true);
-            pictureLoaded(post.id, false);
-          }}
+          {...pic}
           data-testid="card-image"
         />
       )}

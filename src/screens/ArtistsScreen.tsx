@@ -16,6 +16,7 @@ import { StateBlock } from "@/components/State";
 import { TryAgain } from "@/components/StatePanels";
 import { Field, Seg } from "@/components/v6";
 import { FollowPill } from "@/feed/FollowPill";
+import { PreviewWell } from "@/feed/picWait";
 import { artistPageUrl } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { ago, compact } from "@/lib/feed/format";
@@ -542,10 +543,7 @@ function SuggestionCard({
           const big = i === 0 && p?.files.meta.has_sample;
           const src = p ? (big ? (p.files.sample.jpg ?? p.files.preview.jpg) : (p.files.preview.jpg ?? p.files.sample.jpg)) : null;
           return (
-            <span key={i} className="sugg-tile">
-              {/* eslint-disable-next-line @next/next/no-img-element -- remote CDN thumbnails */}
-              {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />}
-            </span>
+            <PreviewWell key={i} src={src} />
           );
         })}
       </button>

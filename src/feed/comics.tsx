@@ -34,6 +34,7 @@ import { ownerOf } from "@/lib/slideshow/pages";
 import { askError, autoAllowed, type IbAskError } from "@/components/IbAskPanel";
 import { ibCore } from "@/shell/lazy";
 import { postScreen } from "@/nav/postLinks";
+import { WaitImg } from "@/feed/picWait";
 
 /** The pages glyph (the mock's "frames": a page with one behind it), at 2.2 stroke like the player's glass. */
 function Pages(props: { className?: string }) {
@@ -473,8 +474,7 @@ export function ComicGroup({ post }: { post: Post }) {
               }}
               data-testid="comic-thumb"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- e621's CDN thumbnails */}
-              {src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />}
+              {src && <WaitImg src={src} />}
             </button>
           );
         })}
@@ -567,8 +567,7 @@ export function PagesSheet({ comic, post, onPage }: { comic: Comic; post: Post; 
               onClick={() => onPage(id)}
               data-testid="pages-thumb"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- e621's CDN thumbnails */}
-              <span className="pages-pic">{src && <img src={src} alt="" loading="lazy" decoding="async" draggable={false} />}</span>
+              <span className="pages-pic">{src && <WaitImg src={src} />}</span>
               {i + 1}
             </button>
           );

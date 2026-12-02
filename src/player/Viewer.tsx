@@ -10,7 +10,7 @@
  */
 import { paramId, postParam } from "@/nav/routes";
 import { ChevronLeft, ChevronRight, CircleAlert, Download, EyeOff, Heart, Info, Maximize, Minimize, Pause, Play, RefreshCw, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toast } from "@/shell/toast";
 import { turnMark } from "@/feed/motion";
 import { postPageUrl, searchPosts } from "@/lib/e621/client";
@@ -958,6 +958,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
             )}
             {!video && sharp && full && full !== src && <img src={full} alt="" draggable={false} className="viewer-sharp" onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />}
             {/* eslint-enable @next/next/no-img-element */}
+            {/* the picture on its way: its own shape in Well, wearing the band (DESIGN.md "A waiting picture wears the band") */}
+            {!video && !vid && !loaded && <span className="viewer-well" data-wait="" data-testid="viewer-well" style={{ "--r": post.files.original.width > 0 && post.files.original.height > 0 ? post.files.original.width / post.files.original.height : 1 } as CSSProperties} />}
           </div>
         )}
       </div>
