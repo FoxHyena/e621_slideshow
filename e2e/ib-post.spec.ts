@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, ibOn, mockInkbunny, switchTold, test, type IbMockSub } from "./ib-mock";
+import { expect, ibOn, ibSignedIn, mockInkbunny, switchTold, test, type IbMockSub } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
@@ -90,14 +90,25 @@ test("a submission that isn't there: 'This post isn't on Inkbunny' with Open on 
   await expect(page.getByTestId("post-card")).toHaveCount(0);
 });
 
-test("a post the account's rating settings hide says so, and keeps Open on Inkbunny", async ({ page }) => {
-  await setup(page);
+test("a post the member's own Inkbunny settings hide says so, and keeps Open on Inkbunny", async ({ page }) => {
+  const mock = await setup(page);
+  await ibSignedIn(page, mock);
   await page.goto("/ib-post/8002");
   const rated = page.getByTestId("post-rated");
-  await expect(rated).toContainText("Hidden by your Inkbunny rating settings");
+  await expect(rated).toContainText("Hidden by your Inkbunny settings");
   await expect(rated).not.toContainText("isn't on Inkbunny");
   await expect(rated.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/8002");
   await expect(page.getByTestId("post-card")).toHaveCount(0);
+});
+
+test("a post Inkbunny's defaults hide from a guest says so, with Sign in and Open on Inkbunny", async ({ page }) => {
+  await setup(page);
+  await page.goto("/ib-post/8002");
+  const rated = page.getByTestId("post-rated");
+  await expect(rated).toContainText("Inkbunny hides this post from guests");
+  await expect(rated).not.toContainText("your Inkbunny");
+  await expect(rated.getByTestId("rated-ib-sign-in")).toBeVisible();
+  await expect(rated.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/8002");
 });
 
 test("a guest-blocked post: the can't-be-shown well with the lock, 'Sign in to Inkbunny to see this post' (UX §11)", async ({ page }) => {
@@ -295,11 +306,12 @@ test.describe("the viewer: fetch by site, Zoom and Save through the Worker (ENGI
     await expect(page.getByTestId("ib-missing")).toContainText("This post isn't on Inkbunny");
   });
 
-  test("a viewer link to a submission the account's ratings hide says so, with Open on Inkbunny", async ({ page }) => {
-    await setup(page);
+  test("a viewer link to a submission the member's settings hide says so, with Open on Inkbunny", async ({ page }) => {
+    const mock = await setup(page);
+    await ibSignedIn(page, mock);
     await page.goto("/ib-post/8002?view=ib8002.0");
     const rated = page.getByTestId("viewer").getByTestId("ib-rated-out");
-    await expect(rated).toContainText("Hidden by your Inkbunny rating settings");
+    await expect(rated).toContainText("Hidden by your Inkbunny settings");
     await expect(rated.getByRole("link", { name: "Open on Inkbunny" })).toBeVisible();
   });
 

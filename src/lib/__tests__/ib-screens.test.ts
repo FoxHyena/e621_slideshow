@@ -142,7 +142,7 @@ describe("what a feed counts against itself (S1f round 1)", () => {
     expect(q.posts).toHaveLength(0);
     expect(q.stats).toMatchObject({ rated: 2, hidden: 0, blacklisted: 0 });
   });
-  it("a guest-blocked post needs sign-in; a friends-only one is counted apart, a hidden one counts with the ratings", async () => {
+  it("a guest-blocked post needs sign-in; a friends-only one is counted apart; a hidden one is a guest's default (needs sign-in) or a member's setting (rated)", async () => {
     const q = await run([
       submission(1, { guest_block: "t", files: unsent() }),
       submission(2, { friends_only: "t", files: unsent() }),
@@ -151,11 +151,21 @@ describe("what a feed counts against itself (S1f round 1)", () => {
       // a member's view of a guest-blocked post: the flag, and the file (3996334, live)
       submission(5, { guest_block: "t" }),
     ]);
-    expect(q.stats.hidden).toBe(1);
-    // only the friends-only one is "unavailable" (the artist's friends); the hidden one is the account's rating filter
+    // signed out: the guest-blocked and the hidden one are both Inkbunny's guest defaults
+    expect(q.stats.hidden).toBe(2);
+    // only the friends-only one is "unavailable" (the artist's friends)
     expect(q.unavailable).toBe(1);
-    expect(q.stats.rated).toBe(1);
+    expect(q.stats.rated ?? 0).toBe(0);
     expect(q.posts.map((p) => (p.id as unknown as number) / -10_000)).toEqual([4, 5]);
+  });
+  it("a member's hidden post is their own settings: counted with the ratings, not as needing a sign-in", async () => {
+    const { getIbFlags } = await import("@/state/ibFlags");
+    getIbFlags().setUser("me");
+    onTestFinished(() => getIbFlags().setUser(null));
+    const q = await run([submission(3, { hidden: "t" }), submission(4)]);
+    expect(q.stats.rated).toBe(1);
+    expect(q.stats.hidden).toBe(0);
+    expect(q.unavailable).toBe(0);
   });
   it("the words count ratings too, and Inkbunny's own sign-in", () => {
     expect(params.ibNoMatch(0, { blacklisted: 0, hidden: 0, rated: 3 })).toBe("3 posts are left out by your ratings.");

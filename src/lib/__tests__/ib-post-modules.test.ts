@@ -365,10 +365,13 @@ describe("a hostile description stays fast (round 2, #2)", () => {
     expect(ibFound(three, { message: "Couldn't reach Inkbunny" }, 0)).toEqual({ status: "error", message: "Couldn't reach Inkbunny" });
   });
 
-  it("a hidden post or page is worded as the account's own rating settings hiding it, not as one that isn't there", async () => {
+  it("a hidden post or page is worded as the member's own settings (or a guest's defaults) hiding it, not as one that isn't there", async () => {
     const { ibBlockedWords } = await import("@/components/IbAskPanel");
-    expect(ibBlockedWords("hidden")).toBe("Hidden by your Inkbunny rating settings");
-    expect(ibBlockedWords("hidden", "page")).toBe("Hidden by your Inkbunny rating settings");
+    // a member: their settings (it may be ratings, keywords or users); a guest: Inkbunny's defaults
+    expect(ibBlockedWords("hidden")).toBe("Hidden by your Inkbunny settings");
+    expect(ibBlockedWords("hidden", "page", true)).toBe("Hidden by your Inkbunny settings");
+    expect(ibBlockedWords("hidden", "post", false)).toBe("Inkbunny hides this post from guests");
+    expect(ibBlockedWords("hidden", "page", false)).toBe("Inkbunny hides this page from guests");
     expect(ibBlockedWords("guest")).toBe("Sign in to Inkbunny to see this post");
   });
 

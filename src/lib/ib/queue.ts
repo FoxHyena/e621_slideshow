@@ -1,6 +1,7 @@
 import type { Post, Rating } from "@/lib/e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "@/lib/query/blacklist";
 import type { SearchSettings } from "@/lib/settings";
+import { getIbFlags } from "@/state/ibFlags";
 import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
 import { bridgePosts } from "./bridge";
@@ -224,11 +225,12 @@ export class IbQueue implements SlideQueue {
       this.seen.add(post.id);
       return false;
     }
-    // hidden is the account's own Inkbunny rating filter: counted with the ratings ("left out by your ratings"), not as
-    // unavailable (that count says "only friends can see")
-    if (!post.files.original.url && post.ib?.blocked === "hidden") {
+    // hidden is Inkbunny's own filter for the viewer: a member's settings (counted with the ratings, "left out by your
+    // ratings"), a guest's defaults (counted as needing a sign-in). Not unavailable: that count says "only friends can see".
+    if (post.ib?.blocked === "hidden") {
       this.seen.add(post.id);
-      this.stats.rated = (this.stats.rated ?? 0) + 1;
+      if (getIbFlags().store.get().user === null) this.stats.hidden++;
+      else this.stats.rated = (this.stats.rated ?? 0) + 1;
       return false;
     }
     // friends-only posts aren't "need you signed in": signing in wouldn't show them

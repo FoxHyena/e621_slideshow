@@ -9,6 +9,9 @@ import { Ban, ExternalLink, Lock } from "lucide-react";
 import { useEffect } from "react";
 import type { QueueCause } from "@/lib/slideshow/queue";
 import { ibPageUrl } from "@/lib/ib/ids";
+import { getIbFlags } from "@/state/ibFlags";
+import { useStore } from "@/state/store";
+import { openIbSignIn } from "@/screens/actions";
 import { StateBlock } from "./State";
 import { SitePanel } from "./StatePanels";
 
@@ -85,36 +88,65 @@ export function IbMissing({ sub, testId = "ib-missing" }: { sub: number; testId?
   );
 }
 
-/** A submission the account's Inkbunny rating settings hide: the words, and Open on Inkbunny (where the settings are). */
+/** Whether a member is signed in to Inkbunny (a guest has no settings of their own: Inkbunny's defaults hide a post from them). */
+export function useIbMember(): boolean {
+  return useStore(getIbFlags().store, (f) => f.user !== null);
+}
+
+/**
+ * Why a post's pictures aren't shown (`ib.blocked`), in UX §11's words. "hidden" is Inkbunny's own filter for the viewer
+ * (ratings, and maybe blocked keywords or users): a member's settings, a guest's defaults, so the words follow who is asking.
+ */
+export function ibBlockedWords(kind: "guest" | "friends" | "hidden" | undefined, what: "post" | "page" = "post", member = true): string {
+  if (kind === "guest") return `Sign in to Inkbunny to see this ${what}`;
+  if (kind === "friends") return "Only the artist's friends can see this";
+  if (kind === "hidden" && !member) return `Inkbunny hides this ${what} from guests`;
+  // it is there, and the viewer can change the setting there; not "isn't on Inkbunny"
+  return RATED_OUT;
+}
+
+/** A submission the member's own Inkbunny settings hide (`ib.blocked` "hidden"). */
+export const RATED_OUT = "Hidden by your Inkbunny settings";
+const RATED_OUT_LINE = "Change them on Inkbunny to see it.";
+
+/**
+ * A submission Inkbunny's filter hides from this viewer: for a member, their settings (Open on Inkbunny, where they are);
+ * for a guest, Inkbunny's defaults (compact Sign in, as the guest-blocked well has, and Open on Inkbunny).
+ */
 export function IbRatedOut({ sub, testId = "ib-rated-out" }: { sub: number; testId?: string }) {
+  const member = useIbMember();
   return (
     <div className="ib-ask-hit">
-      <StateBlock mood="look" screen head={RATED_OUT} text="Change them on Inkbunny to see it." testId={testId} actions={<OpenOnInkbunny sub={sub} tonal />} />
+      <StateBlock
+        mood="look"
+        screen
+        head={ibBlockedWords("hidden", "post", member)}
+        text={member ? RATED_OUT_LINE : "Sign in to see it."}
+        testId={testId}
+        actions={
+          <>
+            {!member && (
+              <button type="button" className="btn-tonal" data-size="compact" onClick={openIbSignIn} data-testid="rated-ib-sign-in">
+                Sign in
+              </button>
+            )}
+            <OpenOnInkbunny sub={sub} tonal={member} />
+          </>
+        }
+      />
     </div>
   );
 }
 
-/** Why a post's pictures aren't shown (`ib.blocked`), in UX §11's words. */
-export function ibBlockedWords(kind: "guest" | "friends" | "hidden" | undefined, what: "post" | "page" = "post"): string {
-  if (kind === "guest") return `Sign in to Inkbunny to see this ${what}`;
-  if (kind === "friends") return "Only the artist's friends can see this";
-  // hidden: the account's own rating filter keeps it out (a guest's too: Inkbunny's defaults). Not "isn't on Inkbunny":
-  // it is there, and the viewer can change the setting there. `what` doesn't change the words.
-  void what;
-  return RATED_OUT;
-}
-
-/** A submission the viewer's own Inkbunny rating settings hide (`ib.blocked` "hidden"). */
-export const RATED_OUT = "Hidden by your Inkbunny rating settings";
-
 /** Where a blocked post stands, for the comic page: the words and Open on Inkbunny. The compact Sign in comes with S2's sign-in. */
 export function IbBlocked({ sub, kind }: { sub: number; kind: "guest" | "friends" | "hidden" | undefined }) {
-  const text = kind === "guest" ? "Inkbunny hides it from guests." : kind === "friends" ? "Inkbunny shows it to their friends only." : kind === "hidden" ? "Change them on Inkbunny to see it." : "";
+  const member = useIbMember();
+  const text = kind === "guest" ? "Inkbunny hides it from guests." : kind === "friends" ? "Inkbunny shows it to their friends only." : kind === "hidden" ? (member ? RATED_OUT_LINE : "Sign in to see it.") : "";
   // the post page's lock well, so a locked post says it the same way on both screens (round 2, #7)
   return (
     <div className="post-gate" data-site="ib" data-testid="ib-blocked">
       {kind === "hidden" ? <Ban aria-hidden /> : <Lock aria-hidden />}
-      <b>{ibBlockedWords(kind)}</b>
+      <b>{ibBlockedWords(kind, "post", member)}</b>
       {text && <small>{text}</small>}
       <OpenOnInkbunny sub={sub} tonal />
     </div>

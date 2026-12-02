@@ -44,7 +44,7 @@ import { ComicBar, PagesSheet, setPlace, useComic, useIbSubmission, usePages, us
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 import { e6Number, ibPageUrl, idFrom, idNumber, siteOf, submissionOf } from "@/lib/ib/ids";
-import { IbAskFailed, IbMissing, IbRatedOut, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
+import { IbAskFailed, IbMissing, IbRatedOut, ibBlockedWords, useIbMember, type IbAskError } from "@/components/IbAskPanel";
 import { cardId, pageInFeed, pageOfOwner } from "@/lib/slideshow/pages";
 import { artistScreen, postScreen, siteName } from "@/nav/postLinks";
 import { PostIdWords, SiteWord } from "@/components/PostFoot";
@@ -115,7 +115,7 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
     };
   }, [id, inFeed, got, creds, user, onE621]);
   // the account's own Inkbunny rating settings hide it: there, but not shown (its words, not "isn't on Inkbunny")
-  const rated = !inFeed && isIb && ibPost?.ib?.blocked === "hidden" && !ibPost.files.original.url;
+  const rated = !inFeed && isIb && ibPost?.ib?.blocked === "hidden";
   const post = inFeed ?? got?.post ?? (rated ? null : ibPost) ?? null;
   // a failed ask (a 502, a slow-down) is not a missing post: it has its words and a retry (UX §12)
   const failed = isIb && !inFeed && ibSub.error !== null;
@@ -187,6 +187,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const id = reading ? (readId !== null ? postParam(readId) : String(top.route.read!.page)) : (top.route.view ?? "");
   const sheet = top.sheet;
   const { post, missing, rated, ibAsk } = useViewedPost(base, id);
+  const ibMember = useIbMember();
   const [now] = useState(() => Date.now());
   const [controls, setControlsState] = useState(chromeShown);
   const setControls = (f: (c: boolean) => boolean) =>
@@ -1033,7 +1034,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
             {displayUrl(post, "sample") !== null
               ? "This page is on your blacklist"
               : siteOf(post.id) === "ib"
-                ? ibBlockedWords(post.ib?.blocked, "page")
+                ? ibBlockedWords(post.ib?.blocked, "page", ibMember)
                 : `${siteName(siteOf(post.id))} doesn't show this page here`}
           </p>
         </div>

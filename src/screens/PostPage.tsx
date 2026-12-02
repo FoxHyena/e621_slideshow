@@ -107,7 +107,7 @@ export function ibFound(post: Post | null | undefined, error: { message: string 
   if (post === undefined) return { status: "loading" };
   if (post === null) return { status: "missing" };
   // the account's own rating settings hide it: it is there, so not "missing" (the words say so)
-  if (post.ib?.blocked === "hidden" && !post.files.original.url) return { status: "rated" };
+  if (post.ib?.blocked === "hidden") return { status: "rated" };
   return { status: "ready", post: post.ib?.pages?.[page] ?? post };
 }
 
