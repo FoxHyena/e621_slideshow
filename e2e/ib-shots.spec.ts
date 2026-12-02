@@ -704,7 +704,7 @@ for (const { tag, viewport } of SIZES) {
         await route.fallback();
       });
       await page.goto("/following");
-      await page.getByText("Loading Inkbunny").first().waitFor({ timeout: 15_000 });
+      await page.getByRole("status", { name: "Loading Inkbunny" }).waitFor({ timeout: 15_000 });
       await page.screenshot({ path: `${SHOTS}/${tag}-223-both-following-loading-inkbunny.png`, animations: "disabled" });
       await page.getByTestId("new-posts-pill").waitFor({ timeout: 30_000 });
       await shot(page, tag, "224-both-following-pill", 300);
