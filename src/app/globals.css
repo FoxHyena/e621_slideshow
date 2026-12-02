@@ -2895,10 +2895,51 @@ img[data-pic-in] {
   width: min(100%, calc(100dvh * var(--r, 1)));
   aspect-ratio: var(--r, 1);
   max-height: 100%;
-  border-radius: var(--radius-art);
   background: var(--color-well);
   overflow: hidden;
   pointer-events: none;
+}
+.viewer-well[data-fade][data-done] {
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+.viewer-well[data-late] {
+  animation: place-in 1ms 150ms backwards;
+}
+@keyframes place-in {
+  from {
+    opacity: 0;
+  }
+}
+/* the slideshow's waiting slide: the same place, over the stage */
+.player-place {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer-well[data-fade][data-done] {
+    transition: none;
+  }
+}
+/* the small file stands in, blurred 20 and cut at the picture's edge (a little larger, so the blur has no soft rim) */
+.viewer-small {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(20px);
+  transform: scale(1.12);
+}
+/* the real picture comes in over it in 240 ms (reduced motion: at once) */
+.viewer-pic > img[data-pic-in] {
+  animation: pic-in 240ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer-pic > img[data-pic-in] {
+    animation: none;
+  }
 }
 .tg-thumb {
   position: relative;

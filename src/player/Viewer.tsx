@@ -8,9 +8,10 @@
  * zoomed picture, and a drag down on an unzoomed one closes. On a computer the wheel zooms and Post
  * info stands beside the picture.
  */
+import { PicturePlace } from "./PicturePlace";
 import { paramId, postParam } from "@/nav/routes";
 import { ChevronLeft, ChevronRight, CircleAlert, Download, EyeOff, Heart, Info, Maximize, Minimize, Pause, Play, RefreshCw, Share, SkipBack, SkipForward, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
 import { turnMark } from "@/feed/motion";
 import { postPageUrl, searchPosts } from "@/lib/e621/client";
@@ -194,6 +195,9 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const [loaded, setLoaded] = useState(false);
   /** the picture would not come: the well stays, still, and the spinner goes */
   const [picFailed, setPicFailed] = useState(false);
+  /** the picture was there when the viewer opened (the feed showed this file): no waiting place at all */
+  const [cached, setCached] = useState(false);
+  const arrived = useRef(false);
   /** the full file, once the picture is zoomed past fit and it has loaded */
   const [sharp, setSharp] = useState(false);
 
@@ -635,7 +639,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     if (e.pointerType === "mouse" && e.button !== 0) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-    if (pointers.current.size === 2) gesture.current = { kind: "pinch", ...two(), v: view.current };
+    // pinch and double tap wait for the real picture (a video has none to wait for)
+    if (pointers.current.size === 2) gesture.current = video || loaded ? { kind: "pinch", ...two(), v: view.current } : null;
     else if (pointers.current.size === 1) gesture.current = { kind: "one", x: e.clientX, y: e.clientY, v: view.current, moved: false, axis: null, t: performance.now() };
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -713,7 +718,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       // a video plays or pauses (owner: "Play / pause"); it zooms by pinch only
       if (vid) return togglePlayFlash();
       if (view.current.s > 1.01) paint(FIT, true);
-      else zoomAt(TAP_ZOOM, ...fromCentre(e.clientX, e.clientY), true);
+      else if (loaded) zoomAt(TAP_ZOOM, ...fromCentre(e.clientX, e.clientY), true);
       return;
     }
     lastTap.current = t;
@@ -900,6 +905,9 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       >
         {post && src && !hidden && (
           <div ref={pic} className="viewer-pic" data-testid="viewer-pic">
+            {/* the picture's waiting place (DESIGN.md "The viewer's waiting picture"): its own shape, in Well wearing the band; the
+                small file fills it, blurred, once it has come; the real picture fades in over it (it sits first, so it is under) */}
+            {!video && !vid && !cached && <PicturePlace post={post} failed={picFailed} done={loaded} />}
             {/* eslint-disable @next/next/no-img-element -- e621's CDN, shown as is */}
             {vid && failed ? (
               poster && <img src={poster} alt="" draggable={false} className="video-failed" data-testid="video-failed" />
@@ -956,18 +964,42 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
                 onLoadedData={() => setLoaded(true)}
               />
             ) : (
-              <img ref={img} src={src} alt="" draggable={false} onLoad={() => setLoaded(true)} onError={() => setPicFailed(true)} />
+              <img
+                ref={(el) => {
+                  img.current = el;
+                  // already there (a feed showed this file: cached): none of the waiting
+                  if (el?.complete && el.naturalWidth > 0 && !arrived.current) {
+                    arrived.current = true;
+                    setLoaded(true);
+                    setCached(true);
+                  }
+                }}
+                src={src}
+                alt=""
+                draggable={false}
+                style={loaded ? undefined : { opacity: 0 }}
+                onLoad={(e) => {
+                  if (arrived.current) return;
+                  arrived.current = true;
+                  const el = e.currentTarget;
+                  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+                  // once decoded it comes in over the small file in 240 ms; reduced motion: at once
+                  void el.decode().catch(() => {}).then(() => {
+                    if (!still) el.setAttribute("data-pic-in", "");
+                    setLoaded(true);
+                  });
+                }}
+                onError={() => setPicFailed(true)}
+              />
             )}
             {!video && sharp && full && full !== src && <img src={full} alt="" draggable={false} className="viewer-sharp" onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />}
             {/* eslint-enable @next/next/no-img-element */}
-            {/* the picture on its way: its own shape in Well, plain under the spinner (no band: the viewer is outside the band's list, owner: "Yes, drop it") */}
-            {!video && !vid && !loaded && <span className="viewer-well" data-testid="viewer-well" style={{ "--r": post.files.original.width > 0 && post.files.original.height > 0 ? post.files.original.width / post.files.original.height : 1 } as CSSProperties} />}
           </div>
         )}
       </div>
-      {post && !loaded && !picFailed && !hidden && !ended && !vid && (
+      {post && video && !loaded && !picFailed && !hidden && !ended && !vid && (
         <div className="player-center">
-          <Loader step={{ phase: "media" }} size="md" bare delayMs={600} label={video ? "Loading video" : "Loading image"} icons={[ImageIcon]} />
+          <Loader step={{ phase: "media" }} size="md" bare delayMs={600} label="Loading video" icons={[ImageIcon]} />
         </div>
       )}
       {vid && !failed && (waitLong || flash) && (

@@ -1784,3 +1784,5 @@ Ten findings.
 8. **Fixed.** `Avatar`'s Suspense fallback for an Inkbunny photo is the same waiting disc, so there is no mark, then disc, then photo.
 9. **Fixed (small, pre-existing).** The viewer's image has `onError`: the band and the spinner stop and the still well stays.
 10. **Tests added.** Viewer well appearing, clearing and failing; the video disc; below the fold; a failed picture; a cached one; stats when the newest read fails; unit tests for `usePicWait` and `WaitImg` (error, cached, a reused element given another src). The trivial `.hero-stats-wait` count check is gone.
+## The viewer's waiting picture, small file blurred (code review, fresh agent)
+Pending: to be reviewed before the draft PR (the owner's rule).

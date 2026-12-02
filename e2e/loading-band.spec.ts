@@ -205,35 +205,104 @@ plain("a cached picture never wears the band when its tile is drawn again", asyn
   expect(await again.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
 });
 
-plain("the viewer's picture: its well while the file is on its way, no band, the spinner over it, gone once it is in", async ({ page }) => {
-  await mockE621(page, posts());
-  const pics = gate();
-  await hold(page, "https://static1.e621.net/**", pics);
+/** The viewer's own file is the "sample"; the small one (the "preview") is another URL. */
+const SAMPLE = /static1\.e621\.net\/data\/sample\//;
+const openViewer = async (page: Page) => {
   await page.goto("/artist/fox_artist");
   const card = page.getByTestId("card-media").first();
   await expect(card).toBeVisible();
   await card.click();
+};
+
+plain("the viewer's picture: the small file stands in, blurred and clipped, with no spinner; the real one fades in over it", async ({ page }) => {
+  await mockE621(page, posts());
+  const pics = gate();
+  await hold(page, SAMPLE, pics);
+  await openViewer(page);
   const well = page.getByTestId("viewer-well");
-  // one waiting sign on the viewer's picture: the spinner, never the band too (owner: "Yes, drop it")
-  await expect(well).not.toHaveAttribute("data-pic-wait", "");
-  expect(await well.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
+  const small = page.getByTestId("viewer-small");
+  await expect(small).toBeVisible();
+  // the shape is the picture's own, the small file fills it, blurred 20, cut at its edge; the band has stopped
   expect((await well.boundingBox())!.width).toBeGreaterThan(50);
-  await expect(page.getByLabel("Loading image")).toBeVisible();
+  expect(await small.evaluate((el) => getComputedStyle(el).filter)).toBe("blur(20px)");
+  expect(await well.evaluate((el) => getComputedStyle(el).overflow)).toBe("hidden");
+  await expect(well).not.toHaveAttribute("data-pic-wait", "");
+  // no spinner on a picture
+  await expect(page.getByLabel("Loading image")).toHaveCount(0);
+  await expect(page.locator(".player-center")).toHaveCount(0);
+  await page.waitForTimeout(900);
+  await expect(page.getByLabel("Loading image")).toHaveCount(0);
+  // the buttons work: Post info opens; pinch and double tap wait for the real picture
+  await page.getByTestId("viewer-stage").dblclick();
+  await expect(page.getByTestId("viewer")).not.toHaveAttribute("data-zoomed", "true");
   pics.open();
+  const real = page.getByTestId("viewer-pic").locator("> img").first();
+  await expect(real).toHaveAttribute("data-pic-in", "");
+  expect(await real.evaluate((el) => getComputedStyle(el).animationDuration)).toBe("0.24s");
   await expect(well).toHaveCount(0);
-  await expect(page.getByTestId("viewer-pic").locator("img").first()).toBeVisible();
+  await page.getByTestId("viewer-stage").dblclick();
+  await expect(page.getByTestId("viewer")).toHaveAttribute("data-zoomed", "true");
 });
 
-plain("the viewer's picture failing: the well stays, still, and no spinner", async ({ page }) => {
+plain("the viewer's picture before even the small file has come: the side's Well wearing the band", async ({ page }) => {
   await mockE621(page, posts());
-  await page.route("https://static1.e621.net/**", (r) => r.abort());
+  const pics = gate();
+  await hold(page, "https://static1.e621.net/**", pics);
+  await openViewer(page);
+  const well = page.getByTestId("viewer-well");
+  await expect(well).toHaveAttribute("data-pic-wait", "");
+  // the small file has not come: nothing of it is drawn yet
+  expect(await page.getByTestId("viewer-small").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(0);
+  await expect.poll(() => well.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("sk-band");
+  await expect(page.getByLabel("Loading image")).toHaveCount(0);
+  pics.open();
+  await expect(well).toHaveCount(0);
+});
+
+plain("the viewer's picture with reduced motion: no band, no fade; it shows at once", async ({ page }) => {
+  await mockE621(page, posts());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const pics = gate();
+  await hold(page, SAMPLE, pics);
+  await openViewer(page);
+  await expect(page.getByTestId("viewer-small")).toBeVisible();
+  pics.open();
+  await expect(page.getByTestId("viewer-well")).toHaveCount(0);
+  const real = page.getByTestId("viewer-pic").locator("> img").first();
+  await expect(real).toBeVisible();
+  await expect(real).not.toHaveAttribute("data-pic-in", "");
+});
+
+plain("a picture already there (opened from a feed, the same file) shows none of the waiting", async ({ page }) => {
+  await mockE621(page, posts());
+  await page.addInitScript(() => {
+    (window as unknown as { __seen: number }).__seen = 0;
+    new MutationObserver((ms) => {
+      for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element && (n.matches("[data-testid=viewer-well]") || n.querySelector("[data-testid=viewer-well]"))) (window as unknown as { __seen: number }).__seen++;
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.goto("/artist/fox_artist");
-  await page.getByTestId("card-media").first().click();
+  const card = page.getByTestId("card-media").first();
+  await expect(card.locator("img")).toBeVisible();
+  await page.waitForTimeout(300);
+  await card.click();
+  await expect(page.getByTestId("viewer-pic").locator("> img").first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { __seen: number }).__seen)).toBe(0);
+  await expect(page.getByTestId("viewer-small")).toHaveCount(0);
+});
+
+plain("the viewer's picture failing: the still well, no band, no spinner, no small file", async ({ page }) => {
+  await mockE621(page, posts());
+  await page.route(SAMPLE, (r) => r.abort());
+  await openViewer(page);
   const well = page.getByTestId("viewer-well");
   await expect(well).toBeVisible();
   await expect(well).not.toHaveAttribute("data-pic-wait", "");
+  await expect(page.getByTestId("viewer-small")).toHaveCount(0);
   await page.waitForTimeout(900);
   await expect(page.getByLabel("Loading image")).toHaveCount(0);
+  expect(await well.evaluate((el) => getComputedStyle(el, "::after").animationName)).toBe("none");
 });
 
 plain("the stats when the newest-post read fails, or finds none: the well leaves and the page stops being busy", async ({ page }) => {
