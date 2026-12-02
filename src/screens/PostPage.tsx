@@ -45,7 +45,7 @@ import { postLabelParts, postRef, postScreen, siteName } from "@/nav/postLinks";
 import { sitePostUrl } from "@/nav/siteLinks";
 import { IbArtistBridge, ibCore } from "@/shell/lazy";
 import { PostIdWords, SiteWord } from "@/components/PostFoot";
-import { IbAskFailed, IbMissing, OpenOnInkbunny } from "@/components/IbAskPanel";
+import { IbAskFailed, IbMissing, IbRatedOut, OpenOnInkbunny } from "@/components/IbAskPanel";
 import { useIbSubmission } from "@/feed/comics";
 import { ensureInkbunnyOn, ShowInkbunny } from "./ShowInkbunny";
 import { WaitImg } from "@/feed/picWait";
@@ -53,7 +53,7 @@ import { WaitImg } from "@/feed/picWait";
 const MORE_SHOWN = 6;
 const label = (t: string) => t.replaceAll("_", " ");
 
-type Found = { status: "loading" } | { status: "ready"; post: Post } | { status: "missing" } | { status: "error"; message: string; /** Inkbunny isn't available right now: no Try again (UX §12) */ off?: boolean };
+type Found = { status: "loading" } | { status: "ready"; post: Post } | { status: "missing" } | { status: "rated" } | { status: "error"; message: string; /** Inkbunny isn't available right now: no Try again (UX §12) */ off?: boolean };
 
 /** One answer per post a visit (src/feed/postCache.ts): Back and forward don't ask again. */
 function usePost(id: number): [Found, () => void] {
@@ -94,18 +94,20 @@ function usePost(id: number): [Found, () => void] {
  * An Inkbunny post by its submission, through the one fetcher (`ibSubmission`, src/lib/ib/submission.ts, by the
  * `useIbSubmission` hook: one `api_submissions` call a visit with the description, shared with the viewer and the comic
  * page). The page asked for out of the submission is its first when it has no such page; a submission Inkbunny doesn't
- * have, or hides, is "missing"; a call that fails is `ask`, the lane's words and cause for the panel (UX §12).
+ * have is "missing", one the account's rating settings hide is "rated"; a call that fails is `ask`, the lane's words and cause for the panel (UX §12).
  */
 function useIbPost(sub: number, page: number): { found: Found; ask: ReturnType<typeof useIbSubmission> } {
   const ask = useIbSubmission(sub, { describe: true });
   return { found: ibFound(ask.post, ask.error, page), ask };
 }
 
-/** The ask's answer as this page's state: a hidden submission reads as one that isn't there (UX §11). Pure, for the tests. */
+/** The ask's answer as this page's state: a submission the account's rating settings hide is "rated", not missing. Pure, for the tests. */
 export function ibFound(post: Post | null | undefined, error: { message: string } | null, page: number): Found {
   if (error) return { status: "error", message: error.message };
   if (post === undefined) return { status: "loading" };
-  if (post === null || post.ib?.blocked === "hidden") return { status: "missing" };
+  if (post === null) return { status: "missing" };
+  // the account's own rating settings hide it: it is there, so not "missing" (the words say so)
+  if (post.ib?.blocked === "hidden" && !post.files.original.url) return { status: "rated" };
   return { status: "ready", post: post.ib?.pages?.[page] ?? post };
 }
 
@@ -204,12 +206,13 @@ export function IbPostScreen({ sub, page }: { sub: number; page: number }) {
       // the feed's panel by cause (busy counts down and asks again by itself, a few times; off has no button), and Open on Inkbunny always
       failed={() => (ask.error ? <IbAskFailed sub={sub} error={ask.error} auto={ask.auto} onRetry={ask.retry} onNow={ask.retryNow} /> : null)}
       missing={<IbMissing sub={sub} testId="post-missing" />}
+      rated={<IbRatedOut sub={sub} testId="post-rated" />}
     />
   );
 }
 
 /** The page's frame, whichever site the post is on: the tools, then the answer to the ask. */
-function PostFrame({ id, found, waiting, missing, failed }: { id: PostId; found: Found; retry: () => void; waiting: string; missing: React.ReactNode; failed: (f: Extract<Found, { status: "error" }>) => React.ReactNode }) {
+function PostFrame({ id, found, waiting, missing, rated, failed }: { id: PostId; found: Found; retry: () => void; waiting: string; missing: React.ReactNode; rated?: React.ReactNode; failed: (f: Extract<Found, { status: "error" }>) => React.ReactNode }) {
   const { sheet } = useScreen();
   const post = found.status === "ready" ? found.post : null;
   const menu = !!post && sheet === `post:${post.id}`;
@@ -234,6 +237,7 @@ function PostFrame({ id, found, waiting, missing, failed }: { id: PostId; found:
         </div>
       )}
       {found.status === "missing" && missing}
+      {found.status === "rated" && rated}
       {found.status === "error" && failed(found)}
       {post && <PostBody post={post} />}
       {menu && post && <PostMenu feed={null} id={post.id} post={post} page />}

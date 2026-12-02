@@ -81,18 +81,23 @@ test("the post page: Open on Inkbunny, the description as plain text, keywords a
   await expect(page).toHaveURL(/\/search\?site=ib&text=red\+fox/);
 });
 
-test("a submission that isn't there: 'This post isn't on Inkbunny' with Open on Inkbunny; hidden ones read the same (UX §11)", async ({ page }) => {
+test("a submission that isn't there: 'This post isn't on Inkbunny' with Open on Inkbunny", async ({ page }) => {
   await setup(page);
-  for (const [sub, name] of [
-    [424242, "never existed"],
-    [8002, "hidden"],
-  ] as const) {
-    await page.goto(`/ib-post/${sub}`);
-    const missing = page.getByTestId("post-missing");
-    await expect(missing, name).toContainText("This post isn't on Inkbunny");
-    await expect(missing.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", `https://inkbunny.net/s/${sub}`);
-    await expect(page.getByTestId("post-card")).toHaveCount(0);
-  }
+  await page.goto("/ib-post/424242");
+  const missing = page.getByTestId("post-missing");
+  await expect(missing).toContainText("This post isn't on Inkbunny");
+  await expect(missing.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/424242");
+  await expect(page.getByTestId("post-card")).toHaveCount(0);
+});
+
+test("a post the account's rating settings hide says so, and keeps Open on Inkbunny", async ({ page }) => {
+  await setup(page);
+  await page.goto("/ib-post/8002");
+  const rated = page.getByTestId("post-rated");
+  await expect(rated).toContainText("Hidden by your Inkbunny rating settings");
+  await expect(rated).not.toContainText("isn't on Inkbunny");
+  await expect(rated.getByRole("link", { name: "Open on Inkbunny" })).toHaveAttribute("href", "https://inkbunny.net/s/8002");
+  await expect(page.getByTestId("post-card")).toHaveCount(0);
 });
 
 test("a guest-blocked post: the can't-be-shown well with the lock, 'Sign in to Inkbunny to see this post' (UX §11)", async ({ page }) => {
@@ -288,6 +293,14 @@ test.describe("the viewer: fetch by site, Zoom and Save through the Worker (ENGI
     await setup(page);
     await page.goto("/ib-post/424242?view=ib424242.0");
     await expect(page.getByTestId("ib-missing")).toContainText("This post isn't on Inkbunny");
+  });
+
+  test("a viewer link to a submission the account's ratings hide says so, with Open on Inkbunny", async ({ page }) => {
+    await setup(page);
+    await page.goto("/ib-post/8002?view=ib8002.0");
+    const rated = page.getByTestId("viewer").getByTestId("ib-rated-out");
+    await expect(rated).toContainText("Hidden by your Inkbunny rating settings");
+    await expect(rated.getByRole("link", { name: "Open on Inkbunny" })).toBeVisible();
   });
 
   test("Save downloads the full file, fetched through the Worker, named for the submission and page", async ({ page }) => {

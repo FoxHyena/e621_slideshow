@@ -316,6 +316,9 @@ toast.
 
 - A deleted or never-existing `/ib-post`: "This post isn't on Inkbunny" · Open on Inkbunny. An
   `/ib-comic` of a single-page post opens its post page.
+- A submission the account's own Inkbunny rating settings hide (`hidden`): "Hidden by your Inkbunny rating settings" ·
+  "Change them on Inkbunny to see it." · Open on Inkbunny, on the post page, the viewer and the comic page. In feeds it is
+  counted with the ratings ("left out by your ratings"), not as friends-only.
 
 - In feeds: dropped, counted in the end-of-feed footnote ("4 need you signed in to Inkbunny").
 - A direct link to one (`/ib-post/<sub>`): the post page with the "can't be shown" well, lock glyph,

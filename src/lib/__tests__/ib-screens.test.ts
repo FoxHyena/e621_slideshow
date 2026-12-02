@@ -142,7 +142,7 @@ describe("what a feed counts against itself (S1f round 1)", () => {
     expect(q.posts).toHaveLength(0);
     expect(q.stats).toMatchObject({ rated: 2, hidden: 0, blacklisted: 0 });
   });
-  it("a guest-blocked post needs sign-in; a friends-only or hidden one is counted apart", async () => {
+  it("a guest-blocked post needs sign-in; a friends-only one is counted apart, a hidden one counts with the ratings", async () => {
     const q = await run([
       submission(1, { guest_block: "t", files: unsent() }),
       submission(2, { friends_only: "t", files: unsent() }),
@@ -152,7 +152,9 @@ describe("what a feed counts against itself (S1f round 1)", () => {
       submission(5, { guest_block: "t" }),
     ]);
     expect(q.stats.hidden).toBe(1);
-    expect(q.unavailable).toBe(2);
+    // only the friends-only one is "unavailable" (the artist's friends); the hidden one is the account's rating filter
+    expect(q.unavailable).toBe(1);
+    expect(q.stats.rated).toBe(1);
     expect(q.posts.map((p) => (p.id as unknown as number) / -10_000)).toEqual([4, 5]);
   });
   it("the words count ratings too, and Inkbunny's own sign-in", () => {

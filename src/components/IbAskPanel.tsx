@@ -85,17 +85,31 @@ export function IbMissing({ sub, testId = "ib-missing" }: { sub: number; testId?
   );
 }
 
+/** A submission the account's Inkbunny rating settings hide: the words, and Open on Inkbunny (where the settings are). */
+export function IbRatedOut({ sub, testId = "ib-rated-out" }: { sub: number; testId?: string }) {
+  return (
+    <div className="ib-ask-hit">
+      <StateBlock mood="look" screen head={RATED_OUT} text="Change them on Inkbunny to see it." testId={testId} actions={<OpenOnInkbunny sub={sub} tonal />} />
+    </div>
+  );
+}
+
 /** Why a post's pictures aren't shown (`ib.blocked`), in UX §11's words. */
 export function ibBlockedWords(kind: "guest" | "friends" | "hidden" | undefined, what: "post" | "page" = "post"): string {
   if (kind === "guest") return `Sign in to Inkbunny to see this ${what}`;
   if (kind === "friends") return "Only the artist's friends can see this";
-  // hidden: Inkbunny keeps it from everyone, so to a visitor it isn't there (UX §11's words)
-  return `This ${what} isn't on Inkbunny`;
+  // hidden: the account's own rating filter keeps it out (a guest's too: Inkbunny's defaults). Not "isn't on Inkbunny":
+  // it is there, and the viewer can change the setting there. `what` doesn't change the words.
+  void what;
+  return RATED_OUT;
 }
+
+/** A submission the viewer's own Inkbunny rating settings hide (`ib.blocked` "hidden"). */
+export const RATED_OUT = "Hidden by your Inkbunny rating settings";
 
 /** Where a blocked post stands, for the comic page: the words and Open on Inkbunny. The compact Sign in comes with S2's sign-in. */
 export function IbBlocked({ sub, kind }: { sub: number; kind: "guest" | "friends" | "hidden" | undefined }) {
-  const text = kind === "guest" ? "Inkbunny hides it from guests." : kind === "friends" ? "Inkbunny shows it to their friends only." : "";
+  const text = kind === "guest" ? "Inkbunny hides it from guests." : kind === "friends" ? "Inkbunny shows it to their friends only." : kind === "hidden" ? "Change them on Inkbunny to see it." : "";
   // the post page's lock well, so a locked post says it the same way on both screens (round 2, #7)
   return (
     <div className="post-gate" data-site="ib" data-testid="ib-blocked">

@@ -44,7 +44,7 @@ import { ComicBar, PagesSheet, setPlace, useComic, useIbSubmission, usePages, us
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 import { e6Number, ibPageUrl, idFrom, idNumber, siteOf, submissionOf } from "@/lib/ib/ids";
-import { IbAskFailed, IbMissing, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
+import { IbAskFailed, IbMissing, IbRatedOut, ibBlockedWords, type IbAskError } from "@/components/IbAskPanel";
 import { cardId, pageInFeed, pageOfOwner } from "@/lib/slideshow/pages";
 import { artistScreen, postScreen, siteName } from "@/nav/postLinks";
 import { PostIdWords, SiteWord } from "@/components/PostFoot";
@@ -83,7 +83,7 @@ const FIT: View = { s: 1, x: 0, y: 0 };
 const VIDEO_WAIT_MS = 400;
 
 /** The post: from the screen's feed when it is there, else asked of e621 (a reload, a link). */
-function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; ibAsk: { sub: number; error: IbAskError; auto: boolean; retry: () => void; retryNow: () => void } | null } {
+function useViewedPost(base: Entry, id: string): { post: Post | null; missing: boolean; rated: boolean; ibAsk: { sub: number; error: IbAskError; auto: boolean; retry: () => void; retryNow: () => void } | null } {
   const reg = getFeeds();
   useStore(reg.generation, (g) => g);
   const feed = useBound(base.key);
@@ -114,12 +114,14 @@ function useViewedPost(base: Entry, id: string): { post: Post | null; missing: b
       live = false;
     };
   }, [id, inFeed, got, creds, user, onE621]);
-  const post = inFeed ?? got?.post ?? ibPost ?? null;
+  // the account's own Inkbunny rating settings hide it: there, but not shown (its words, not "isn't on Inkbunny")
+  const rated = !inFeed && isIb && ibPost?.ib?.blocked === "hidden" && !ibPost.files.original.url;
+  const post = inFeed ?? got?.post ?? (rated ? null : ibPost) ?? null;
   // a failed ask (a 502, a slow-down) is not a missing post: it has its words and a retry (UX §12)
   const failed = isIb && !inFeed && ibSub.error !== null;
-  const missing = !inFeed && !failed && (isIb ? ibPost === null : got !== null ? got.post === null : !onE621);
+  const missing = !inFeed && !failed && !rated && (isIb ? ibPost === null : got !== null ? got.post === null : !onE621);
   const ibAsk = failed && viewedId !== null ? { sub: submissionOf(viewedId), error: ibSub.error!, auto: ibSub.auto, retry: ibSub.retry, retryNow: ibSub.retryNow } : null;
-  return { post, missing, ibAsk };
+  return { post, missing, rated, ibAsk };
 }
 
 /** The viewer, or the comic reader when the route names one (it shares the viewer's place in the shell). */
@@ -184,7 +186,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const readId = reading ? idFrom(top.route.read!.page) : null;
   const id = reading ? (readId !== null ? postParam(readId) : String(top.route.read!.page)) : (top.route.view ?? "");
   const sheet = top.sheet;
-  const { post, missing, ibAsk } = useViewedPost(base, id);
+  const { post, missing, rated, ibAsk } = useViewedPost(base, id);
   const [now] = useState(() => Date.now());
   const [controls, setControlsState] = useState(chromeShown);
   const setControls = (f: (c: boolean) => boolean) =>
@@ -1040,6 +1042,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         <div className="player-center">
           {ibAsk ? (
             <IbAskFailed sub={ibAsk.sub} error={ibAsk.error} auto={ibAsk.auto} onRetry={ibAsk.retry} onNow={ibAsk.retryNow} />
+          ) : rated && paramId(id) !== null ? (
+            <IbRatedOut sub={submissionOf(paramId(id)!)} />
           ) : missing && paramId(id) !== null && siteOf(paramId(id)!) === "ib" ? (
             <IbMissing sub={submissionOf(paramId(id)!)} />
           ) : missing ? (
