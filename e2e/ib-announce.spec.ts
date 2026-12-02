@@ -155,3 +155,77 @@ test("not over the player: a link that opens Play gets no sheet at this opening"
   await page.waitForTimeout(4500);
   await expect(sheet(page)).toHaveCount(0);
 });
+
+/** Signed in to e621 as the made-up account, once per profile. */
+const signIn = (page: Page) =>
+  page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "tester", apiKey: "goodkey" }));
+  });
+
+test("Back while Turn on is still working: Inkbunny ends up on, and the person stays where Back took them", async ({ page }) => {
+  await first(page);
+  // the switch's code is slow to come, so there is a moment to press Back in
+  await page.route("**/_next/static/chunks/**", async (route) => {
+    await new Promise((r) => setTimeout(r, 2000));
+    await route.continue();
+  });
+  const btn = page.getByTestId("ib-announce-turn-on");
+  await btn.click();
+  await expect(btn).toHaveAttribute("aria-disabled", "true");
+  // focus stays on the pressed button while it works (aria-disabled, not disabled)
+  await expect(btn).toBeFocused();
+  await page.goBack();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect.poll(async () => JSON.parse((await kept(page, SOURCES)) ?? "{}").ib, { timeout: 15_000 }).toBe(true);
+  await page.waitForTimeout(1000);
+  await expect(page).not.toHaveURL(/settings/);
+  await expect(page.getByTestId("account-ib-out")).toHaveCount(0);
+});
+
+test("on Following it waits for the follows to be read, and shows once they have been", async ({ page }) => {
+  const mock = await mockE621(page);
+  await mockInkbunny(page);
+  mock.subscriptions = ["a", "b"];
+  mock.subscriptionsDelay = 1500;
+  await signIn(page);
+  const asked = page.waitForRequest((r) => r.url().includes("/tag_subscriptions.json"));
+  await page.goto("/following");
+  await asked;
+  // the follows are asked for and not here yet: nothing is up, and nothing is used up
+  await expect(sheet(page)).toHaveCount(0);
+  expect(await kept(page, SEEN)).toBeNull();
+  await expect(sheet(page)).toBeVisible({ timeout: 10_000 });
+  expect(mock.subscriptionReads).toBeGreaterThan(0);
+});
+
+test("over Following's first-run list it is not shown at this opening, and not used up", async ({ page }) => {
+  const mock = await mockE621(page);
+  await mockInkbunny(page);
+  mock.setFavorites(Array.from({ length: 20 }, (_, i) => ({ id: 5000 + i, artist: "artist_01" })));
+  await signIn(page);
+  await page.goto("/following");
+  await expect(page.getByTestId("first-run-read").or(page.getByTestId("first-run-pick"))).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(5500);
+  await expect(sheet(page)).toHaveCount(0);
+  expect(await kept(page, SEEN)).toBeNull();
+});
+
+test("when Inkbunny's code won't load, the toast says so and the sheet stays; a second try works", async ({ page }) => {
+  await first(page);
+  // the toasts' own code comes at idle: let it in first, then nothing new
+  await page.waitForTimeout(3500);
+  await page.route("**/_next/static/chunks/**", (route) => route.abort());
+  await page.getByTestId("ib-announce-turn-on").click();
+  await expect(page.getByText("Couldn't load Inkbunny. Check your connection and try again.")).toBeVisible();
+  await expect(sheet(page)).toBeVisible();
+  await expect(page).not.toHaveURL(/settings/);
+  expect(await kept(page, SOURCES)).toBeNull();
+  // the button is back for another try
+  await expect(page.getByTestId("ib-announce-turn-on")).not.toHaveAttribute("aria-disabled", "true");
+  await page.unroute("**/_next/static/chunks/**");
+  await page.getByTestId("ib-announce-turn-on").click();
+  await expect(page).toHaveURL(/\/settings\/account$/);
+  await expect(page.getByTestId("account-ib-out")).toBeVisible();
+});

@@ -94,12 +94,14 @@ export default function IbAnnounce() {
 function AnnounceSheet() {
   const [busy, setBusy] = useState(false);
   const turnOn = async () => {
+    if (busy) return;
     setBusy(true);
     // on, with the switch's first arrival and its toast; false when its code won't load (a toast says so, the sheet stays)
     const on = await ensureInkbunnyOn();
     setBusy(false);
-    if (!on) return;
-    if (getNav().current().sheet === ANNOUNCE_SHEET) await getNav().back();
+    // Back closed it while it worked: Inkbunny is on, and the person stays where they went
+    if (!on || getNav().current().sheet !== ANNOUNCE_SHEET) return;
+    await getNav().back();
     getNav().push({ screen: { kind: "settings", section: "account" }, play: null }, { from: "settings" });
   };
   return (
@@ -120,7 +122,7 @@ function AnnounceSheet() {
         </div>
       }
       footer={
-        <button type="button" className="btn-tonal sheet-wide" disabled={busy} aria-busy={busy || undefined} onClick={() => void turnOn()} data-testid="ib-announce-turn-on">
+        <button type="button" className="btn-tonal sheet-wide" aria-disabled={busy || undefined} aria-busy={busy || undefined} onClick={() => void turnOn()} data-testid="ib-announce-turn-on">
           Turn on Inkbunny
         </button>
       }

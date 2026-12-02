@@ -6,7 +6,7 @@
  */
 
 /** The announcement sheet's name (nav.openSheet). */
-export const ANNOUNCE_SHEET = "ib-announce";
+export { IB_ANNOUNCE_SHEET as ANNOUNCE_SHEET } from "@/nav/routes";
 /** Kept on this device once the announcement has been shown: any answer ends it for good. */
 export const ANNOUNCED_KEY = "e6ss:v1:ib-announced";
 

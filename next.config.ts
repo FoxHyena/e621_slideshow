@@ -84,6 +84,8 @@ const csp = [
 const nextConfig: NextConfig = {
   // the e2e server with the announcement's gate on builds beside the ordinary one (playwright.config.ts); unset, the default
   ...(process.env.E6_DIST_DIR ? { distDir: process.env.E6_DIST_DIR } : {}),
+  // ... and keeps its own tsconfig, so Next's habit of adding the build folder's types to the file never touches the tracked one
+  ...(process.env.E6_TSCONFIG ? { typescript: { tsconfigPath: process.env.E6_TSCONFIG } } : {}),
   // the link preview card reads its font from disk (src/lib/e621/previewCard.tsx)
   outputFileTracingIncludes: { "/post/[id]/card": ["./assets/fonts/Fredoka-SemiBold.ttf"] },
   // A pnpm-workspace.yaml further up the tree would otherwise be picked as the root.
