@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Post } from "@/lib/e621/types";
 
 /**
@@ -16,6 +16,10 @@ import type { Post } from "@/lib/e621/types";
  *   and goes. A place that is `done` when drawn is never drawn.
  * - `late`: drawn only after 150 ms (in script, so a preloaded slide never fetches the small file), and then
  *   fading in over `fadeIn` ms, so the slide it covers crosses into it instead of cutting.
+ * - `fill` (a slideshow style's framing, owner: "Yes, follow it"): the place fills its parent, which is already the
+ *   picture's frame (Ken Burns' pose, a print, the plate) instead of the viewer's centred box. `tile` (Collage): the
+ *   picture's own shape inside its tile (the tile is a size container; the place is the contain fit in it).
+ * - `onShown`: called once, when the place is drawn (Prints and Reflections bring their scene up with it).
  * Hidden from assistive tech: it is a picture's stand-in. Its test id (`viewer-well`) is the slide's too.
  */
 export function PicturePlace({
@@ -26,6 +30,9 @@ export function PicturePlace({
   after = 0,
   late = false,
   fadeIn = 0,
+  fill = false,
+  tile = false,
+  onShown,
 }: {
   post: Post;
   real: string | null;
@@ -34,6 +41,9 @@ export function PicturePlace({
   after?: number;
   late?: boolean;
   fadeIn?: number;
+  fill?: boolean;
+  tile?: boolean;
+  onShown?: () => void;
 }) {
   const [small, setSmall] = useState(false);
   const [shown, setShown] = useState(!late);
@@ -43,6 +53,14 @@ export function PicturePlace({
     const t = setTimeout(() => setShown(true), 150);
     return () => clearTimeout(t);
   }, [late, done]);
+  const shownCb = useRef(onShown);
+  useEffect(() => {
+    shownCb.current = onShown;
+  });
+  const visible = shown && !gone;
+  useEffect(() => {
+    if (visible) shownCb.current?.();
+  }, [visible]);
   useEffect(() => {
     if (!done) return;
     const t = setTimeout(() => setGone(true), after + 300);
@@ -53,7 +71,7 @@ export function PicturePlace({
   const preview = post.files.preview.jpg;
   return (
     <span
-      className="viewer-well"
+      className={fill ? "viewer-well viewer-well-fill" : tile ? "viewer-well viewer-well-tile" : "viewer-well"}
       data-testid="viewer-well"
       data-pic-wait={small || failed || done ? undefined : ""}
       data-pic-view=""

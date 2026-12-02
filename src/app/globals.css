@@ -2899,6 +2899,20 @@ img[data-pic-in] {
   overflow: hidden;
   pointer-events: none;
 }
+/* in a slideshow style the place fills the picture's frame (Ken Burns' pose, a print, the plate); Collage sets a box inline */
+.viewer-well-fill {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  margin: 0;
+}
+/* Collage: the tile is a size container, and the place is the picture's shape contained in it */
+.viewer-well-tile {
+  width: min(100cqw, calc(100cqh * var(--r, 1)));
+}
+.collage-tile {
+  container-type: size;
+}
 /* the picture is in: the place waits until it is opaque (--place-after), then fades out over 240 ms */
 .viewer-well[data-done] {
   opacity: 0;

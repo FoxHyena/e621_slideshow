@@ -1797,3 +1797,5 @@ Ten findings on d6d1ad8..7c279c9; one commit.
 9. **Fixed.** Reduced motion: the place's fades are off; the band holds the steady tone.
 10. **Tests added** (shared `e2e/hold.ts`): the pinch, wheel and keys, an Inkbunny post's viewer, no mounts when preloaded, rapid Next x5 held, no dip, a swipe on the comic reader while waiting, Collage, Prints and Ken Burns waiting slides.
 Seen in Collage, Prints and Ken Burns: the place is the picture's own shape at "contain" (a centred Well rectangle behind the controls), no spinner, controls work; it is an approximation of each style's own framing, for the designer.
+## The waiting slide follows its style's framing (owner: "Yes, follow it")
+Pending: to be reviewed before the draft PR (the owner's rule). Prints brings its scene up before the picture, so the designer's "centred box" fallback is not used: say so in the PR body. Watch: Collage's tile loses its binary opacity gate for the picture's 400 ms fade; Prints' outgoing scene now dips when the stand-in is drawn, not when the picture is in.

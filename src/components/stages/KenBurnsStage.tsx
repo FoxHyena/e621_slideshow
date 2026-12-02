@@ -4,6 +4,8 @@ import type { CSSProperties } from "react";
 import { mediaKind } from "@/lib/e621/types";
 import { kenBurns, type KenBurns } from "@/lib/slideshow/layout";
 import { Media } from "../Media";
+import { PicturePlace } from "@/player/PicturePlace";
+import { displayUrl } from "@/lib/slideshow/media";
 import { leavingOf, type StageProps } from "../Stage";
 import { idSeed } from "@/lib/ib/ids";
 
@@ -58,6 +60,13 @@ export default function KenBurnsStage(props: StageProps) {
           onError={() => onError(post.id)}
         />
       </div>
+      {motion && (
+        // the waiting slide follows the framing: full-bleed, cropped as the picture will be, at the pose the pan starts
+        // from, held still (the pan starts with the picture); it leaves once the picture's own 1200 ms fade has made it opaque
+        <div key={`place-${post.id}`} className="pointer-events-none absolute inset-0" style={{ transform: pose(kb.from) }}>
+          <PicturePlace post={post} real={displayUrl(post, playback.quality)} done={currentReady} late fill fadeIn={400} after={1200} />
+        </div>
+      )}
     </div>
   );
 }

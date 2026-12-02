@@ -554,8 +554,9 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
           />
         </div>
       )}
-      {current && mediaKind(current) !== "video" && (
-        // a picture slide waits as the viewer does: its small file, blurred, then the picture (no spinner)
+      {current && mediaKind(current) !== "video" && playback.style === "classic" && (
+        // a picture slide waits as the viewer does: its small file, blurred, then the picture (no spinner); Classic shows a
+        // picture centred and whole, so the viewer's box is its framing (the other styles draw it in their own: components/stages)
         <div className="player-place">
           <PicturePlace
             key={String(current.id)}

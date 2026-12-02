@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { aspectOf, collageLayout, emptySlots, placeInSlots } from "@/lib/slideshow/layout";
+import { mediaKind } from "@/lib/e621/types";
 import { Media } from "../Media";
+import { PicturePlace } from "@/player/PicturePlace";
+import { displayUrl } from "@/lib/slideshow/media";
 import type { StageProps } from "../Stage";
 import { useViewportAspect } from "./useViewportAspect";
 
@@ -41,7 +44,6 @@ export default function CollageStage({ post, trail, playback, onReady, onError, 
               top: `${r.y * 100}%`,
               width: `${r.w * 100}%`,
               height: `${r.h * 100}%`,
-              opacity: front && !currentReady ? 0 : 1,
             }}
             aria-hidden={!front}
             data-testid={front ? undefined : "collage-tile"}
@@ -51,11 +53,23 @@ export default function CollageStage({ post, trail, playback, onReady, onError, 
               post={p}
               playback={playback}
               still={!front}
-              fade={false}
+              fade={front}
               className="h-full w-full object-contain"
               onReady={front ? (d) => onReady(p.id, d) : undefined}
               onError={front ? () => onError(p.id) : undefined}
             />
+            {front && mediaKind(p) !== "video" && (
+              // the waiting slide follows the framing: in the new tile, in the picture's own shape inside it
+              <PicturePlace
+                key={String(p.id)}
+                post={p}
+                real={displayUrl(p, playback.quality)}
+                done={currentReady}
+                late
+                tile
+                after={400}
+              />
+            )}
           </div>
         );
       })}
