@@ -13,19 +13,19 @@ const search = () => {
 describe("empty 200s from Inkbunny are tried again", () => {
   it("an API call that comes back empty is sent again, the same, and the first real answer is passed on", async () => {
     let n = 0;
-    const { calls, handle } = fakeUpstream(() => (++n < 3 ? new Response("") : new Response('{"submissions":[]}', { headers: { "Content-Type": "application/json" } })));
+    const { calls, handle } = fakeUpstream(() => (++n < API_TRIES ? new Response("") : new Response('{"submissions":[]}', { headers: { "Content-Type": "application/json" } })));
     const r = await handle(search(), env());
     expect(r.status).toBe(200);
     expect(await r.text()).toBe('{"submissions":[]}');
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(API_TRIES);
     expect(new Set(calls.map((c) => c.body)).size).toBe(1);
   });
 
-  it(`after ${API_TRIES} empty answers the app gets busy (Inkbunny is resting)`, async () => {
+  it(`after ${API_TRIES} empty answers the app gets "slow": a failed call, not "slow down" (2026-12-07)`, async () => {
     const { calls, handle } = fakeUpstream(() => new Response(""));
     const r = await handle(search(), env());
     expect(r.status).toBe(503);
-    expect(await r.json()).toEqual({ result: "busy" });
+    expect(await r.json()).toEqual({ result: "slow" });
     expect(calls).toHaveLength(API_TRIES);
   });
 
