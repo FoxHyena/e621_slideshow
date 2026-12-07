@@ -23,6 +23,8 @@ export const reducedMotion = () => typeof matchMedia === "function" && matchMedi
  *   picture's frame (Ken Burns' pose, a print, the plate) instead of the viewer's centred box. `tile` (Collage): the
  *   picture's own shape inside its tile (the tile is a size container; the place is the contain fit in it).
  * - `onShown`: called once, when the place is drawn (Prints and Reflections bring their scene up with it).
+ * - `beside`: the place of a comic's page drawn beside the one on screen (src/player/Viewer.tsx `Beside`); its test
+ *   ids are `viewer-beside-well` and `viewer-beside-small`, so the page's own place stays the one `viewer-well`.
  * Hidden from assistive tech: it is a picture's stand-in. Its test id (`viewer-well`) is the slide's too.
  */
 export function PicturePlace({
@@ -35,6 +37,7 @@ export function PicturePlace({
   fadeIn = 0,
   fill = false,
   tile = false,
+  beside = false,
   onShown,
 }: {
   post: Post;
@@ -46,6 +49,7 @@ export function PicturePlace({
   fadeIn?: number;
   fill?: boolean;
   tile?: boolean;
+  beside?: boolean;
   onShown?: () => void;
 }) {
   const [small, setSmall] = useState(false);
@@ -75,7 +79,7 @@ export function PicturePlace({
   return (
     <span
       className={fill ? "viewer-well viewer-well-fill" : tile ? "viewer-well viewer-well-tile" : "viewer-well"}
-      data-testid="viewer-well"
+      data-testid={beside ? "viewer-beside-well" : "viewer-well"}
       data-pic-wait={small || failed || done ? undefined : ""}
       data-pic-view=""
       data-done={done || undefined}
@@ -84,7 +88,7 @@ export function PicturePlace({
       style={{ "--r": width > 0 && height > 0 ? width / height : 1, "--place-after": `${after}ms`, "--place-in": `${fadeIn}ms` } as CSSProperties}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- the small file, as is */}
-      {preview && preview !== real && !failed && <img className="viewer-small" src={preview} alt="" draggable={false} onLoad={() => setSmall(true)} data-testid="viewer-small" />}
+      {preview && preview !== real && !failed && <img className="viewer-small" src={preview} alt="" draggable={false} onLoad={() => setSmall(true)} data-testid={beside ? "viewer-beside-small" : "viewer-small"} />}
     </span>
   );
 }

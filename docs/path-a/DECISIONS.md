@@ -3136,3 +3136,31 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   never stops on it, and short enough to feel like stopping.
 - **Not checked:** how long e621's two calls take on the owner's account (the browser didn't record
   them).
+
+## 2026-12-07 — A comic's pages side by side: the next page comes in with the finger (builder)
+- **The owner:** "when looking at comics and switching between pages the next and previous pages aren't
+  loaded in, or at least don't feel like they are based on the swiping as it is"; and "Every interaction
+  should be as smooth an experience as possible".
+- **What it was:** a drag moved only the page, over an empty room. Let go, the page slid off (320 ms);
+  only then did the next page start: a new picture at nothing until it loaded and decoded, then a slide
+  in from the side. Two motions with a gap, even with the next page fetched. Only one page each way was
+  fetched ahead, and not held. A long comic didn't turn at all until every hundred of its pages was in.
+- **Built** (DESIGN.md "A comic", Turning a page): the pages before and after stand beside the page and
+  the drag carries them together; let go past 60 or flung, one motion to the next page, which is then
+  the page with nothing redrawn in. Two pages each way (three ahead in the turning direction) are fetched
+  and decoded ahead and held (`src/feed/picWaitWarm.ts`, the last eight). A comic's pages show each
+  hundred as it comes (`usePagesOf`, `src/feed/comicPages.ts`); a turn waits at a page whose hundred is
+  still out. Keys, buttons and the reader's timer turn the same way. The 320 ms, the 60 and the third of
+  travel at the ends are unchanged.
+- **Builder's calls:**
+  - The fling: 0.45 px a millisecond over the finger's last 60 ms, and at least 20 along; flung back
+    toward where it began never turns. The gap between pages: 16.
+  - A finger on a comic page's tile, its Play, or a slide's "Read from page" capsule starts that page's
+    screen file coming before the tap ends.
+  - Found while building, and fixed: an Inkbunny comic screen's Try again made every later ask on that
+    screen skip the cache; the viewer asked Inkbunny again on every turned-to page of a submission
+    with no description.
+- **Tests:** `src/feed/__tests__/comicPages.test.ts` (each hundred as it comes, where a turn lands, the
+  fling), `picWaitWarm.test.ts`; `e2e/comics.spec.ts` "pages side by side" (the next page beside, moving
+  with the finger, landing with no waiting place or fade; a flick; a flick back).
+- **Not checked:** a real iPhone.

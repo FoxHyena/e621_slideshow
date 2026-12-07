@@ -33,6 +33,10 @@ import { useStore } from "@/state/store";
 import { copyText, openArtist } from "./actions";
 import { Toolbar, useStepAside } from "./feedParts";
 import { WaitImg } from "@/feed/picWait";
+import { warm } from "@/feed/picWaitWarm";
+
+/** A finger on a page (or on Play): its screen picture starts coming while the tap finishes, for the viewer or the reader. */
+const warmPage = (p: Page) => void (p && warm(displayUrl(p, "sample"), true));
 
 /** e621's pool page. */
 const poolUrl = (id: number) => `https://e621.net/pools/${id}`;
@@ -235,6 +239,7 @@ export function ComicScreen({ id }: { id: number }) {
                     rules={rules}
                     username={username}
                     onOpen={() => getNav().push({ screen: entry.route.screen, play: null, view: postParam(e6Id(pid)) })}
+                    onWarm={() => warmPage(list?.[i])}
                   />
                 ))}
               </div>
@@ -253,7 +258,7 @@ export function ComicScreen({ id }: { id: number }) {
             </div>
           </div>
           {startAt >= 0 && (
-            <button ref={play} type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onClick={() => read(startAt)} data-testid="comic-play">
+            <button ref={play} type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onPointerDown={() => warmPage(list?.[startAt])} onClick={() => read(startAt)} data-testid="comic-play">
               <Play aria-hidden />
             </button>
           )}
@@ -307,6 +312,7 @@ function Tile({
   rules,
   username,
   onOpen,
+  onWarm,
 }: {
   n: number;
   page: Page;
@@ -315,6 +321,7 @@ function Tile({
   rules: BlacklistRule[];
   username: string | undefined;
   onOpen: () => void;
+  onWarm?: () => void;
 }) {
   const missing = known && page === null;
   const src = thumbOf(page, rules, username);
@@ -329,6 +336,7 @@ function Tile({
       aria-current={here ? "page" : undefined}
       disabled={missing || !page}
       onClick={onOpen}
+      onPointerDown={src ? onWarm : undefined}
       data-testid="comic-tile"
       data-missing={missing || undefined}
     >

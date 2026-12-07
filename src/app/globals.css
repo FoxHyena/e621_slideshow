@@ -4628,6 +4628,16 @@ img[data-pic-in] {
   transform-origin: 50% 50%;
   will-change: transform;
 }
+/* a comic's pages side by side: the track carries the page and the ones either side with the finger, and a turn
+   carries it one page's width on (src/player/Viewer.tsx); the pages either side stand a page and 16 off */
+.viewer-track {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.viewer-beside {
+  pointer-events: none;
+}
 .viewer-pic img {
   position: absolute;
   inset: 0;
