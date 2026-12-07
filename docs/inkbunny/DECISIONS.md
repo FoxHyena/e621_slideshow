@@ -1153,4 +1153,4 @@ The audit's P1–P8, highest impact first. Two earlier decisions change here, bo
   20 s timeout and the route's 2 × 8 s tries (P2) stay as built. The earlier decisions they change
   (the 65 s timeout, 2026-11-29 S1d round 3 #1; "the Worker stores nothing", decision 1, which still
   holds for anything of its own) are superseded.
-- **Not done here:** the deploy itself (`wrangler deploy`, the owner's login).
+- **Deployed by the owner, 2026-12-07** (`wrangler deploy`, the owner's login): the edge cache is live.
