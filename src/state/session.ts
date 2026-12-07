@@ -3,7 +3,7 @@
  * e621; they're written to localStorage only with Remember on. A share link's sign-in is for this
  * tab only: never saved, and it doesn't replace a key this browser saved.
  */
-import { E621Error, getCurrentUser, whenSettled, type Credentials } from "@/lib/e621/client";
+import { E621Error, getCurrentUser, type Credentials } from "@/lib/e621/client";
 import type { CurrentUser } from "@/lib/e621/types";
 import { decodeShareCreds } from "@/lib/share";
 import { SIGNIN_DRAFT, storage } from "@/lib/storage";
@@ -25,6 +25,11 @@ export interface Session {
    * confirmed last time (checked behind the first paint). Feeds wait for this, so they don't fetch twice.
    */
   ready: boolean;
+  /**
+   * e621 has answered for the key (or there is none): the account's blacklist is its own, not last visit's.
+   * Following paints its kept first posts only then, so a tag blacklisted on e621.net since never shows.
+   */
+  checked: boolean;
 }
 
 export interface SessionApi {
@@ -38,12 +43,6 @@ export interface SessionApi {
   importBlacklist(): Promise<number | null>;
 }
 
-/**
- * A saved sign-in's check waits for the first screen's own requests (DECISIONS 2026-12-07, "A launch asks for
- * the posts first"), but never longer than this.
- */
-export const VERIFY_WAIT_MS = 2500;
-
 export function createSession(linkFragment: string | null, prefs: PrefsApi = getPrefs()): SessionApi {
   const linkCreds = linkFragment ? decodeShareCreds(linkFragment) : null;
   const saved = storage.loadCredentials();
@@ -56,6 +55,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
     link: linkCreds !== null,
     shareSignIn: storage.loadShareSignIn(),
     ready: (linkCreds ?? saved) === null || profile !== null,
+    checked: (linkCreds ?? saved) === null,
   });
   // the goo is kept like the other signed-in records, and never from a link's tab
   const keepGoo = () => setGooKeep(store.get().remember, store.get().link);
@@ -68,13 +68,11 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
   };
   let verifying: Promise<void> | null = null;
   /**
-   * Ready from the saved profile: nothing waits for e621's answer, so the check goes after the first
-   * screen's requests (e621 took 4.5 s for /users/me in the live check), in the background lane.
+   * The check goes first, as before 2026-12-07: a review proved that checking it behind the first screen's
+   * requests showed a tag blacklisted on e621.net since the last visit until it answered, and a refused key
+   * as the feed's error before the sign-out (DECISIONS 2026-12-07).
    */
-  const ask = (creds: Credentials): Promise<CurrentUser | null> =>
-    profile && store.get().user
-      ? whenSettled(VERIFY_WAIT_MS).then(() => (store.get().creds === creds ? getCurrentUser(creds, "bg") : null))
-      : getCurrentUser(creds);
+  const ask = (creds: Credentials): Promise<CurrentUser | null> => getCurrentUser(creds);
   return {
     store,
     verify() {
@@ -102,7 +100,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
               /* the draft is a convenience */
             }
             verified = true;
-            store.set((x) => ({ ...x, creds: null, user: null, link: false, ready: true }));
+            store.set((x) => ({ ...x, creds: null, user: null, link: false, ready: true, checked: true }));
             throw new Error(s.link ? "e621 didn't accept the link's sign-in" : "e621 didn't accept the saved username and API key");
           }
           verified = true;
@@ -111,7 +109,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         })
         .finally(() => {
           verifying = null;
-          if (store.get().creds === creds) store.set((s) => ({ ...s, ready: true }));
+          if (store.get().creds === creds) store.set((s) => ({ ...s, ready: true, checked: true }));
         });
       return verifying;
     },
@@ -126,7 +124,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         if (getGoo().store.get().count > 0) getGoo().wipe();
       }
       prefs.endVisit();
-      store.set((s) => ({ ...s, creds: c, user: u, remember, link: false, ready: true }));
+      store.set((s) => ({ ...s, creds: c, user: u, remember, link: false, ready: true, checked: true }));
       verified = true;
       adopt(u);
       storage.saveCredentials(remember ? c : null);
@@ -149,7 +147,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         if (getGoo().store.get().count > 0) getGoo().wipe();
       }
       verified = true;
-      store.set({ creds: null, user: null, remember: false, link: false, shareSignIn: link ? storage.loadShareSignIn() : false, ready: true });
+      store.set({ creds: null, user: null, remember: false, link: false, shareSignIn: link ? storage.loadShareSignIn() : false, ready: true, checked: true });
     },
     setShareSignIn(on) {
       storage.saveShareSignIn(on);

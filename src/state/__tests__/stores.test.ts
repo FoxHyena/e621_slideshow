@@ -63,41 +63,19 @@ describe("session", () => {
     expect(JSON.stringify(saved("account:fox"))).not.toContain("k123");
   });
 
-  it("with the saved account, checks the key only after the first screen's requests, in the background lane", async () => {
+  it("checks a saved key first, before any screen's request, and is checked only once e621 answers (review, 2026-12-07)", async () => {
     ls.set("e6ss:v1:creds", JSON.stringify(KEY));
     ls.set("e6ss:v1:account:fox", JSON.stringify(user()));
-    let settled!: () => void;
-    settle = () => new Promise<void>((r) => (settled = r));
-    getCurrentUser.mockResolvedValue(user());
+    let answer!: (u: unknown) => void;
+    getCurrentUser.mockReturnValue(new Promise((r) => (answer = r)));
     const s = createSession(null, createPrefs());
+    // signed in from the saved account at once, but its blacklist is last visit's until e621 answers
+    expect(s.store.get()).toMatchObject({ ready: true, checked: false });
     const v = s.verify();
-    await Promise.resolve();
-    // the feed's first page goes first: nothing asked of e621 yet
-    expect(getCurrentUser).not.toHaveBeenCalled();
-    settled();
-    await v;
-    expect(getCurrentUser).toHaveBeenCalledWith(KEY, "bg");
-    // a key with no saved account is checked at once (feeds wait for it)
-    ls.delete("e6ss:v1:account:fox");
-    getCurrentUser.mockClear();
-    settle = () => new Promise<void>(() => {});
-    const t = createSession(null, createPrefs());
-    void t.verify();
     expect(getCurrentUser).toHaveBeenCalledWith(KEY);
-  });
-
-  it("a sign-out while the check waits sends nothing", async () => {
-    ls.set("e6ss:v1:creds", JSON.stringify(KEY));
-    ls.set("e6ss:v1:account:fox", JSON.stringify(user()));
-    let settled!: () => void;
-    settle = () => new Promise<void>((r) => (settled = r));
-    const s = createSession(null, createPrefs());
-    const v = s.verify();
-    s.signOut();
-    settled();
+    answer(user());
     await v;
-    expect(getCurrentUser).not.toHaveBeenCalled();
-    expect(s.store.get()).toMatchObject({ creds: null, ready: true });
+    expect(s.store.get()).toMatchObject({ checked: true });
   });
 
   it("signs the saved account out when e621 refuses the key, and keeps it when e621 can't be reached", async () => {

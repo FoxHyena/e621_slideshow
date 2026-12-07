@@ -3244,3 +3244,17 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Budget** (production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, `e2e/budgets.spec.ts`):
   e621-only first load 202.4 → 203.4 KB (limit 210); Inkbunny on and signed in 232.5 → 233.5 KB (limit
   234, so 0.5 KB is left there). The mocked first feed content measured 1694 → 1571 ms.
+
+## 2026-12-07 — The saved sign-in is checked first again (a review of "A launch asks for the posts first")
+- **A fresh review proved two regressions** (`e2e/launch-check.spec.ts`, 4 tests, failing with the
+  check behind the first screen's requests and passing before):
+  - A tag blacklisted on e621.net since the last visit showed on Following (the kept first posts, or
+    e621's first page) until the check answered with the account's blacklist, then vanished.
+  - A key e621 now refuses showed the feed's "e621 didn't accept your sign-in" panel before the
+    sign-out, on Following with nothing kept and on a search the app opened on.
+- **Change:** `/users/me` goes first again, in the user lane (`session.ts` `ask`). The session gains
+  `checked`, set once e621 has answered (or there's no key); Following paints its kept first posts
+  only then. The rest of that launch work stands: the posts before the marker row, the kept first
+  posts for a day, the kept shell first, the first pictures before the idle downloads.
+- **Builder's call:** a post you blacklisted must never show, even for a few seconds; that is worth
+  the one request's wait.

@@ -261,7 +261,8 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   /** e621's first page as read behind a paint, saved for the feed with this key: the pill starts from it */
   const readBehind = useRef<{ key: string; at: number } | null>(null);
   useLayoutEffect(() => {
-    if (!feed || !session.user || !session.remember || seededFeeds.has(feed)) return;
+    // not before e621 has answered for the key: the kept posts were filtered by last visit's blacklist
+    if (!feed || !session.user || !session.remember || !session.checked || seededFeeds.has(feed)) return;
     seededFeeds.add(feed);
     const name = session.user.name;
     const head = storage.loadFeedHead(name, feed.key, Date.now(), FEED_HEAD_KEEP);
@@ -286,7 +287,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
         // offline or busy: the next return counts again
       },
     );
-  }, [feed, session.user, session.remember]);
+  }, [feed, session.user, session.remember, session.checked]);
   // Save the first posts once e621 sent them, and again when they change (a heart, a hidden post),
   // keeping when they came from e621: a seeded copy still ages out on time. Hearts given since are
   // folded in (cards read them from the favorites overlay, not the post).
