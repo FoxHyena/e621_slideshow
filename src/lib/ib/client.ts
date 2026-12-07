@@ -175,15 +175,22 @@ interface Ticket {
   at?: number;
 }
 
+/**
+ * A request goes out now: it books its own second, so the next start (the pump's or another `paced`) is a full second after
+ * it. A ticket used late (its task first waited on a guest sign-in someone else started) would otherwise leave `booked` seconds
+ * in the past, and the next call would go out in the same millisecond (O12.1).
+ */
+function sending() {
+  lastSend = Date.now();
+  booked = Math.max(booked, lastSend);
+}
+
 /** Waits for this request's own second (and any back-off), booked before the wait; the renewal's calls inside one task keep the pace too. */
 async function paced(signal?: AbortSignal, ticket?: Ticket) {
   if (ticket?.at !== undefined) {
     const mine = booked === ticket.at;
     ticket.at = undefined;
-    if (mine && !signal?.aborted && Date.now() >= pausedUntil) {
-      lastSend = Date.now();
-      return;
-    }
+    if (mine && !signal?.aborted && Date.now() >= pausedUntil) return sending();
   }
   for (;;) {
     if (signal?.aborted) throw abortError();
@@ -207,7 +214,7 @@ async function paced(signal?: AbortSignal, ticket?: Ticket) {
     const at = Date.now();
     if (at >= slot && at >= pausedUntil) break;
   }
-  lastSend = Date.now();
+  sending();
 }
 
 type Reply = Record<string, unknown>;
@@ -389,12 +396,14 @@ export function ibCall<T extends Reply = Reply>(script: IbScript, fields: Record
           let r = await post(script, { ...fields, sid: who.sid }, signal, ticket);
           let code = errorCode(r);
           if ((code === 1 || code === 2) && !who.member) {
-            // a stale guest: one renewal for everyone who met it, then this task tries once more
-            if (guestInMemory === who.sid || readGuest() === who.sid) {
-              guestInMemory = null;
-              saveGuest(null);
-            }
-            who = { sid: await waitFor(renewGuest(), signal), member: false };
+            // a stale guest: one renewal for everyone who met it, then this task tries once more. Only this dead sid is
+            // forgotten: a record holding another (another tab's newer guest) stays
+            if (guestInMemory === who.sid) guestInMemory = null;
+            if (readGuest() === who.sid) saveGuest(null);
+            // a guest made since this call was sent (two in flight, and the other's renewal has ended; or another tab's) is
+            // tried as it is, not renewed again (O3.1); while a renewal runs, this call waits for it
+            const newer = renewing ? null : (guestInMemory ?? readGuest());
+            who = { sid: newer ?? (await waitFor(renewGuest(), signal)), member: false };
             if (task.epoch !== epoch) return reject(abortError());
             r = await post(script, { ...fields, sid: who.sid }, signal, ticket);
             code = errorCode(r);

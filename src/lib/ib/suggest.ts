@@ -73,6 +73,6 @@ export async function suggestKeywords(term: string, opts: IbCallOpts = {}): Prom
 }
 
 export async function suggestArtists(term: string, opts: IbCallOpts = {}): Promise<ArtistSuggestion[]> {
-  // the second ask of a suggestion, behind what you opened (results, a page): `page`, not `user` (P8, 2026-12-07)
-  return parseArtists(await ibCall<Reply>("username_autosuggest", { username: term }, { lane: "page", ...opts }));
+  // `user`, as the keywords: the reader is typing, ahead of feed refills (`page`); the 2026-12-07 move to `page` is undone
+  return parseArtists(await ibCall<Reply>("username_autosuggest", { username: term }, { lane: "user", ...opts }));
 }

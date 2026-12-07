@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Review proofs for the 2026-12-07 smoothness pass (two calls in flight). A fake of the app's own /ib routes,
- * as in ib-client.test.ts.
+ * The lane with two calls in flight (DECISIONS 2026-12-07 and its review): the second between starts, one renewal for a dead
+ * guest, another tab's guest, the autocomplete's place. A fake of the app's own /ib routes, as in ib-client.test.ts.
  */
 type Handler = (script: string, f: Record<string, string>) => Response | Promise<Response>;
 interface Sent {
@@ -56,7 +56,7 @@ const settle = async () => {
   for (let i = 0; i < 50; i++) await vi.advanceTimersByTimeAsync(1000);
 };
 
-describe("review: a stale guest with two calls in flight (O3.1)", () => {
+describe("a stale guest with two calls in flight (O3.1)", () => {
   // With one call at a time, every call after the one that met error 2 was sent with the new sid. With two in flight, the
   // second was already sent with the dead sid; when its error 2 lands after the renewal finished, it neither matches the
   // kept sid (so it isn't "the same stale guest") nor finds a renewal running, so it signs a second guest in.
@@ -80,7 +80,7 @@ describe("review: a stale guest with two calls in flight (O3.1)", () => {
 const outcome = <T,>(p: Promise<T>) => p.then((v) => ({ ok: v }), (e: unknown) => ({ err: e as Error }));
 const gaps = () => sent.slice(1).map((s, i) => s.at - sent[i].at);
 
-describe("review: a second between starts (O12.1) when a call waits on a guest sign-in it didn't start", () => {
+describe("a second between starts (O12.1) when a call waits on a guest sign-in it didn't start", () => {
   // The pump hands a task its second as a ticket (`booked = now`). A task that then waits on a guest sign-in another caller
   // started (one whose caller left: the sign-in now outlives it, P5) sends on that old ticket when the sign-in ends, seconds
   // later, without booking: `booked` stays at the ticket's second. The next task the pump starts reads `booked + 1 s` as
@@ -118,5 +118,35 @@ describe("review: a second between starts (O12.1) when a call waits on a guest s
     await Promise.all([a, b]);
     expect(sent.map((s) => s.fields.n ?? s.script)).toEqual(["login", "userrating", "a", "b"]);
     for (const g of gaps()) expect(g).toBeGreaterThanOrEqual(lane.IB_GAP_MS);
+  });
+});
+
+describe("a guest another tab made", () => {
+  // Two tabs share the kept guest (localStorage). This tab's guest dies; the other tab has already made a new one and kept it.
+  it("is used when this tab's guest dies: no second sign-in, and its record is not wiped", async () => {
+    const ls = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) });
+    await Promise.all([lane.ibCall("search", { n: "1" }), settle()]);
+    expect(sent.filter((s) => s.script === "login")).toHaveLength(1);
+    // the other tab: its guest is live and kept, and this tab's is gone on Inkbunny
+    live.add("other");
+    ls.set("e6ss:v1:ib-guest", JSON.stringify({ sid: "other", at: Date.now() }));
+    live.delete("guest1");
+    sent.length = 0;
+    await Promise.all([lane.ibCall("search", { n: "2" }), settle()]);
+    expect(sent.map((s) => `${s.script}:${s.fields.sid}`)).toEqual(["search:guest1", "search:other"]);
+    expect(JSON.parse(ls.get("e6ss:v1:ib-guest")!).sid).toBe("other");
+  });
+});
+
+describe("the artist autocomplete's place on the lane", () => {
+  it("goes before feed refills that were waiting (user, as the keyword autocomplete)", async () => {
+    ss.set("e6ss:v1:ib-guest", "kept");
+    live.add("kept");
+    const { suggestArtists } = await import("@/lib/ib/suggest");
+    const refills = [1, 2, 3].map((n) => lane.ibCall("search", { n: String(n) }, { lane: "page" }));
+    const typed = suggestArtists("fox");
+    await Promise.all([Promise.all([...refills, typed]), settle()]);
+    expect(sent.map((s) => s.fields.n ?? s.script)).toEqual(["1", "username_autosuggest", "2", "3"]);
   });
 });
