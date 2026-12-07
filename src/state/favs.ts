@@ -134,7 +134,8 @@ export function createFavs(
       out = await ib.send(submissionOf(id), want);
     } catch {
       // the Inkbunny chunk didn't load (offline, a deploy meanwhile): nothing was sent, so the heart goes back and says so
-      if (at !== epoch.ib) return;
+      // (a tap undone meanwhile already shows what Inkbunny has: nothing to say)
+      if (at !== epoch.ib || store.get().overlay.get(id) !== want) return;
       rollBack(id, want);
       onError("Couldn't reach Inkbunny");
       return;
