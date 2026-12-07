@@ -151,7 +151,8 @@ Format: date — decision. Why. Rejected alternatives.
 - **Legacy link params:** boot moves `/?…` to `/following?…` only when the legacy decoders recognise a share
   or launch link; other params are dropped.
 - **Gestures:** a Back from the edge swipe or from the browser (popstate we didn't start) never animates;
-  only our own push and Back buttons do. Tab switches cross-fade 120 ms.
+  only our own push and Back buttons do. Tab switches cross-fade 120 ms. (Replaced on 2026-12-07 for the
+  installed app's edge swipe, which now follows the finger: see that day's entry.)
 - **Desktop rail** is 88 px (16 + 56 + 16), not in the mock; logged as a spec value.
 
 ## 2026-11-25 — Slice 2a build (Results, Favorites, Search, player, links)
@@ -3258,3 +3259,40 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   posts for a day, the kept shell first, the first pictures before the idle downloads.
 - **Builder's call:** a post you blacklisted must never show, even for a few seconds; that is worth
   the one request's wait.
+
+## 2026-12-07 — Going back moves like iOS; nothing leaves a bar under the app (owner's complaints)
+- **The owner,** on the installed app on iPhone: "there are a number of navigation interactions on the
+  downloaded web app on iOS that aren't smooth, like navigating between pages and stuff. When I
+  navigate back sometimes it doesn't feel like I'm properly moving back and feels like a website back
+  change", and "sometimes when I hit a search bar or something else an empty bar will appear at the
+  bottom of the screen". "Every interaction should be as smooth an experience as possible."
+- **Replaces** "Gestures: a Back from the edge swipe … never animates" (2026-11-25, slice 1). That rule
+  assumed the browser animated its own swipe; a home-screen app has no browser, so our swipe went back
+  with no motion at all. It also replaces the 150 ms cross-fade + 8 px rise for Push and Back.
+- **Built (builder's calls, not drawn):**
+  - Push and Back are the iOS stack in the View Transition (DESIGN.md Motion): 340 ms,
+    `cubic-bezier(.32,.72,0,1)`, the new screen from the right over the old one, which goes 30% left
+    and darkens; Back the reverse. Tab changes stay the 120 ms cross-fade; the tab bar stays put. No
+    motion where View Transitions are missing (iOS before 18) or with reduced motion, as before.
+  - The edge swipe follows the finger (`src/nav/edgeSwipe.ts`): the screen under it, hidden in
+    `<Activity>`, is shown for the swipe, fixed at the offset it was left at, without running its
+    effects. Past 35% or a flick finishes; else it springs back. The swipe is caught by a 20 px strip
+    down the left edge with `touch-action: pan-y` and a non-passive touchmove of its own, so a sideways
+    swipe can't scroll the page and the rest of the page's scrolling never waits on script. A tap on the
+    strip is passed to what's under it. The player and the viewer slide off their screen the same way;
+    a sheet closes at 64 px as before.
+  - A tab tap from deep in a stack shows one transition, from where it was to the tab, instead of one
+    per screen it steps back over (`nav.batching()`, cause "tab").
+  - The stack mirror and scroll offsets live in sessionStorage, so after iOS reloads the app Back
+    still has its screens and their places.
+  - The bar: `html` and `body` are Ground, not black, so any strip the window shows past the app reads
+    as the screen. On a phone, while a field has focus, the tab bar, its scrim, Play and back to top
+    step aside (DESIGN.md Search already said so for Search). After the keyboard goes down, a window
+    iOS left scrolled past the page's end is scrolled back (`src/nav/viewport.ts`). Search's field
+    (and Inkbunny's) takes focus after the push's slide, not during it. Not changed: the sheets' scroll
+    lock (body `position: fixed`): with the window put back after the keyboard, it no longer leaves a
+    gap, and changing it would let the page scroll under a sheet. No `interactive-widget` in the
+    viewport: iOS ignores it, and Android's default is what the hidden bottom stack wants.
+- **Not checked:** a real iPhone. Driven in Chromium with iPhone 13 emulation and real touch events:
+  the swipe follows, springs back, finishes onto Results at its offset, and a flick finishes; Search
+  hides the tab bar while its field has focus.

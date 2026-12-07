@@ -3,6 +3,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Avatar from "@/components/Avatar";
+import { useNavAutofocus } from "@/nav/focus";
 import { autocompleteTags, type Credentials } from "@/lib/e621/client";
 import { TAG_CATEGORIES, TAG_CATEGORY_COLORS, type AutocompleteTag } from "@/lib/e621/types";
 
@@ -71,6 +72,8 @@ export default function TagInput({
   const [found, setFound] = useState<{ term: string; tags: AutocompleteTag[] }>({ term: "", tags: [] });
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
+  // after the push's slide, not during it (src/nav/focus.ts)
+  useNavAutofocus(ref, autoFocus);
 
   const term = query?.text.toLowerCase() ?? "";
   const searchable = term.length >= 3 && !term.includes(":") && !term.includes("(");
@@ -175,7 +178,6 @@ export default function TagInput({
     },
     onClick: (e: React.MouseEvent<HTMLInputElement | HTMLTextAreaElement>) => updateToken(e.currentTarget),
     onBlur: () => setTimeout(() => setOpen(false), 150),
-    autoFocus,
   };
 
   return (

@@ -817,7 +817,7 @@ Three columns, 8 between columns and 12 between rows, 16 from the screen edge. A
 Large title "Artists" with a one-button tools capsule (Search). Then the 44 segmented control ("Following 42 · Suggested"), 8 above and 12 below. Then a row: the "Filter your artists" field and a sort chip ("Recent ⌄"), 8 apart, 16 below. Then one group of artist rows, and a centred muted footnote "42 of 500 follows". **Suggested** is a list of the feed's artist cards at full width, one per artist.
 
 ### Search
-- **Top row:** back, then the field, focused, placeholder "Search tags". The keyboard is up, so there is no tab bar and no Play.
+- **Top row:** back, then the field, focused, placeholder "Search tags". The keyboard is up, so there is no tab bar and no Play. On a phone this holds for any focused field (since 2026-12-07): while a field has focus the tab bar, its scrim, Play and back to top step aside, and come back when it lets go. The field takes focus once the push's slide has finished, not during it.
 - **Recent:** a group label with "Clear", then a sideways row of chips, one per search.
 - **Saved:** a group of rows: a star in an icon well, the name, the search and its filters underneath ("fox · cozy · Videos · Top"), ⋯.
 - **Your favorites:** its own one-row group, pink heart in the well, "1,284 posts", chevron. Under it, 32 from the screen edge: "Search cheatsheet ↗", a 44 tall link (callout, Link Blue).
@@ -1242,7 +1242,8 @@ Search, Artists and the artist page on a computer have no drawing of their own; 
 | Slow-down count | once a second | the number in the sentence | mock |
 | New-posts pill | slides in under the header; posts insert with a slide-down, keeping the reading position | translateY, opacity | spec (not in mock) |
 | Tab content | 120 ms fade | content opacity | spec (not in mock) |
-| Push / Back | 150 ms cross-fade + 8 px rise; gesture back never animates | opacity, translateY | spec (not in mock) |
+| Push / Back | 340 ms `cubic-bezier(.32,.72,0,1)`, the iOS stack: a pushed screen comes in from the right over the old one, which drifts 30% left and darkens to 72%; Back plays it backwards, the leaving screen on top. The tab bar stays put. Until 2026-12-07 it was a 150 ms cross-fade and an 8 px rise, which the owner found read as "a website back change" | translateX, brightness | owner's complaint (2026-12-07); not in mock |
+| Edge swipe back (installed app) | follows the finger: the screen moves with it, the one under shows through 30% to the left under a dim of 22% that lifts as it comes; let go past 35% of the width or with a flick (0.5 px/ms) and it finishes, else it springs back; the rest of the way runs at the flick's speed, 160 to 340 ms, `cubic-bezier(.32,.72,0,1)`. Play steps aside while it moves. The player and the viewer slide off the same way over their screen; a sheet closes once the finger has come 64. The Back it makes does not animate again. Until 2026-12-07 a 64 px swipe went back with no motion at all ("gesture back never animates", written for browsers, whose own swipe moves the page; an installed app has none) | translateX, opacity | owner's complaint (2026-12-07); not in mock |
 | Player open / close | 200 ms fade-up from the card / fade out | opacity, translateY | spec (not in mock) |
 | Player controls | auto-hide after 2.5 s playing; stay while paused or focused; 250 ms double-tap guard | opacity | spec (not in mock) |
 | Sheets | spring up; drag to dismiss with rubber-banding | translateY | spec (not in mock) |

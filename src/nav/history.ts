@@ -37,8 +37,11 @@ export interface NavState {
   /** our mirror of the session history, oldest first; `index` is the current entry */
   stack: Entry[];
   index: number;
-  /** what made the last change: drives the push/back motion (a gesture or browser Back is "pop") */
-  cause: "init" | "push" | "replace" | "back" | "pop";
+  /**
+   * what made the last change: drives the push/back motion (a gesture or browser Back is "pop"; "tab"
+   * is a tab tap's whole move, told once when it has landed)
+   */
+  cause: "init" | "push" | "replace" | "back" | "pop" | "tab";
 }
 
 export interface Win {
@@ -48,6 +51,41 @@ export interface Win {
   removeEventListener(type: "popstate" | "pageshow", fn: () => void): void;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(id: unknown): void;
+  /** where our mirror of the stack is kept across a reload (the browser keeps history; we'd lose the screens under it) */
+  sessionStorage?: Pick<Storage, "getItem" | "setItem">;
+}
+
+/** sessionStorage key for the stack mirror: lives exactly as long as the tab's history does. */
+export const STACK_KEY = "e6ss:nav-stack";
+interface SavedEntry {
+  k: string;
+  d: number;
+  f: Tab | null;
+  s: string | null;
+  u: string;
+}
+
+function readSaved(win: Win): SavedEntry[] {
+  try {
+    const v = JSON.parse(win.sessionStorage?.getItem(STACK_KEY) ?? "null") as unknown;
+    return Array.isArray(v) ? (v as SavedEntry[]).filter((e) => e && typeof e.k === "string" && typeof e.u === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The entries under `key` from the last document's mirror (a reload: iOS drops a home-screen app
+ * that sits in the background), so Back finds its screens, and their scroll, instead of one bare entry.
+ */
+function savedBelow(win: Win, key: string): Entry[] {
+  const saved = readSaved(win);
+  const at = saved.findIndex((e) => e.k === key);
+  if (at <= 0) return [];
+  return saved.slice(0, at).map((e) => {
+    const u = new URL(e.u, "https://x.invalid");
+    return { key: e.k, depth: e.d, from: e.f ?? null, sheet: e.s ?? null, route: parseRoute(u.pathname, u.search) };
+  });
 }
 
 /** How long Back waits for a popstate before re-syncing from the address bar. */
@@ -103,6 +141,12 @@ export function baseIndex(stack: readonly Entry[], i: number): number {
 export interface Nav {
   store: Store<NavState>;
   current(): Entry;
+  /**
+   * true while a tab tap is stepping back through pushed screens: the store moves under it, but the
+   * shell shows only where it lands (one transition, no screens flashing past). The landing is set
+   * again with cause "tab".
+   */
+  batching(): boolean;
   /** true when the current entry has no e6 state, i.e. a fresh load: boot stamps and may rewrite history */
   fresh: boolean;
   push(route: Route, opts?: { from?: Tab | null }): void;
@@ -125,7 +169,20 @@ export function createNav(win: Win): Nav {
     : { key: newKey(), depth: 0, from: null, sheet: null, route: here() };
   // A fresh entry is stamped by boot (a layout effect): writing here would run during render.
 
-  const store = createStore<NavState>({ stack: [first], index: 0, cause: "init" });
+  // After a reload, the screens under this entry as the last document had them.
+  const below = existing ? savedBelow(win, first.key) : [];
+  const store = createStore<NavState>({ stack: [...below, first], index: below.length, cause: "init" });
+  const save = () => {
+    try {
+      if (!win.sessionStorage) return;
+      const { stack } = store.get();
+      const out: SavedEntry[] = stack.map((e) => ({ k: e.key, d: e.depth, f: e.from, s: e.sheet, u: routeUrl(e.route) }));
+      win.sessionStorage.setItem(STACK_KEY, JSON.stringify(out));
+    } catch {
+      // full or blocked: a reload just rebuilds less
+    }
+  };
+  store.subscribe(save);
   const current = () => {
     const s = store.get();
     return s.stack[s.index];
@@ -188,8 +245,9 @@ export function createNav(win: Win): Nav {
         next[at] = { ...stack[at], route };
         store.set({ stack: next, index: at, cause });
       } else {
-        // An entry from before a reload: rebuild what we can (it and nothing above it).
-        store.set({ stack: [{ ...e6, route }], index: 0, cause });
+        // An entry from before a reload: rebuild what we can (it, what was under it, nothing above it).
+        const under = savedBelow(win, e6.key);
+        store.set({ stack: [...under, { ...e6, route }], index: under.length, cause });
       }
     } else {
       // An entry nobody stamped (another document's): treat it as a root and stamp it.
@@ -212,9 +270,11 @@ export function createNav(win: Win): Nav {
     store.set({ stack: [...stack.slice(0, index + 1), e], index: index + 1, cause: "push" });
   }
 
+  let batch = 0;
   const nav: Nav = {
     store,
     current,
+    batching: () => batch > 0,
     fresh,
     push(route, opts) {
       if (pending) return void later.push(() => nav.push(route, opts));
@@ -279,6 +339,19 @@ export function createNav(win: Win): Nav {
     const start = current();
     const startTab = activeTab(start.route.screen, start.from);
     if (startTab === t && tabRoot(start.route.screen) === t && !isOverlay(start)) return "top";
+    const before = store.get();
+    batch++;
+    try {
+      return await stepToTab(t);
+    } finally {
+      batch--;
+      // the one change the shell shows: from where the tap was to where it landed
+      const end = store.get();
+      if (end !== before) store.set({ ...end, cause: "tab" });
+    }
+  }
+
+  async function stepToTab(t: Tab): Promise<"top" | "moved"> {
     // Pop pushed screens one at a time, each awaited, so nothing races the next write.
     for (let guard = 0; guard < 50; guard++) {
       const c = current();

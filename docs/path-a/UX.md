@@ -92,7 +92,8 @@ Sheets (bottom sheets on phone, popovers on desktop; each adds a history entry, 
   the helper never calls `history.back()` from it. The helper ignores a second call while one is in
   flight, so one gesture can't pop two layers.
 - **Tab tap (different tab):** pops pushed screens (through the helper, awaited, never a raw
-  `history.go(-n)` racing the next push), then shows that tab's root. Leaving Following adds one entry;
+  `history.go(-n)` racing the next push), then shows that tab's root. Only the landing is shown,
+  in one transition (2026-12-07): the screens stepped over never flash past. Leaving Following adds one entry;
   switching between other tabs replaces it. Back at a tab root → Following; Back at Following leaves.
 - **Tab tap (current tab):** on a pushed screen → pops to the tab root; at the root → scrolls to top.
 - **Back to top** (owner, 2026-11-30): more than three screens down, a round arrow button shows at the
@@ -107,8 +108,12 @@ Sheets (bottom sheets on phone, popovers on desktop; each adds a history entry, 
   or drag calls the helper so the entry is consumed. Two layers never close at once.
 - **Edge swipe in the installed app:** iOS gives standalone apps no back gesture, so pushed screens,
   the player and sheets handle a swipe from the left 20 px themselves (Back). In the player it only
-  closes the player. At Following's root it does nothing (there's nothing to leave to). Ships with the
-  routing slice.
+  closes the player. At Following's root it does nothing (there's nothing to leave to). Since
+  2026-12-07 (owner: going back "feels like a website back change") the screen follows the finger
+  over the one under it, as in iOS's own apps, and springs back if let go short (DESIGN.md Motion).
+- **After a reload** (iOS drops an installed app left in the background): the stack under the entry
+  and every screen's scroll offset are kept in sessionStorage, so Back still finds its screens and
+  lands where they were, scrolling on as a feed fills in (for up to 3 s, until a touch).
 - **Scroll lock:** while the player or a sheet is open, the document underneath is locked
   (`position: fixed` at its offset, restored on close), so pulls and swipes can't reach it.
 - **Memory and restore:** every screen keeps its post list and scroll anchor (post id + offset). The 4
@@ -596,8 +601,9 @@ A grouped list; on phone each group is a sub-page, on desktop all on one page.
 ## 7. Motion
 
 - **Tab switch:** content swaps with a 120 ms fade; the tab icon does a small bounce.
-- **Push / Back (v1):** 150 ms cross-fade + 8 px rise. Gesture-driven back (`hasUAVisualTransition`)
-  never animates. A slide for the in-app Back button may come in the polish slice.
+- **Push / Back:** the iOS slide, 340 ms (DESIGN.md Motion; 2026-12-07, replacing v1's 150 ms
+  cross-fade + 8 px rise). A Back the browser animated itself (its own swipe) doesn't animate again;
+  in the installed app the edge swipe is ours and follows the finger.
 - **Player:** opens with a 200 ms fade-up from the card; closes with a fade after the feed is scrolled.
 - **Sheets:** spring up; drag to dismiss with rubber-banding.
 - **Micro:** heart burst, follow wiggle, tab bounce, chip press squish, pill slide-in, new-post
