@@ -3324,3 +3324,35 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   fling), `picWaitWarm.test.ts`; `e2e/comics.spec.ts` "pages side by side" (the next page beside, moving
   with the finger, landing with no waiting place or fade; a flick; a flick back).
 - **Not checked:** a real iPhone.
+
+## 2026-12-07 — The comic pager after review (builder)
+- **From a review of the entry above** (each a failing test, now `e2e/comics-pager.spec.ts`). Nothing
+  the owner chose moves: the 320 ms, the 60, the fling, the third at the ends, the pages beside.
+  - A finger on a video page's tile, Play or the slide's capsule fetched the whole video through an
+    Image. It now fetches what the viewer warms for that page: a picture's screen file, a video's still
+    (`pageSrc`, `warmPage` in `src/feed/picWaitWarm.ts`, shared by the viewer, the comic pages and Play).
+  - A long comic's page said "last page Nd ago" from a middle page while later hundreds were out, then
+    changed. The date waits until every hundred is in.
+  - Keys and the wheel could zoom the outgoing page during a turn's settle, which took the incoming page
+    off the track. Zoom is ignored while a page is turning (a finger already was).
+  - Esc, ✕ or a drag down during the settle, with the browser slow to land Back: the turn's `replace`
+    waited behind the Back and reopened the viewer on the feed's entry. The nav now says when a Back is
+    on its way (`leaving()`, `src/nav/history.ts`), and a turn lands only once it isn't.
+  - A turn that lands during the installed app's edge swipe drew a fresh viewer element (the viewer is
+    keyed per page) while the swipe kept moving the old, detached one. **Builder's call:** the swipe
+    follows the element on show (the shell gives it `follow`, the last `.shell > .player`; a
+    MutationObserver moves the swipe onto a replacement in the same frame). Chosen over holding the
+    turn (the reader's timer and keys would stall under a resting thumb, and the review's test has the
+    turn land mid-swipe) and over one viewer for every page (each page's zoom, loader and video state
+    would have to be reset by hand: the riskier change).
+- **Suspicions checked:**
+  - Proved and fixed: a scroll that starts on a comic page's tile started that page's screen file.
+    A tile now warms once a finger has rested 120 ms without moving 8, or as a quicker tap lifts; a
+    scroll moves or is cancelled first. Play and the slide's capsule still warm at the press.
+  - Proved and fixed: a key (or the reader's timer) turning a page during a sideways drag left the drag
+    live, so the next move or the let-go pulled the track back. The finger is let go when a turn starts.
+  - Not reproduced: the Try-again count sticking A → B → A. The screens are keyed by their path and the
+    viewer by its page, so one hook never sees a second submission; left alone.
+- **Tests:** `e2e/comics-pager.spec.ts` (the review's six, unchanged, and four more: a scroll from a tile,
+  the turn under a drag, and an edge swipe that goes back or springs back after a turn landed under it).
+- **Not checked:** a real iPhone.

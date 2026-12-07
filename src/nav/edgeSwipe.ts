@@ -45,6 +45,11 @@ export type EdgeTarget =
       under: HTMLElement | null;
       /** the document offset `under` was left at */
       underY: number;
+      /**
+       * The element on show now, when `top` can be swapped for another mid-swipe (the viewer draws a fresh
+       * one for each page of a comic, and a page can turn under the finger): the swipe moves that one.
+       */
+      follow?: () => HTMLElement | null;
     }
   | { kind: "trigger" };
 
@@ -108,6 +113,8 @@ interface Drag {
   x: number;
   /** keeps `under` shown while React re-hides it (a hidden <Activity> committing an update sets display: none again) */
   keep: MutationObserver | null;
+  /** moves the swipe onto the element that replaced `top` (see EdgeTarget's `follow`) */
+  swap: MutationObserver | null;
 }
 
 let landing: (() => void) | null = null;
@@ -173,13 +180,32 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
     // under the player (55) when it is the one sliding; else between the two screens
     dim.style.zIndex = screen ? "2" : "54";
     top.parentElement?.appendChild(dim);
-    const d: Drag = { top, under, dim, width, saved, x: 0, keep };
+    const d: Drag = { top, under, dim, width, saved, x: 0, keep, swap: null };
+    // the element under the finger was replaced (a comic's page turned under it): the swipe carries the new
+    // one from where the old one was, in the same frame, and the old one's styles go with it
+    const follow = t.follow;
+    const parent = top.parentElement;
+    if (follow && parent) {
+      d.swap = new MutationObserver(() => {
+        if (d.top.isConnected) return;
+        const el = follow();
+        if (!el || el === d.top) return;
+        const transition = d.top.style.transition;
+        delete d.top.dataset.edge;
+        d.top = el;
+        setStyles(saved, el, { transform: "translate3d(0,0,0)", "will-change": "transform", "box-shadow": "-6px 0 24px rgba(0,0,0,.35)", transition });
+        el.dataset.edge = "";
+        apply(d, d.x);
+      });
+      d.swap.observe(parent, { childList: true });
+    }
     apply(d, 0);
     return d;
   };
 
   const cleanup = (d: Drag) => {
     d.keep?.disconnect();
+    d.swap?.disconnect();
     restoreStyles(d.saved);
     delete d.top.dataset.edge;
     d.dim.remove();

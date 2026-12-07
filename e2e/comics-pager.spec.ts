@@ -2,8 +2,9 @@ import { expect, test, devices, type CDPSession, type Page } from "@playwright/t
 import { defaultSpecs, mockE621, type E621Mock, type MockPostSpec } from "./mock";
 
 /**
- * Review of 5d1dd57 (a comic's pages side by side, preloading, pages as each hundred answers) as merged
- * with the iOS edge swipe. Each test states the behaviour that should hold; a failure is the finding.
+ * The comic pager (DESIGN.md "A comic", Turning a page): its pages side by side, preloading, pages as each
+ * hundred answers, and the pager with the installed app's edge swipe. The first six came from a review of
+ * 5d1dd57 (DECISIONS "The comic pager after review"); each states the behaviour that should hold.
  */
 
 const PAGES = [2003, 2001, 2005, 2002, 2004];
@@ -147,5 +148,112 @@ test.describe("installed app, on an iPhone", () => {
     await touch(cdp, "touchEnd", 150, 410);
     // the viewer on show still follows the finger (about 130 across), as it did before the turn landed
     expect(t.x).toBeGreaterThan(100);
+  });
+});
+
+test.describe("on a phone, scrolling the pages", () => {
+  const { viewport, userAgent, isMobile, hasTouch } = devices["iPhone 13"];
+  test.use({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor: 1 });
+
+  const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+
+  test("a scroll that starts on a tile doesn't fetch that page's screen picture; a finger held still does", async ({ page }) => {
+    await setup(page);
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      if (/\/data\/sample\/mock\//.test(r.url())) asked.push(r.url().replace(/^.*\//, ""));
+    });
+    await page.goto("/comic/77");
+    const tile = page.getByTestId("comic-tile").nth(1);
+    await expect(tile.locator("img")).toBeVisible();
+    const box = (await tile.boundingBox())!;
+    const [x, y] = [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)];
+    const cdp = await page.context().newCDPSession(page);
+    // a scroll: the finger lands on page 2's tile and moves up at once
+    await touch(cdp, "touchStart", x, y);
+    for (let i = 1; i <= 8; i++) {
+      await touch(cdp, "touchMove", x, y - i * 12);
+      await page.waitForTimeout(16);
+    }
+    await touch(cdp, "touchEnd", x, y - 96);
+    await page.waitForTimeout(400);
+    expect(asked).toEqual([]);
+    // control: a finger that lands and stays (a tap on its way) starts the page's picture
+    const now = (await tile.boundingBox())!;
+    const [hx, hy] = [Math.round(now.x + now.width / 2), Math.round(now.y + now.height / 2)];
+    await touch(cdp, "touchStart", hx, hy);
+    await page.waitForTimeout(300);
+    expect(asked).toEqual(["2001.jpg"]);
+    await touch(cdp, "touchMove", hx, hy - 40);
+    await touch(cdp, "touchEnd", hx, hy - 40);
+  });
+});
+
+test("on a computer: the reader's timer or a key turning a page mid-drag doesn't pull the track back to the pointer", async ({ page }) => {
+  await setup(page);
+  await page.goto("/search?tags=wolf&view=2005");
+  await expect(viewer(page)).toHaveAttribute("data-pages", "");
+  const stage = (await page.getByTestId("viewer-stage").boundingBox())!;
+  const [x, y] = [stage.x + stage.width / 2, stage.y + stage.height / 2];
+  // every place this page's track is sent to, from here until the page is replaced
+  await viewer(page)
+    .locator(".viewer-track")
+    .evaluate((el) => {
+      const seen: string[] = [];
+      (window as unknown as { trackSeen: string[] }).trackSeen = seen;
+      new MutationObserver(() => seen.push((el as HTMLElement).style.transform)).observe(el, { attributes: true, attributeFilter: ["style"] });
+    });
+  // a drag to the left, 40 along (short of the 60 a turn needs)
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 4; i++) await page.mouse.move(x - 10 * i, y);
+  // → turns the page while the button is still down (as the reader's timer can); the pointer carries on a little, then lets go short
+  await page.keyboard.press("ArrowRight");
+  await page.mouse.move(x - 30, y);
+  await page.mouse.up();
+  await expect(viewer(page)).toHaveAttribute("data-post-id", "2002");
+  const seen = await page.evaluate(() => (window as unknown as { trackSeen: string[] }).trackSeen);
+  // once the turn sent the track a page over, nothing pulled it back toward the pointer (or to where it began)
+  const turned = seen.findIndex((t) => /translate3d\(-\d{3,}px/.test(t));
+  expect(turned).toBeGreaterThan(0);
+  expect(new Set(seen.slice(turned))).toEqual(new Set([seen[turned]]));
+});
+
+test.describe("installed app, on an iPhone: after a turn lands under an edge swipe", () => {
+  const { viewport, userAgent, isMobile, hasTouch } = devices["iPhone 13"];
+  test.use({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor: 1 });
+
+  const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+
+  async function turnUnderSwipe(page: Page, to: number) {
+    await setup(page);
+    await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
+    await page.goto("/search?tags=wolf&view=2005");
+    await expect(viewer(page)).toHaveAttribute("data-pages", "");
+    await expect(page.locator(".edge-strip")).toHaveCount(1);
+    const cdp = await page.context().newCDPSession(page);
+    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    await touch(cdp, "touchStart", 4, 400);
+    for (let i = 1; i <= 10; i++) await touch(cdp, "touchMove", 4 + ((to - 4) * i) / 10, 400 + i);
+    await expect(viewer(page)).toHaveAttribute("data-post-id", "2002");
+    await page.waitForTimeout(100);
+    await touch(cdp, "touchEnd", to, 410);
+  }
+
+  test("let go far, it goes back: the viewer closes onto the feed", async ({ page }) => {
+    await turnUnderSwipe(page, 300);
+    await expect(viewer(page)).toHaveCount(0);
+    expect(page.url()).not.toMatch(/view=/);
+  });
+
+  test("let go short, it springs back: the turned-to page stands where it should, with nothing of the swipe left on it", async ({ page }) => {
+    await turnUnderSwipe(page, 60);
+    await page.waitForTimeout(600);
+    await expect(viewer(page)).toHaveAttribute("data-post-id", "2002");
+    const left = await viewer(page).evaluate((el) => ({ x: Math.round(el.getBoundingClientRect().x), transform: (el as HTMLElement).style.transform, edge: (el as HTMLElement).hasAttribute("data-edge") }));
+    expect(left).toEqual({ x: 0, transform: "", edge: false });
+    await expect(page.locator(".edge-dim")).toHaveCount(0);
   });
 });

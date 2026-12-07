@@ -35,11 +35,7 @@ import { copyText } from "@/screens/actions";
 import { Toolbar } from "@/screens/feedParts";
 import { ibSubmission } from "@/lib/ib/submission";
 import { WaitImg } from "@/feed/picWait";
-import { warm } from "@/feed/picWaitWarm";
-import { displayUrl } from "@/lib/slideshow/media";
-
-/** A finger on a page (or on Play): its screen picture starts coming while the tap finishes, for the reader. */
-const warmPage = (p: Post | undefined) => void (p && warm(displayUrl(p, "sample"), true));
+import { warmOnPress, warmPage } from "@/feed/picWaitWarm";
 
 type Found =
   | { status: "loading" }
@@ -298,7 +294,7 @@ function IbTile({ n, page, here, src, onOpen }: { n: number; page: Post; here: b
       aria-current={here ? "page" : undefined}
       disabled={locked}
       onClick={onOpen}
-      onPointerDown={src ? () => warmPage(page) : undefined}
+      {...(src ? warmOnPress(() => page) : {})}
       data-testid="comic-tile"
       data-missing={locked || undefined}
     >
