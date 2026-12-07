@@ -261,11 +261,14 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   /** e621's first page as read behind a paint, saved for the feed with this key: the pill starts from it */
   const readBehind = useRef<{ key: string; at: number } | null>(null);
   useLayoutEffect(() => {
-    // not before e621 has answered for the key: the kept posts were filtered by last visit's blacklist
-    if (!feed || !session.user || !session.remember || !session.checked || seededFeeds.has(feed)) return;
-    seededFeeds.add(feed);
+    if (!feed || !session.user || !session.remember || seededFeeds.has(feed)) return;
     const name = session.user.name;
     const head = storage.loadFeedHead(name, feed.key, Date.now(), FEED_HEAD_KEEP);
+    // Kept longer than FEED_HEAD_TTL: not before e621 has answered for the key, as they were filtered by that
+    // visit's blacklist and one changed on e621.net since must never show (a review, 2026-12-07). Within it,
+    // painted at once as before.
+    if (head && !session.checked && Date.now() - head.at > FEED_HEAD_TTL) return;
+    seededFeeds.add(feed);
     const q = feed.queue;
     if (!head || !q.seed?.(head.posts, head.rawMax)) return;
     headAt.current = { q, at: head.at };

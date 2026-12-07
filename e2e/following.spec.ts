@@ -369,7 +369,7 @@ test("a reload paints the first posts saved last time before e621 answers, then 
   expect(mock.searches.slice(before).some((s) => s.tags === "search:subscriptions" && s.page === null)).toBe(false);
 });
 
-test("a launch hours later paints the saved first posts at once, asks for e621's first page before anything else, and keeps it behind the pill", async ({ page }) => {
+test("a launch hours later checks the sign-in first and never paints first posts kept that long before it answers", async ({ page }) => {
   const mock = await followingSignedIn(page);
   await page.goto("/following");
   await expect(status(page)).toHaveText("10 new since your last visit");
@@ -385,29 +385,21 @@ test("a launch hours later paints the saved first posts at once, asks for e621's
     age("e6ss:v1:marker:tester", 13 * 3600_000);
   });
   mock.setPosts([{ id: 1151, artist: "fox_artist" }, ...specs()]);
-  mock.meDelay = 3000;
+  mock.meDelay = 1500;
   const asked: string[] = [];
   page.on("request", (r) => {
     const u = new URL(r.url());
     if (u.hostname === "e621.net") asked.push(u.pathname);
   });
   await page.reload();
-  // painted before e621 answers anything, at the marker as last read
-  await expect(page.locator('[data-post-id="1150"]')).toBeVisible({ timeout: 1500 });
-  await expect(status(page)).toHaveText("10 new since your last visit");
-  // e621's first page, read behind the paint, goes first; the marker's row and the sign-in check after it
-  await expect(page.getByTestId("new-posts-pill")).toHaveText("1 new post");
-  expect((await ids(page))[0]).toBe(1150);
-  await expect.poll(() => asked.filter((p) => p !== "/posts.json").length).toBeGreaterThanOrEqual(2);
-  expect(asked[0]).toBe("/posts.json");
-  expect(asked.indexOf("/saved_searches.json")).toBeGreaterThan(0);
-  expect(asked.indexOf("/users/me.json")).toBeGreaterThan(asked.indexOf("/saved_searches.json"));
-  // The pill starts from the page already read: no second wait for it.
-  const firstPages = () => mock.searches.filter((s) => s.tags === "search:subscriptions" && s.page === null).length;
-  const n = firstPages();
-  await page.getByTestId("new-posts-pill").click();
-  await expect.poll(async () => (await ids(page))[0]).toBe(1151);
-  expect(firstPages()).toBe(n);
+  // nothing kept two hours shows while e621 hasn't answered for the key (a blacklist changed since must never show)
+  await page.waitForTimeout(1000);
+  await expect(page.locator('[data-post-id="1150"]')).toHaveCount(0);
+  // then e621's own first page, newest first
+  await expect.poll(async () => (await ids(page))[0], { timeout: 10_000 }).toBe(1151);
+  // the check went before any posts were asked for
+  expect(asked.indexOf("/users/me.json")).toBeGreaterThanOrEqual(0);
+  expect(asked.indexOf("/users/me.json")).toBeLessThan(asked.indexOf("/posts.json"));
   // and the next launch paints it
   await page.reload();
   await expect(page.locator('[data-post-id="1151"]')).toBeVisible({ timeout: 1500 });
