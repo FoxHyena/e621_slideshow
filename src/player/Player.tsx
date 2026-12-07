@@ -264,7 +264,10 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
 
   // Keep the buffer topped up as we move.
   useEffect(() => {
-    if (current) void queue?.ensure(postAt);
+    if (!current) return;
+    // the slide on screen is where the reader is: a late match leaves it and those before it (P3)
+    queue?.reached?.(postAt);
+    void queue?.ensure(postAt);
   }, [queue, postAt, current]);
 
   // ---- preloading -----------------------------------------------------------

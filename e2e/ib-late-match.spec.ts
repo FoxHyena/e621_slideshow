@@ -2,10 +2,10 @@ import { expect, ibOn, mockInkbunny, test, type IbMockSub } from "./ib-mock";
 import { mockE621 } from "./mock";
 
 /**
- * Review proof (P3, DECISIONS 2026-12-07): "a match that comes later hides posts only past the furthest post a screen has
- * asked for plus LATE_KEEP (24); a post the reader has reached never vanishes". In the grid, the first 30 tiles end within the
- * prefetch reach, so FeedView asks `ensure(posts.length - 1)` at once: the mark covers the whole first batch, and a late e621
- * match never hides any of it, even a tile far below the first screen that the reader has not reached.
+ * A late e621 match (P3, DECISIONS 2026-12-07 and its review): it hides posts past the furthest one the reader has had on
+ * screen, never one in view or above. In the grid, the first 30 tiles end within the prefetch reach, so FeedView asks
+ * `ensure(posts.length - 1)` at once; where the reader is comes from the tiles on screen (`reached`), not from that ask, so
+ * a blacklisted tile far below the first screen still goes.
  */
 const ARTIST = "Fox_Painter";
 const H = (n: number) => n.toString(16).padStart(32, "0");
@@ -41,4 +41,34 @@ test("in the grid, a late e621 match still hides a blacklisted post the reader h
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   // past where the reader is, a post with a blacklisted e621 tag goes (DECISIONS P3)
   await expect(far).toHaveCount(0);
+});
+
+// the 8th from the top (index 7): on the grid's first screen
+const NEAR = 9022;
+
+test("in the grid, a late e621 match leaves a blacklisted tile that is on screen, and hides the one below it", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const e6 = await mockE621(page, [
+    { id: 4512345, md5: H(1), tags: ["twin_tag"] },
+    { id: 4512346, md5: H(2), tags: ["twin_tag"] },
+  ]);
+  e6.searchDelay = (tags) => (tags.startsWith("md5:") ? 6000 : 0);
+  const both = (): IbMockSub[] => subs().map((s) => (s.id === NEAR ? { ...s, md5: [H(2)] } : s));
+  await mockInkbunny(page, both());
+  await ibOn(page);
+  await page.addInitScript(() => localStorage.setItem("e6ss:v1:search", JSON.stringify({ blacklist: "twin_tag" })));
+  await page.goto(`/ib-artist/${ARTIST}`);
+  await expect(page.getByTestId("post-card").first()).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("grid-toggle").click();
+  const tile = (id: number) => page.locator(`[data-testid="grid-tile"][data-post-id="${-(id * 10_000)}"]`);
+  await expect.poll(() => page.getByTestId("grid-tile").count()).toBeGreaterThanOrEqual(30);
+  const box = (await tile(NEAR).boundingBox())!;
+  expect(box.y + box.height).toBeLessThan(844);
+  await expect.poll(() => e6.searches.filter((s) => s.tags.startsWith("md5:")).length).toBe(1);
+  await page.waitForTimeout(8000);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // the tile in view stays where it was; the one below the screen goes
+  await expect(tile(NEAR)).toHaveCount(1);
+  expect((await tile(NEAR).boundingBox())!.y).toBe(box.y);
+  await expect(tile(FAR)).toHaveCount(0);
 });

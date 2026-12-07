@@ -71,11 +71,6 @@ export interface IbQueueOpts {
  * reader may never scroll to: the rest of the page waits (`carry`) and is asked for as the reader nears it.
  */
 export const FIRST_BATCH = 30;
-/**
- * A match from e621 that comes after its page was shown never takes a post out from under the reader: posts up to this many
- * past the furthest place a screen has asked from (`ensure`) stay, and gain e621's tags and "Also on e621" alone (P3).
- */
-export const LATE_KEEP = 24;
 /** A slow call (Inkbunny late or empty, not "slow down") is asked once more, quietly, before the feed says it couldn't reach. */
 const SLOW_TRIES = 1;
 
@@ -143,7 +138,11 @@ export class IbQueue implements SlideQueue {
   private reasks = 0;
   /** slow calls asked again, in a row */
   private slowTries = 0;
-  /** the furthest index a screen has asked from: where the reader has got to, near enough (a late match leaves what is before it) */
+  /**
+   * The furthest post a screen has had in view (`reached`: FeedView's furthest card or tile on screen, the player's slide). A late
+   * match leaves it and those before it. Not `ensure`'s index: that reaches ahead (FeedView asks from the last post once the end
+   * is in reach, at once for a first batch in the grid), and would have spared posts nobody had seen.
+   */
   private mark = -1;
   private abort = new AbortController();
   private rules: BlacklistRule[];
@@ -171,8 +170,11 @@ export class IbQueue implements SlideQueue {
     return this.posts.length === 0 && this.held.length === 0 ? Math.min(this.opts.firstBatch ?? this.pageSize, this.pageSize) : this.pageSize;
   }
 
-  ensure(index: number): Promise<void> {
+  reached(index: number) {
     this.mark = Math.max(this.mark, index);
+  }
+
+  ensure(index: number): Promise<void> {
     if (this.exhausted || this.error) return Promise.resolve();
     if (this.posts.length - 1 - index > REFILL_THRESHOLD) return Promise.resolve();
     // Silent on purpose: a queue of an account that has left is replaced, not mended. The registry drops it on every account
@@ -452,13 +454,13 @@ export class IbQueue implements SlideQueue {
 
   /**
    * Matches that came after the posts were shown: they join the posts, and a blacklisted one goes (as `setRules` does), but only
-   * past where the reader is (`mark` + `LATE_KEEP`): a card in view never vanishes, and the player's place never shifts (P3).
-   * Those the reader has reached stay, with e621's tags and "Also on e621".
+   * past where the reader is (`mark`, the furthest post they have had on screen): a card in view never vanishes, and the player's
+   * place never shifts (P3). Those the reader has reached stay, with e621's tags and "Also on e621".
    */
   private adopt(matches: ReadonlyMap<PostId, Post>) {
     if (matches.size === 0) return;
     const joined = this.keepBridged(bridgePosts(this.posts, matches, e621User()));
-    const reached = this.mark + LATE_KEEP;
+    const reached = this.mark;
     // e621 may rate it stricter than Inkbunny did: your ratings apply again
     const hidden = joined.filter((p, i) => i > reached && blacklistedBy(this.rules, p, this.opts.ctx));
     const rated = joined.filter((p, i) => i > reached && !hidden.includes(p) && !this.opts.ratings[p.rating]);

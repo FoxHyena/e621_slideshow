@@ -445,6 +445,15 @@ export function FeedView({
     restored.current = true;
   });
 
+  // The furthest post on screen (any part of it), read from the page after the switches above have scrolled it: Inkbunny's
+  // late e621 match leaves it and those above it, and may still hide what the reader hasn't reached (P3). Not `ensure`'s index.
+  useLayoutEffect(() => {
+    const m = q.reached && width > 0 && posts.length > 0 ? measure() : null;
+    if (!m || !q.reached) return;
+    const y = m.top + m.height;
+    q.reached(Math.min(posts.length - 1, grid ? Math.ceil(y / tiles.pitch) * tiles.cols - 1 : postAt(Math.min(indexAt(layout, y), rows.length - 1))));
+  });
+
   // The player closing over this list centres the last post it showed (or the nearest older one).
   const geometry = useRef({ grid, layout, tiles, posts });
   useLayoutEffect(() => {

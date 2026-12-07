@@ -44,6 +44,11 @@ export interface SlideQueue {
   readonly stats: QueueStats;
   readonly query: string;
   ensure(index: number): Promise<void>;
+  /**
+   * The furthest post the reader has had on screen (a card or tile in view, the player's slide), apart from `ensure`'s index,
+   * which reaches ahead. A source that changes posts after they were shown (Inkbunny's late e621 match) leaves it and those before.
+   */
+  reached?(index: number): void;
   remove(id: PostId): void;
   patch(id: PostId, patch: Partial<Post>): void;
   retry(): void;

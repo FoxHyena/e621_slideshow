@@ -562,3 +562,28 @@ describe("S4b: a slow child on the first paint, a seeded child, a survivor's twi
     expect(q.error).toBeNull();
   });
 });
+
+describe("the reader's place, told to each side (P3's late match)", () => {
+  /** A child that keeps the places it was told. */
+  class Told extends Fake {
+    told: number[] = [];
+    reached(index: number) {
+      this.told.push(index);
+    }
+  }
+
+  it("each child hears its own last post at or above the merged index, in its own list", async () => {
+    const e = new Told([e6At(10, 9), e6At(11, 7), e6At(12, 5)]);
+    const i = new Told([ibAt(1, 8), ibAt(2, 6), ibAt(3, 4)]);
+    const q = merged(e, i);
+    await drain(q);
+    expect(q.posts.map((p) => p.id)).toEqual([e6Id(10), ibKey(1, 0), e6Id(11), ibKey(2, 0), e6Id(12), ibKey(3, 0)]);
+    q.reached(2);
+    expect(e.told).toEqual([1]);
+    expect(i.told).toEqual([0]);
+    // nothing of Inkbunny's on screen yet: it hears nothing
+    q.reached(0);
+    expect(e.told).toEqual([1, 0]);
+    expect(i.told).toEqual([0]);
+  });
+});
