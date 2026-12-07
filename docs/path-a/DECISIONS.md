@@ -3355,4 +3355,25 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
     viewer by its page, so one hook never sees a second submission; left alone.
 - **Tests:** `e2e/comics-pager.spec.ts` (the review's six, unchanged, and four more: a scroll from a tile,
   the turn under a drag, and an edge swipe that goes back or springs back after a turn landed under it).
+
+## 2026-12-07 — The edge swipe's edge cases (a review of "Going back moves like iOS")
+- **Proved by a review** (`e2e/edge-swipe-cases.spec.ts`, each failing 3/3 before): a second finger on
+  the strip mid-swipe left the swipe stuck half-way, its dim up and the screen under it shown and
+  untouchable even after Back, and the next swipe took those styles as the originals; Back to Search
+  from its Results put the focus in the field and the tab bar away (the autofocus ran again whenever
+  <Activity> showed the screen); a long sheet didn't scroll from its left 20 px; a viewer pinch whose
+  second finger landed at the edge didn't zoom.
+- **Fixed** (`src/nav/edgeSwipe.ts`, `src/nav/focus.ts`, globals.css):
+  - A finger landing while another is down ends a swipe, which springs back; so do a touchcancel and a
+    turn of the device. A navigation from elsewhere mid-swipe (the Back button, a tab) drops it at once,
+    and letting go then makes no Back of its own. A swipe's cleanup always runs and puts back each
+    element's own values from before any swipe touched it.
+  - The strip claims only a first finger: while any other touch is down it lets touches through.
+  - While a sheet is open there is no strip; passive window listeners still close the sheet once a
+    finger from the edge has come 64 (DESIGN.md Motion unchanged).
+  - A screen's field takes focus once, as the screen opens, never on a return to it.
+- **Not changed, not proved:** `src/nav/viewport.ts` also runs in mobile Safari outside the installed
+  app (it can't be made to misbehave in Chromium); the strip's 20 px over holds and pointer-downs
+  (at iPhone width only 4 px of a card's hold, from 16 to 20; Search's suggestions start at 68); a
+  Back that never lands (the 1.5 s give-up already cleans up).
 - **Not checked:** a real iPhone.
