@@ -32,6 +32,9 @@ export const viewport: Viewport = {
   // Ground (DESIGN.md "Names and colours"): the browser bar and the launch screen.
   themeColor: "#020F23",
   viewportFit: "cover",
+  // No interactiveWidget: iOS ignores it, and Android's default (the keyboard covers, the layout stays)
+  // is what we want, since the bottom stack steps aside while a field is focused (globals.css) and
+  // "resizes-content" would lay out every 100dvh screen again as the keyboard moves.
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -44,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <style>{".crawl-page{display:block}"}</style>
         </noscript>
       </head>
-      <body className="min-h-full bg-black text-neutral-100 antialiased">
+      <body className="min-h-full bg-ground text-neutral-100 antialiased">
         <ClientShell />
         {children}
       </body>

@@ -7,12 +7,13 @@
  */
 import { Activity, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { boot } from "@/nav/boot";
-import { installEdgeSwipe } from "@/nav/edgeSwipe";
+import type { EdgeHost } from "@/nav/edgeSwipe";
+import { installViewportFix } from "@/nav/viewport";
 import { focusScreen, restoreFocus, trackOpeners } from "@/nav/focus";
 import { baseIndex, getNav, isOverlay, type Entry, type NavState } from "@/nav/history";
-import { lockScroll, restoreOffset, saveOffset, unlockScroll } from "@/nav/scroll";
+import { lockScroll, offsetOf, restoreOffset, saveOffset, unlockScroll } from "@/nav/scroll";
 import { runTransition, type NavDirection } from "@/nav/transition";
-import { activeTab, isBothResults, isIbResults, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
+import { activeTab, isBothResults, isIbResults, parentOf, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
@@ -51,6 +52,9 @@ function direction(prev: NavState, next: NavState): NavDirection {
       return "push";
     case "back":
       return "back";
+    case "tab":
+      // a tab tap's whole move, told once: down to its own root is a Back, to another tab a cross-fade
+      return activeTab(a.route.screen, a.from) === activeTab(b.route.screen, b.from) ? "back" : "tab";
     case "replace":
       return activeTab(a.route.screen, a.from) !== activeTab(b.route.screen, b.from) ? "tab" : "none";
     default:
@@ -74,6 +78,8 @@ export default function Shell() {
   // Boot runs in a layout effect, not in render: it writes history, and Next's patched
   // pushState updates the router, which React forbids while another component renders.
   const quiet = useRef(false);
+  // When the edge swipe went back (src/nav/edgeSwipe.ts): the finger did the motion, so none here.
+  const swiped = useRef(0);
   // Mirror the nav store into render state, inside a View Transition for push and back.
   useLayoutEffect(() => {
     const stopOpeners = trackOpeners(nav);
@@ -84,12 +90,16 @@ export default function Shell() {
     // It goes back to the app's name at the first move to another screen, never during the boot.
     let landed: Entry | null = null;
     const unsub = nav.store.subscribe(() => {
+      // a tab tap stepping back through pushed screens: shown once, where it lands (cause "tab")
+      if (nav.batching()) return;
       const next = nav.store.get();
       if (landed && !sameScreen(landed, baseOf(next))) {
         if (document.title !== SITE_NAME) document.title = SITE_NAME;
         landed = null;
       }
-      const dir = booting ? "none" : direction(prev, next);
+      const gesture = performance.now() - swiped.current < 1500;
+      swiped.current = 0;
+      const dir = booting || gesture ? "none" : direction(prev, next);
       const left = baseOf(prev);
       const box = screenOf(left);
       // A screen already hidden by an earlier, uncommitted move reads 0: keep its last offset.
@@ -132,7 +142,56 @@ export default function Shell() {
     };
   }, []);
 
-  useEffect(() => installEdgeSwipe(() => void nav.back({ gesture: true })), [nav]);
+  // The installed app's back swipe: the screen (or the player) follows the finger over the one under it.
+  // Its own chunk, fetched only in the installed app (a browser has its own swipe).
+  const settleEdge = useRef(() => {});
+  useEffect(() => {
+    const standalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (!standalone) return;
+    const host: EdgeHost = {
+      begin() {
+        const s = nav.store.get();
+        const top = s.stack[s.index];
+        // a sheet has no sideways motion of its own: it closes once the finger has come far enough
+        if (top.sheet !== null) return { kind: "trigger" };
+        if (top.depth === 0 && !parentOf(top.route, top.from)) return null;
+        if (isOverlay(top)) {
+          const players = document.querySelectorAll<HTMLElement>(".shell > .player");
+          const el = players[players.length - 1];
+          return el ? { kind: "drag", top: el, under: null, underY: 0 } : { kind: "trigger" };
+        }
+        const el = screenOf(top);
+        if (!el) return { kind: "trigger" };
+        if (s.index === 0 || top.depth === 0) return { kind: "drag", top: el, under: null, underY: 0 };
+        const below = s.stack[baseIndex(s.stack, s.index - 1)];
+        // (a hidden <Activity> has let go of its ref: found by its name instead)
+        const under = document.querySelector<HTMLElement>(`section.screen[data-id="${CSS.escape(rootOf(below) ?? below.key)}"]`);
+        // in the page but hidden (<Activity>): shown under the finger at the offset it was left at
+        return under && under !== el && under.getClientRects().length === 0
+          ? { kind: "drag", top: el, under, underY: offsetOf(offsetKey(below)) }
+          : { kind: "drag", top: el, under: null, underY: 0 };
+      },
+      back() {
+        swiped.current = performance.now();
+        void nav.back({ gesture: true });
+      },
+    };
+    let off: (() => void) | null = null;
+    let gone = false;
+    void import("@/nav/edgeSwipe").then(
+      (m) => {
+        if (gone) return;
+        settleEdge.current = m.settleEdge;
+        off = m.installEdgeSwipe(host);
+      },
+      () => {}, // offline after a deploy: no swipe this time, the Back button still works
+    );
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, [nav]);
+  useEffect(() => installViewportFix(), []);
   // what each press came from, for a popover to hang from (DESIGN.md "On a computer")
   useEffect(() => watchPresses(), []);
   useEffect(() => prefetchScreens(), []);
@@ -222,6 +281,8 @@ export default function Shell() {
     const prev = last.current;
     last.current = shown;
     if (prev === shown) return;
+    // a swipe's screens back to how they were, in this same frame as the screen it landed on
+    settleEdge.current();
     const from = baseOf(prev);
     const to = baseOf(shown);
     const left = prev.stack[prev.index];
@@ -242,6 +303,11 @@ export default function Shell() {
     restoreOffset(offsetKey(to));
     if (shown.cause === "push") focusScreen(el);
     else if (shown.cause === "back" || shown.cause === "pop") restoreFocus(from.key, el);
+    else if (shown.cause === "tab") {
+      // down to the tab's own root: back to what opened the screen; to another tab, focus stays on the tab
+      if (activeTab(from.route.screen, from.from) === activeTab(to.route.screen, to.from)) restoreFocus(from.key, el);
+      else if (document.activeElement === document.body) focusScreen(el);
+    }
   }, [shown]);
 
   // One stable ref callback; each screen names itself in data-id.

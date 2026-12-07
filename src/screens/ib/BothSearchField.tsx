@@ -19,6 +19,7 @@ import { mayBeArtist, SUGGEST_DEBOUNCE_MS, suggestArtists, suggestKeywords, type
 import type { AutocompleteTag } from "@/lib/e621/types";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
+import { useNavAutofocus } from "@/nav/focus";
 
 interface Found {
   term: string;
@@ -62,6 +63,8 @@ export function BothSearchField({
 }) {
   const listId = useId();
   const ref = useRef<HTMLInputElement>(null);
+  // after the push's slide, not during it (src/nav/focus.ts)
+  useNavAutofocus(ref, autoFocus);
   const creds = useStore(getSession().store, (s) => s.creds);
   const [query, setQuery] = useState<ReturnType<typeof tokenAt> | null>(null);
   const [found, setFound] = useState<Found | null>(null);
@@ -222,7 +225,6 @@ export function BothSearchField({
         autoComplete="off"
         autoCapitalize="off"
         autoCorrect="off"
-        autoFocus={autoFocus}
         onKeyDown={onKeyDown}
         onChange={(e) => {
           onChange(e.target.value);

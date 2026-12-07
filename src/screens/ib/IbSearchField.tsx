@@ -13,6 +13,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { formatCount } from "@/components/TagInput";
 import { mayBeArtist, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN, suggestArtists, suggestKeywords, type ArtistSuggestion, type KeywordSuggestion } from "@/lib/ib/suggest";
+import { useNavAutofocus } from "@/nav/focus";
 
 interface Found {
   term: string;
@@ -70,6 +71,8 @@ export function IbSearchField({
 }) {
   const listId = useId();
   const ref = useRef<HTMLInputElement>(null);
+  // after the push's slide, not during it (src/nav/focus.ts)
+  useNavAutofocus(ref, autoFocus);
   const [found, setFound] = useState<Found | null>(null);
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
@@ -180,7 +183,6 @@ export function IbSearchField({
         autoComplete="off"
         autoCapitalize="off"
         autoCorrect="off"
-        autoFocus={autoFocus}
         onKeyDown={onKeyDown}
         onChange={(e) => {
           onChange(e.target.value);

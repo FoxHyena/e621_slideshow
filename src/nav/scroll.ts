@@ -2,11 +2,32 @@ import type { PostId } from "@/lib/ib/ids";
 
 /**
  * Scroll offsets per history entry, and the scroll lock for the player and sheets
- * (ENGINEERING.md §1). Slice 1 keeps offsets in memory; post-anchored restore with a
- * 1-day localStorage copy lands with the feeds in slice 2, when screens scroll the document.
+ * (ENGINEERING.md §1). Offsets are kept in memory and copied to sessionStorage, so a reload (iOS
+ * dropping the installed app in the background) still lands Back where the screen was.
  */
 
-const offsets = new Map<string, number>();
+/** sessionStorage key: lives as long as the tab's history, whose entries the offsets belong to. */
+export const OFFSETS_KEY = "e6ss:offsets";
+/** the newest offsets kept across a reload */
+const KEEP = 60;
+
+function readOffsets(): Map<string, number> {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(OFFSETS_KEY) ?? "[]") as unknown;
+    if (Array.isArray(v)) return new Map(v.filter((e): e is [string, number] => Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "number"));
+  } catch {
+    // none kept, or no storage
+  }
+  return new Map();
+}
+const offsets = typeof window === "undefined" ? new Map<string, number>() : readOffsets();
+function keepOffsets(): void {
+  try {
+    sessionStorage.setItem(OFFSETS_KEY, JSON.stringify([...offsets].slice(-KEEP)));
+  } catch {
+    // full or blocked: offsets stay for this document
+  }
+}
 let locked: { y: number; land: number; prev: Partial<CSSStyleDeclaration> } | null = null;
 
 /** The document's scroll offset, or the offset it was locked at. Never 0 because of a lock. */
@@ -16,17 +37,60 @@ export function scrollY(): number {
 
 /** `el`: the screen's own scroller (slice 1); the document when omitted. */
 export function saveOffset(key: string, el?: HTMLElement | null): void {
+  // newest last, so the copy keeps the newest
+  offsets.delete(key);
   offsets.set(key, el ? el.scrollTop : scrollY());
+  keepOffsets();
 }
 
+/** The offset kept for `key` (0 when none): where the edge swipe shows the screen under the finger. */
+export function offsetOf(key: string): number {
+  return offsets.get(key) ?? 0;
+}
+
+let following: (() => void) | null = null;
+/** How long a restore keeps up with a screen still filling in (a reload, a feed loading). */
+const FOLLOW_MS = 3000;
+
 export function restoreOffset(key: string, el?: HTMLElement | null): void {
+  following?.();
   const y = offsets.get(key) ?? 0;
   if (el) el.scrollTop = y;
-  else if (!locked) window.scrollTo(0, y);
+  else if (!locked) {
+    window.scrollTo(0, y);
+    if (window.scrollY < y - 1) followDown(y);
+  }
+}
+
+/**
+ * The screen is shorter than its offset (its posts are still coming, after a reload): scroll on as it
+ * grows, until it gets there, the person touches the page, or FOLLOW_MS passes.
+ */
+function followDown(y: number): void {
+  if (typeof ResizeObserver === "undefined") return;
+  const again = () => {
+    if (locked) return;
+    window.scrollTo(0, y);
+    if (window.scrollY >= y - 1) stop();
+  };
+  const ro = new ResizeObserver(again);
+  const stops = ["touchstart", "wheel", "keydown", "pointerdown"] as const;
+  const timer = setTimeout(() => stop(), FOLLOW_MS);
+  const stop = () => {
+    if (following !== stop) return;
+    following = null;
+    ro.disconnect();
+    clearTimeout(timer);
+    for (const t of stops) window.removeEventListener(t, stop, true);
+  };
+  following = stop;
+  ro.observe(document.body);
+  for (const t of stops) window.addEventListener(t, stop, { capture: true, passive: true });
 }
 
 export function forgetOffset(key: string): void {
   offsets.delete(key);
+  keepOffsets();
 }
 
 export function isLocked(): boolean {
