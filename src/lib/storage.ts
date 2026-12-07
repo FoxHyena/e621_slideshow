@@ -4,8 +4,9 @@ import type { CurrentUser, Post, SavedSearchRow } from "./e621/types";
 import { DEFAULT_BLACKLIST } from "./query/blacklist";
 import type { DateFilter } from "./query/date";
 import type { Profile } from "./recommend/profile";
-import { EMPTY_TAG_CACHE, type TagCache } from "./recommend/sync";
-import { NO_OVERRIDES, type Overrides } from "./recommend/weights";
+import { EMPTY_TAG_CACHE, NO_OVERRIDES } from "./recommend/empty";
+import type { TagCache } from "./recommend/sync";
+import type { Overrides } from "./recommend/weights";
 import {
   DEFAULT_PLAYBACK,
   DEFAULT_SEARCH,

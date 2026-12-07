@@ -1,5 +1,6 @@
 import type { Post, TagCategoryName } from "../e621/types";
 import { NOBODY, NOT_ARTISTS } from "../feed/format";
+import { NO_OVERRIDES } from "./empty";
 import type { Profile } from "./profile";
 
 /** A tag must be on at least this many favorites to count. One odd favorite is not a taste. */
@@ -80,7 +81,7 @@ export interface Overrides {
   noArtists?: boolean;
 }
 
-export const NO_OVERRIDES: Overrides = { pinned: [], muted: [] };
+export { NO_OVERRIDES } from "./empty";
 
 /**
  * Lift of each tag: how much more common it is among the favorites than across e621.

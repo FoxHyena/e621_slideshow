@@ -23,6 +23,8 @@ export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_D
 // S1h: a held tag on an Inkbunny post's page (the post page asks for its submission through `ibSubmission`, above)
 export { onIbTag } from "@/screens/ib/tags";
 
-// S2a, S3b: what a chunk starts as it loads (boot.ts: the session and the seeds), shared with the inbox's own entry (inbox.ts)
-import { getIbSeeds, getIbSession } from "./boot";
-export { getIbSeeds, getIbSession };
+// S2a, S3b: what a chunk starts as it loads (boot.ts: the session, the seeds' sign-out), shared with the inbox's own entry (inbox.ts)
+import { getIbSession } from "./boot";
+export { getIbSession };
+// the seeds themselves (and with them e621's profile) only in the core: For You and Artists ask for them (`ibSeedsWait.ts`)
+export { getIbSeeds } from "@/state/ibSeeds";

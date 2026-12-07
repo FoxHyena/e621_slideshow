@@ -13,6 +13,7 @@ import { readSeeds, type SeedRead } from "@/lib/ib/seeds";
 import type { Seed } from "@/lib/recommend/profile";
 import { getIbFlags } from "./ibFlags";
 import { getIbSession } from "./ib";
+import { cacheKey } from "./ibSeedsKept";
 import { getRec } from "./rec";
 import type { Store } from "./store";
 
@@ -21,7 +22,6 @@ type Watch<T> = Pick<Store<T>, "get" | "subscribe">;
 
 /** What was found is used for this long before it is read again. */
 export const SEEDS_TTL_MS = 24 * 3600_000;
-const cacheKey = (user: string) => `ib-seeds:${user}`;
 
 interface Kept {
   v: 1;
@@ -138,20 +138,6 @@ export function createIbSeeds(deps: IbSeedsDeps): IbSeedsApi {
   session.subscribe(evaluate);
   evaluate();
   return { settled: () => wait };
-}
-
-/**
- * Signing out of (or changing) the Inkbunny account forgets what the device kept of it, even when the seeds themselves were
- * never started this visit (they start with For You, not with the chunk): the one thing the chunk's boot does, and it touches
- * neither e621's profile nor the network. Returns what stops it (tests).
- */
-export function forgetKeptOnSignOut(flags: Watch<{ user: string | null }>, kept: { del(key: string): Promise<unknown> } = bigStorage): () => void {
-  let who = flags.get().user?.toLowerCase() ?? null;
-  return flags.subscribe(() => {
-    const user = flags.get().user?.toLowerCase() ?? null;
-    if (who && who !== user) void kept.del(cacheKey(who));
-    who = user;
-  });
 }
 
 let instance: IbSeedsApi | null = null;

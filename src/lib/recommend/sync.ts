@@ -97,7 +97,7 @@ export interface TagCache {
   implied?: Record<string, { to: string[]; at: number }>;
 }
 
-export const EMPTY_TAG_CACHE: TagCache = { counts: {}, site: null };
+export { EMPTY_TAG_CACHE } from "./empty";
 
 /** Tags whose global count matters: enough support, and a category that carries weight. */
 export function tagsToLookUp(profile: Profile): string[] {
