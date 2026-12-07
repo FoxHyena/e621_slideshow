@@ -89,7 +89,8 @@ Everything under `src/lib/ib/` and `src/state/ib*.ts` is reachable only through 
 
 `client.ts` keeps its own sequential chain (the server's limits, per client and per sign-in, are a
 second line: PLAN §3b), a copy of the e621 lane's rules: priorities `user > page > bg`, aging 3 s,
-`AbortSignal` removal, **minimum gap 1,000 ms** (≤ 1 req/s per tab). Batches: `api_submissions` ≤ 100.
+`AbortSignal` removal, **minimum gap 1,000 ms** between starts (≤ 1 req/s per tab), **at most 2 calls in flight** and a 20 s
+timeout (DECISIONS 2026-12-07). Batches: `api_submissions` ≤ 100; a feed's first is 30 (`FIRST_BATCH`).
 
 - **The sid is filled in when a task is sent**, not when it's queued.
 - **One renewal at a time**: an error 2 on a guest sid starts one shared renewal (`api_login` guest +
@@ -109,7 +110,8 @@ second line: PLAN §3b), a copy of the e621 lane's rules: priorities `user > pag
   (`lib/slideshow/queue.ts`). `IbQueue` drops posts whose `rating` (General/Mature/Adult → s/q/e,
   UX §15) is off in the feed key's ratings, whatever Inkbunny's own filter returned (the guest
   bootstrap turns Adult on). Test: `e` off → no Adult post.
-- **Back-off**: 30 s on busy (§7) for every Inkbunny feed (O12.1). Never on `off`.
+- **Back-off**: 30 s on busy (§7) for every Inkbunny feed (O12.1). Never on `off`, and never on a slow answer
+  (the route's `503 {result:"slow"}`, a 504, the lane's own timeout): those are "unreachable" (DECISIONS 2026-12-07).
 - `/ib/web/*` doesn't use this lane: `webQueue` (§2). Sign-out queues behind in-flight web calls and
   uses the newest blob (their replies are dropped, but their rotated cookies are kept for the logout),
   so Inkbunny is never left with an orphaned website session.

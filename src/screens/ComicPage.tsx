@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { InlineLoader } from "@/components/Loader";
 import { StateBlock } from "@/components/State";
-import { comicOf, fetchPool, refreshComic, thumbOf, usePages, usePlace, type Page } from "@/feed/comics";
+import { comicOf, fetchPool, refreshComic, thumbOf, usePagesOf, usePlace, type Page } from "@/feed/comics";
 import { FollowPill } from "@/feed/FollowPill";
 import { revealed } from "@/feed/revealed";
 import { getTags } from "@/lib/e621/client";
@@ -33,6 +33,7 @@ import { useStore } from "@/state/store";
 import { copyText, openArtist } from "./actions";
 import { Toolbar, useStepAside } from "./feedParts";
 import { WaitImg } from "@/feed/picWait";
+import { warmOnPress, warmPage } from "@/feed/picWaitWarm";
 
 /** e621's pool page. */
 const poolUrl = (id: number) => `https://e621.net/pools/${id}`;
@@ -101,7 +102,7 @@ export function ComicScreen({ id }: { id: number }) {
   const pool = found.status === "ready" ? found.pool : null;
   const place = usePlace(id);
   const comic = pool ? comicOf(pool, place) : null;
-  const list = usePages(comic);
+  const { list, waiting } = usePagesOf(comic);
   const blacklist = useStore(getPrefs().store, blacklistOf);
   const username = useStore(getSession().store, (s) => s.user?.name);
   const rules = parseBlacklist(blacklist);
@@ -114,7 +115,8 @@ export function ComicScreen({ id }: { id: number }) {
   const startAt = placeAt >= 0 && list && readable(list[placeAt], rules, username) ? placeAt : firstAt;
   const sent = list?.filter((p): p is Post => !!p) ?? [];
   const firstPage = sent[0];
-  const lastPage = sent[sent.length - 1];
+  // the last page once every hundred is in: while a later one is out, the last sent so far is a middle page
+  const lastPage = list && !list.some((_, i) => waiting(i)) ? sent[sent.length - 1] : undefined;
   const by = firstPage ? (artists(firstPage)[0] ?? null) : null;
   const posts = usePostCount(by);
   const series = pool?.category !== "collection";
@@ -253,7 +255,7 @@ export function ComicScreen({ id }: { id: number }) {
             </div>
           </div>
           {startAt >= 0 && (
-            <button ref={play} type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onClick={() => read(startAt)} data-testid="comic-play">
+            <button ref={play} type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onPointerDown={() => warmPage(list?.[startAt])} onClick={() => read(startAt)} data-testid="comic-play">
               <Play aria-hidden />
             </button>
           )}
@@ -329,6 +331,7 @@ function Tile({
       aria-current={here ? "page" : undefined}
       disabled={missing || !page}
       onClick={onOpen}
+      {...(src ? warmOnPress(() => page) : {})}
       data-testid="comic-tile"
       data-missing={missing || undefined}
     >

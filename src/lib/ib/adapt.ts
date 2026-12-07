@@ -36,6 +36,8 @@ export interface IbFileRaw {
 export interface IbSubmissionRaw {
   submission_id: string;
   username: string;
+  /** the artist's user id (Watch writes with it: `artistIds.ts`) */
+  user_id?: string | number | null;
   title?: string | null;
   /** "Comic", "Picture/Pinup", "Sketch" … */
   type_name?: string | null;

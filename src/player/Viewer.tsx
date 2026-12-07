@@ -40,7 +40,9 @@ import { fullUrl, savePost } from "./save";
 import { act, actionLook } from "@/shell/toastLook";
 import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } from "./sheets";
 import { TimeLeft } from "./timeLeft";
-import { ComicBar, PagesSheet, setPlace, useComic, useIbSubmission, usePages, usePool } from "@/feed/comics";
+import { ComicBar, PagesSheet, setPlace, useComic, useIbSubmission, usePagesOf, usePool } from "@/feed/comics";
+import { aroundOf, END, releaseSpeed, settleMs, stepFrom, turnsOn } from "@/feed/comicPages";
+import { isWarm, pageSrc, warm } from "@/feed/picWaitWarm";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 import { e6Number, ibPageUrl, idFrom, idNumber, siteOf, submissionOf } from "@/lib/ib/ids";
@@ -64,13 +66,22 @@ const EDGE_PX = 24;
 /** A comic's page turns in this long (DESIGN.md "A comic"), and past this much of a sideways drag. */
 const TURN_MS = 320;
 const TURN_PX = 60;
+/** A shorter drag still turns when flung: at least this fast (px per ms), and this far. */
+const FLING = 0.45;
+const FLING_PX = 20;
+/** The dark between two pages as they pass. */
+const GAP = 16;
+/** A turn's curve: it carries on from the finger's speed and comes to rest. */
+const TURN_EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 /** While the reader plays, the buttons step aside after this long (as in the player). */
 const HIDE_CONTROLS_MS = 2500;
 
-/** Kept from page to page of a comic: whether the buttons show, and which side the new page comes in from. */
+/** Kept from page to page of a comic: whether the buttons show, and which way the last page turned (the pages ahead load first). */
 let chromeShown = true;
-let enterFrom = 0;
+let lastTurn: 1 | -1 | 0 = 0;
+/** (outside the component: a turn is never made while rendering) */
+const noteTurn = (d: 1 | -1 | 0) => void (lastTurn = d);
 
 interface View {
   s: number;
@@ -135,7 +146,7 @@ function PictureViewer({ base, top }: { base: Entry; top: Entry }) {
   useEffect(
     () => () => {
       chromeShown = true;
-      enterFrom = 0;
+      noteTurn(0);
     },
     [],
   );
@@ -170,7 +181,7 @@ function Reader({ base, top }: { base: Entry; top: Entry }) {
   useEffect(
     () => () => {
       chromeShown = true;
-      enterFrom = 0;
+      noteTurn(0);
     },
     [],
   );
@@ -196,12 +207,14 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
       return chromeShown;
     });
   const [zoomed, setZoomed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  // a page turned to was fetched and decoded beside this one: it is in at once, with no waiting place and no fade
+  const [warmed0] = useState(() => !!post && mediaKind(post) !== "video" && isWarm(displayUrl(post, "sample")));
+  const [loaded, setLoaded] = useState(warmed0);
   /** the picture would not come: the well stays, still, and the spinner goes */
   const [picFailed, setPicFailed] = useState(false);
-  /** the picture was there when the viewer opened (the feed showed this file): no waiting place at all */
-  const [cached, setCached] = useState(false);
-  const arrived = useRef(false);
+  /** the picture was there when the viewer opened (the feed showed this file, or it was turned to): no waiting place at all */
+  const [cached, setCached] = useState(warmed0);
+  const arrived = useRef(warmed0);
   /** the full file, once the picture is zoomed past fit and it has loaded */
   const [sharp, setSharp] = useState(false);
 
@@ -219,7 +232,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   useEffect(() => {
     if (stray && named) nav.replace({ ...top.route, read: { pool: named.id, page: named.post_ids[0] } });
   }, [stray]); // eslint-disable-line react-hooks/exhaustive-deps
-  const list = usePages(comic);
+  const { list, waiting } = usePagesOf(comic);
   const ids = comic?.pool.post_ids;
   const at = ids && post ? ids.findIndex((n) => idFrom(n) === post.id) : -1;
   const blacklist = useStore(getPrefs().store, blacklistOf);
@@ -234,60 +247,100 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     if (p === undefined) return true; // its ask failed: the page itself says what it is
     return displayUrl(p, "sample") !== null && (revealed.has(p.id) || blacklistedBy(rules, p, { username }) === null);
   };
-  /** The page a turn goes to (+1 on, -1 back), past the ones it can't land on; null at either end. */
-  const nearAt = (d: number) => {
-    if (!ids || at < 0) return -1;
-    for (let i = at + d; i >= 0 && i < ids.length; i += d) if (turnable(i)) return i;
-    return -1;
-  };
-  const near = (d: number) => {
+  /** A turn lands on page i, passes it, or waits for it (its hundred is still on its way). */
+  const land = (i: number) => (waiting(i) ? ("wait" as const) : turnable(i));
+  /** The page a turn goes to (+1 on, -1 back), past the ones it can't land on; END at either end, WAIT while the next isn't known. */
+  const nearAt = (d: 1 | -1) => (ids ? stepFrom(ids.length, at, d, land) : END);
+  const near = (d: 1 | -1) => {
     const i = nearAt(d);
     return i < 0 ? null : ids![i];
   };
-  // the pages either side load before they're turned to (only ones a turn can land on)
-  const preload = [-1, 1].map((d) => {
-    const p = list?.[nearAt(d)];
-    return (p && displayUrl(p, "sample")) || "";
-  });
+  // The pages around this one are fetched and decoded before they're turned to (only ones a turn can
+  // land on): two each way, and a third ahead the way the pages are turning. Held, so a turned-to
+  // page is on screen in its first frame.
+  const around = ids && list ? aroundOf(ids.length, at, lastTurn, land).map((i) => list[i]) : [];
+  // (this page first, when it is one to show: held too, so a turn back to it is as quick)
+  const warmed = [at >= 0 && list?.[at] && turnable(at) ? post : null, ...around].map((p) => (p ? (pageSrc(p) ?? "") : "")).join(" ");
   useEffect(() => {
-    for (const src of preload) if (src) new Image().src = src;
-  }, [preload[0], preload[1]]); // eslint-disable-line react-hooks/exhaustive-deps -- the two urls
+    warmed.split(" ").forEach((src, k) => warm(src, k < 3));
+  }, [warmed]);
   const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** Go to a page in this viewer's place (Back still closes the viewer). */
-  const goTo = (pid: number, from = 0) => {
+  const goTo = (pid: number) => {
     const to = idFrom(pid);
     if (to === null) return;
-    enterFrom = from;
     nav.replace(reading ? { ...top.route, read: { pool: reading.pool, page: pid } } : { ...top.route, view: postParam(to) });
   };
   const turning = useRef(false);
   const turnTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(turnTimer.current), []);
-  /** Turn one page on (+1) or back (-1): the picture slides off, the next comes in from the other side. */
-  const turn = (d: 1 | -1) => {
+  // ---- the pages side by side: a track that carries this page and the ones either side ------------
+  const track = useRef<HTMLDivElement>(null);
+  const trackX = useRef(0);
+  /** Move the track (this page and its neighbours) to x, at once or over `ms`. */
+  const moveTrack = (x: number, ms = 0) => {
+    trackX.current = x;
+    const el = track.current;
+    if (!el) return;
+    el.style.transition = ms ? `transform ${ms}ms ${TURN_EASE}` : "none";
+    el.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
+  };
+  /** One page's width and the dark between: how far a turn carries the track. */
+  const span = () => (stage.current?.clientWidth ?? 0) + GAP;
+  /** A drag that doesn't turn: the track goes back where it was. */
+  const unturn = () => {
+    if (trackX.current === 0) return;
+    moveTrack(0, reducedMotion() ? 0 : settleMs(trackX.current, span(), 0, TURN_MS));
+  };
+  /**
+   * Turn one page on (+1) or back (-1): the track carries this page off and the next one in, in one
+   * motion from wherever the finger let go (`v`, its speed in px per ms; 0 for a key or a button), and
+   * the page is the new one's once it has landed. The next page is on screen already, decoded: it
+   * doesn't wait or fade in again.
+   */
+  const turn = (d: 1 | -1, v = 0) => {
     if (reading?.ended) {
       // Previous (←), or a drag to the right on the end, goes back to the last page; the end goes no further
       if (d === -1) reading.setEnded(false);
+      unturn();
       return void paint(FIT, true);
     }
-    const pid = near(d);
+    const i = nearAt(d);
     // past the last page: the end (a comic does not loop, whatever Loop says)
-    if (pid === null && d === 1 && reading && list && !turning.current) {
+    if (i === END && d === 1 && reading && list && !turning.current) {
       reading.setPaused(true);
       reading.setEnded(true);
+      moveTrack(0);
       return void paint(FIT, true);
     }
-    if (pid === null || turning.current) return void paint(FIT, true);
-    const w = stage.current?.clientWidth ?? 0;
-    if (reducedMotion() || !w) return goTo(pid);
+    if (i < 0 || turning.current) {
+      if (!turning.current) unturn();
+      return void paint(FIT, true);
+    }
+    const pid = ids![i];
+    noteTurn(d);
+    const w = span();
+    if (reducedMotion() || w <= GAP) return goTo(pid);
     turning.current = true;
-    slide(-d * w);
-    turnTimer.current = setTimeout(() => {
+    paint(FIT);
+    const ms = settleMs(-d * w - trackX.current, w, v, TURN_MS);
+    moveTrack(-d * w, ms);
+    const landTurn = () => {
+      // a Back on its way (✕, Esc, an edge swipe during the settle): the entry is still this one until it
+      // lands, and a replace now would run onto the screen under it, opening the viewer again there
+      if (getNav().leaving()) return void (turnTimer.current = setTimeout(landTurn, 50));
       // still this viewer's entry (not closed, no sheet opened over it meanwhile): turn
-      if (getNav().current().key === top.key) return goTo(pid, d * w);
+      if (getNav().current().key === top.key) return goTo(pid);
       turning.current = false;
-      slide(0);
-    }, TURN_MS);
+      moveTrack(0);
+    };
+    turnTimer.current = setTimeout(landTurn, ms);
+  };
+  /** The pages either side, drawn beside this one (none while zoomed: nothing turns then). */
+  const besideOf = (d: 1 | -1): Post | null => {
+    if (!comic || zoomed || !list) return null;
+    const i = nearAt(d);
+    return i < 0 ? null : (list[i] ?? null);
   };
 
   // A video plays here since 2026-11-30 (DESIGN.md "A video: the viewer, the bar, the slideshow"):
@@ -361,38 +414,12 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     setZoomed(z);
     if (z) setSharp(true);
   };
-  /** Move the unzoomed picture sideways to x, at a page turn's pace. */
-  const slide = (x: number) => {
-    view.current = FIT;
-    const el = pic.current;
-    if (!el) return;
-    el.style.transition = `transform ${TURN_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
-    el.style.transform = `translate(${x}px, 0px)`;
-  };
-  // a turned-to page comes in from the side it was turned from
-  const picShown = !!post && displayUrl(post, "sample") !== null;
-  // Held by this page until the slide starts: an effect that runs again (Strict Mode, or the picture
-  // arriving a render later) slides it in again rather than leaving it off to the side.
-  const entering = useRef(enterFrom);
-  useLayoutEffect(() => {
-    enterFrom = 0;
-    const from = entering.current;
-    const el = pic.current;
-    if (!from || !el) return;
-    el.style.transition = "none";
-    el.style.transform = `translate(${from}px, 0px)`;
-    let f = requestAnimationFrame(() => {
-      f = requestAnimationFrame(() => {
-        entering.current = 0;
-        slide(0);
-      });
-    });
-    return () => cancelAnimationFrame(f);
-  }, [picShown]);
   /** Zoom to `s` keeping the screen point (cx, cy), from the stage's centre, where it is. */
   const zoomAt = (s: number, cx: number, cy: number, animate: boolean) => {
     // the wheel, the keys and a double tap all wait for the real picture (a video has none to wait for)
     if (!video && !loaded) return;
+    // a page on its way off isn't zoomed: the one coming in would leave the track (it holds no pages beside while zoomed)
+    if (turning.current) return;
     const v = view.current;
     const k = Math.min(MAX_ZOOM, Math.max(1, s)) / v.s;
     paint(clamp({ s: v.s * k, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }), animate);
@@ -635,7 +662,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   // ---- hands -------------------------------------------------------------------
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<
-    | { kind: "one"; x: number; y: number; v: View; moved: boolean; axis: "down" | "pan" | "turn" | "none" | null; t: number }
+    | { kind: "one"; x: number; y: number; v: View; moved: boolean; axis: "down" | "pan" | "turn" | "none" | null; t: number; seen: { x: number; t: number }[] }
     | { kind: "pinch"; d: number; mx: number; my: number; v: View }
     | null
   >(null);
@@ -655,12 +682,18 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     // pinch and double tap wait for the real picture (a video has none to wait for)
-    if (pointers.current.size === 2) gesture.current = video || loaded ? { kind: "pinch", ...two(), v: view.current } : null;
-    else if (pointers.current.size === 1) gesture.current = { kind: "one", x: e.clientX, y: e.clientY, v: view.current, moved: false, axis: null, t: performance.now() };
+    if (pointers.current.size === 2) {
+      // a second finger on a page being dragged sideways: the turn is let go, and the pinch begins
+      if (gesture.current?.kind === "one" && gesture.current.axis === "turn") unturn();
+      gesture.current = video || loaded ? { kind: "pinch", ...two(), v: view.current } : null;
+    } else if (pointers.current.size === 1)
+      gesture.current = { kind: "one", x: e.clientX, y: e.clientY, v: view.current, moved: false, axis: null, t: e.timeStamp, seen: [{ x: e.clientX, t: e.timeStamp }] };
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!pointers.current.has(e.pointerId)) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // a page turned under the finger (the reader's timer, a key): the finger is let go, or it would pull the track back
+    if (turning.current) gesture.current = null;
     const g = gesture.current;
     if (!g) return;
     if (g.kind === "pinch" && pointers.current.size >= 2) {
@@ -673,6 +706,9 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     if (g.kind !== "one") return;
     const dx = e.clientX - g.x;
     const dy = e.clientY - g.y;
+    // the last of the finger's way, for how fast it was going when it let go
+    g.seen.push({ x: e.clientX, t: e.timeStamp });
+    while (g.seen.length > 1 && e.timeStamp - g.seen[0].t > 100) g.seen.shift();
     if (!g.moved && Math.hypot(dx, dy) < 8) return;
     g.moved = true;
     // a mouse never drags the viewer shut: Esc and ✕ do that on a computer
@@ -687,18 +723,20 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
             : "none";
     if (g.axis === "pan") paint(clamp({ s: g.v.s, x: g.v.x + dx, y: g.v.y + dy }));
     else if (g.axis === "down") paint(FIT, false, Math.max(0, dy));
-    // no page that way: the picture holds back, a third of the finger's travel
-    else if (g.axis === "turn") paint({ s: 1, x: near(dx < 0 ? 1 : -1) === null ? dx / 3 : dx, y: 0 });
+    // the page and the one coming in move with the finger; no page that way: it holds back, a third of the finger's travel
+    else if (g.axis === "turn") moveTrack(nearAt(dx < 0 ? 1 : -1) < 0 ? dx / 3 : dx);
   };
   const onPointerUp = (e: React.PointerEvent) => {
     if (!pointers.current.delete(e.pointerId)) return;
+    // (as on a move: a page turned under the finger isn't turned back, or on again, by its letting go)
+    if (turning.current) gesture.current = null;
     const g = gesture.current;
     // a second finger that landed before the picture was in gave the gesture up: the last finger up puts the picture back
     if (!g && pointers.current.size === 0) paint(FIT, true);
     if (g?.kind === "pinch") {
       // the finger left on the glass carries on as a pan from here
       const [rest] = [...pointers.current.values()];
-      gesture.current = rest ? { kind: "one", x: rest.x, y: rest.y, v: view.current, moved: true, axis: "pan", t: 0 } : null;
+      gesture.current = rest ? { kind: "one", x: rest.x, y: rest.y, v: view.current, moved: true, axis: "pan", t: 0, seen: [] } : null;
       if (view.current.s < 1.01) paint(FIT, true);
       return;
     }
@@ -712,13 +750,15 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     }
     if (g.axis === "turn") {
       const dx = e.clientX - g.x;
-      if (Math.abs(dx) > TURN_PX) turn(dx < 0 ? 1 : -1);
-      else paint(FIT, true);
+      // how fast the finger was going as it let go: a flick turns short of the distance
+      const v = releaseSpeed(g.seen, { x: e.clientX, t: e.timeStamp });
+      if (turnsOn(dx, v, TURN_PX, FLING_PX, FLING)) turn(dx < 0 ? 1 : -1, v);
+      else unturn();
       return;
     }
     if (g.moved) return;
     // A tap shows or hides the buttons; a double tap zooms to 2.5 at the point, or back to fit.
-    const t = performance.now();
+    const t = e.timeStamp;
     if (t - lastTap.current < DOUBLE_TAP_MS) {
       clearTimeout(tapTimer.current);
       lastTap.current = 0;
@@ -755,7 +795,9 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   };
   const onPointerCancel = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
-    if (gesture.current?.kind === "one" && (gesture.current.axis === "down" || gesture.current.axis === "turn")) paint(FIT, true);
+    if (turning.current) gesture.current = null;
+    if (gesture.current?.kind === "one" && gesture.current.axis === "down") paint(FIT, true);
+    if (gesture.current?.kind === "one" && gesture.current.axis === "turn") unturn();
     gesture.current = null;
   };
   // the wheel zooms at the pointer (a computer); a native listener, so it can stop the page's scroll
@@ -920,91 +962,98 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
         onPointerCancel={onPointerCancel}
         data-testid="viewer-stage"
       >
-        {post && src && !hidden && (
-          <div ref={pic} className="viewer-pic" data-testid="viewer-pic">
-            {/* the picture's waiting place (DESIGN.md "The viewer's waiting picture"): its own shape, in Well wearing the band; the
-                small file fills it, blurred, once it has come; the real picture fades in over it (it sits first, so it is under) */}
-            {!video && !vid && !cached && <PicturePlace post={post} real={src} failed={picFailed} done={loaded} after={reducedMotion() ? 0 : 240} />}
-            {/* eslint-disable @next/next/no-img-element -- e621's CDN, shown as is */}
-            {vid && failed ? (
-              poster && <img src={poster} alt="" draggable={false} className="video-failed" data-testid="video-failed" />
-            ) : vid ? (
-              <video
-                key={tries}
-                ref={clip}
-                src={src}
-                poster={poster}
-                playsInline
-                loop
-                autoPlay
-                muted={muted}
-                onLoadStart={waitStart}
-                onLoadedMetadata={(e) => {
-                  // from the card's moment (the first try only: a retry starts where it can)
-                  const v = e.currentTarget;
-                  if (handed && handed.time > 0 && tries === 0) v.currentTime = Number.isFinite(v.duration) ? Math.min(handed.time, v.duration) : handed.time;
-                }}
-                onLoadedData={() => {
-                  setLoaded(true);
-                  waitEnd();
-                }}
-                onWaiting={waitStart}
-                onCanPlay={waitEnd}
-                onSeeked={waitEnd}
-                onPlaying={() => {
-                  waitEnd();
-                  setPlaying(true);
-                }}
-                // the buttons leave 2.5 s after it starts playing (`play`, not `playing`: a loop's
-                // seek back to the start fires `playing` again, and would keep them up for ever)
-                // (shown or hidden, they stay as they are: a double tap leaves them alone)
-                onPlay={() => {
-                  if (!scrubbing.current) stepAside(true);
-                }}
-                onPause={() => {
-                  setPlaying(false);
-                  waitEnd();
-                  // paused, they don't leave by themselves
-                  clearTimeout(hideTimer.current);
-                }}
-                onError={videoFailed}
-                data-testid="viewer-video"
-              />
-            ) : video ? (
-              <video
-                ref={clip}
-                src={src}
-                playsInline
-                loop
-                muted={playback.videoMuted}
-                onLoadedMetadata={(e) => setVideoSec(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null)}
-                onLoadedData={() => setLoaded(true)}
-              />
-            ) : (
-              <img
-                ref={imgRef}
-                src={src}
-                alt=""
-                draggable={false}
-                style={loaded ? undefined : { opacity: 0 }}
-                onLoad={(e) => {
-                  if (arrived.current) return;
-                  arrived.current = true;
-                  const el = e.currentTarget;
-                  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-                  // once decoded it comes in over the small file in 240 ms; reduced motion: at once
-                  void el.decode().catch(() => {}).then(() => {
-                    if (!still) el.setAttribute("data-pic-in", "");
+        <div ref={track} className="viewer-track">
+          {post && src && !hidden && (
+            <div ref={pic} className="viewer-pic" data-testid="viewer-pic">
+              {/* the picture's waiting place (DESIGN.md "The viewer's waiting picture"): its own shape, in Well wearing the band; the
+                  small file fills it, blurred, once it has come; the real picture fades in over it (it sits first, so it is under) */}
+              {!video && !vid && !cached && <PicturePlace post={post} real={src} failed={picFailed} done={loaded} after={reducedMotion() ? 0 : 240} />}
+              {/* eslint-disable @next/next/no-img-element -- e621's CDN, shown as is */}
+              {vid && failed ? (
+                poster && <img src={poster} alt="" draggable={false} className="video-failed" data-testid="video-failed" />
+              ) : vid ? (
+                <video
+                  key={tries}
+                  ref={clip}
+                  src={src}
+                  poster={poster}
+                  playsInline
+                  loop
+                  autoPlay
+                  muted={muted}
+                  onLoadStart={waitStart}
+                  onLoadedMetadata={(e) => {
+                    // from the card's moment (the first try only: a retry starts where it can)
+                    const v = e.currentTarget;
+                    if (handed && handed.time > 0 && tries === 0) v.currentTime = Number.isFinite(v.duration) ? Math.min(handed.time, v.duration) : handed.time;
+                  }}
+                  onLoadedData={() => {
                     setLoaded(true);
-                  });
-                }}
-                onError={() => setPicFailed(true)}
-              />
-            )}
-            {!video && sharp && full && full !== src && <img src={full} alt="" draggable={false} className="viewer-sharp" onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />}
-            {/* eslint-enable @next/next/no-img-element */}
-          </div>
-        )}
+                    waitEnd();
+                  }}
+                  onWaiting={waitStart}
+                  onCanPlay={waitEnd}
+                  onSeeked={waitEnd}
+                  onPlaying={() => {
+                    waitEnd();
+                    setPlaying(true);
+                  }}
+                  // the buttons leave 2.5 s after it starts playing (`play`, not `playing`: a loop's
+                  // seek back to the start fires `playing` again, and would keep them up for ever)
+                  // (shown or hidden, they stay as they are: a double tap leaves them alone)
+                  onPlay={() => {
+                    if (!scrubbing.current) stepAside(true);
+                  }}
+                  onPause={() => {
+                    setPlaying(false);
+                    waitEnd();
+                    // paused, they don't leave by themselves
+                    clearTimeout(hideTimer.current);
+                  }}
+                  onError={videoFailed}
+                  data-testid="viewer-video"
+                />
+              ) : video ? (
+                <video
+                  ref={clip}
+                  src={src}
+                  playsInline
+                  loop
+                  muted={playback.videoMuted}
+                  onLoadedMetadata={(e) => setVideoSec(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : null)}
+                  onLoadedData={() => setLoaded(true)}
+                />
+              ) : (
+                <img
+                  ref={imgRef}
+                  src={src}
+                  alt=""
+                  draggable={false}
+                  style={loaded ? undefined : { opacity: 0 }}
+                  onLoad={(e) => {
+                    if (arrived.current) return;
+                    arrived.current = true;
+                    const el = e.currentTarget;
+                    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    // once decoded it comes in over the small file in 240 ms; reduced motion: at once
+                    void el.decode().catch(() => {}).then(() => {
+                      if (!still) el.setAttribute("data-pic-in", "");
+                      setLoaded(true);
+                    });
+                  }}
+                  onError={() => setPicFailed(true)}
+                />
+              )}
+              {!video && sharp && full && full !== src && <img src={full} alt="" draggable={false} className="viewer-sharp" onLoad={(e) => e.currentTarget.setAttribute("data-in", "")} />}
+              {/* eslint-enable @next/next/no-img-element */}
+            </div>
+          )}
+          {/* the pages either side, after this one so it stays the stage's first picture */}
+          {([-1, 1] as const).map((d) => {
+            const p = besideOf(d);
+            return p && <Beside key={String(p.id)} post={p} side={d} />;
+          })}
+        </div>
       </div>
       {post && video && !loaded && !picFailed && !hidden && !ended && !vid && (
         <div className="player-center">
@@ -1273,6 +1322,41 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
           }
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * A page beside the one on screen (the one before or after it in a comic), drawn where a turn brings it
+ * in: the finger carries it with the page, so it is seen coming. Its picture was asked for ahead (`warm`);
+ * until it is in, its waiting place stands there, the small file blurred, as the page's own would.
+ */
+function Beside({ post, side }: { post: Post; side: 1 | -1 }) {
+  const src = pageSrc(post);
+  const [loaded, setLoaded] = useState(() => isWarm(src));
+  const [cached] = useState(loaded);
+  if (!src) return null;
+  return (
+    <div
+      className="viewer-pic viewer-beside"
+      data-testid="viewer-beside"
+      data-side={side < 0 ? "prev" : "next"}
+      data-post-id={post.id}
+      aria-hidden
+      style={{ transform: `translate3d(calc(${side * 100}% + ${side * GAP}px), 0, 0)` }}
+    >
+      {!cached && <PicturePlace post={post} real={src} done={loaded} after={0} beside />}
+      {/* eslint-disable-next-line @next/next/no-img-element -- e621's CDN, shown as is */}
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        style={loaded ? undefined : { opacity: 0 }}
+        ref={(el) => {
+          if (el?.complete && el.naturalWidth > 0 && !loaded) setLoaded(true);
+        }}
+        onLoad={(e) => void e.currentTarget.decode().catch(() => {}).then(() => setLoaded(true))}
+      />
     </div>
   );
 }

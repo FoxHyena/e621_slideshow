@@ -157,12 +157,20 @@ function useFill(name: string, start: boolean): Fill {
     };
     q = ibQueue(
       { kind: "artist", name },
-      { ratings: prefs.search.ratings, media: decodeArtist("").media, user: getIbFlags().store.get().user, bridge: false },
+      // a preview: six posts in the background lane, not a page of 100 at your priority (six cards could spend the hour)
+      { ratings: prefs.search.ratings, media: decodeArtist("").media, user: getIbFlags().store.get().user, bridge: false, preview: true },
       parseBlacklist(blacklistOf(prefs)),
       read,
     );
-    void q.ensure(2).then(read, read);
-    return () => q?.dispose();
+    // its one page read: what it has is what the card shows (fewer than three left by the filters too). Not once it is disposed
+    // (another screen opened over the page): its read was dropped, not done, and the card reads again when the page shows
+    let live = true;
+    const finish = () => live && q && setFill({ posts: q.posts.slice(0, 3), total: q.total, done: true });
+    void q.ensure(2).then(finish, finish);
+    return () => {
+      live = false;
+      q?.dispose();
+    };
   }, [name, start]);
   return fill;
 }

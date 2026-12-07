@@ -2,7 +2,9 @@
  * Focus on navigation (UX §9.2): a push moves focus to the new screen's heading; Back
  * returns it to whatever opened the screen, or to the heading if that's gone.
  */
+import { useEffect, useRef, type RefObject } from "react";
 import type { Nav } from "./history";
+import { navMotionDone } from "./transition";
 
 const openers = new Map<string, Element>();
 
@@ -51,4 +53,32 @@ export function restoreFocus(leftKey: string, screen: HTMLElement | null): void 
   const el = openers.get(leftKey);
   if (el instanceof HTMLElement && el.isConnected && screen?.contains(el)) el.focus({ preventScroll: true });
   else focusScreen(screen);
+}
+
+/**
+ * A field that wants focus as its screen opens (Search's, to raise the keyboard): at once when nothing
+ * is moving, so it still counts as part of the tap; after a push's slide otherwise, so iOS doesn't pan
+ * the page to where the field stood mid-slide (the strip of nothing under the app, owner 2026-12-07).
+ * Once, as the screen opens (as `autoFocus` on mount was): a screen hidden in <Activity> runs its
+ * effects again when it is shown, and a Back onto it leaves focus to the shell (restoreFocus).
+ */
+export function useNavAutofocus(ref: RefObject<HTMLElement | null>, on: boolean | undefined): void {
+  // kept while <Activity> hides the screen, as its state is
+  const done = useRef(false);
+  useEffect(() => {
+    if (!on || done.current) return;
+    const go = () => {
+      const el = ref.current;
+      if (!el?.isConnected) return;
+      done.current = true;
+      if (document.activeElement !== el) el.focus({ preventScroll: true });
+    };
+    const moving = navMotionDone();
+    if (!moving) return go();
+    let live = true;
+    void moving.then(() => live && go());
+    return () => {
+      live = false;
+    };
+  }, [on, ref]);
 }

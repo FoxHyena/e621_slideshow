@@ -44,6 +44,16 @@ export class Busy extends Error {
     super("busy");
   }
 }
+/**
+ * Inkbunny too slow to start its answer (its headers or its first chunk late): a Busy(503) to the website routes, as before,
+ * and `{result:"slow"}` to the API route, which the app reads as a failed call without pausing every feed (nobody asked us
+ * to slow down; DECISIONS 2026-12-07).
+ */
+export class Slow extends Busy {
+  constructor() {
+    super(503);
+  }
+}
 /** How long the first chunk of an answer may take before the pass-through gives up on it. */
 export const FIRST_CHUNK_MS = 10_000;
 /** `p`, or Busy(503) when it takes longer than `ms`. */
@@ -104,7 +114,7 @@ export function patient(up: Upstream, ms = FIRST_CHUNK_MS): Upstream {
     try {
       return await up(url, { ...init, signal: ac.signal });
     } catch (e) {
-      if (ac.signal.aborted) throw new Busy(503);
+      if (ac.signal.aborted) throw new Slow();
       throw e;
     } finally {
       clearTimeout(timer);
@@ -128,7 +138,7 @@ export async function nonEmpty(
   const reader = body.getReader();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, fail) => {
-    timer = setTimeout(() => fail(new Busy(503)), ms);
+    timer = setTimeout(() => fail(new Slow()), ms);
   });
   let first: ReadableStreamReadResult<Uint8Array>;
   try {

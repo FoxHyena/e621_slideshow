@@ -129,7 +129,17 @@ export function createFavs(
     const at = epoch.ib;
     const want = store.get().overlay.get(id);
     if (want === undefined || want === server.get(id)) return;
-    const out = await ib.send(submissionOf(id), want);
+    let out: IbHeartOutcome;
+    try {
+      out = await ib.send(submissionOf(id), want);
+    } catch {
+      // the Inkbunny chunk didn't load (offline, a deploy meanwhile): nothing was sent, so the heart goes back and says so
+      // (a tap undone meanwhile already shows what Inkbunny has: nothing to say)
+      if (at !== epoch.ib || store.get().overlay.get(id) !== want) return;
+      rollBack(id, want);
+      onError("Couldn't reach Inkbunny");
+      return;
+    }
     // the account changed: its overlay was wiped with it
     if (at !== epoch.ib) return;
     // the website session changed under this heart (another heart's answer, a re-sign-in): nothing was sent

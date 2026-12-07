@@ -17,6 +17,8 @@ import { parseJar } from "./cookies";
 import { clientIp, clientKey } from "./client";
 import {
   Busy,
+  FIRST_CHUNK_MS,
+  Slow,
   IB,
   UA,
   inTime,
@@ -66,9 +68,13 @@ const routeOf = (path: string): Route | null =>
  * Tries per API call. Through Cloudflare, Inkbunny sometimes answers 200 with an empty body (Gate 0,
  * live: about 4 in 10 calls; not seen in 4 direct tries from home); a later try usually goes through.
  * Each extra try is charged to the client's limits like a request of its own. `logout` is sent once:
- * an empty answer to it is "busy", and the app's next sign-out finds the sid already gone or not.
+ * an empty answer to it is "slow", and the app's next sign-out finds the sid already gone or not.
+ * Two tries, each with `API_TRY_MS` for its headers and first chunk together: a slow Inkbunny costs the
+ * app's lane about 16 s, not the minute three tries of 10 + 10 s took (DECISIONS 2026-12-07).
  */
-export const API_TRIES = 3;
+export const API_TRIES = 2;
+/** One API try's headers and first chunk, together. Inkbunny's API answers in about half a second (PLAN P12). */
+export const API_TRY_MS = 8_000;
 /**
  * How long a request may keep starting new fetches upstream (REVIEWS port round 1, code review #4).
  * Before a website form is posted: SOFT_MS, then busy, so nothing is left half done. After: the
@@ -280,7 +286,7 @@ export function makeHandler(up: Upstream) {
       // Once a website form has been posted (the password, the heart), the follow-ups are still
       // charged but always run, so a sign-in or heart that took is finished, not lost (REVIEWS Gate 0
       // live fix, round 3); visit's HOPS and EMPTY_RETRIES bound them. Headers later than 10 s: busy.
-      const timed = patient(up);
+      const timed = patient(up, route === "api" ? API_TRY_MS : FIRST_CHUNK_MS);
       const started = Date.now();
       let fetches = 0;
       let posted = false;
@@ -344,6 +350,7 @@ export function makeHandler(up: Upstream) {
         // An empty 200 is told apart by its first chunk; anything else streams through as before.
         const tries = m[1] === "logout" ? 1 : API_TRIES;
         for (let attempt = 1; ; attempt++) {
+          const began = Date.now();
           const r = await metered(`${IB}/api_${m[1]}.php`, init);
           if (isRedirect(r.status)) {
             await r.body?.cancel();
@@ -351,10 +358,10 @@ export function makeHandler(up: Upstream) {
           }
           const stream = NULL_BODY.has(r.status)
             ? null
-            : await nonEmpty(r.body);
+            : await nonEmpty(r.body, Math.max(1, began + API_TRY_MS - Date.now()));
           if (r.status === 200 && !stream) {
-            // still empty after every try: the app shows "Inkbunny is resting"
-            if (attempt >= tries) return json(503, { result: "busy" });
+            // still empty after every try: this call failed, slowly (not "slow down": the app's other feeds go on)
+            if (attempt >= tries) return json(503, { result: "slow" });
             // the next try costs like a request of its own (`metered`), and a sign-in like a sign-in
             if (creds && !(await signInAllowed()))
               return json(429, { result: "busy" });
@@ -419,7 +426,9 @@ export function makeHandler(up: Upstream) {
         cookie ? { ...r, session: await seal(cookie, key, opened.t) } : r,
       );
     } catch (e) {
-      // A limit spent part way, or Inkbunny too slow to start answering: "Inkbunny is resting".
+      // Inkbunny too slow to start an API answer: that call failed ("slow"; the app doesn't pause every feed for it)
+      if (e instanceof Slow && new URL(req.url).pathname.startsWith(`${PREFIX}/api/`)) return json(503, { result: "slow" });
+      // A limit spent part way, or Inkbunny too slow on a website route: "Inkbunny is resting".
       if (e instanceof Busy) return json(e.status, { result: "busy" });
       // Inkbunny unreachable, a redirect refused, a limiter down. Say nothing more: no message, no log.
       return json(502, { result: "upstream" });

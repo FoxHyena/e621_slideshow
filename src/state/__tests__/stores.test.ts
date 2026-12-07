@@ -5,9 +5,12 @@ import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { e6Id } from "@/lib/ib/ids";
 
 const getCurrentUser = vi.fn();
+/** the lane's first requests have gone (src/lib/e621/client.ts whenSettled): at once, unless a test holds it */
+let settle: () => Promise<void> = () => Promise.resolve();
 vi.mock("@/lib/e621/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/e621/client")>()),
   getCurrentUser: (...a: unknown[]) => getCurrentUser(...a),
+  whenSettled: () => settle(),
 }));
 
 const { createPrefs, blacklistOf } = await import("../prefs");
@@ -24,6 +27,7 @@ beforeEach(() => {
     removeItem: (k: string) => void ls.delete(k),
   });
   getCurrentUser.mockReset();
+  settle = () => Promise.resolve();
 });
 
 const KEY = { username: "fox", apiKey: "k123" };
@@ -57,6 +61,21 @@ describe("session", () => {
     expect(saved("account:fox")).toMatchObject({ id: 1, name: "fox", blacklisted_tags: "gore\nnew_rule" });
     // The account record never holds the key.
     expect(JSON.stringify(saved("account:fox"))).not.toContain("k123");
+  });
+
+  it("checks a saved key first, before any screen's request, and is checked only once e621 answers (review, 2026-12-07)", async () => {
+    ls.set("e6ss:v1:creds", JSON.stringify(KEY));
+    ls.set("e6ss:v1:account:fox", JSON.stringify(user()));
+    let answer!: (u: unknown) => void;
+    getCurrentUser.mockReturnValue(new Promise((r) => (answer = r)));
+    const s = createSession(null, createPrefs());
+    // signed in from the saved account at once, but its blacklist is last visit's until e621 answers
+    expect(s.store.get()).toMatchObject({ ready: true, checked: false });
+    const v = s.verify();
+    expect(getCurrentUser).toHaveBeenCalledWith(KEY);
+    answer(user());
+    await v;
+    expect(s.store.get()).toMatchObject({ checked: true });
   });
 
   it("signs the saved account out when e621 refuses the key, and keeps it when e621 can't be reached", async () => {

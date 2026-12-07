@@ -5,7 +5,7 @@ import type { Feed, Registry } from "@/state/feeds";
 import { getIbWatches, type IbWatchesApi } from "@/state/ibWatches";
 import { lookupMatches } from "./bridgeFeed";
 import { ibCall, type IbCallOpts } from "./client";
-import { IbQueue, type IbCall, type IbSearchFields } from "./queue";
+import { FIRST_BATCH, IbQueue, type IbCall, type IbSearchFields } from "./queue";
 
 /**
  * The Inkbunny feeds a guest can open (ENGINEERING §2 "feeds.ts"): an artist's gallery or scraps,
@@ -36,7 +36,12 @@ export interface IbFeedEnv {
   bridge?: boolean;
   /** Hide favorited (S2c): posts you have favorited on Inkbunny are left out (the account's own `favorite` flag) */
   hideFaved?: boolean;
+  /** A small preview ("Inkbunny suggests"): `PREVIEW_PAGE` posts, one page, in the background lane */
+  preview?: boolean;
 }
+
+/** A preview's page: enough for a card's three tiles after the filters, most of the time. */
+export const PREVIEW_PAGE = 6;
 
 const NAME = /^[\w-]{1,64}$/;
 
@@ -139,6 +144,9 @@ export function ibQueue(spec: IbFeedSpec, env: IbFeedEnv, rules: BlacklistRule[]
     memory: spec.kind === "inbox" ? env.user : null,
     watching: spec.kind === "inbox" ? watchingKnown : undefined,
     hideFaved: env.hideFaved,
+    firstBatch: FIRST_BATCH,
+    // a preview reads a few posts, one page, behind what you opened (P1: six cards could spend the hour, two calls each at your priority)
+    ...(env.preview ? { pageSize: PREVIEW_PAGE, lane: "bg" as const, maxPages: 1 } : {}),
     bridge: env.bridge === false ? undefined : (posts, signal) => lookupMatches(posts, { signal, lane: "page" }),
   });
 }

@@ -169,21 +169,104 @@ describe("the Inkbunny lane", () => {
   };
   const kind = (r: { err: Error } | { ok: unknown }) => ("err" in r ? ((r.err as InstanceType<typeof lane.IbError>).kind ?? r.err.name) : "ok");
 
-  it("a call that never answers times out, even without AbortSignal.any, and the lane goes on after the pause (S1d round 2, #1; round 3, #1)", async () => {
+  it("a call that never answers times out, even without AbortSignal.any (S1d round 2, #1; round 3, #1)", async () => {
     hanging((n) => (n === 1 ? "fetch" : null));
     const ac = new AbortController();
     const first = outcome(lane.ibCall("search", {}, { signal: ac.signal }));
-    const second = lane.ibCall("search", {});
     await vi.advanceTimersByTimeAsync(lane.IB_TIMEOUT_MS - 100);
     expect(sent).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(110);
-    expect(kind(await first)).toBe("unreachable");
-    // past the route's own limits: every feed waits as after "slow down"
-    await vi.advanceTimersByTimeAsync(lane.IB_BACKOFF_MS - 1000);
-    expect(sent).toHaveLength(1);
+    const r = await first;
+    expect(kind(r)).toBe("unreachable");
+    // slow, not "slow down": the error says so, and nothing pauses (DECISIONS 2026-12-07)
+    expect("err" in r && (r.err as InstanceType<typeof lane.IbError>).slow).toBe(true);
+    expect(lane.ibPausedUntil()).toBe(0);
+    const next = lane.ibCall("search", {});
     await vi.advanceTimersByTimeAsync(1100);
+    await next;
+    expect(sent).toHaveLength(2);
+  });
+
+  it("one slow reply doesn't hold the others: a second call goes out a second later, and a third waits for one of them (P2, 2026-12-07)", async () => {
+    hanging((n) => (n === 1 ? "fetch" : null));
+    const first = outcome(lane.ibCall("search", { n: "1" }));
+    const second = lane.ibCall("search", { n: "2" });
+    const third = lane.ibCall("search", { n: "3" });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(sent).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2);
     await second;
     expect(sent).toHaveLength(2);
+    expect(sent[1].at - sent[0].at).toBeGreaterThanOrEqual(lane.IB_GAP_MS);
+    // the second's place is free again: the third goes a second after it
+    await vi.advanceTimersByTimeAsync(1001);
+    await third;
+    expect(sent).toHaveLength(3);
+    expect(sent[2].at - sent[1].at).toBeGreaterThanOrEqual(lane.IB_GAP_MS);
+    // never more than two out at once: with two hanging, a fourth waits
+    await vi.advanceTimersByTimeAsync(lane.IB_TIMEOUT_MS);
+    expect(kind(await first)).toBe("unreachable");
+  });
+
+  it("never more than two calls out at once, and starts stay a second apart", async () => {
+    ss.set("e6ss:v1:ib-guest", "g");
+    live.add("g");
+    const releases: (() => void)[] = [];
+    let out = 0;
+    let most = 0;
+    handler = (s, f) => {
+      out++;
+      most = Math.max(most, out);
+      return new Promise((r) => releases.push(() => (out--, r(inkbunny(s, f) as Response))));
+    };
+    const calls = [1, 2, 3, 4].map((n) => lane.ibCall("search", { n: String(n) }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent).toHaveLength(2);
+    releases.shift()!();
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(sent).toHaveLength(3);
+    while (releases.length) {
+      releases.shift()!();
+      await vi.advanceTimersByTimeAsync(1100);
+    }
+    await Promise.all(calls);
+    expect(most).toBe(2);
+    for (let i = 1; i < sent.length; i++) expect(sent[i].at - sent[i - 1].at).toBeGreaterThanOrEqual(lane.IB_GAP_MS);
+  });
+
+  it("the guest is kept across launches (localStorage, with its age) and made anew when old (P5)", async () => {
+    const ls = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) });
+    await Promise.all([lane.ibCall("search", {}), settle()]);
+    expect(JSON.parse(ls.get("e6ss:v1:ib-guest")!).sid).toBe("guest1");
+    // a relaunch: a fresh module finds it and signs nobody in
+    vi.resetModules();
+    lane = await import("@/lib/ib/client");
+    sent.length = 0;
+    await Promise.all([lane.ibCall("search", {}), settle()]);
+    expect(sent.map((s) => s.script)).toEqual(["search"]);
+    expect(sent[0].fields.sid).toBe("guest1");
+    // older than the limit: a new guest
+    ls.set("e6ss:v1:ib-guest", JSON.stringify({ sid: "guest1", at: Date.now() - lane.IB_GUEST_MAX_MS - 1 }));
+    vi.resetModules();
+    lane = await import("@/lib/ib/client");
+    sent.length = 0;
+    await Promise.all([lane.ibCall("search", {}), settle()]);
+    expect(sent.map((s) => s.script)).toEqual(["login", "userrating", "search"]);
+  });
+
+  it("a guest sign-in outlives the screen that started it: its caller's abort doesn't throw it away (P5)", async () => {
+    const ac = new AbortController();
+    const first = outcome(lane.ibCall("search", { n: "1" }, { signal: ac.signal }));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(sent.map((s) => s.script)).toEqual(["login"]);
+    ac.abort();
+    expect("err" in (await first)).toBe(true);
+    const next = lane.ibCall("search", { n: "2" });
+    await settle();
+    await next;
+    expect(sent.filter((s) => s.script === "login")).toHaveLength(1);
+    expect(sent.map((s) => s.script)).toEqual(["login", "userrating", "search"]);
   });
 
   it("the timeout covers a body that never ends (S1d round 3, #2)", async () => {
@@ -252,6 +335,12 @@ describe("the error map (ENGINEERING §7, O12.3)", () => {
     expect(await kindOf(() => new Response("<html>slow down</html>", { status: 429 }))).toBe("busy");
     expect(await kindOf(() => new Response("oops", { status: 500 }))).toBe("busy");
     expect(await kindOf(() => json({ result: "upstream" }, 502))).toBe("unreachable");
+    // Inkbunny slow or empty (the route's `slow`), or the platform's timeout: a failed call, and no pause (2026-12-07)
+    lane.skipIbBackOff();
+    expect(await kindOf(() => json({ result: "slow" }, 503))).toBe("unreachable");
+    expect(lane.ibPausedUntil()).toBe(0);
+    expect(await kindOf(() => new Response("", { status: 504 }))).toBe("unreachable");
+    expect(lane.ibPausedUntil()).toBe(0);
     expect(await kindOf(() => new Response("<html>Forbidden</html>", { status: 403 }))).toBe("unreachable");
     expect(await kindOf(() => Promise.reject(new TypeError("Failed to fetch")))).toBe("unreachable");
     expect(await kindOf(() => new Response("not json", { status: 200 }))).toBe("unreachable");

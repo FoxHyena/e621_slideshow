@@ -9,10 +9,12 @@ describe("the Inkbunny chunk's boot", () => {
   it("makes no e621 favorites request and no profile on load; getIbSeeds() makes the profile when asked", async () => {
     const fetchMock = vi.fn(async () => new Response("[]"));
     vi.stubGlobal("fetch", fetchMock);
-    const boot = await import("../ib/boot");
+    await import("../ib/boot");
     expect(getRec).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
-    boot.getIbSeeds();
+    // the core's (index.ts re-exports it; the inbox's entry, which shares boot.ts, doesn't carry it)
+    const { getIbSeeds } = await import("@/state/ibSeeds");
+    getIbSeeds();
     expect(getRec).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
   });

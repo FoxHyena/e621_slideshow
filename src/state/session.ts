@@ -25,6 +25,11 @@ export interface Session {
    * confirmed last time (checked behind the first paint). Feeds wait for this, so they don't fetch twice.
    */
   ready: boolean;
+  /**
+   * e621 has answered for the key (or there is none): the account's blacklist is its own, not last visit's.
+   * Following paints its kept first posts only then, so a tag blacklisted on e621.net since never shows.
+   */
+  checked: boolean;
 }
 
 export interface SessionApi {
@@ -50,6 +55,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
     link: linkCreds !== null,
     shareSignIn: storage.loadShareSignIn(),
     ready: (linkCreds ?? saved) === null || profile !== null,
+    checked: (linkCreds ?? saved) === null,
   });
   // the goo is kept like the other signed-in records, and never from a link's tab
   const keepGoo = () => setGooKeep(store.get().remember, store.get().link);
@@ -61,12 +67,18 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
     return prefs.syncAccount(u.blacklisted_tags ?? "", store.get().link);
   };
   let verifying: Promise<void> | null = null;
+  /**
+   * The check goes first, as before 2026-12-07: a review proved that checking it behind the first screen's
+   * requests showed a tag blacklisted on e621.net since the last visit until it answered, and a refused key
+   * as the feed's error before the sign-out (DECISIONS 2026-12-07).
+   */
+  const ask = (creds: Credentials): Promise<CurrentUser | null> => getCurrentUser(creds);
   return {
     store,
     verify() {
       const { creds } = store.get();
       if (!creds || verified) return Promise.resolve();
-      verifying ??= getCurrentUser(creds)
+      verifying ??= ask(creds)
         .catch((e) => {
           // e621 refused the key: same as an anonymous answer. Anything else (offline, busy)
           // keeps the remembered profile; the next load checks again.
@@ -75,7 +87,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         })
         .then((u) => {
           // A sign-out or another sign-in while this was in flight wins.
-          if (store.get().creds !== creds) return;
+          if (!u || store.get().creds !== creds) return;
           if (u.id === null) {
             // Signed in from the saved profile: not any more. The key stops being sent (e621 refuses
             // a bad key even where no key is needed); its username waits in the sign-in sheet.
@@ -88,7 +100,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
               /* the draft is a convenience */
             }
             verified = true;
-            store.set((x) => ({ ...x, creds: null, user: null, link: false, ready: true }));
+            store.set((x) => ({ ...x, creds: null, user: null, link: false, ready: true, checked: true }));
             throw new Error(s.link ? "e621 didn't accept the link's sign-in" : "e621 didn't accept the saved username and API key");
           }
           verified = true;
@@ -97,7 +109,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         })
         .finally(() => {
           verifying = null;
-          if (store.get().creds === creds) store.set((s) => ({ ...s, ready: true }));
+          if (store.get().creds === creds) store.set((s) => ({ ...s, ready: true, checked: true }));
         });
       return verifying;
     },
@@ -112,7 +124,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         if (getGoo().store.get().count > 0) getGoo().wipe();
       }
       prefs.endVisit();
-      store.set((s) => ({ ...s, creds: c, user: u, remember, link: false, ready: true }));
+      store.set((s) => ({ ...s, creds: c, user: u, remember, link: false, ready: true, checked: true }));
       verified = true;
       adopt(u);
       storage.saveCredentials(remember ? c : null);
@@ -135,7 +147,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         if (getGoo().store.get().count > 0) getGoo().wipe();
       }
       verified = true;
-      store.set({ creds: null, user: null, remember: false, link: false, shareSignIn: link ? storage.loadShareSignIn() : false, ready: true });
+      store.set({ creds: null, user: null, remember: false, link: false, shareSignIn: link ? storage.loadShareSignIn() : false, ready: true, checked: true });
     },
     setShareSignIn(on) {
       storage.saveShareSignIn(on);

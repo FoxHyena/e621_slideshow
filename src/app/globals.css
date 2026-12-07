@@ -138,9 +138,12 @@
   }
 }
 
+/* Ground, not black: wherever the window shows past the app (iOS leaving it scrolled after the keyboard,
+   the strip under a sheet) it reads as more of the screen, not as an empty bar (owner, 2026-12-07).
+   <html> carries data-site="ib" on Inkbunny, so this is Inkbunny's Ground there. */
 html,
 body {
-  background: #000;
+  background: var(--color-ground);
   color-scheme: dark;
 }
 /* Screens scroll the document (UX §4), so Safari's toolbars still collapse; the browser's own
@@ -1922,19 +1925,11 @@ html {
   }
 }
 
-/* Push / Back / tab motion (DESIGN.md Motion), driven by src/nav/transition.ts. */
-@keyframes nav-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-@keyframes nav-sink {
-  to {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
+/* Push / Back / tab motion (DESIGN.md Motion), driven by src/nav/transition.ts. Push and Back are the iOS
+   stack (owner, 2026-12-07: going back "feels like a website back change"): a pushed screen comes in from
+   the right over the one it leaves, which drifts a third of the way left and darkens; Back is the same
+   played backwards, the leaving screen on top. The tab bar has its own name (tabbar), so it stays put. A
+   tab change stays a quick cross-fade. Reduced motion skips them all (transition.ts). */
 @keyframes nav-fade-in {
   from {
     opacity: 0;
@@ -1945,26 +1940,113 @@ html {
     opacity: 0;
   }
 }
+@keyframes nav-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes nav-to-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes nav-to-left {
+  to {
+    transform: translateX(-30%);
+    filter: brightness(0.72);
+  }
+}
+@keyframes nav-from-left {
+  from {
+    transform: translateX(-30%);
+    filter: brightness(0.72);
+  }
+}
 :root[data-nav]::view-transition-group(root) {
   animation-duration: 150ms;
 }
+:root:is([data-nav="push"], [data-nav="back"])::view-transition-group(root) {
+  animation-duration: 340ms;
+}
+:root:is([data-nav="push"], [data-nav="back"])::view-transition-old(root),
+:root:is([data-nav="push"], [data-nav="back"])::view-transition-new(root) {
+  /* opaque screens over each other, not the cross-fade's added light */
+  mix-blend-mode: normal;
+}
 :root[data-nav="push"]::view-transition-new(root) {
-  animation: nav-rise 150ms ease-out both;
+  animation: nav-from-right 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  box-shadow: -6px 0 24px rgb(0 0 0 / 0.35);
 }
 :root[data-nav="push"]::view-transition-old(root) {
-  animation: nav-fade-out 150ms ease-out both;
-}
-:root[data-nav="back"]::view-transition-new(root) {
-  animation: nav-fade-in 150ms ease-out both;
+  animation: nav-to-left 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 :root[data-nav="back"]::view-transition-old(root) {
-  animation: nav-sink 150ms ease-out both;
+  z-index: 1;
+  animation: nav-to-right 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  box-shadow: -6px 0 24px rgb(0 0 0 / 0.35);
+}
+:root[data-nav="back"]::view-transition-new(root) {
+  animation: nav-from-left 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 :root[data-nav="tab"]::view-transition-new(root) {
   animation: nav-fade-in 120ms ease-out both;
 }
 :root[data-nav="tab"]::view-transition-old(root) {
   animation: nav-fade-out 120ms ease-out both;
+}
+
+/* The installed app's back swipe (src/nav/edgeSwipe.ts): a strip down the left edge catches it, above
+   everything; up and down still scroll the page. Touch only. While a screen follows the finger, a dim
+   lies between it and the screen under it, and Play steps aside like it does on a scroll. */
+.edge-strip {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 20px;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .edge-strip {
+    display: none;
+  }
+}
+/* While another touch is down the strip lets the next ones through (a pinch's second finger at the
+   edge); while a sheet is open there is none, so the sheet scrolls from its left edge too (edgeSwipe.ts
+   still closes it from the edge, with passive listeners). */
+.edge-strip[data-through] {
+  pointer-events: none;
+}
+body:has(.sheet-layer) > .edge-strip {
+  display: none;
+}
+.edge-dim {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+  will-change: opacity;
+}
+.screen[data-edge] .play-fab {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A field with the keyboard up (DESIGN.md Search: "The keyboard is up, so there is no tab bar and no
+   Play"; any field on a phone, since 2026-12-07): the bottom stack steps aside, so nothing fixed to the
+   bottom rides the keyboard or holds the space where it was. */
+@media (max-width: 899px) and (pointer: coarse) {
+  .shell:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]), textarea, [contenteditable="true"]):focus)
+    :is(.tube, .bottom-scrim, .play-fab, .back-to-top) {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
 }
 /* <html> carries data-site="ib" only; no attribute is e621. A site flip (UX §14: colours never animate) shows the tab bar's new colours at once rather than
    cross-fading the two bars; its position still animates (the group is untouched). */
@@ -4628,6 +4710,16 @@ img[data-pic-in] {
   transform-origin: 50% 50%;
   will-change: transform;
 }
+/* a comic's pages side by side: the track carries the page and the ones either side with the finger, and a turn
+   carries it one page's width on (src/player/Viewer.tsx); the pages either side stand a page and 16 off */
+.viewer-track {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.viewer-beside {
+  pointer-events: none;
+}
 .viewer-pic img {
   position: absolute;
   inset: 0;
@@ -4761,6 +4853,27 @@ img[data-pic-in] {
 .top-pill:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
+}
+/* For You's Update ranking says why it's there ("· 3 new favorites"): quieter than the action */
+.top-pill-why {
+  color: var(--color-link);
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* a pill that turns up mid-feed drops in rather than blinking on */
+.top-pill-row > .top-pill {
+  animation: top-pill-in 220ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+@keyframes top-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-pill-row > .top-pill {
+    animation: none;
+  }
 }
 
 /* Tune: For You's profile (UX §5, DESIGN.md "Tune") */

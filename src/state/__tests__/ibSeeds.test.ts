@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Seed } from "@/lib/recommend/profile";
 import type { SeedRead } from "@/lib/ib/seeds";
-import { createIbSeeds, forgetKeptOnSignOut, keptSeeds, SEEDS_TTL_MS } from "../ibSeeds";
+import { createIbSeeds, keptSeeds, SEEDS_TTL_MS } from "../ibSeeds";
+import { forgetKeptOnSignOut } from "../ibSeedsKept";
 import { createStore, type Store } from "../store";
 
 /**

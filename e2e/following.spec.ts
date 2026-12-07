@@ -369,6 +369,53 @@ test("a reload paints the first posts saved last time before e621 answers, then 
   expect(mock.searches.slice(before).some((s) => s.tags === "search:subscriptions" && s.page === null)).toBe(false);
 });
 
+test("a launch hours later checks the sign-in first and never paints first posts kept that long before it answers", async ({ page }) => {
+  const mock = await followingSignedIn(page);
+  await page.goto("/following");
+  await expect(status(page)).toHaveText("10 new since your last visit");
+  await expect(page.locator('[data-post-id="1150"]')).toBeVisible();
+  await page.waitForTimeout(300);
+  // Two hours on (the saved posts), a new session (the marker), and one more post on e621.
+  await page.evaluate(() => {
+    const age = (key: string, ms: number) => {
+      const v = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(key, JSON.stringify({ ...v, at: v.at - ms }));
+    };
+    age("e6ss:v1:feedHead:tester", 2 * 3600_000);
+    age("e6ss:v1:marker:tester", 13 * 3600_000);
+  });
+  mock.setPosts([{ id: 1151, artist: "fox_artist" }, ...specs()]);
+  mock.meDelay = 1500;
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.hostname === "e621.net") asked.push(u.pathname);
+  });
+  await page.reload();
+  // nothing kept two hours shows while e621 hasn't answered for the key (a blacklist changed since must never show)
+  await page.waitForTimeout(1000);
+  await expect(page.locator('[data-post-id="1150"]')).toHaveCount(0);
+  // then e621's own first page, newest first
+  await expect.poll(async () => (await ids(page))[0], { timeout: 10_000 }).toBe(1151);
+  // the check went before any posts were asked for
+  expect(asked.indexOf("/users/me.json")).toBeGreaterThanOrEqual(0);
+  expect(asked.indexOf("/users/me.json")).toBeLessThan(asked.indexOf("/posts.json"));
+  // and the next launch paints it
+  await page.reload();
+  await expect(page.locator('[data-post-id="1151"]')).toBeVisible({ timeout: 1500 });
+});
+
+test("while e621 hasn't answered the marker yet, Following shows the feed's loading cards, not an empty page", async ({ page }) => {
+  await followingSignedIn(page);
+  await page.route("https://e621.net/saved_searches.json*", async (route) => {
+    await new Promise((r) => setTimeout(r, 2000));
+    await route.fallback();
+  });
+  await page.goto("/following");
+  await expect(page.getByTestId("feed-waiting").getByRole("status", { name: "Loading posts" })).toBeVisible();
+  await expect(status(page)).toHaveText("10 new since your last visit");
+});
+
 test.describe("pull to refresh", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 

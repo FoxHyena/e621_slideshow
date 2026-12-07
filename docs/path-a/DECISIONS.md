@@ -151,7 +151,8 @@ Format: date — decision. Why. Rejected alternatives.
 - **Legacy link params:** boot moves `/?…` to `/following?…` only when the legacy decoders recognise a share
   or launch link; other params are dropped.
 - **Gestures:** a Back from the edge swipe or from the browser (popstate we didn't start) never animates;
-  only our own push and Back buttons do. Tab switches cross-fade 120 ms.
+  only our own push and Back buttons do. Tab switches cross-fade 120 ms. (Replaced on 2026-12-07 for the
+  installed app's edge swipe, which now follows the finger: see that day's entry.)
 - **Desktop rail** is 88 px (16 + 56 + 16), not in the mock; logged as a spec value.
 
 ## 2026-11-25 — Slice 2a build (Results, Favorites, Search, player, links)
@@ -3136,3 +3137,244 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   never stops on it, and short enough to feel like stopping.
 - **Not checked:** how long e621's two calls take on the owner's account (the browser didn't record
   them).
+
+## 2026-12-07 — For You: Update ranking says why; marks name specific tags (owner: "mysteriously appear", "really generic tags")
+- **Owner:** "in for you the update ranking will mysteriously appear, sometimes after I've loaded the
+  results already and it'll result in a change and I don't know why", and, with a card (#6902822) marked
+  "male/male" and "male": "really generic tags matched on some of the posts and it's a little confusing
+  why they showed up versus others".
+- **Why the pill came on its own:** the ranking's signature held, besides the favorites and pins, the
+  learned fit's sample date and the implications key. Every launch runs a sync in the background, so a
+  fit read from IndexedDB after the 3 s wait, a fit learned again, or implications looked up again
+  offered the pill with nothing the owner had done, and it gave no reason.
+- **Change (`rec.ts` `inputsOf`, `staleOf`):**
+  - The inputs have two parts. What you did (favorites, Inkbunny favorites, pins, mutes, Tune's
+    settings, Taste ↔ Popular) offers the pill, which says what: "Update ranking · 3 new favorites",
+    "· 1 new Inkbunny favorite", "· Pins changed", "· Mutes changed", "· Tune changed". What only the
+    model did is taken by the next ranking without asking: a pull ranks again at once instead of
+    saying "Already fresh", and the 30-minute TTL still ends a saved list.
+  - It's offered once the sync has settled, so one tap takes the looked-up tags and the new fit.
+  - Found while building: favorites merged into the profile mid-sync (Inkbunny's, landing between two
+    syncs) could be ranked before their tags' e621 counts were looked up, so they weighed nothing.
+    The old signature hid this behind the fit changing after. Now the first ranking waits for those
+    lookups (`lookingUp`), and a ranking made without them offers "· Taste updated" once they're in.
+  - A saved ranking from before (one string) reads as quietly stale: no pill, a pull ranks again.
+  - The pill drops in (220 ms) instead of blinking on; none with reduced motion.
+- **Marks (`weights.ts` `reasonWeights`, `rec.ts` `reasonsOf`):** the learned ranking compares the
+  favorites with a sample of all e621, so the everyday tags of someone's favorites weigh most there
+  and named nearly every card, though nearly every post For You searched has them too. The marks and
+  Post info's "For you because" now take the learned weights scaled by the site-breadth damping tag
+  match already uses (SITE_HALF; unknown count: halved; a pin unscaled), and skip a broader tag
+  implied by a narrower marked one (only tag match did). The 2026-11-28 rule holds: every marked tag
+  counted in the ranking; of those, the specific ones are named. The ranking itself is unchanged.
+  A list keeps the marks it was made with until Update ranking (the 2026-11-28 "Not changed" item).
+- **A fresh code review** found five, each shown by a failing test (`rec-inputs-cases.test.ts`,
+  `e2e/foryou-marks.spec.ts`), now fixed:
+  - Inkbunny favorites joining or leaving read as e621's ("1 new favorite"): `withSeeds` puts them in
+    `favIds`. The favorites part now counts e621's own, apart from Inkbunny's.
+  - Two favorites added and one removed read "1 new favorite": the inputs keep the newest 100 ids
+    and count the ones not there before.
+  - A broader tag that counted most was hidden by a weak narrower tag that wasn't named: with the
+    learned weights, where every tag counts in full, only a *named* narrower tag keeps its broader
+    tag from being named (`pickedFor`'s `held: "named"`). Tag match keeps the 2026-11-28 rule.
+  - Post info's "For you because" followed today's profile while the card kept its list's marks:
+    it now asks the list on show (`shownMarksOf`).
+  - A ranking saved in the older form never offered the pill, even after a pin: its pins, mutes and
+    Tune settings are read from the older form.
+- **Tests:** `src/state/__tests__/rec-inputs.test.ts` (12). `e2e/foryou.spec.ts` and
+  `e2e/ib-foryou.spec.ts` pass; `foryou.spec.ts:54` times out waiting for the learn step on a loaded
+  machine, on the code before this change too.
+
+## 2026-12-07 — A launch asks for the posts first, and paints what it kept (builder; owner: "when opening the app it can take a while for everything to load in")
+- **The owner:** "when opening the app it can take a while for everything to load in, I suspect the size
+  optimization might be messing up the time with all the lazy loading", and "Every interaction should be as
+  smooth an experience as possible". The installed app opens at /following, whose code is in the first load;
+  the wait was mostly e621's requests standing in line, and the network asked before the kept shell.
+- **A launch asks for the posts first.** The lane still runs one request at a time, 550 ms apart (ENGINEERING
+  §0 is unchanged). What changed is the order:
+  - A saved sign-in that is already signed in from its kept account (2026-11-25) is checked after the
+    first screen's own requests have gone (`whenSettled` in `src/lib/e621/client.ts`: the lane has run
+    something asked after the launch and has nothing waiting, or 2.5 s), in the `bg` lane. It used to
+    leave first, and e621 took up to 4.5 s for `/users/me`. A key with no kept account is checked at once,
+    as before: nothing can start without it.
+  - **A new session paints from the anchor row as last read** (`marker:<user>`, Remember only) instead of
+    waiting for e621's. The threshold is that row's marker, or this device's mark past it; a mark on e621
+    now keeps the row it read back, so the next launch starts at the marker e621 has. e621's row is read
+    behind the feed's first request (the same `whenSettled`) and sets the session's threshold. If it
+    differs (a mark on e621.net meanwhile), the dots and counts take it; the divider and the folded runs
+    keep the feed's starting shape until the feed starts over, as they already did for a late anchor. If
+    that read fails, the feed stays and the next launch asks again (it was an error panel). With no row
+    ever read (a first launch), Following waits for it as before. This changes "After a mark the next load
+    waits for e621, as before" (Slice 3b).
+- **The saved first posts paint a launch for a day** (`FEED_HEAD_KEEP`, Following only; was 10 minutes).
+  Older than 10 minutes, they show at once all the same, and e621's first page (100) is read behind them
+  in place of the 30-post count: the pill counts from it, it is saved for the next launch, and a tap on
+  the pill (within 10 minutes) starts the feed from it with no second wait. Nothing on screen moves or
+  reorders (UX "Nothing jumps"). Both (src/screens/ib/BothFollowing.tsx) still takes them only while 10
+  minutes old: it has no read behind, so a day-old copy would never refresh there.
+- **While Following waits** (the sign-in's first check, the first read of the row, a screen's code), it
+  shows the feed's three skeleton cards (UX §3 "First load") under the title, not an empty page.
+- **Pictures first:** a feed's first two cards load their pictures eagerly with `fetchpriority="high"`
+  (ENGINEERING §5 asked for the first card's), and the layout preconnects to `e621.net` (CORS) and
+  `static1.e621.net`. The screens' idle prefetch, the Toaster, the service worker's registration (its
+  first install downloads every chunk the shell names) and Following's suggestions wait until two feed pictures have answered (or 5 s on a screen with none), then
+  for the next idle moment (`afterFirstPictures` in `src/shell/lazy.ts`). Without `requestIdleCallback`
+  (iOS Safari) they used to go on a 1.5 s timer, often in the middle of the first pictures. The budget
+  run's own stub (no idle callback) still keeps them out of the measured load.
+- **The service worker serves the kept shell first** and asks the network behind it (it was network-first
+  with a 3 s wait). The network's copy is kept only when every file it names is already in that version's
+  cache, so the kept HTML always matches its chunks; a newer build's shell is left to its own worker. The
+  app now also asks `/version.json` once at launch (it asked only on coming back to the front), so a
+  deploy downloads and "New version ready" offers it on the first launch after it. Old versions' caches
+  still go when a new worker activates, which is only once its install has cached its shell and every
+  chunk it names.
+- **Owner, 2026-12-07: "keep the cached-first launch, that tradeoff is fine."** With the kept shell
+  first, the first launch after a deploy runs the version this device kept and offers the new one with the
+  toast; the launch after that runs it without asking. Network-first gave the new version on the first
+  launch, at the price of waiting for the network on every launch (up to 3 s). DESIGN.md's "A new
+  version" line now says so.
+- **Not changed:** the lane's 550 ms gap counts from when the previous request ended, not started, and
+  two requests never overlap (ENGINEERING §0); a feed card's waiting picture wears the band, not a
+  blurred small file (owner, 2026-12-01: the blurred file is the viewer's and the slideshow's); how the key
+  is sent. With Inkbunny on, Following's Inkbunny chunk is still asked for when Following first renders:
+  asking earlier would mean reading the switch before the shell's migration runs.
+- **Tests:** unit `lane.test.ts` (settling), `stores.test.ts` (the check waits, `bg`; a sign-out while it
+  waits sends nothing), `following.test.ts` (a new session paints at once, takes e621's marker after; a
+  mark keeps the read-back row; a failed read keeps the feed; a day's keep), `queue.test.ts` (`freshHead`);
+  e2e `following.spec.ts` (a launch two hours on: painted at once, posts asked before the row and the
+  check, the pill from the page read behind, the next launch paints it; the skeleton while waiting).
+- **Budget** (production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, `e2e/budgets.spec.ts`):
+  e621-only first load 202.4 → 203.4 KB (limit 210); Inkbunny on and signed in 232.5 → 233.5 KB (limit
+  234, so 0.5 KB is left there). The mocked first feed content measured 1694 → 1571 ms.
+
+## 2026-12-07 — The saved sign-in is checked first again (a review of "A launch asks for the posts first")
+- **A fresh review proved two regressions** (`e2e/launch-check.spec.ts`, 4 tests, failing with the
+  check behind the first screen's requests and passing before):
+  - A tag blacklisted on e621.net since the last visit showed on Following (the kept first posts, or
+    e621's first page) until the check answered with the account's blacklist, then vanished.
+  - A key e621 now refuses showed the feed's "e621 didn't accept your sign-in" panel before the
+    sign-out, on Following with nothing kept and on a search the app opened on.
+- **Change:** `/users/me` goes first again, in the user lane (`session.ts` `ask`). The session gains
+  `checked`, set once e621 has answered (or there's no key); Following paints its kept first posts
+  only then. The rest of that launch work stands: the posts before the marker row, the kept first
+  posts for a day, the kept shell first, the first pictures before the idle downloads.
+- **Builder's call, the owner's yes (2026-12-07, "Those sound good too"):** a post you blacklisted must
+  never show, even for a few seconds; that is worth the one request's wait.
+
+## 2026-12-07 — Going back moves like iOS; nothing leaves a bar under the app (owner's complaints)
+- **The owner,** on the installed app on iPhone: "there are a number of navigation interactions on the
+  downloaded web app on iOS that aren't smooth, like navigating between pages and stuff. When I
+  navigate back sometimes it doesn't feel like I'm properly moving back and feels like a website back
+  change", and "sometimes when I hit a search bar or something else an empty bar will appear at the
+  bottom of the screen". "Every interaction should be as smooth an experience as possible."
+- **Replaces** "Gestures: a Back from the edge swipe … never animates" (2026-11-25, slice 1). That rule
+  assumed the browser animated its own swipe; a home-screen app has no browser, so our swipe went back
+  with no motion at all. It also replaces the 150 ms cross-fade + 8 px rise for Push and Back.
+- **Built (builder's calls, not drawn):**
+  - Push and Back are the iOS stack in the View Transition (DESIGN.md Motion): 340 ms,
+    `cubic-bezier(.32,.72,0,1)`, the new screen from the right over the old one, which goes 30% left
+    and darkens; Back the reverse. Tab changes stay the 120 ms cross-fade; the tab bar stays put. No
+    motion where View Transitions are missing (iOS before 18) or with reduced motion, as before.
+  - The edge swipe follows the finger (`src/nav/edgeSwipe.ts`): the screen under it, hidden in
+    `<Activity>`, is shown for the swipe, fixed at the offset it was left at, without running its
+    effects. Past 35% or a flick finishes; else it springs back. The swipe is caught by a 20 px strip
+    down the left edge with `touch-action: pan-y` and a non-passive touchmove of its own, so a sideways
+    swipe can't scroll the page and the rest of the page's scrolling never waits on script. A tap on the
+    strip is passed to what's under it. The player and the viewer slide off their screen the same way;
+    a sheet closes at 64 px as before.
+  - A tab tap from deep in a stack shows one transition, from where it was to the tab, instead of one
+    per screen it steps back over (`nav.batching()`, cause "tab").
+  - The stack mirror and scroll offsets live in sessionStorage, so after iOS reloads the app Back
+    still has its screens and their places.
+  - The bar: `html` and `body` are Ground, not black, so any strip the window shows past the app reads
+    as the screen. On a phone, while a field has focus, the tab bar, its scrim, Play and back to top
+    step aside (DESIGN.md Search already said so for Search). After the keyboard goes down, a window
+    iOS left scrolled past the page's end is scrolled back (`src/nav/viewport.ts`). Search's field
+    (and Inkbunny's) takes focus after the push's slide, not during it. Not changed: the sheets' scroll
+    lock (body `position: fixed`): with the window put back after the keyboard, it no longer leaves a
+    gap, and changing it would let the page scroll under a sheet. No `interactive-widget` in the
+    viewport: iOS ignores it, and Android's default is what the hidden bottom stack wants.
+- **Not checked:** a real iPhone. Driven in Chromium with iPhone 13 emulation and real touch events:
+  the swipe follows, springs back, finishes onto Results at its offset, and a flick finishes; Search
+  hides the tab bar while its field has focus.
+
+## 2026-12-07 — A comic's pages side by side: the next page comes in with the finger (builder)
+- **The owner:** "when looking at comics and switching between pages the next and previous pages aren't
+  loaded in, or at least don't feel like they are based on the swiping as it is"; and "Every interaction
+  should be as smooth an experience as possible".
+- **What it was:** a drag moved only the page, over an empty room. Let go, the page slid off (320 ms);
+  only then did the next page start: a new picture at nothing until it loaded and decoded, then a slide
+  in from the side. Two motions with a gap, even with the next page fetched. Only one page each way was
+  fetched ahead, and not held. A long comic didn't turn at all until every hundred of its pages was in.
+- **Built** (DESIGN.md "A comic", Turning a page): the pages before and after stand beside the page and
+  the drag carries them together; let go past 60 or flung, one motion to the next page, which is then
+  the page with nothing redrawn in. Two pages each way (three ahead in the turning direction) are fetched
+  and decoded ahead and held (`src/feed/picWaitWarm.ts`, the last eight). A comic's pages show each
+  hundred as it comes (`usePagesOf`, `src/feed/comicPages.ts`); a turn waits at a page whose hundred is
+  still out. Keys, buttons and the reader's timer turn the same way. The 320 ms, the 60 and the third of
+  travel at the ends are unchanged.
+- **Builder's calls:**
+  - The fling: 0.45 px a millisecond over the finger's last 60 ms, and at least 20 along; flung back
+    toward where it began never turns. The gap between pages: 16.
+  - A finger on a comic page's tile, its Play, or a slide's "Read from page" capsule starts that page's
+    screen file coming before the tap ends.
+  - Found while building, and fixed: an Inkbunny comic screen's Try again made every later ask on that
+    screen skip the cache; the viewer asked Inkbunny again on every turned-to page of a submission
+    with no description.
+- **Tests:** `src/feed/__tests__/comicPages.test.ts` (each hundred as it comes, where a turn lands, the
+  fling), `picWaitWarm.test.ts`; `e2e/comics.spec.ts` "pages side by side" (the next page beside, moving
+  with the finger, landing with no waiting place or fade; a flick; a flick back).
+- **Not checked:** a real iPhone.
+
+## 2026-12-07 — The comic pager after review (builder)
+- **From a review of the entry above** (each a failing test, now `e2e/comics-pager.spec.ts`). Nothing
+  the owner chose moves: the 320 ms, the 60, the fling, the third at the ends, the pages beside.
+  - A finger on a video page's tile, Play or the slide's capsule fetched the whole video through an
+    Image. It now fetches what the viewer warms for that page: a picture's screen file, a video's still
+    (`pageSrc`, `warmPage` in `src/feed/picWaitWarm.ts`, shared by the viewer, the comic pages and Play).
+  - A long comic's page said "last page Nd ago" from a middle page while later hundreds were out, then
+    changed. The date waits until every hundred is in.
+  - Keys and the wheel could zoom the outgoing page during a turn's settle, which took the incoming page
+    off the track. Zoom is ignored while a page is turning (a finger already was).
+  - Esc, ✕ or a drag down during the settle, with the browser slow to land Back: the turn's `replace`
+    waited behind the Back and reopened the viewer on the feed's entry. The nav now says when a Back is
+    on its way (`leaving()`, `src/nav/history.ts`), and a turn lands only once it isn't.
+  - A turn that lands during the installed app's edge swipe drew a fresh viewer element (the viewer is
+    keyed per page) while the swipe kept moving the old, detached one. **Builder's call:** the swipe
+    follows the element on show (the shell gives it `follow`, the last `.shell > .player`; a
+    MutationObserver moves the swipe onto a replacement in the same frame). Chosen over holding the
+    turn (the reader's timer and keys would stall under a resting thumb, and the review's test has the
+    turn land mid-swipe) and over one viewer for every page (each page's zoom, loader and video state
+    would have to be reset by hand: the riskier change).
+- **Suspicions checked:**
+  - Proved and fixed: a scroll that starts on a comic page's tile started that page's screen file.
+    A tile now warms once a finger has rested 120 ms without moving 8, or as a quicker tap lifts; a
+    scroll moves or is cancelled first. Play and the slide's capsule still warm at the press.
+  - Proved and fixed: a key (or the reader's timer) turning a page during a sideways drag left the drag
+    live, so the next move or the let-go pulled the track back. The finger is let go when a turn starts.
+  - Not reproduced: the Try-again count sticking A → B → A. The screens are keyed by their path and the
+    viewer by its page, so one hook never sees a second submission; left alone.
+- **Tests:** `e2e/comics-pager.spec.ts` (the review's six, unchanged, and four more: a scroll from a tile,
+  the turn under a drag, and an edge swipe that goes back or springs back after a turn landed under it).
+
+## 2026-12-07 — The edge swipe's edge cases (a review of "Going back moves like iOS")
+- **Proved by a review** (`e2e/edge-swipe-cases.spec.ts`, each failing 3/3 before): a second finger on
+  the strip mid-swipe left the swipe stuck half-way, its dim up and the screen under it shown and
+  untouchable even after Back, and the next swipe took those styles as the originals; Back to Search
+  from its Results put the focus in the field and the tab bar away (the autofocus ran again whenever
+  <Activity> showed the screen); a long sheet didn't scroll from its left 20 px; a viewer pinch whose
+  second finger landed at the edge didn't zoom.
+- **Fixed** (`src/nav/edgeSwipe.ts`, `src/nav/focus.ts`, globals.css):
+  - A finger landing while another is down ends a swipe, which springs back; so do a touchcancel and a
+    turn of the device. A navigation from elsewhere mid-swipe (the Back button, a tab) drops it at once,
+    and letting go then makes no Back of its own. A swipe's cleanup always runs and puts back each
+    element's own values from before any swipe touched it.
+  - The strip claims only a first finger: while any other touch is down it lets touches through.
+  - While a sheet is open there is no strip; passive window listeners still close the sheet once a
+    finger from the edge has come 64 (DESIGN.md Motion unchanged).
+  - A screen's field takes focus once, as the screen opens, never on a return to it.
+- **Not changed, not proved:** `src/nav/viewport.ts` also runs in mobile Safari outside the installed
+  app (it can't be made to misbehave in Chromium); the strip's 20 px over holds and pointer-downs
+  (at iPhone width only 4 px of a card's hold, from 16 to 20; Search's suggestions start at 68); a
+  Back that never lands (the 1.5 s give-up already cleans up).
+- **Not checked:** a real iPhone.

@@ -220,6 +220,20 @@ describe("nav", () => {
     expect(path(w)).toBe("/following");
   });
 
+  it("says a Back is on its way until its popstate lands (a comic's turn waits for it)", async () => {
+    const w = fakeWin();
+    const nav = createNav(w);
+    nav.push({ screen: { kind: "search" }, play: null });
+    expect(nav.leaving()).toBe(false);
+    const gone = nav.back();
+    expect(nav.leaving()).toBe(true);
+    // the entry being left is still the current one meanwhile
+    expect(nav.current().route.screen).toEqual({ kind: "search" });
+    await gone;
+    expect(nav.leaving()).toBe(false);
+    expect(path(w)).toBe("/following");
+  });
+
   it("ignores a second back while one is in flight", async () => {
     const w = fakeWin();
     const nav = createNav(w);
@@ -319,6 +333,82 @@ describe("nav", () => {
     // A reload: a new navigator over the same history keeps depth from state.e6.
     const after = createNav(w);
     expect(after.current()).toMatchObject({ depth: 1, route: { screen: { kind: "search" } } });
+  });
+});
+
+describe("nav: a tab tap is one move; a reload keeps the screens under", () => {
+  it("steps back through pushed screens unseen, then tells the landing once, as cause \"tab\"", async () => {
+    const w = fakeWin();
+    const nav = createNav(w);
+    nav.push({ screen: { kind: "search" }, play: null });
+    nav.push({ screen: { kind: "artist", name: "a" }, play: null });
+    nav.push({ screen: { kind: "artist", name: "b" }, play: null });
+    const seen: { url: string; cause: string; batching: boolean }[] = [];
+    nav.store.subscribe(() => {
+      const s = nav.store.get();
+      seen.push({ url: routeUrl(s.stack[s.index].route), cause: s.cause, batching: nav.batching() });
+    });
+    expect(await nav.goTab("artists")).toBe("moved");
+    // every step on the way happened while batching; the one change outside it is the landing
+    const shown = seen.filter((x) => !x.batching);
+    expect(shown).toEqual([{ url: "/artists", cause: "tab", batching: false }]);
+    expect(seen.length).toBeGreaterThan(1);
+    expect(path(w)).toBe("/artists");
+    expect(nav.batching()).toBe(false);
+  });
+
+  it("tells nothing when the tap was on the root already", async () => {
+    const w = fakeWin();
+    const nav = createNav(w);
+    let n = 0;
+    nav.store.subscribe(() => n++);
+    expect(await nav.goTab("following")).toBe("top");
+    expect(n).toBe(0);
+  });
+
+  it("keeps the stack in sessionStorage, so a reload rebuilds the screens under the entry", async () => {
+    const mem = new Map<string, string>();
+    const sessionStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const w = Object.assign(fakeWin(), { sessionStorage });
+    const nav = createNav(w);
+    nav.replace(nav.current().route); // boot's stamp
+    nav.push({ screen: { kind: "search" }, play: null });
+    nav.push({ screen: { kind: "artist", name: "fox" }, play: null });
+    const keys = nav.store.get().stack.map((e) => e.key);
+    // a reload: a new navigator over the same history and the same sessionStorage
+    const after = createNav(w);
+    expect(after.store.get().index).toBe(2);
+    expect(after.store.get().stack.map((e) => e.key)).toEqual(keys);
+    expect(after.store.get().stack.map((e) => routeUrl(e.route))).toEqual(["/following", "/search", "/artist/fox"]);
+    // and Back goes down through them as before
+    await after.back();
+    expect(after.current().route.screen).toEqual({ kind: "search" });
+    expect(after.store.get().index).toBe(1);
+  });
+
+  it("Back into an entry from before a reload finds what was under it", async () => {
+    const mem = new Map<string, string>();
+    const sessionStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const w = Object.assign(fakeWin(), { sessionStorage });
+    const nav = createNav(w);
+    nav.replace(nav.current().route);
+    nav.push({ screen: { kind: "search" }, play: null });
+    nav.push({ screen: { kind: "artist", name: "fox" }, play: null });
+    // the reloaded document knew only the top entry (its mirror written before the others were)
+    const after = createNav(Object.assign(w, { sessionStorage: { getItem: () => null, setItem: () => {} } }));
+    expect(after.store.get().stack.length).toBe(1);
+    // the mirror is back for the popstate: the entry under the one Back lands on comes back too
+    w.sessionStorage = sessionStorage;
+    await after.back();
+    expect(after.store.get().stack.map((e) => routeUrl(e.route))).toEqual(["/following", "/search"]);
+    expect(after.store.get().index).toBe(1);
+  });
+
+  it("ignores a broken mirror", () => {
+    const sessionStorage = { getItem: () => "{nope", setItem: () => {} };
+    const w = Object.assign(fakeWin("/search", { e6: { key: "k1", depth: 1, from: "following" } }), { sessionStorage });
+    const nav = createNav(w);
+    expect(nav.store.get().stack.length).toBe(1);
   });
 });
 

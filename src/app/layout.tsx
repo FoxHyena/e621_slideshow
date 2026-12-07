@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka } from "next/font/google";
+import { preconnect } from "react-dom";
 import ClientShell from "@/shell/ClientShell";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { INSTALL_PROMPT_SCRIPT, LINK_FRAGMENT_SCRIPT } from "./link-fragment";
@@ -32,9 +33,16 @@ export const viewport: Viewport = {
   // Ground (DESIGN.md "Names and colours"): the browser bar and the launch screen.
   themeColor: "#020F23",
   viewportFit: "cover",
+  // No interactiveWidget: iOS ignores it, and Android's default (the keyboard covers, the layout stays)
+  // is what we want, since the bottom stack steps aside while a field is focused (globals.css) and
+  // "resizes-content" would lay out every 100dvh screen again as the keyboard moves.
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // e621's API (a CORS fetch, so its own connection) and its file host: the connections are open by the
+  // time the shell asks for the first page and its pictures.
+  preconnect("https://e621.net", { crossOrigin: "anonymous" });
+  preconnect("https://static1.e621.net");
   return (
     <html lang="en" className={`h-full ${fredoka.variable}`}>
       <head>
@@ -44,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <style>{".crawl-page{display:block}"}</style>
         </noscript>
       </head>
-      <body className="min-h-full bg-black text-neutral-100 antialiased">
+      <body className="min-h-full bg-ground text-neutral-100 antialiased">
         <ClientShell />
         {children}
       </body>

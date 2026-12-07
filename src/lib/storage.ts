@@ -4,8 +4,9 @@ import type { CurrentUser, Post, SavedSearchRow } from "./e621/types";
 import { DEFAULT_BLACKLIST } from "./query/blacklist";
 import type { DateFilter } from "./query/date";
 import type { Profile } from "./recommend/profile";
-import { EMPTY_TAG_CACHE, type TagCache } from "./recommend/sync";
-import { NO_OVERRIDES, type Overrides } from "./recommend/weights";
+import { EMPTY_TAG_CACHE, NO_OVERRIDES } from "./recommend/empty";
+import type { TagCache } from "./recommend/sync";
+import type { Overrides } from "./recommend/weights";
 import {
   DEFAULT_PLAYBACK,
   DEFAULT_SEARCH,
@@ -111,7 +112,14 @@ export interface FeedHead {
   /** the highest id e621 sent for that page, before the blacklist and filters */
   rawMax?: number;
 }
+/** Saved first posts this new are the feed as it is: a launch paints them and only counts what came since. */
 export const FEED_HEAD_TTL = 10 * 60_000;
+/**
+ * Following keeps them a day (DECISIONS 2026-12-07, "A launch paints the saved first posts"): older than
+ * FEED_HEAD_TTL they still paint at once, and e621's first page is read behind them for the next launch,
+ * with what's newer behind the pill (UX "Nothing jumps").
+ */
+export const FEED_HEAD_KEEP = 24 * 60 * 60_000;
 
 export const FEED_HEAD_POSTS = 24;
 
@@ -288,9 +296,10 @@ export const storage = {
     return Number.isInteger(n) && (n as number) > 0 ? (n as number) : 0;
   },
   saveLocalSeen: (username: string, id: number | null, remember: boolean) => writeAccount(`seen:${username}`, id, remember),
-  loadFeedHead: (username: string, key: string, now: number): FeedHead | null => {
+  /** `maxAge`: Following, which refreshes them behind the paint, takes them up to FEED_HEAD_KEEP old. */
+  loadFeedHead: (username: string, key: string, now: number, maxAge = FEED_HEAD_TTL): FeedHead | null => {
     const h = readAccount<FeedHead>(`feedHead:${username}`);
-    if (!h || h.key !== key || typeof h.at !== "number" || now - h.at > FEED_HEAD_TTL || !Array.isArray(h.posts)) return null;
+    if (!h || h.key !== key || typeof h.at !== "number" || now - h.at > maxAge || !Array.isArray(h.posts)) return null;
     // P6: e621-only today
     const posts = h.posts.filter((p) => p && Number.isSafeInteger(p.id) && idFrom(Number(p.id)) !== null && siteOf(p) === "e6" && p.files?.original);
     return posts.length ? { ...h, posts } : null;

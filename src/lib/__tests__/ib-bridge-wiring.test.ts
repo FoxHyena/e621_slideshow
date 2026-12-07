@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as client from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
-import { lookupMatches, resetBridgeMemo, bridgeSubmission, within } from "@/lib/ib/bridgeFeed";
+import { BRIDGE_WAIT_MS, lookupMatches, resetBridgeMemo, bridgeSubmission, within } from "@/lib/ib/bridgeFeed";
 import { IbQueue } from "@/lib/ib/queue";
 import { resetSubmissions } from "@/lib/ib/submission";
 import { ibKey, type PostId } from "@/lib/ib/ids";
@@ -216,32 +216,57 @@ describe("IbQueue with the bridge (matched posts gain e621's tags for the blackl
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("a slow e621 is left behind; its match joins the shown posts and a blacklisted one goes (late adopt)", async () => {
+  // a page as long as a screen and more: the reader is at the top, so the far end is past where they have got to
+  const long = Array.from({ length: 30 }, (_, i) => ibPost(101 + i));
+  const subs = (q: IbQueue) => q.posts.map((p) => p.ib!.sub);
+
+  it("a slow e621 is left behind after a second: the page shows without it (P3, was 4 s)", async () => {
     vi.useFakeTimers();
-    e621Has((h) => h === hex(2200), { general: ["gore"] });
+    e621Has(() => false);
     const slow: IbQueueBridge = (p, signal) => new Promise((resolve, reject) => setTimeout(() => lookupMatches(p, { signal }).then(resolve, reject), 6000));
-    const q = queue(inkbunny(posts), slow, parseBlacklist("gore"));
+    const q = queue(inkbunny(posts), slow);
     const done = q.ensure(0);
-    await vi.advanceTimersByTimeAsync(4001);
+    await vi.advanceTimersByTimeAsync(BRIDGE_WAIT_MS - 50);
+    expect(q.posts).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(100);
     await done;
-    expect(q.posts.map((p) => p.ib!.sub)).toEqual([21, 22, 23]);
-    await vi.advanceTimersByTimeAsync(2500);
-    expect(q.posts.map((p) => p.ib!.sub)).toEqual([21, 23]);
-    expect(q.posts.every((p) => p.ib!.e6Id === undefined || p.ib!.sub !== 22)).toBe(true);
+    expect(subs(q)).toEqual([21, 22, 23]);
+  });
+
+  it("a late match never takes a post from under the reader; past where they are, a blacklisted one goes (P3, late adopt)", async () => {
+    vi.useFakeTimers();
+    // one near the top (index 1), one at the far end (index 28)
+    e621Has((h) => h === hex(10200) || h === hex(12900), { general: ["gore"] });
+    const slow: IbQueueBridge = (p, signal) => new Promise((resolve, reject) => setTimeout(() => lookupMatches(p, { signal }).then(resolve, reject), 6000));
+    const q = queue(inkbunny(long), slow, parseBlacklist("gore"));
+    const done = q.ensure(0);
+    await vi.advanceTimersByTimeAsync(BRIDGE_WAIT_MS + 1);
+    await done;
+    expect(q.posts).toHaveLength(30);
+    // the first screen shows two cards (FeedView tells the queue the furthest one on screen)
+    q.reached(1);
+    await vi.advanceTimersByTimeAsync(6000);
+    // the one in view stays, now with its e621 twin; the far one goes, and nothing before it moved
+    expect(subs(q)).toHaveLength(29);
+    expect(subs(q).slice(0, 3)).toEqual([101, 102, 103]);
+    expect(subs(q)).not.toContain(129);
+    expect(q.posts[1].ib!.e6Id).toBeDefined();
     expect(q.stats.blacklisted).toBe(1);
   });
 
-  it("a late match that e621 rates stricter is held to your ratings", async () => {
+  it("a late match that e621 rates stricter is held to your ratings, past the reader only", async () => {
     vi.useFakeTimers();
-    e621Has((h) => h === hex(2200), { general: ["fox"] }, { rating: "e" });
+    e621Has((h) => h === hex(10200) || h === hex(12900), { general: ["fox"] }, { rating: "e" });
     const slow: IbQueueBridge = (p) => new Promise((resolve, reject) => setTimeout(() => lookupMatches(p).then(resolve, reject), 6000));
-    const q = queue(inkbunny(posts), slow, parseBlacklist(""), { s: true, q: true, e: false });
+    const q = queue(inkbunny(long), slow, parseBlacklist(""), { s: true, q: true, e: false });
     const done = q.ensure(0);
-    await vi.advanceTimersByTimeAsync(4001);
+    await vi.advanceTimersByTimeAsync(BRIDGE_WAIT_MS + 1);
     await done;
-    expect(q.posts).toHaveLength(3);
-    await vi.advanceTimersByTimeAsync(2500);
-    expect(q.posts.map((p) => p.ib!.sub)).toEqual([21, 23]);
+    expect(q.posts).toHaveLength(30);
+    q.reached(1);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(subs(q)).toContain(102);
+    expect(subs(q)).not.toContain(129);
     expect(q.stats.rated).toBe(1);
   });
 

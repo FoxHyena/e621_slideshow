@@ -18,6 +18,7 @@ import { act, actionLook, named } from "@/shell/toastLook";
 import { getIbSession } from "@/state/ib";
 import { getIbWatches } from "@/state/ibWatches";
 import { IbError, ibCall, isIbAbort } from "./client";
+import { knownArtistId } from "./artistIds";
 import { userId } from "./feeds";
 import { readingToast } from "./heart";
 import { webQueue } from "./webQueue";
@@ -33,7 +34,7 @@ let seq = 0;
 /** An artist's Inkbunny user id: from the watch list, else one `username_autosuggest` (exact name only); null if none. */
 export async function artistId(name: string, call: typeof ibCall = ibCall): Promise<string | null> {
   const key = name.toLowerCase();
-  const known = getIbWatches().idOf(name) ?? ids.get(key);
+  const known = getIbWatches().idOf(name) ?? ids.get(key) ?? knownArtistId(name);
   if (known) return known;
   const id = await userId(name, call, { lane: "user" });
   if (id) ids.set(key, id);
@@ -78,7 +79,8 @@ export async function ibWatch(name: string, add: boolean, opts: WatchOpts = {}):
   const mine = ++seq;
   latest.set(key, mine);
   const stale = () => latest.get(key) !== mine;
-  const known = watches.idOf(name) ?? ids.get(key) ?? null;
+  // the submissions read this visit carry the id: most watches write at once, with no lookup in the lane first
+  const known = watches.idOf(name) ?? ids.get(key) ?? knownArtistId(name);
   // an id the list held stays known after an unwatch takes it out (Undo watches again without a lookup)
   if (known) ids.set(key, known);
   watches.set({ name, id: known }, add);

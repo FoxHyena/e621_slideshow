@@ -35,6 +35,7 @@ import { copyText } from "@/screens/actions";
 import { Toolbar } from "@/screens/feedParts";
 import { ibSubmission } from "@/lib/ib/submission";
 import { WaitImg } from "@/feed/picWait";
+import { warmOnPress, warmPage } from "@/feed/picWaitWarm";
 
 type Found =
   | { status: "loading" }
@@ -49,7 +50,9 @@ type Found =
  */
 function useSubmission(sub: number): [Found, () => void, boolean] {
   const [got, setGot] = useState<{ sub: number; f: Found } | null>(null);
-  const [tries, setTries] = useState(0);
+  // Try again's count is this submission's: another submission on this screen is asked from the cache again
+  const [tries, setTries] = useState({ sub, n: 0 });
+  const fresh = tries.sub === sub && tries.n > 0;
   // busy answers in a row (after BUSY_AUTO_MAX the screen stops asking by itself and leaves Try now)
   const [busy, setBusy] = useState({ sub, n: 0 });
   const busyRuns = busy.sub === sub ? busy.n : 0;
@@ -58,7 +61,7 @@ function useSubmission(sub: number): [Found, () => void, boolean] {
     // not cancelled on leaving: the answer is kept for the next screen that wants it, and an aborted call
     // would take a guest sign-in being made with it (the effect runs twice in development)
     let live = true;
-    ibSubmission(sub, { describe: true, fresh: tries > 0 })
+    ibSubmission(sub, { describe: true, fresh })
       .then((post) => {
         if (!live) return;
         setBusy({ sub, n: 0 });
@@ -73,10 +76,10 @@ function useSubmission(sub: number): [Found, () => void, boolean] {
     return () => {
       live = false;
     };
-  }, [sub, tries]);
+  }, [sub, tries]); // eslint-disable-line react-hooks/exhaustive-deps -- `fresh` is `tries`'s
   const f = got?.sub === sub ? got.f : seen ? ({ status: "ready", post: seen } as const) : ({ status: "loading" } as const);
   // an error with a post already in hand (a feed's) keeps showing the post
-  return [f.status === "error" && seen ? { status: "ready", post: seen } : f, () => (setGot(null), setTries((t) => t + 1)), autoAllowed(busyRuns)];
+  return [f.status === "error" && seen ? { status: "ready", post: seen } : f, () => (setGot(null), setTries((t) => ({ sub, n: t.sub === sub ? t.n + 1 : 1 }))), autoAllowed(busyRuns)];
 }
 
 export function IbComicScreen({ sub }: { sub: number }) {
@@ -235,7 +238,7 @@ export function IbComicScreen({ sub }: { sub: number }) {
             )}
           </div>
           {startAt >= 0 && (
-            <button type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onClick={() => read(startAt)} data-testid="comic-play">
+            <button type="button" className="play-fab" aria-label={`Read from page ${startAt + 1}`} onPointerDown={() => warmPage(pages[startAt])} onClick={() => read(startAt)} data-testid="comic-play">
               <Play aria-hidden />
             </button>
           )}
@@ -291,6 +294,7 @@ function IbTile({ n, page, here, src, onOpen }: { n: number; page: Post; here: b
       aria-current={here ? "page" : undefined}
       disabled={locked}
       onClick={onOpen}
+      {...(src ? warmOnPress(() => page) : {})}
       data-testid="comic-tile"
       data-missing={locked || undefined}
     >

@@ -13,7 +13,7 @@
  *   own moves at a later mark, once nothing newer is waiting.
  * - Only your own sign-in: a share link's borrowed sign-in never reads or moves anyone's marker.
  */
-import { anyPost, getAnchor, visitAnchor, type Credentials } from "@/lib/e621/client";
+import { anyPost, getAnchor, visitAnchor, whenSettled, type Credentials } from "@/lib/e621/client";
 import type { SavedSearchRow } from "@/lib/e621/types";
 import { storage } from "@/lib/storage";
 import { Eye } from "lucide-react";
@@ -25,6 +25,8 @@ import { createStore, type Store } from "./store";
 
 export const MARKER_TTL = 12 * 60 * 60_000;
 export const RETRY_FAILED_MS = 60_000;
+/** A new session's read of e621's row waits for the feed's first request, but never longer than this. */
+export const ANCHOR_WAIT_MS = 2500;
 
 export interface FollowingState {
   /** whose marker this is (null: signed out, or on someone's link) */
@@ -72,11 +74,20 @@ export interface Following {
   setAccount(creds: Credentials | null, user: string | null, remember: boolean): void;
 }
 
+export interface FollowingApi {
+  getAnchor: typeof getAnchor;
+  visitAnchor: typeof visitAnchor;
+  anyPost: typeof anyPost;
+  /** waits for the lane's first requests (`whenSettled`); none: at once */
+  settle?: (maxMs: number) => Promise<void>;
+}
+
 export function createFollowing(
   notify: (message: string) => void,
-  api = { getAnchor, visitAnchor, anyPost },
+  api: FollowingApi = { getAnchor, visitAnchor, anyPost, settle: whenSettled },
   now: () => number = Date.now,
 ): Following {
+  const settle = api.settle ?? (() => Promise.resolve());
   const store = createStore<FollowingState>(EMPTY);
   let creds: Credentials | null = null;
   let remember = false;
@@ -97,6 +108,36 @@ export function createFollowing(
       store.set((x) => ({ ...x, status: "ready", error: null, anchor: kept.anchor!, threshold: kept.threshold }));
       void reread();
       return Promise.resolve();
+    }
+    // A new session with a row read before: paint at once from it, at the threshold it gives (e621's marker
+    // as last read, or this device's mark past it), and read e621's row behind the feed's first request.
+    // Its marker is the session's threshold; the feed already on show keeps its shape (FollowingFeed).
+    if (kept?.anchor) {
+      const was = kept.anchor;
+      const guess = Math.max(was.last_seen_post_id ?? 0, storage.loadLocalSeen(user));
+      store.set((x) => ({ ...x, status: "ready", error: null, anchor: was, threshold: guess }));
+      const confirm: Promise<void> = settle(ANCHOR_WAIT_MS)
+        .then(() => (mine === epoch ? api.getAnchor(c) : undefined))
+        .then((anchor) => {
+          // (a mark under way reads its own row back; one already made is past this read)
+          if (anchor === undefined || mine !== epoch || store.get().marking || store.get().marked) return;
+          if (!anchor) {
+            storage.saveMarker(user, null, remember);
+            storage.saveFeedHead(user, null, remember);
+            store.set((x) => ({ ...x, anchor: null, threshold: null }));
+            return;
+          }
+          const threshold = Math.max(anchor.last_seen_post_id ?? 0, storage.loadLocalSeen(user));
+          // What you follow changed since (on e621.net, say): the saved first posts are of the old list.
+          if (anchor.tag_count !== was.tag_count) storage.saveFeedHead(user, null, remember);
+          storage.saveMarker(user, { threshold, at: now(), marked: false, anchor }, remember);
+          store.set((x) => ({ ...x, anchor, threshold }));
+        })
+        .catch((e: unknown) => {
+          // the row as last read stays; the next launch asks again
+          console.warn(`Following: couldn't read e621's marker (${e instanceof Error ? e.message : String(e)})`);
+        });
+      return confirm;
     }
     store.set((x) => ({ ...x, status: "loading", error: null }));
     loading = api
@@ -182,6 +223,7 @@ export function createFollowing(
       let moved = false;
       let why = "";
       let visited = false;
+      let readBack: SavedSearchRow | null = null;
       try {
         await api.visitAnchor(anchor.id, c);
         visited = true;
@@ -190,14 +232,18 @@ export function createFollowing(
         // it moved, or it already stood past what was shown (an earlier mark this session, e621.net)
         moved = !!after && ((after.last_seen_post_id ?? 0) > (anchor.last_seen_post_id ?? 0) || (after.last_seen_post_id ?? 0) >= rawMax);
         if (!moved) why = "e621's marker didn't move";
-        else if (mine === epoch) store.set((x) => ({ ...x, anchor: after }));
+        else {
+          readBack = after;
+          if (mine === epoch) store.set((x) => ({ ...x, anchor: after }));
+        }
       } catch (e) {
         why = `${visited ? "couldn't read the marker back: " : ""}${e instanceof Error ? e.message : String(e)}`;
       }
       if (mine !== epoch) return "skipped";
       if (moved) {
         const saved = storage.loadMarker(user);
-        if (saved) storage.saveMarker(user, { ...saved, marked: true }, remember);
+        // with the row as read back, so the next launch paints at the marker e621 has now
+        if (saved) storage.saveMarker(user, { ...saved, marked: true, anchor: readBack ?? saved.anchor }, remember);
         done({ marked: "e621", seenTo: rawMax, newer: false, failedAt: null });
         // quiet: Both says one thing for both markers
         if (!quiet) notify("Marked as seen on e621");

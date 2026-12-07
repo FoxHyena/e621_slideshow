@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AGE_MS, BACKOFF_MS, E621Error, isAbort, resetLane, searchPosts, skipBackOff } from "../e621/client";
+import { AGE_MS, BACKOFF_MS, E621Error, isAbort, resetLane, searchPosts, skipBackOff, whenSettled } from "../e621/client";
 
 /** The request lane (ENGINEERING §3): one at a time, by priority with aging, a shared back-off. */
 
@@ -87,6 +87,35 @@ describe("request lane", () => {
     await a;
     expect(isAbort(await b)).toBe(true);
     expect(started.map((s) => s.tags)).toEqual(["first"]);
+  });
+
+  it("settles once what was asked after the wait began has run and nothing waits, then lets the check go", async () => {
+    let settled = false;
+    const w = whenSettled(5000).then(() => (settled = true));
+    // nothing asked yet: a launch's screen asks a moment later
+    await vi.advanceTimersByTimeAsync(100);
+    expect(settled).toBe(false);
+    const all = [run("first page", "user"), run("count", "user")];
+    await vi.advanceTimersByTimeAsync(300);
+    expect(settled).toBe(false); // "count" still waits for its turn
+    await vi.advanceTimersByTimeAsync(500);
+    expect(settled).toBe(true);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    // the check queued then goes after both, still one at a time
+    const check = run("check", "bg");
+    await vi.runAllTimersAsync();
+    await Promise.all([...all, check, w]);
+    expect(started.map((s) => s.tags)).toEqual(["first page", "count", "check"]);
+    for (let i = 1; i < started.length; i++) expect(started[i].at - started[i - 1].at).toBeGreaterThanOrEqual(550);
+  });
+
+  it("settles after its ceiling when nothing is asked", async () => {
+    let settled = false;
+    void whenSettled(2500).then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(2400);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(settled).toBe(true);
   });
 });
 

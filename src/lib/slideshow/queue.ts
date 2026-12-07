@@ -44,6 +44,11 @@ export interface SlideQueue {
   readonly stats: QueueStats;
   readonly query: string;
   ensure(index: number): Promise<void>;
+  /**
+   * The furthest post the reader has had on screen (a card or tile in view, the player's slide), apart from `ensure`'s index,
+   * which reaches ahead. A source that changes posts after they were shown (Inkbunny's late e621 match) leaves it and those before.
+   */
+  reached?(index: number): void;
   remove(id: PostId): void;
   patch(id: PostId, patch: Partial<Post>): void;
   retry(): void;
@@ -63,6 +68,8 @@ export interface SlideQueue {
   readonly seeded?: boolean;
   seed?(posts: Post[], rawMax?: number): boolean;
   countNewer?(limit?: number): Promise<{ count: number; more: boolean }>;
+  /** e621's first page as it is now, filtered as the feed filters, without touching what's loaded (cursor-paged search queues) */
+  freshHead?(): Promise<FreshHead>;
   /** background search progress, for sources that fetch ahead on their own */
   readonly progress?: SearchProgress;
   /** which site the posts come from: unset is e621 */
@@ -71,6 +78,13 @@ export interface SlideQueue {
   readonly cause?: QueueCause | null;
   /** busy: when the site's back-off ends (ms since the epoch), so the screen counts to it */
   readonly resumeAt?: number | null;
+}
+
+/** What `freshHead` read: the posts the feed would show first, the top id e621 sent, and the count above what's loaded. */
+export interface FreshHead {
+  posts: Post[];
+  rawMax: number;
+  newer: { count: number; more: boolean };
 }
 
 export type QueueCause = "busy" | "off" | "unreachable" | "signed-out" | "cap" | "bug";
@@ -218,6 +232,25 @@ export class PostQueue implements SlideQueue {
     const raw = await this.fetcher(`${this.built.query} id:>${this.rawMax}`.trim(), 1, limit, { lane: "user", signal: this.abort.signal });
     const f: PostFilter = { seen: new Set(this.seen), media: this.media, rules: this.rules, ctx: this.ctx, stats: { hidden: 0, blacklisted: 0 } };
     return { count: raw.filter((p) => acceptPost(p, f)).length, more: raw.length >= limit };
+  }
+
+  /**
+   * e621's first page as it is now, through this feed's filters, with nothing added (Following, painted from
+   * first posts saved a while ago, keeps these for the next launch). `newer` counts as `countNewer` does,
+   * from the posts above the newest one loaded: one request either way.
+   */
+  async freshHead(): Promise<FreshHead> {
+    if (this.built.paging !== "cursor") return { posts: [], rawMax: 0, newer: { count: 0, more: false } };
+    const above = this.rawMax;
+    const raw = await this.fetcher(this.built.query, "", PAGE_SIZE, { lane: "user", signal: this.abort.signal });
+    const f: PostFilter = { seen: new Set(), media: this.media, rules: this.rules, ctx: this.ctx, stats: { hidden: 0, blacklisted: 0 } };
+    const posts = raw.filter((p) => acceptPost(p, f));
+    const ids = raw.map((p) => e6Number(p.id)); // P6: e621-only today
+    const rawAbove = ids.filter((id) => id > above).length;
+    const count = above === 0 ? 0 : posts.filter((p) => e6Number(p.id) > above && !this.seen.has(p.id)).length;
+    // the whole page is above what's loaded: there may be more past it
+    const more = above !== 0 && (count > NEWER_MAX || (raw.length >= PAGE_SIZE && rawAbove === raw.length));
+    return { posts, rawMax: ids.length ? Math.max(...ids) : 0, newer: { count: Math.min(count, NEWER_MAX), more } };
   }
 
   dispose() {

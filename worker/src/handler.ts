@@ -6,7 +6,8 @@
  *
  * That is all it does. The API and the website (sign-in, heart, sign-out) go through the app's own
  * server (`src/server/ib`, ENGINEERING §1), so no password, sid or cookie ever reaches this Worker.
- * It stores nothing and logs nothing: no KV, no console, logs off in wrangler.jsonc.
+ * It stores nothing of its own and logs nothing: no KV, no console, logs off in wrangler.jsonc. Thumbnails, screen files
+ * and avatars are kept in Cloudflare's edge cache (`EDGE_CACHE`), so the same picture isn't fetched from Inkbunny twice.
  */
 import { Busy, FILES, IB_REFERER, UA, patient, type Env, type RateLimit, type Upstream } from "./env";
 import { clientKey, originAllowed, refererOrigin } from "./origins";
@@ -40,6 +41,13 @@ const FILE_HOST = /^[a-z0-9-]+\.ib\.metapix\.net$/;
 const IMG_HOPS = 2;
 /** A redirect to follow or refuse (304 Not Modified is an answer, not a redirect). */
 const isRedirect = (status: number) => [301, 302, 303, 307, 308].includes(status);
+
+/** The pictures kept at the edge: what feeds, the player and avatars show. A file at one of these paths never changes (a new upload is a new name). */
+export const EDGE_PATH = /^(thumbnails\/|files\/screen\/|usericons\/)/;
+/** A month for a picture; an answer that isn't one (a redirect, a 4xx, a 5xx) is never kept. */
+export const EDGE_TTL_S = 30 * 24 * 60 * 60;
+/** Cloudflare's own cache for a subrequest (`fetch`'s `cf`): keyed by the upstream URL, so only this Worker reaches it. */
+export const EDGE_CACHE = { cacheEverything: true, cacheTtlByStatus: { "200-299": EDGE_TTL_S, "300-599": -1 } } as const;
 
 const over = async (limiter: RateLimit, key: string) => !(await limiter.limit({ key })).success;
 
@@ -98,7 +106,10 @@ export function makeHandler(up: Upstream) {
     // file host (`*.ib.metapix.net`) and a file path like the one asked for, at most IMG_HOPS times,
     // each hop charged like a request (`metered`). Anything else is refused.
     let url = `${FILES}/${rest}`;
-    let r = await up(url, { method: req.method, headers, redirect: "manual" });
+    // thumbnails, screen files and avatars are kept at Cloudflare's edge (a GET, a picture, never an error): a second look
+    // at the same grid doesn't go back to Inkbunny (P8, DECISIONS 2026-12-07). Full files (Zoom, Save) are not.
+    const edge = req.method === "GET" && EDGE_PATH.test(rest) ? { cf: EDGE_CACHE } : {};
+    let r = await up(url, { method: req.method, headers, redirect: "manual", ...edge } as RequestInit);
     for (let hop = 0; isRedirect(r.status); hop++) {
       await r.body?.cancel();
       const loc = r.headers.get("Location");

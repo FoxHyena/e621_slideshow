@@ -36,6 +36,7 @@ import { ibCore } from "@/shell/lazy";
 import { postScreen } from "@/nav/postLinks";
 import { WaitImg } from "@/feed/picWait";
 import { PagesGlyph as Pages } from "./tileMark";
+import { mergeBatch, pageWaiting, type Page } from "./comicPages";
 
 // ---- pools ---------------------------------------------------------------------
 
@@ -123,8 +124,7 @@ export function ibOwner(post: Post | null | undefined, sub?: number): Post | nul
 /** The comic's own screen: e621's pool page, or an Inkbunny submission's reader. */
 const comicScreen = (id: number): Route["screen"] => (isIbPool(id) ? { kind: "ibComic", sub: -id } : { kind: "comic", id });
 
-/** A page's post: null when e621 didn't send it (deleted, or hidden from you), undefined while not known. */
-export type Page = Post | null | undefined;
+export type { Page };
 
 const nameOf = (p: Pool) => p.name.replaceAll("_", " ");
 
@@ -234,6 +234,8 @@ onAccountLeft((name) => {
 });
 const pagesAnswered = createStore(0);
 const asking = new Set<string>();
+/** The hundreds of a comic's pages still on their way, by the same key. */
+const pagesOut = new Map<string, Set<number>>();
 /** Pages asked for at most: a long comic's strip shows these (a request is 100). */
 const PAGES_MAX = 500;
 
@@ -263,8 +265,12 @@ export function refreshComic(pool: number) {
   pagesAnswered.set((n) => n + 1);
 }
 
-/** Every page's post (for the thumbs, and the page a drag turns to), asked 100 at a time. */
-export function usePages(comic: Comic | null): Page[] | null {
+/**
+ * Every page's post (for the thumbs, and the page a drag turns to), asked 100 at a time. Each hundred
+ * shows as soon as it answers (the first are asked as on-screen asks, the rest wait behind them), so
+ * a long comic turns before its last pages are in; `waiting(i)` says a page's hundred is still out.
+ */
+export function usePagesOf(comic: Comic | null): { list: Page[] | null; waiting: (i: number) => boolean } {
   const creds = useStore(getSession().store, (s) => s.creds);
   // a reload with a saved sign-in asks as that user, not first as nobody
   const ready = useStore(getSession().store, (s) => s.ready);
@@ -278,37 +284,61 @@ export function usePages(comic: Comic | null): Page[] | null {
     if (retry === undefined ? pages.has(key) : Date.now() < retry) return;
     asking.add(key);
     const ids = comic.pool.post_ids.slice(0, PAGES_MAX);
-    const batches: Promise<Post[]>[] = [];
-    // the first hundred are on screen (the strip, the sheet, the page a drag turns to); the rest can wait
-    for (let i = 0; i < ids.length; i += ID_BATCH) batches.push(searchPosts(`id:${ids.slice(i, i + ID_BATCH).join(",")}`, 1, ID_BATCH, creds, undefined, i === 0 ? "user" : "bg"));
     const era = pagesEra;
-    void Promise.allSettled(batches)
-      .then((got) => {
-        // the account that asked signed out meanwhile: its pages aren't kept
-        if (era !== pagesEra) return;
-        const byId = new Map(got.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).map((p) => [e6Number(p.id), p]));
-        const before = pages.get(key);
-        // a batch that failed keeps what an earlier ask had (or "not known yet")
-        const list = ids.map((id, i): Page => {
-          if (got[Math.floor(i / ID_BATCH)].status === "rejected") return before?.[i];
-          const p = byId.get(id);
-          return p && !p.flags?.deleted ? p : null;
-        });
-        pages.set(key, list);
-        // the viewer turning to a page asks for nothing more
-        rememberPosts(user, ids, byId);
-        if (got.some((r) => r.status === "rejected")) {
+    const out = new Set<number>();
+    pagesOut.set(key, out);
+    let failed = false;
+    const batches: Promise<void>[] = [];
+    for (let i = 0, b = 0; i < ids.length; i += ID_BATCH, b++) {
+      const batch = ids.slice(i, i + ID_BATCH);
+      const n = b;
+      out.add(n);
+      // the first hundred are on screen (the strip, the sheet, the page a drag turns to); the rest can wait
+      const asked = searchPosts(`id:${batch.join(",")}`, 1, ID_BATCH, creds, undefined, n === 0 ? "user" : "bg");
+      batches.push(
+        asked
+          .then(
+            (got) => {
+              // the account that asked signed out meanwhile (or the comic was refreshed): its pages aren't kept
+              if (era !== pagesEra) return;
+              const byId = new Map(got.map((p) => [e6Number(p.id), p]));
+              pages.set(key, mergeBatch(pages.get(key) ?? [], ids, n, ID_BATCH, byId));
+              // the viewer turning to a page asks for nothing more
+              rememberPosts(user, batch, byId);
+            },
+            () => {
+              failed = true;
+              // a batch that failed keeps what an earlier ask had (or "not known yet")
+              if (era === pagesEra) pages.set(key, mergeBatch(pages.get(key) ?? [], ids, n, ID_BATCH, null));
+            },
+          )
+          .finally(() => {
+            out.delete(n);
+            pagesAnswered.set((k) => k + 1);
+          }),
+      );
+    }
+    // what is shown now waits on these
+    pagesAnswered.set((k) => k + 1);
+    void Promise.all(batches).finally(() => {
+      asking.delete(key);
+      if (pagesOut.get(key) === out) pagesOut.delete(key);
+      if (era === pagesEra) {
+        if (failed) {
           pagesRetry.set(key, Date.now() + RETRY_MS);
-          setTimeout(() => pagesAnswered.set((n) => n + 1), RETRY_MS);
+          setTimeout(() => pagesAnswered.set((k) => k + 1), RETRY_MS);
         } else pagesRetry.delete(key);
-      })
-      .finally(() => {
-        asking.delete(key);
-        pagesAnswered.set((n) => n + 1);
-      });
+      }
+      pagesAnswered.set((k) => k + 1);
+    });
   }, [key, ready, answers]); // eslint-disable-line react-hooks/exhaustive-deps
-  return comic ? (comic.posts ?? pages.get(key) ?? null) : null;
+  const list = comic ? (comic.posts ?? pages.get(key) ?? null) : null;
+  // read when asked (a turn), not when drawn: an ask that starts again is waited for at once
+  return { list, waiting: (i) => !comic?.posts && pageWaiting(list, pagesOut.get(key), i, ID_BATCH) };
 }
+
+/** A comic's pages, each hundred as it comes (see `usePagesOf`). */
+export const usePages = (comic: Comic | null): Page[] | null => usePagesOf(comic).list;
 
 /** A page's thumb, or nothing to show: hidden by e621, or on your blacklist (and not shown once). */
 export function thumbOf(p: Post | null | undefined, rules: BlacklistRule[], username: string | undefined): string | null {
@@ -335,9 +365,17 @@ function useThumbs(list: Page[] | null) {
  * again and `retryNow` to lift the lane's back-off first. The Inkbunny code comes in by its door (`ibCore`),
  * so an e621 visit never loads it.
  */
+/**
+ * Submissions asked with their description this visit, by who asked and the number: a page turned to
+ * (a new viewer page) has its post at once, even when Inkbunny gave it no description to keep.
+ */
+const describedAnswers = new Map<string, Post>();
+
 export function useIbSubmission(sub: number | null, { describe = false }: { describe?: boolean } = {}): { post: Post | null | undefined; error: IbAskError | null; auto: boolean; retry: () => void; retryNow: () => void } {
   const [got, setGot] = useState<{ sub: number; account: string | null; post: Post | null; error: IbAskError | null } | null>(null);
-  const [tries, setTries] = useState(0);
+  // Try again's count is this submission's: another one is asked as usual, from the cache
+  const [tries, setTries] = useState({ sub, n: 0 });
+  const fresh = tries.sub === sub && tries.n > 0;
   // busy answers in a row: the panel asks again by itself for BUSY_AUTO_MAX of them, then leaves Try now
   const [busy, setBusy] = useState<{ sub: number | null; n: number }>({ sub, n: 0 });
   const busyRuns = busy.sub === sub ? busy.n : 0;
@@ -345,14 +383,16 @@ export function useIbSubmission(sub: number | null, { describe = false }: { desc
   // who Inkbunny is asked as: a sign-in or sign-out changes what a submission is (a guest-blocked one shows), so it is asked again
   const account = useStore(getIbFlags().store, (f) => f.user);
   const owned = sub === null ? undefined : ownerOf(sub);
-  const known = owned && (!describe || owned.ib?.description) ? owned : undefined;
+  const answered = describe && sub !== null && !fresh ? describedAnswers.get(`${account}:${sub}`) : undefined;
+  const known = owned && (!describe || owned.ib?.description) ? owned : answered;
   useEffect(() => {
     if (sub === null || known) return;
     // not cancelled on leaving: an aborted call takes a guest sign-in being made with it, and the answer is kept
     let live = true;
     ibCore()
-      .then((m) => m.ibSubmission(sub, { fresh: tries > 0, describe }))
+      .then((m) => m.ibSubmission(sub, { fresh, describe }))
       .then((post) => {
+        if (post && describe) describedAnswers.set(`${account}:${sub}`, post);
         if (!live) return;
         setBusy({ sub, n: 0 });
         setGot({ sub, account, post, error: null });
@@ -369,10 +409,11 @@ export function useIbSubmission(sub: number | null, { describe = false }: { desc
     return () => {
       live = false;
     };
-  }, [sub, known, tries, describe, account]);
+  }, [sub, known, tries, describe, account]); // eslint-disable-line react-hooks/exhaustive-deps -- `fresh` is `tries`'s
   const retry = () => {
     setGot(null);
-    setTries((t) => t + 1);
+    if (sub !== null) describedAnswers.delete(`${account}:${sub}`);
+    setTries((t) => ({ sub, n: t.sub === sub ? t.n + 1 : 1 }));
   };
   const retryNow = () => void ibCore().then((m) => m.skipIbBackOff()).finally(retry);
   const auto = autoAllowed(busyRuns);
@@ -498,7 +539,7 @@ export async function closeOntoComic(id: number, entries: number) {
  * The viewer's comic bar: the comic's name and the page; it opens the Pages sheet. In a slideshow
  * (`onRead`) it says "Read from page 3" and opens the reader there, its chevron pointing on.
  */
-export function ComicBar({ comic, onRead, up, everyPage }: { comic: Comic; onRead?: () => void; up?: boolean; everyPage?: boolean }) {
+export function ComicBar({ comic, onRead, onWarm, up, everyPage }: { comic: Comic; onRead?: () => void; onWarm?: () => void; up?: boolean; everyPage?: boolean }) {
   // an Inkbunny set in Play says where it is ("Page 3 of 5") when every page plays, else how long it is ("5 pages");
   // the reader opens on that page either way (DESIGN.md "Inkbunny sets in Play")
   // `everyPage` is only ever given by Play's capsule (`onRead`); the viewer's bar always says "Page 3 of 5"
@@ -516,6 +557,7 @@ export function ComicBar({ comic, onRead, up, everyPage }: { comic: Comic; onRea
       data-site={isIbPool(comic.pool.id) ? "ib" : undefined}
       aria-label={label}
       onClick={onRead ?? (() => getNav().openSheet("comic-pages"))}
+      onPointerDown={onWarm}
       data-testid={onRead ? "slide-comic" : "viewer-comic"}
     >
       <Pages />

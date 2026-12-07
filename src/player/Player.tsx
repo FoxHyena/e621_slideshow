@@ -36,6 +36,8 @@ import { takePaused } from "./intent";
 import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet, usePlaybackSetter } from "./sheets";
 import { SEEK_STEP_SEC, VideoBar, seekBy } from "./VideoBar";
 import { ComicBar, useComic } from "@/feed/comics";
+// the reader shows a page's screen file: a finger on the capsule starts it coming (the show may be on the full file)
+import { warmPage } from "@/feed/picWaitWarm";
 import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
@@ -262,7 +264,10 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
 
   // Keep the buffer topped up as we move.
   useEffect(() => {
-    if (current) void queue?.ensure(postAt);
+    if (!current) return;
+    // the slide on screen is where the reader is: a late match leaves it and those before it (P3)
+    queue?.reached?.(postAt);
+    void queue?.ensure(postAt);
   }, [queue, postAt, current]);
 
   // ---- preloading -----------------------------------------------------------
@@ -637,7 +642,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         >
           {/* the artist and the comic's capsule: one cell on a computer (globals.css), two rows on a phone */}
           <div className="player-lead">
-            {current && comic && <ComicBar comic={comic} onRead={read} everyPage={everyPage} />}
+            {current && comic && <ComicBar comic={comic} onRead={read} onWarm={() => warmPage(current)} everyPage={everyPage} />}
             {current && (
               <div className="player-who">
                 <Avatar seed={by ?? `post:${current.id}`} photo={current.ib?.icon} className="post-avatar" />

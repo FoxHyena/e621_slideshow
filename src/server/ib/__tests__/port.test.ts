@@ -106,13 +106,13 @@ describe("the whole-request deadline", () => {
   it("no new fetch after SOFT_MS before anything is posted: busy", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { calls, handle } = fakeUpstream(() => {
-      vi.setSystemTime(Date.now() + SOFT_MS / 2 + 1);
+      vi.setSystemTime(Date.now() + SOFT_MS + 1);
       return new Response(""); // empty: the API route tries again
     });
     const r = await handle(post("/api/search.php", "text=x", { "Content-Type": "application/x-www-form-urlencoded" }), env());
     expect(r.status).toBe(503);
     expect(await result(r)).toBe("busy");
-    expect(calls).toHaveLength(2); // the third try would start past SOFT_MS
+    expect(calls).toHaveLength(1); // the second try would start past SOFT_MS
   });
 
   it("after the password post, the follow-ups still run past SOFT_MS", async () => {

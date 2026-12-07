@@ -1,5 +1,6 @@
 import type { Post, TagCategoryName } from "../e621/types";
 import { NOBODY, NOT_ARTISTS } from "../feed/format";
+import { NO_OVERRIDES } from "./empty";
 import type { Profile } from "./profile";
 
 /** A tag must be on at least this many favorites to count. One odd favorite is not a taste. */
@@ -80,7 +81,7 @@ export interface Overrides {
   noArtists?: boolean;
 }
 
-export const NO_OVERRIDES: Overrides = { pinned: [], muted: [] };
+export { NO_OVERRIDES } from "./empty";
 
 /**
  * Lift of each tag: how much more common it is among the favorites than across e621.
@@ -262,18 +263,69 @@ export function exceptPinned(implied: Implied, pinned: readonly string[]): Impli
 }
 
 /**
+ * A tag whose e621 count isn't known is damped as one on SITE_HALF of the site would be: halved. Tags
+ * are looked up only when MIN_SUPPORT favorites carry them, so an unknown one is a rare favorite tag
+ * whose breadth can't be told, neither a sure signature nor a sure everyday tag.
+ */
+const UNKNOWN_BREADTH = 0.5;
+
+/**
+ * The learned weights as reasons (the marked tags, Post info's "For you because"): each scaled by how
+ * specific the tag is on e621, the site-breadth damping `computeWeights` gives tag match (SITE_HALF).
+ * The learned ranking compares the favorites against a sample of all of e621, so the everyday tags
+ * of someone's favorites (male/male, male, mammal) weigh most there and named almost every card,
+ * though nearly every post For You searched carries them too. Owner, 2026-12-07, on a card marked
+ * "male/male" and "male": "really generic tags... confusing why they showed up versus others". The
+ * ranking itself is unchanged; only which of its tags are named. A pin is named as it weighs.
+ */
+export function reasonWeights(
+  learned: ReadonlyMap<string, number>,
+  globalCounts: Readonly<Record<string, number>>,
+  nSite: number,
+  pinned: readonly string[] = [],
+  siteHalf = SITE_HALF,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [tag, w] of learned) {
+    if (w <= 0) continue;
+    const count = globalCounts[tag];
+    const breadth = pinned.includes(tag) ? 1 : count && nSite > 0 ? 1 / (1 + count / nSite / siteHalf) : UNKNOWN_BREADTH;
+    out.set(tag, w * breadth);
+  }
+  return out;
+}
+
+/**
  * Why For You picked a post: its tags with the strongest positive weights, strongest first (Post
  * info's "For you because you fav otter and cozy a lot", and the marked tags on a For You card).
  * The weights are the ones that ranked it: the learned ones when there are, else tag match, where a
  * tag another one implies counts for nothing (`impliedWithin`) and so isn't a reason either.
  */
-export function pickedFor(post: Pick<Post, "tags">, weights: ReadonlyMap<string, number>, n = 2, implied: Implied = NO_IMPLIED): string[] {
+export function pickedFor(
+  post: Pick<Post, "tags">,
+  weights: ReadonlyMap<string, number>,
+  n = 2,
+  implied: Implied = NO_IMPLIED,
+  /**
+   * Which implications keep a broader tag from being named. "weighted" (tag match): any weighted narrower
+   * tag on the post, as it then adds nothing to the score. "named" (the learned ranking, where every tag
+   * counts in full): only a narrower tag named before it, so a broader tag that counted isn't hidden by a
+   * weak one that isn't named (a review of 2026-12-07).
+   */
+  held: "weighted" | "named" = "weighted",
+): string[] {
   const tags = Object.values(post.tags)
     .flat()
     .filter((t): t is string => !!t);
-  const held = impliedWithin(tags, weights, implied);
-  return tags
-    .filter((t) => (weights.get(t) ?? 0) > 0 && !held.has(t))
-    .sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0))
-    .slice(0, n);
+  const ranked = tags.filter((t) => (weights.get(t) ?? 0) > 0).sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0));
+  if (held === "weighted") {
+    const out = impliedWithin(tags, weights, implied);
+    return ranked.filter((t) => !out.has(t)).slice(0, n);
+  }
+  const named: string[] = [];
+  for (const t of ranked) {
+    if (named.length >= n) break;
+    if (!named.some((m) => m !== t && implied(m).includes(t))) named.push(t);
+  }
+  return named;
 }

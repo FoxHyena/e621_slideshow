@@ -12,6 +12,7 @@ import { ibKey, submissionOf, type PostId } from "./ids";
 import { forget as forgetRemembered, list as remembered, remember } from "./inboxMemory";
 import { freshSubmission, rememberSubmission, staleSubmission } from "./submission";
 import { admit, ibResumeAt } from "./visit";
+import { noteArtistId } from "./artistIds";
 
 // the hour's limit lives in ./visit (O12.4, UX §12); re-exported for the tests and the barrel
 export { IB_CAP, resetIbCap } from "./visit";
@@ -54,7 +55,24 @@ export interface IbQueueOpts {
   watching?: (artist: string) => boolean | null;
   /** Hide favorited (S2c): a post the account has favorited on Inkbunny (`favorite`) is passed over, as e621's `-fav:you` does */
   hideFaved?: boolean;
+  /** Ids a search page lists (100 when left out): a few for a small preview (an "Inkbunny suggests" card) */
+  pageSize?: number;
+  /** Every call in this lane (else `user` for the first page, `page` after): a preview reads in `bg`, behind what you opened */
+  lane?: IbLane;
+  /** The first details call's size (`FIRST_BATCH` for the app's feeds, `ibQueue`); left out, a whole page */
+  firstBatch?: number;
+  /** Pages one refill may pull while the filters eat them (5 when left out): a preview takes one */
+  maxPages?: number;
 }
+
+/**
+ * The first details call of a feed: this many posts, not the search page's 100 (DECISIONS 2026-12-07). The first screen
+ * shows sooner (a smaller reply), and the hour's limit (which counts what a feed loads) isn't spent on a whole page the
+ * reader may never scroll to: the rest of the page waits (`carry`) and is asked for as the reader nears it.
+ */
+export const FIRST_BATCH = 30;
+/** A slow call (Inkbunny late or empty, not "slow down") is asked once more, quietly, before the feed says it couldn't reach. */
+const SLOW_TRIES = 1;
 
 interface SearchReply {
   rid?: string;
@@ -97,7 +115,7 @@ export class IbQueue implements SlideQueue {
   private fromMemory = new Set<PostId>();
   /** the window's ids that didn't fit one details call, newest first, and their inbox times */
   private carry: string[] = [];
-  private carryTimes = new Map<string, string | null>();
+  private carryTimes: Map<string, string | null> | null = null;
   /** every id any unread page of this feed has listed: never a "remembered only" post */
   private unreadIds = new Set<string>();
   /** the ids the window took from the memory (not from the unread search) */
@@ -118,6 +136,14 @@ export class IbQueue implements SlideQueue {
   private inflight: Promise<void> | null = null;
   /** lane aborts nobody asked for, in a row (a refill that gets through starts it over) */
   private reasks = 0;
+  /** slow calls asked again, in a row */
+  private slowTries = 0;
+  /**
+   * The furthest post a screen has had in view (`reached`: FeedView's furthest card or tile on screen, the player's slide). A late
+   * match leaves it and those before it. Not `ensure`'s index: that reaches ahead (FeedView asks from the last post once the end
+   * is in reach, at once for a first batch in the grid), and would have spared posts nobody had seen.
+   */
+  private mark = -1;
   private abort = new AbortController();
   private rules: BlacklistRule[];
   private readonly epoch = ibEpoch();
@@ -132,6 +158,20 @@ export class IbQueue implements SlideQueue {
     this.rules = opts.extraRules?.length ? [...opts.rules, ...opts.extraRules] : opts.rules;
     this.call = opts.call ?? ibCall;
     this.onChange = opts.onChange ?? (() => {});
+  }
+
+  /** Ids a search page lists. */
+  private get pageSize(): number {
+    return this.opts.pageSize ?? PAGE_SIZE;
+  }
+
+  /** One details call's worth: a feed's first is smaller (`FIRST_BATCH`), so its first screen comes sooner and costs less. */
+  private batchSize(): number {
+    return this.posts.length === 0 && this.held.length === 0 ? Math.min(this.opts.firstBatch ?? this.pageSize, this.pageSize) : this.pageSize;
+  }
+
+  reached(index: number) {
+    this.mark = Math.max(this.mark, index);
   }
 
   ensure(index: number): Promise<void> {
@@ -179,6 +219,7 @@ export class IbQueue implements SlideQueue {
     this.error = null;
     this.cause = null;
     this.resumeAt = null;
+    this.slowTries = 0;
     this.onChange();
   }
 
@@ -251,7 +292,7 @@ export class IbQueue implements SlideQueue {
     // pages after a re-search that were all shown already: they cost a search each, not a details call
     let skipped = 0;
     try {
-      for (let i = 0; i < MAX_PAGES_PER_REFILL && !this.exhausted; ) {
+      for (let i = 0; i < (this.opts.maxPages ?? MAX_PAGES_PER_REFILL) && !this.exhausted; ) {
         if (this.held.length > 0) {
           // what the limit held back comes first
           const take = this.budget(this.held);
@@ -260,7 +301,7 @@ export class IbQueue implements SlideQueue {
           if (this.held.length > 0 || take.length > 0) break;
           continue;
         }
-        const lane: IbLane = this.posts.length === 0 ? "user" : "page";
+        const lane: IbLane = this.opts.lane ?? (this.posts.length === 0 ? "user" : "page");
         const call: IbCallOpts = { lane, signal, epoch: this.epoch };
         // the rest of a window that was too big for one go (the inbox with memory) is taken before another search
         const carrying = this.carry.length > 0;
@@ -302,8 +343,9 @@ export class IbQueue implements SlideQueue {
           order = win ? this.mix(unseen, win.ids, times!, win.hi) : unseen;
         }
         // one details call's worth at a time; what is left waits for the next turn
-        const batch = order.slice(0, PAGE_SIZE);
-        const rest = order.slice(PAGE_SIZE);
+        const size = this.batchSize();
+        const batch = order.slice(0, size);
+        const rest = order.slice(size);
         const got = batch.length ? await this.detailsAll(batch, call, times) : [];
         const back = this.keepRemembered(got, batch, times);
         const fresh = await this.bridged(back, signal);
@@ -321,7 +363,7 @@ export class IbQueue implements SlideQueue {
           }
         }
         this.carry = rest;
-        this.carryTimes = rest.length && times ? times : new Map();
+        this.carryTimes = rest.length && times ? times : null;
         this.exhausted = this.pagesDone && rest.length === 0;
         // the hour's limit (never the inbox's): what doesn't fit waits in `held`, and stops the feed
         const take = this.budget(fresh.filter((p) => this.accept(p)));
@@ -333,6 +375,7 @@ export class IbQueue implements SlideQueue {
         else i++;
       }
       this.reasks = 0;
+      this.slowTries = 0;
     } catch (e) {
       if (!signal.aborted) {
         if (isIbAbort(e)) {
@@ -344,6 +387,10 @@ export class IbQueue implements SlideQueue {
               again = true;
             } else this.fail(new IbError("Couldn't reach Inkbunny", "unreachable"));
           }
+        } else if (e instanceof IbError && e.slow && this.slowTries < SLOW_TRIES) {
+          // Inkbunny was slow or answered empty: once more, quietly, before the screen says so
+          this.slowTries++;
+          again = true;
         } else this.fail(e);
       }
     } finally {
@@ -405,13 +452,18 @@ export class IbQueue implements SlideQueue {
     return posts;
   }
 
-  /** Matches that came after the posts were shown: they join the posts, and a blacklisted one goes (as `setRules` does). */
+  /**
+   * Matches that came after the posts were shown: they join the posts, and a blacklisted one goes (as `setRules` does), but only
+   * past where the reader is (`mark`, the furthest post they have had on screen): a card in view never vanishes, and the player's
+   * place never shifts (P3). Those the reader has reached stay, with e621's tags and "Also on e621".
+   */
   private adopt(matches: ReadonlyMap<PostId, Post>) {
     if (matches.size === 0) return;
     const joined = this.keepBridged(bridgePosts(this.posts, matches, e621User()));
+    const reached = this.mark;
     // e621 may rate it stricter than Inkbunny did: your ratings apply again
-    const hidden = joined.filter((p) => blacklistedBy(this.rules, p, this.opts.ctx));
-    const rated = joined.filter((p) => !hidden.includes(p) && !this.opts.ratings[p.rating]);
+    const hidden = joined.filter((p, i) => i > reached && blacklistedBy(this.rules, p, this.opts.ctx));
+    const rated = joined.filter((p, i) => i > reached && !hidden.includes(p) && !this.opts.ratings[p.rating]);
     const kept = joined.filter((p) => !hidden.includes(p) && !rated.includes(p));
     this.stats.blacklisted += hidden.length;
     this.stats.rated = (this.stats.rated ?? 0) + rated.length;
@@ -420,10 +472,10 @@ export class IbQueue implements SlideQueue {
   }
 
   private async search(call: IbCallOpts): Promise<SearchReply> {
-    if (this.rid) return this.call<SearchReply & Record<string, unknown>>("search", { rid: this.rid, page: String(this.page), submissions_per_page: String(PAGE_SIZE) }, call);
+    if (this.rid) return this.call<SearchReply & Record<string, unknown>>("search", { rid: this.rid, page: String(this.page), submissions_per_page: String(this.pageSize) }, call);
     const fields = await this.fields(call);
     if (!fields) return { submissions: [] };
-    const r = await this.call<SearchReply & Record<string, unknown>>("search", { ...fields, get_rid: "yes", page: String(this.page), submissions_per_page: String(PAGE_SIZE) }, call);
+    const r = await this.call<SearchReply & Record<string, unknown>>("search", { ...fields, get_rid: "yes", page: String(this.page), submissions_per_page: String(this.pageSize) }, call);
     this.rid = typeof r.rid === "string" && /^\w{1,64}$/.test(r.rid) ? r.rid : null;
     const all = Number(r.results_count_all);
     if (r.results_count_all !== undefined && Number.isInteger(all) && all >= 0) this.total = all;
@@ -602,6 +654,7 @@ export class IbQueue implements SlideQueue {
       call,
     );
     const byId = new Map((r.submissions ?? []).map((s) => [String(s.submission_id), s]));
+    for (const s of r.submissions ?? []) noteArtistId(s.username, s.user_id);
     // only a reply that has something says an id is gone; an empty one (or a parse failure below) says nothing
     if (byId.size > 0) for (const id of ids) if (!byId.has(id)) this.absent.add(id);
     // one odd submission is dropped on its own, never the page of 100 with it; it counts as seen, so a
