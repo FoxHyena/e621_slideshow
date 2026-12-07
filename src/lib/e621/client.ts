@@ -43,6 +43,9 @@ let lastStart = 0;
 let pausedUntil = 0;
 let busy = false;
 let seq = 0;
+/** tasks started so far, and who waits for the lane to settle (whenSettled) */
+let begun = 0;
+const settleWaiters = new Set<{ after: number; done: () => void }>();
 /** wakes the lane early from a wait (see skipBackOff) */
 let wake: (() => void) | null = null;
 
@@ -74,11 +77,39 @@ async function pump() {
       const t = next(Date.now());
       waiting.splice(waiting.indexOf(t), 1);
       lastStart = Date.now();
+      begun++;
       await t.start();
     }
   } finally {
     busy = false;
+    settled();
   }
+}
+
+function settled() {
+  if (busy || waiting.length) return;
+  for (const w of [...settleWaiters]) if (begun > w.after) w.done();
+}
+
+/**
+ * Resolves once the lane has run something asked for after this call and has nothing left waiting, or
+ * after `maxMs`. What can wait for the first screen goes then: at a launch the screen's own first page
+ * leaves first, and the check behind it (the saved sign-in, the Following marker) after, instead of a
+ * round trip of seconds ahead of it. Still one request at a time (ENGINEERING §0).
+ */
+export function whenSettled(maxMs: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const w = {
+      after: begun,
+      done: () => {
+        settleWaiters.delete(w);
+        clearTimeout(t);
+        resolve();
+      },
+    };
+    const t = setTimeout(w.done, maxMs);
+    settleWaiters.add(w);
+  });
 }
 
 /** The whole lane waits after e621 says it's busy. */
@@ -147,6 +178,7 @@ function throttle<T>(fn: () => Promise<T>, lane: Lane = "user", signal?: AbortSi
 /** Tests: an empty lane with no pause. */
 export function resetLane() {
   waiting.length = 0;
+  settleWaiters.clear();
   lastStart = 0;
   pausedUntil = 0;
 }
@@ -276,8 +308,8 @@ export async function autocompleteTags(
   return Array.isArray(res) ? res : [];
 }
 
-export function getCurrentUser(creds: Credentials): Promise<CurrentUser> {
-  return request<CurrentUser>("/users/me.json", { creds });
+export function getCurrentUser(creds: Credentials, lane: Lane = "user"): Promise<CurrentUser> {
+  return request<CurrentUser>("/users/me.json", { creds, lane });
 }
 
 export function getUser(id: number, creds: Credentials | null, lane: Lane = "user"): Promise<UserProfile> {

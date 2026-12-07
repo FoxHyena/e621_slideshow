@@ -9,6 +9,7 @@ import { toast } from "@/shell/toast";
 import { ACTION_MS, act } from "./toastLook";
 import { getNav, isOverlay } from "@/nav/history";
 import { createStore } from "@/state/store";
+import { afterFirstPictures } from "./lazy";
 
 /** How this browser can install the app (Settings › App's row). */
 export type InstallWay =
@@ -153,15 +154,19 @@ async function siteBuild(): Promise<string | null> {
  * then offers itself. The worker's own update check can't see a deploy: its file is the same every
  * build, only the ?v= differs (DECISIONS 2026-11-27, "A deploy reaches an open app").
  */
-export async function checkForUpdate(): Promise<void> {
+export async function checkForUpdate(atLaunch = false): Promise<void> {
   const reg = registration;
-  if (!reg || document.visibilityState !== "visible" || Date.now() - lastCheck < CHECK_GAP_MS) return;
-  lastCheck = Date.now();
+  if (!reg || document.visibilityState !== "visible") return;
+  // (the launch's own ask doesn't hold back the next event's)
+  if (!atLaunch) {
+    if (Date.now() - lastCheck < CHECK_GAP_MS) return;
+    lastCheck = Date.now();
+  }
   const build = await siteBuild();
   // (no answer: the next event asks again, not half an hour on; back from the background the network
   // is often not up yet)
   if (!build) {
-    lastCheck = 0;
+    if (!atLaunch) lastCheck = 0;
     return;
   }
   // already running, downloading or waiting
@@ -214,9 +219,17 @@ export function startPwa(): void {
   // Development serves changing chunks under one name: no worker there.
   if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
   const sw = navigator.serviceWorker;
+  // A first visit's worker downloads the shell and every chunk it names: after the first pictures.
+  afterFirstPictures(() => registerWorker(sw));
+}
+
+function registerWorker(sw: ServiceWorkerContainer): void {
   registrationFor(sw)
     .then((reg) => {
       watch(reg);
+      // A launch opens on the shell the worker kept (public/sw.js): ask now whether the site serves a newer
+      // build, so it downloads and offers itself on this launch, not at the next return to the front.
+      void checkForUpdate(true);
       if (sw.controller) cacheLoaded();
       else sw.addEventListener("controllerchange", cacheLoaded, { once: true });
       // An open app (an installed one is rarely quit) asks again when it comes back to the front, and

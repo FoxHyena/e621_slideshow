@@ -3136,3 +3136,64 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   never stops on it, and short enough to feel like stopping.
 - **Not checked:** how long e621's two calls take on the owner's account (the browser didn't record
   them).
+
+## 2026-12-07 — A launch asks for the posts first, and paints what it kept (builder; owner: "when opening the app it can take a while for everything to load in")
+- **The owner:** "when opening the app it can take a while for everything to load in, I suspect the size
+  optimization might be messing up the time with all the lazy loading", and "Every interaction should be as
+  smooth an experience as possible". The installed app opens at /following, whose code is in the first load;
+  the wait was mostly e621's requests standing in line, and the network asked before the kept shell.
+- **A launch asks for the posts first.** The lane still runs one request at a time, 550 ms apart (ENGINEERING
+  §0 is unchanged). What changed is the order:
+  - A saved sign-in that is already signed in from its kept account (2026-11-25) is checked after the
+    first screen's own requests have gone (`whenSettled` in `src/lib/e621/client.ts`: the lane has run
+    something asked after the launch and has nothing waiting, or 2.5 s), in the `bg` lane. It used to
+    leave first, and e621 took up to 4.5 s for `/users/me`. A key with no kept account is checked at once,
+    as before: nothing can start without it.
+  - **A new session paints from the anchor row as last read** (`marker:<user>`, Remember only) instead of
+    waiting for e621's. The threshold is that row's marker, or this device's mark past it; a mark on e621
+    now keeps the row it read back, so the next launch starts at the marker e621 has. e621's row is read
+    behind the feed's first request (the same `whenSettled`) and sets the session's threshold. If it
+    differs (a mark on e621.net meanwhile), the dots and counts take it; the divider and the folded runs
+    keep the feed's starting shape until the feed starts over, as they already did for a late anchor. If
+    that read fails, the feed stays and the next launch asks again (it was an error panel). With no row
+    ever read (a first launch), Following waits for it as before. This changes "After a mark the next load
+    waits for e621, as before" (Slice 3b).
+- **The saved first posts paint a launch for a day** (`FEED_HEAD_KEEP`, Following only; was 10 minutes).
+  Older than 10 minutes, they show at once all the same, and e621's first page (100) is read behind them
+  in place of the 30-post count: the pill counts from it, it is saved for the next launch, and a tap on
+  the pill (within 10 minutes) starts the feed from it with no second wait. Nothing on screen moves or
+  reorders (UX "Nothing jumps"). Both (src/screens/ib/BothFollowing.tsx) still takes them only while 10
+  minutes old: it has no read behind, so a day-old copy would never refresh there.
+- **While Following waits** (the sign-in's first check, the first read of the row, a screen's code), it
+  shows the feed's three skeleton cards (UX §3 "First load") under the title, not an empty page.
+- **Pictures first:** a feed's first two cards load their pictures eagerly with `fetchpriority="high"`
+  (ENGINEERING §5 asked for the first card's), and the layout preconnects to `e621.net` (CORS) and
+  `static1.e621.net`. The screens' idle prefetch, the Toaster, the service worker's registration (its
+  first install downloads every chunk the shell names) and Following's suggestions wait until two feed pictures have answered (or 5 s on a screen with none), then
+  for the next idle moment (`afterFirstPictures` in `src/shell/lazy.ts`). Without `requestIdleCallback`
+  (iOS Safari) they used to go on a 1.5 s timer, often in the middle of the first pictures. The budget
+  run's own stub (no idle callback) still keeps them out of the measured load.
+- **The service worker serves the kept shell first** and asks the network behind it (it was network-first
+  with a 3 s wait). The network's copy is kept only when every file it names is already in that version's
+  cache, so the kept HTML always matches its chunks; a newer build's shell is left to its own worker. The
+  app now also asks `/version.json` once at launch (it asked only on coming back to the front), so a
+  deploy downloads and "New version ready" offers it on the first launch after it. Old versions' caches
+  still go when a new worker activates, which is only once its install has cached its shell and every
+  chunk it names.
+- **Owner's call needed:** DESIGN.md says "A cold start runs the new version without asking". With the
+  kept shell first, the first launch after a deploy runs the version this device kept and offers the new
+  one with the toast; the launch after that runs it without asking. Network-first gave the new version on
+  the first launch, at the price of waiting for the network on every launch (up to 3 s).
+- **Not changed:** the lane's 550 ms gap counts from when the previous request ended, not started, and
+  two requests never overlap (ENGINEERING §0); a feed card's waiting picture wears the band, not a
+  blurred small file (owner, 2026-12-01: the blurred file is the viewer's and the slideshow's); how the key
+  is sent. With Inkbunny on, Following's Inkbunny chunk is still asked for when Following first renders:
+  asking earlier would mean reading the switch before the shell's migration runs.
+- **Tests:** unit `lane.test.ts` (settling), `stores.test.ts` (the check waits, `bg`; a sign-out while it
+  waits sends nothing), `following.test.ts` (a new session paints at once, takes e621's marker after; a
+  mark keeps the read-back row; a failed read keeps the feed; a day's keep), `queue.test.ts` (`freshHead`);
+  e2e `following.spec.ts` (a launch two hours on: painted at once, posts asked before the row and the
+  check, the pill from the page read behind, the next launch paints it; the skeleton while waiting).
+- **Budget** (production build with `NEXT_PUBLIC_IB_WORKER=https://ib-worker.test`, `e2e/budgets.spec.ts`):
+  e621-only first load 202.4 → 203.4 KB (limit 210); Inkbunny on and signed in 232.5 → 233.5 KB (limit
+  234, so 0.5 KB is left there). The mocked first feed content measured 1694 → 1571 ms.

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedSearchRow } from "@/lib/e621/types";
 
 const { createFollowing, MARKER_TTL } = await import("../following");
-const { storage } = await import("@/lib/storage");
+const { FEED_HEAD_KEEP, FEED_HEAD_TTL, storage } = await import("@/lib/storage");
 
 let ls: Map<string, string>;
 let ss: Map<string, string>;
@@ -222,6 +222,66 @@ describe("following marker", () => {
     expect(storage.loadFeedHead("fox", "k", 10 * 60_000 + 1)).toBeNull();
     storage.purgeAccount("fox");
     expect(storage.loadFeedHead("fox", "k", 60_000)).toBeNull();
+  });
+
+  it("a new session paints at once from the row read before, then takes e621's marker once the feed's first request went", async () => {
+    const t = { now: 1_000_000 };
+    const a = setup({ t });
+    await a.f.load();
+    t.now += MARKER_TTL + 1;
+    const b = setup({ seen: 300, t });
+    let settled!: () => void;
+    const settle = vi.fn(() => new Promise<void>((r) => (settled = r)));
+    const f = createFollowing(() => {}, { ...b.api, settle }, () => t.now);
+    f.setAccount(KEY, "fox", true);
+    const p = f.load();
+    // ready before e621 answers, at the marker as last read: the feed starts now
+    expect(f.store.get()).toMatchObject({ status: "ready", threshold: 100, anchor: { last_seen_post_id: 100 } });
+    await Promise.resolve();
+    expect(b.api.getAnchor).not.toHaveBeenCalled();
+    settled();
+    await p;
+    expect(b.api.getAnchor).toHaveBeenCalledWith(KEY);
+    expect(f.store.get()).toMatchObject({ status: "ready", threshold: 300, anchor: { last_seen_post_id: 300 } });
+    // that read starts the session: a reload now keeps 300
+    const c = setup({ seen: 400, t });
+    await c.f.load();
+    expect(c.f.store.get().threshold).toBe(300);
+  });
+
+  it("after a mark on e621 the next session paints at the marker e621 read back", async () => {
+    const { f } = setup();
+    await f.load();
+    expect(await f.markSeen(150, String)).toBe("marked");
+    const next = setup({ seen: 500 });
+    const p = next.f.load();
+    expect(next.f.store.get()).toMatchObject({ status: "ready", threshold: 500 });
+    await p;
+    expect(next.f.store.get().threshold).toBe(500);
+  });
+
+  it("a new session whose read fails keeps painting from the row as last read; one that finds no row ends the feed", async () => {
+    const t = { now: 1_000_000 };
+    const a = setup({ t });
+    await a.f.load();
+    storage.saveFeedHead("fox", { key: "k", at: t.now, posts: [] }, true);
+    t.now += MARKER_TTL + 1;
+    const b = setup({ t });
+    b.api.getAnchor.mockRejectedValueOnce(new Error("e621 is busy"));
+    await b.f.load();
+    expect(b.f.store.get()).toMatchObject({ status: "ready", threshold: 100, error: null });
+    const c = setup({ seen: null, t });
+    await c.f.load();
+    expect(c.f.store.get()).toMatchObject({ status: "ready", anchor: null, threshold: null });
+    expect([...ls.keys()].some((k) => k.includes("feedHead:fox"))).toBe(false);
+  });
+
+  it("Following keeps its saved first posts a day; other feeds take them only while fresh", () => {
+    const post = { id: 5, files: { original: { url: "x" } } } as never;
+    storage.saveFeedHead("fox", { key: "k", at: 0, posts: [post] }, true);
+    expect(storage.loadFeedHead("fox", "k", FEED_HEAD_TTL + 1)).toBeNull();
+    expect(storage.loadFeedHead("fox", "k", FEED_HEAD_TTL + 1, FEED_HEAD_KEEP)?.posts).toHaveLength(1);
+    expect(storage.loadFeedHead("fox", "k", FEED_HEAD_KEEP + 1, FEED_HEAD_KEEP)).toBeNull();
   });
 
   it("drops a late answer for an account that signed out", async () => {

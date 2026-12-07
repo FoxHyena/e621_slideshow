@@ -5,9 +5,12 @@ import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { e6Id } from "@/lib/ib/ids";
 
 const getCurrentUser = vi.fn();
+/** the lane's first requests have gone (src/lib/e621/client.ts whenSettled): at once, unless a test holds it */
+let settle: () => Promise<void> = () => Promise.resolve();
 vi.mock("@/lib/e621/client", async (orig) => ({
   ...(await orig<typeof import("@/lib/e621/client")>()),
   getCurrentUser: (...a: unknown[]) => getCurrentUser(...a),
+  whenSettled: () => settle(),
 }));
 
 const { createPrefs, blacklistOf } = await import("../prefs");
@@ -24,6 +27,7 @@ beforeEach(() => {
     removeItem: (k: string) => void ls.delete(k),
   });
   getCurrentUser.mockReset();
+  settle = () => Promise.resolve();
 });
 
 const KEY = { username: "fox", apiKey: "k123" };
@@ -57,6 +61,43 @@ describe("session", () => {
     expect(saved("account:fox")).toMatchObject({ id: 1, name: "fox", blacklisted_tags: "gore\nnew_rule" });
     // The account record never holds the key.
     expect(JSON.stringify(saved("account:fox"))).not.toContain("k123");
+  });
+
+  it("with the saved account, checks the key only after the first screen's requests, in the background lane", async () => {
+    ls.set("e6ss:v1:creds", JSON.stringify(KEY));
+    ls.set("e6ss:v1:account:fox", JSON.stringify(user()));
+    let settled!: () => void;
+    settle = () => new Promise<void>((r) => (settled = r));
+    getCurrentUser.mockResolvedValue(user());
+    const s = createSession(null, createPrefs());
+    const v = s.verify();
+    await Promise.resolve();
+    // the feed's first page goes first: nothing asked of e621 yet
+    expect(getCurrentUser).not.toHaveBeenCalled();
+    settled();
+    await v;
+    expect(getCurrentUser).toHaveBeenCalledWith(KEY, "bg");
+    // a key with no saved account is checked at once (feeds wait for it)
+    ls.delete("e6ss:v1:account:fox");
+    getCurrentUser.mockClear();
+    settle = () => new Promise<void>(() => {});
+    const t = createSession(null, createPrefs());
+    void t.verify();
+    expect(getCurrentUser).toHaveBeenCalledWith(KEY);
+  });
+
+  it("a sign-out while the check waits sends nothing", async () => {
+    ls.set("e6ss:v1:creds", JSON.stringify(KEY));
+    ls.set("e6ss:v1:account:fox", JSON.stringify(user()));
+    let settled!: () => void;
+    settle = () => new Promise<void>((r) => (settled = r));
+    const s = createSession(null, createPrefs());
+    const v = s.verify();
+    s.signOut();
+    settled();
+    await v;
+    expect(getCurrentUser).not.toHaveBeenCalled();
+    expect(s.store.get()).toMatchObject({ creds: null, ready: true });
   });
 
   it("signs the saved account out when e621 refuses the key, and keeps it when e621 can't be reached", async () => {

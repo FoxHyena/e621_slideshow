@@ -61,6 +61,27 @@ describe("PostQueue", () => {
     expect(q.posts.map((p) => p.id)).toEqual([100]);
   });
 
+  it("reads e621's first page behind a saved one: what the feed would show, and the count above it, adding nothing", async () => {
+    // e621 has 300 posts now; the saved first page topped at 250
+    const api = fakeApi(300, (id) => ({ tagList: id === 299 ? ["hidden_tag"] : [] }));
+    const s = search();
+    const q = new PostQueue({ ...buildQuery(s), rules: parseBlacklist("hidden_tag") }, s.media, api.fetcher);
+    q.seed(Array.from({ length: 24 }, (_, i) => makePost({ id: e6Id(250 - i) })));
+    const fresh = await q.freshHead();
+    expect(api.fetcher).toHaveBeenLastCalledWith(q.query, "", PAGE_SIZE, expect.objectContaining({ lane: "user" }));
+    expect(fresh.rawMax).toBe(300);
+    expect(fresh.posts).toHaveLength(PAGE_SIZE - 1);
+    expect(fresh.posts.some((p) => p.id === e6Id(299))).toBe(false);
+    // 49 shown above 250 (one hidden): the pill says 30+
+    expect(fresh.newer).toEqual({ count: 30, more: true });
+    expect(q.posts.map((p) => p.id).slice(0, 1)).toEqual([e6Id(250)]);
+    expect(q.posts).toHaveLength(24);
+    // a few new ones: counted exactly
+    const r = new PostQueue(buildQuery(s), s.media, fakeApi(253).fetcher);
+    r.seed(Array.from({ length: 24 }, (_, i) => makePost({ id: e6Id(250 - i) })));
+    expect((await r.freshHead()).newer).toEqual({ count: 3, more: false });
+  });
+
   it("treats a cancelled request as no error, and asks again on the next ensure", async () => {
     let calls = 0;
     const fetcher: PageFetcher = async (_t, _p, _l, opts) => {

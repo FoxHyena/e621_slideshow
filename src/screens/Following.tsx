@@ -19,11 +19,11 @@ import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { useScreen } from "@/shell/context";
-import { FeedSuggestions, watchFeedSuggestions } from "@/shell/lazy";
+import { afterFirstPictures, FeedSuggestions, watchFeedSuggestions } from "@/shell/lazy";
 import { TitleRow } from "@/shell/TitleRow";
 import { getFeeds, feedQuery, type Feed, type FeedSpec } from "@/state/feeds";
 import { getFollowing, newOnFollowing, RETRY_FAILED_MS, type FollowingState } from "@/state/following";
-import { FEED_HEAD_POSTS, storage } from "@/lib/storage";
+import { FEED_HEAD_KEEP, FEED_HEAD_POSTS, FEED_HEAD_TTL, storage } from "@/lib/storage";
 import { favCountOf, favedOf, getFavs } from "@/state/favs";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
@@ -162,13 +162,13 @@ export function FollowingScreen() {
 
   if (chip === "both")
     return (
-      <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
+      <Suspense fallback={<div className="screen-frame">{head(null)}<Waiting /></div>}>
         <BothFollowingScreen />
       </Suspense>
     );
   if (site === "ib")
     return (
-      <Suspense fallback={<div className="screen-frame" data-testid="feed-waiting" />}>
+      <Suspense fallback={<div className="screen-frame">{head(null)}<Waiting /></div>}>
         <IbFollowingScreen below={mode === 3 ? <Suspense fallback={null}><SignInE621Row both={onBoth} /></Suspense> : undefined} />
       </Suspense>
     );
@@ -181,7 +181,7 @@ export function FollowingScreen() {
           fallback={
             <>
               {head()}
-              <div className="feed-list" data-testid="feed-waiting" />
+              <Waiting />
             </>
           }
         >
@@ -196,7 +196,7 @@ export function FollowingScreen() {
           {head()}
           {mode === 5 && nag}
           {!session.ready || (signedIn && (fs.status === "idle" || fs.status === "loading")) ? (
-            <div className="feed-list" data-testid="feed-waiting" />
+            <Waiting />
           ) : !signedIn ? (
             <Landing grid={grid} nag={mode === 2 ? <Nag text="Or sign in to Inkbunny" /> : undefined} />
           ) : fs.status === "error" ? (
@@ -251,18 +251,41 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
       }
     };
   });
-  // ---- instant paint: start from the first posts saved last time (Remember only, 10 min) ----
-  /** when the first posts on show came from e621 (for the queue they belong to) */
-  const headAt = useRef<{ q: object; at: number } | null>(null);
+  // ---- instant paint: start from the first posts saved last time (Remember only, up to a day) ----
+  /**
+   * when the first posts on show came from e621 (for the queue they belong to); `kept`: e621's first page
+   * was read behind them and saved for the next launch, so these stay as they are on screen but not on disk
+   */
+  const headAt = useRef<{ q: object; at: number; kept?: boolean } | null>(null);
   const headSig = useRef("");
+  /** e621's first page as read behind a paint, saved for the feed with this key: the pill starts from it */
+  const readBehind = useRef<{ key: string; at: number } | null>(null);
   useLayoutEffect(() => {
     if (!feed || !session.user || !session.remember || seededFeeds.has(feed)) return;
     seededFeeds.add(feed);
-    const head = storage.loadFeedHead(session.user.name, feed.key, Date.now());
-    if (head && feed.queue.seed?.(head.posts, head.rawMax)) {
-      headAt.current = { q: feed.queue, at: head.at };
-      void checkNewer.current(true);
-    }
+    const name = session.user.name;
+    const head = storage.loadFeedHead(name, feed.key, Date.now(), FEED_HEAD_KEEP);
+    const q = feed.queue;
+    if (!head || !q.seed?.(head.posts, head.rawMax)) return;
+    headAt.current = { q, at: head.at };
+    // Fresh enough to be the feed: only count what came since. Older: read e621's first page behind the
+    // paint (one request, as the count is), count from it, and keep it for the next launch.
+    if (Date.now() - head.at <= FEED_HEAD_TTL || !q.freshHead) return void checkNewer.current(true);
+    lastCheck.current = Date.now();
+    const remember = session.remember;
+    q.freshHead().then(
+      (fresh) => {
+        if (fresh.newer.count > 0) setCounted({ q, n: fresh.newer });
+        if (fresh.posts.length === 0 || getSession().store.get().user?.name !== name) return;
+        const at = Date.now();
+        storage.saveFeedHead(name, { key: feed.key, at, posts: fresh.posts.slice(0, FEED_HEAD_POSTS), rawMax: fresh.rawMax }, remember);
+        readBehind.current = { key: feed.key, at };
+        if (headAt.current?.q === q) headAt.current = { ...headAt.current, kept: true };
+      },
+      () => {
+        // offline or busy: the next return counts again
+      },
+    );
   }, [feed, session.user, session.remember]);
   // Save the first posts once e621 sent them, and again when they change (a heart, a hidden post),
   // keeping when they came from e621: a seeded copy still ages out on time. Hearts given since are
@@ -276,6 +299,8 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
       headAt.current = { q, at: Date.now() };
       headSig.current = "";
     }
+    // the posts on show are older than the first page already kept
+    if (headAt.current.kept) return;
     const posts = q.posts.slice(0, FEED_HEAD_POSTS).map((p) =>
       favState.overlay.has(p.id) ? { ...p, stats: { ...p.stats, is_favorited: favedOf(favState, p), fav_count: favCountOf(favState, p) } } : p,
     );
@@ -315,7 +340,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
   useEffect(() => newOnFollowing.set({ user: me, count: unseen, more }), [me, unseen, more]);
   const filtered = !isDefaultFilters(filters);
 
-  // ---- "Artists you might like" (UX §5): got ready once the first page is up and the page is idle ----
+  // ---- "Artists you might like" (UX §5): got ready once the first page and its pictures are up, at idle ----
   const [sugg, setSugg] = useState(false);
   const started = !!q && (q.posts.length > 0 || q.exhausted);
   useEffect(() => {
@@ -327,12 +352,11 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
         (o) => (gone ? o() : (off = o)),
         () => {},
       );
-    const idle = typeof requestIdleCallback === "function";
-    const id = idle ? requestIdleCallback(go, { timeout: 3000 }) : window.setTimeout(go, 1500);
+    // (after the first pictures: its chunk and its reads never race them)
+    const later = afterFirstPictures(go);
     return () => {
       gone = true;
-      if (idle) cancelIdleCallback(id);
-      else clearTimeout(id);
+      later();
       off?.();
     };
   }, [started, sugg]);
@@ -415,17 +439,21 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
     getPrefs().setFollowing(f);
     toTop(visible);
   };
-  const refresh = () => {
+  /** `pill`: the new-posts pill starts from e621's first page read behind the launch's paint, if it's recent. */
+  const refresh = (pill = false) => {
     if (!feed) return;
     following.clearNewer();
     setCounted(null);
     lastCheck.current = 0;
+    const behind = readBehind.current;
+    readBehind.current = null;
+    const fromBehind = pill && behind?.key === feed.key && Date.now() - behind.at < FEED_HEAD_TTL && !fs.stale;
     // The saved first page is now old: the new feed starts from e621, not from it.
-    if (session.user) storage.saveFeedHead(session.user.name, null, session.remember);
+    if (session.user && !fromBehind) storage.saveFeedHead(session.user.name, null, session.remember);
     getFeeds().drop(feed.key);
     toTop(visible);
   };
-  const showNewer = () => scrollUpThen(refresh);
+  const showNewer = () => scrollUpThen(() => refresh(true));
   // Pull to refresh: what you follow, and the feed from its first page; the spinner waits for it.
   const pull = async () => {
     if (!feed) return;
@@ -527,13 +555,38 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
             sheet={sheet}
             count={{ n: newCount, more }}
             canMark={newCount > 0 && !fs.marking}
-            onRefresh={refresh}
+            onRefresh={() => refresh()}
             onMark={() => attempt.current(true)}
           />
         </Suspense>
       )}
       {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}
     </>
+  );
+}
+
+/**
+ * Waiting for e621 before the feed can start (the sign-in's first check, the marker's first read) or for
+ * a screen's code: the feed's own first-load skeleton (UX §3 "First load"), not an empty page.
+ */
+function Waiting() {
+  return (
+    <div className="feed-list" data-testid="feed-waiting">
+      <div className="feed-skeletons" role="status" aria-label="Loading posts">
+        {[0.8, 1.25, 1].map((a, i) => (
+          <div key={i} className="post post-skeleton" aria-hidden>
+            <div className="post-head">
+              <span className="sk-dot" />
+              <span className="sk-line" />
+            </div>
+            <div className="post-media sk-block" style={{ aspectRatio: `1 / ${a}` }} />
+            <div className="post-foot">
+              <span className="sk-pill" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
