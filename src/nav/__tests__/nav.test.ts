@@ -220,6 +220,20 @@ describe("nav", () => {
     expect(path(w)).toBe("/following");
   });
 
+  it("says a Back is on its way until its popstate lands (a comic's turn waits for it)", async () => {
+    const w = fakeWin();
+    const nav = createNav(w);
+    nav.push({ screen: { kind: "search" }, play: null });
+    expect(nav.leaving()).toBe(false);
+    const gone = nav.back();
+    expect(nav.leaving()).toBe(true);
+    // the entry being left is still the current one meanwhile
+    expect(nav.current().route.screen).toEqual({ kind: "search" });
+    await gone;
+    expect(nav.leaving()).toBe(false);
+    expect(path(w)).toBe("/following");
+  });
+
   it("ignores a second back while one is in flight", async () => {
     const w = fakeWin();
     const nav = createNav(w);

@@ -37,7 +37,7 @@ import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet, useP
 import { SEEK_STEP_SEC, VideoBar, seekBy } from "./VideoBar";
 import { ComicBar, useComic } from "@/feed/comics";
 // the reader shows a page's screen file: a finger on the capsule starts it coming (the show may be on the full file)
-import { warm } from "@/feed/picWaitWarm";
+import { warmPage } from "@/feed/picWaitWarm";
 import { shareUrlFor } from "./share";
 import { TimeLeft } from "./timeLeft";
 import { visitPlayback } from "./visit";
@@ -639,7 +639,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
         >
           {/* the artist and the comic's capsule: one cell on a computer (globals.css), two rows on a phone */}
           <div className="player-lead">
-            {current && comic && <ComicBar comic={comic} onRead={read} onWarm={() => warm(displayUrl(current, "sample"), true)} everyPage={everyPage} />}
+            {current && comic && <ComicBar comic={comic} onRead={read} onWarm={() => warmPage(current)} everyPage={everyPage} />}
             {current && (
               <div className="player-who">
                 <Avatar seed={by ?? `post:${current.id}`} photo={current.ib?.icon} className="post-avatar" />

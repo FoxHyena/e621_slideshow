@@ -156,9 +156,13 @@ export default function Shell() {
         if (top.sheet !== null) return { kind: "trigger" };
         if (top.depth === 0 && !parentOf(top.route, top.from)) return null;
         if (isOverlay(top)) {
-          const players = document.querySelectorAll<HTMLElement>(".shell > .player");
-          const el = players[players.length - 1];
-          return el ? { kind: "drag", top: el, under: null, underY: 0 } : { kind: "trigger" };
+          const player = () => {
+            const players = document.querySelectorAll<HTMLElement>(".shell > .player");
+            return players[players.length - 1] ?? null;
+          };
+          const el = player();
+          // (the viewer draws a fresh element for each page: one turned to under the finger is followed)
+          return el ? { kind: "drag", top: el, under: null, underY: 0, follow: player } : { kind: "trigger" };
         }
         const el = screenOf(top);
         if (!el) return { kind: "trigger" };

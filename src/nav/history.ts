@@ -147,6 +147,11 @@ export interface Nav {
    * again with cause "tab".
    */
   batching(): boolean;
+  /**
+   * true while a Back is on its way (asked of the browser, its popstate not in yet): the current entry
+   * is still the one being left, and a replace now would wait and land on the entry under it.
+   */
+  leaving(): boolean;
   /** true when the current entry has no e6 state, i.e. a fresh load: boot stamps and may rewrite history */
   fresh: boolean;
   push(route: Route, opts?: { from?: Tab | null }): void;
@@ -275,6 +280,7 @@ export function createNav(win: Win): Nav {
     store,
     current,
     batching: () => batch > 0,
+    leaving: () => pending !== null,
     fresh,
     push(route, opts) {
       if (pending) return void later.push(() => nav.push(route, opts));

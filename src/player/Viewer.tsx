@@ -42,7 +42,7 @@ import { ComicTimeSheet, PlayerInfoSheet, QualitySheet, QuickSettingsSheet } fro
 import { TimeLeft } from "./timeLeft";
 import { ComicBar, PagesSheet, setPlace, useComic, useIbSubmission, usePagesOf, usePool } from "@/feed/comics";
 import { aroundOf, END, releaseSpeed, settleMs, stepFrom, turnsOn } from "@/feed/comicPages";
-import { isWarm, warm } from "@/feed/picWaitWarm";
+import { isWarm, pageSrc, warm } from "@/feed/picWaitWarm";
 import { FollowPill } from "@/feed/FollowPill";
 import { Goo } from "@/components/Goo";
 import { e6Number, ibPageUrl, idFrom, idNumber, siteOf, submissionOf } from "@/lib/ib/ids";
@@ -82,9 +82,6 @@ let chromeShown = true;
 let lastTurn: 1 | -1 | 0 = 0;
 /** (outside the component: a turn is never made while rendering) */
 const noteTurn = (d: 1 | -1 | 0) => void (lastTurn = d);
-
-/** What a page shows before it is turned to: its screen picture, or a video's still. */
-const pageSrc = (p: Post): string | null => (mediaKind(p) === "video" ? (p.files.sample.jpg ?? p.files.preview.jpg ?? null) : displayUrl(p, "sample"));
 
 interface View {
   s: number;
@@ -328,12 +325,16 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     paint(FIT);
     const ms = settleMs(-d * w - trackX.current, w, v, TURN_MS);
     moveTrack(-d * w, ms);
-    turnTimer.current = setTimeout(() => {
+    const landTurn = () => {
+      // a Back on its way (✕, Esc, an edge swipe during the settle): the entry is still this one until it
+      // lands, and a replace now would run onto the screen under it, opening the viewer again there
+      if (getNav().leaving()) return void (turnTimer.current = setTimeout(landTurn, 50));
       // still this viewer's entry (not closed, no sheet opened over it meanwhile): turn
       if (getNav().current().key === top.key) return goTo(pid);
       turning.current = false;
       moveTrack(0);
-    }, ms);
+    };
+    turnTimer.current = setTimeout(landTurn, ms);
   };
   /** The pages either side, drawn beside this one (none while zoomed: nothing turns then). */
   const besideOf = (d: 1 | -1): Post | null => {
@@ -417,6 +418,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const zoomAt = (s: number, cx: number, cy: number, animate: boolean) => {
     // the wheel, the keys and a double tap all wait for the real picture (a video has none to wait for)
     if (!video && !loaded) return;
+    // a page on its way off isn't zoomed: the one coming in would leave the track (it holds no pages beside while zoomed)
+    if (turning.current) return;
     const v = view.current;
     const k = Math.min(MAX_ZOOM, Math.max(1, s)) / v.s;
     paint(clamp({ s: v.s * k, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }), animate);
@@ -689,6 +692,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const onPointerMove = (e: React.PointerEvent) => {
     if (!pointers.current.has(e.pointerId)) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // a page turned under the finger (the reader's timer, a key): the finger is let go, or it would pull the track back
+    if (turning.current) gesture.current = null;
     const g = gesture.current;
     if (!g) return;
     if (g.kind === "pinch" && pointers.current.size >= 2) {
@@ -723,6 +728,8 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   };
   const onPointerUp = (e: React.PointerEvent) => {
     if (!pointers.current.delete(e.pointerId)) return;
+    // (as on a move: a page turned under the finger isn't turned back, or on again, by its letting go)
+    if (turning.current) gesture.current = null;
     const g = gesture.current;
     // a second finger that landed before the picture was in gave the gesture up: the last finger up puts the picture back
     if (!g && pointers.current.size === 0) paint(FIT, true);
@@ -788,6 +795,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   };
   const onPointerCancel = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
+    if (turning.current) gesture.current = null;
     if (gesture.current?.kind === "one" && gesture.current.axis === "down") paint(FIT, true);
     if (gesture.current?.kind === "one" && gesture.current.axis === "turn") unturn();
     gesture.current = null;
