@@ -233,7 +233,7 @@ through `bigStorage`, with an envelope `{ v, at, data }` and a per-key TTL, keye
 | `tags:<name>` (post_count, category) | 7 days (today's TagCache) | — |
 | `artist:<name>` (lastPostAt + 3 tiles) | 1 h | ratings / blacklist change (refiltered locally, not refetched) |
 | `recRanked:<user>` | 30 min (localStorage, UX) | Tune changes, ⋯ › Refresh |
-| `feedHead:<feedKey>` | 10 min | refresh |
+| `feedHead:<feedKey>` | 10 min; Following paints it up to 24 h and reads e621's first page behind it (DECISIONS 2026-12-07) | refresh |
 
 **Signed-in data at rest (decision, DECISIONS 2026-11-25).** Per-user caches (`subs`, `anchor`,
 `feedHead`, `recRanked`, `artist:*`, today's favorites profile) are written to IDB/localStorage **only
@@ -303,7 +303,7 @@ and dropping the head shifts player indices.
 - **Images:**
   - Cards use `sample` (preview below 300 CSS px).
   - Every image has `width`/`height` attributes (no layout shift), `decoding="async"` and
-    `loading="lazy"`. The first card gets `fetchpriority="high"`.
+    `loading="lazy"`. The first two cards load eagerly with `fetchpriority="high"` (DECISIONS 2026-12-07).
   - Grid tiles go preview → sample as today.
 - **Video:**
   - One live `<video>`: the card nearest the middle, muted, `playsinline`. All others are posters.
@@ -352,8 +352,9 @@ score    = affinity × recency × (0.5 + learned)
   and Turbopack support is still young.
 - **What it caches:**
   - `/_next/static/*`: cache-first (immutable).
-  - Navigations: network-first with a 3 s timeout, falling back to the cached shell, because every route
-    serves the same shell.
+  - Navigations: the cached shell first, because every route serves the same shell, refreshed from the
+    network behind it; a network copy is kept only when every file it names is in that version's cache
+    (DECISIONS 2026-12-07; it was network-first with a 3 s timeout).
   - The shell (`/following`) and the icons are precached at install. On first activation the worker
     calls `clients.claim()` and caches the page's already-loaded resources (`performance` resource
     entries for same-origin `/_next/static/*`), so an offline launch after the first visit still has its

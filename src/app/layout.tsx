@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka } from "next/font/google";
+import { preconnect } from "react-dom";
 import ClientShell from "@/shell/ClientShell";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { INSTALL_PROMPT_SCRIPT, LINK_FRAGMENT_SCRIPT } from "./link-fragment";
@@ -35,6 +36,10 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // e621's API (a CORS fetch, so its own connection) and its file host: the connections are open by the
+  // time the shell asks for the first page and its pictures.
+  preconnect("https://e621.net", { crossOrigin: "anonymous" });
+  preconnect("https://static1.e621.net");
   return (
     <html lang="en" className={`h-full ${fredoka.variable}`}>
       <head>

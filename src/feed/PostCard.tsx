@@ -26,7 +26,7 @@ import { AlsoWords, hasAlso, PostIdWords, SiteWord } from "@/components/PostFoot
 import type { TagHold } from "@/components/TagActions";
 import { FollowPill } from "./FollowPill";
 import { turnMark } from "./motion";
-import { ComicWell, IbOpenPill, motionFx } from "@/shell/lazy";
+import { ComicWell, IbOpenPill, motionFx, pictureSettled } from "@/shell/lazy";
 import { usePicWait } from "@/feed/picWait";
 import { handVideo } from "@/player/intent";
 import { siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
@@ -35,6 +35,8 @@ import { getIbFlags, pictureLoaded } from "@/state/ibFlags";
 
 /** A second tap this soon is a double tap. */
 const DOUBLE_TAP_MS = 200;
+/** The first cards of a feed: their pictures load at once, ahead of everything else (ENGINEERING §5). */
+const FIRST_CARDS = 2;
 /** Tags shown before the "+N" tag. */
 const TAGS_SHOWN = 12;
 
@@ -128,10 +130,19 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
   const [burst, setBurst] = useState(0);
   const [failed, setFailed] = useState(false);
   const picSrc = kind === "video" ? poster : src;
-  const { wait, well, img: pic } = usePicWait(picSrc, () => pictureLoaded(post.id, true), () => {
-    setFailed(true);
-    pictureLoaded(post.id, false);
-  });
+  const { wait, well, img: pic } = usePicWait(
+    picSrc,
+    () => {
+      pictureLoaded(post.id, true);
+      pictureSettled();
+    },
+    () => {
+      setFailed(true);
+      pictureLoaded(post.id, false);
+      pictureSettled();
+    },
+  );
+  const first = index < FIRST_CARDS;
   const lastTap = useRef(0);
   const single = useRef<ReturnType<typeof setTimeout>>(undefined);
   // A card windowed out mid double-tap window mustn't open the player afterwards.
@@ -178,10 +189,14 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
           loop
           autoPlay
           preload="metadata"
-          onLoadedData={() => pictureLoaded(post.id, true)}
+          onLoadedData={() => {
+            pictureLoaded(post.id, true);
+            pictureSettled();
+          }}
           onError={() => {
             setFailed(true);
             pictureLoaded(post.id, false);
+            pictureSettled();
           }}
           data-testid="card-video"
         />
@@ -189,7 +204,8 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
         <img
           src={picSrc ?? undefined}
           alt=""
-          loading="lazy"
+          loading={first ? "eager" : "lazy"}
+          fetchPriority={first ? "high" : undefined}
           decoding="async"
           draggable={false}
           {...pic}

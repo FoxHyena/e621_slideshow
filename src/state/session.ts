@@ -3,7 +3,7 @@
  * e621; they're written to localStorage only with Remember on. A share link's sign-in is for this
  * tab only: never saved, and it doesn't replace a key this browser saved.
  */
-import { E621Error, getCurrentUser, type Credentials } from "@/lib/e621/client";
+import { E621Error, getCurrentUser, whenSettled, type Credentials } from "@/lib/e621/client";
 import type { CurrentUser } from "@/lib/e621/types";
 import { decodeShareCreds } from "@/lib/share";
 import { SIGNIN_DRAFT, storage } from "@/lib/storage";
@@ -38,6 +38,12 @@ export interface SessionApi {
   importBlacklist(): Promise<number | null>;
 }
 
+/**
+ * A saved sign-in's check waits for the first screen's own requests (DECISIONS 2026-12-07, "A launch asks for
+ * the posts first"), but never longer than this.
+ */
+export const VERIFY_WAIT_MS = 2500;
+
 export function createSession(linkFragment: string | null, prefs: PrefsApi = getPrefs()): SessionApi {
   const linkCreds = linkFragment ? decodeShareCreds(linkFragment) : null;
   const saved = storage.loadCredentials();
@@ -61,12 +67,20 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
     return prefs.syncAccount(u.blacklisted_tags ?? "", store.get().link);
   };
   let verifying: Promise<void> | null = null;
+  /**
+   * Ready from the saved profile: nothing waits for e621's answer, so the check goes after the first
+   * screen's requests (e621 took 4.5 s for /users/me in the live check), in the background lane.
+   */
+  const ask = (creds: Credentials): Promise<CurrentUser | null> =>
+    profile && store.get().user
+      ? whenSettled(VERIFY_WAIT_MS).then(() => (store.get().creds === creds ? getCurrentUser(creds, "bg") : null))
+      : getCurrentUser(creds);
   return {
     store,
     verify() {
       const { creds } = store.get();
       if (!creds || verified) return Promise.resolve();
-      verifying ??= getCurrentUser(creds)
+      verifying ??= ask(creds)
         .catch((e) => {
           // e621 refused the key: same as an anonymous answer. Anything else (offline, busy)
           // keeps the remembered profile; the next load checks again.
@@ -75,7 +89,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         })
         .then((u) => {
           // A sign-out or another sign-in while this was in flight wins.
-          if (store.get().creds !== creds) return;
+          if (!u || store.get().creds !== creds) return;
           if (u.id === null) {
             // Signed in from the saved profile: not any more. The key stops being sent (e621 refuses
             // a bad key even where no key is needed); its username waits in the sign-in sheet.

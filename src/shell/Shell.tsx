@@ -26,7 +26,7 @@ import { watchPresses } from "./opener";
 import { ScreenContext } from "./context";
 import { TabBar, useRail } from "./TabBar";
 import { BackToTop } from "./BackToTop";
-import { ArtistScreen, ArtistsScreen, BothResultsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbAnnounce, IbSignInSheet, useIbAnnounceWanted, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
+import { ArtistScreen, ArtistsScreen, BothResultsScreen, IbArtistScreen, IbComicScreen, IbPopularScreen, IbResultsScreen, IbAnnounce, IbSignInSheet, useIbAnnounceWanted, FavoritesScreen, FeaturesScreen, ForYouScreen, IbUnavailableScreen, NotFoundScreen, Player, PostScreen, afterFirstPictures, prefetchScreens, ResultsScreen, SearchScreen, SettingsAll, SettingsHome, SettingsPage, SignInSheet, TuneScreen, Viewer } from "./lazy";
 import { IB_ANNOUNCE_SHEET, IB_SIGN_IN_SHEET, SIGN_IN_SHEET } from "@/nav/routes";
 import { SITE_NAME } from "@/lib/site";
 
@@ -136,7 +136,7 @@ export default function Shell() {
   // what each press came from, for a popover to hang from (DESIGN.md "On a computer")
   useEffect(() => watchPresses(), []);
   useEffect(() => prefetchScreens(), []);
-  // Sonner and the Toaster, out of the first load (src/shell/toast.ts): once the page is idle, or at
+  // Sonner and the Toaster, out of the first load (src/shell/toast.ts): once the first pictures are in, or at
   // the first toast if that is sooner. Fetched here rather than with lazy(): a chunk that can't come
   // (offline, a deploy since) leaves toasts waiting, and the next toast tries again, instead of
   // throwing into the Shell.
@@ -152,12 +152,8 @@ export default function Shell() {
       );
     };
     const stop = onToastWanted(go);
-    if (typeof requestIdleCallback === "function") {
-      const id = requestIdleCallback(go, { timeout: 3000 });
-      return () => (stop(), cancelIdleCallback(id));
-    }
-    const t = setTimeout(go, 1500);
-    return () => (stop(), clearTimeout(t));
+    const later = afterFirstPictures(go);
+    return () => (stop(), later());
   }, []);
   // The service worker, the update toast and the install offer: once the page is idle, in their own
   // chunk (the browser's install offer is held from the first moment by an inline script).

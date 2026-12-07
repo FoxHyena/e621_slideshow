@@ -2,8 +2,8 @@
 
 /**
  * Screens that aren't on show at first load come in their own chunks, so a cold load of
- * /following stays inside the JS budget (ENGINEERING.md §5). They're fetched when the browser is
- * idle after boot, so a tap rarely waits.
+ * /following stays inside the JS budget (ENGINEERING.md §5). They're fetched once the first feed
+ * pictures are in and the browser is idle, so a tap rarely waits and they never race the first pictures.
  */
 import { lazy, useSyncExternalStore, type ComponentType } from "react";
 import { getIbFlags } from "@/state/ibFlags";
@@ -137,16 +137,51 @@ export const ComicWell = lazy(() => artistPage().then((m) => ({ default: m.Comic
 /** The picture viewer rides in the player's chunk: one more lazy chunk costs the cold load its name list. It is the comic reader too. */
 export const Viewer = lazy(() => player().then((m) => ({ default: m.Viewer })));
 
-/** Fetch every screen's code once the page is idle. */
+/** Pictures that answer (load or fail) before the launch's first ones count as in. */
+const FIRST_PICTURES = 2;
+/** A screen without pictures (Settings, an empty feed, a grid) waits this long instead. */
+export const FIRST_PICTURES_MS = 5000;
+let picturesIn = 0;
+const onPictures = new Set<() => void>();
+/** A feed picture answered (PostCard). The first two let the waiting code downloads go. */
+export function pictureSettled(): void {
+  if (++picturesIn === FIRST_PICTURES) for (const f of [...onPictures]) f();
+}
+
+/**
+ * Run `go` once the first feed pictures are in (or FIRST_PICTURES_MS on, with none), at the next idle
+ * moment: code the screen on show doesn't need waits for its pictures, rather than sharing the network
+ * with them on a 1.5 s timer (iOS Safari has no requestIdleCallback). Returns the cancel.
+ */
+export function afterFirstPictures(go: () => void, ceiling = FIRST_PICTURES_MS): () => void {
+  let idle: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let ready = false;
+  const now = () => {
+    if (ready) return;
+    ready = true;
+    onPictures.delete(now);
+    clearTimeout(timer);
+    if (typeof requestIdleCallback === "function") idle = requestIdleCallback(go, { timeout: 2000 });
+    else timer = setTimeout(go, 100);
+  };
+  if (picturesIn >= FIRST_PICTURES) now();
+  else {
+    onPictures.add(now);
+    timer = setTimeout(now, ceiling);
+  }
+  return () => {
+    ready = true;
+    onPictures.delete(now);
+    clearTimeout(timer);
+    if (idle !== null) cancelIdleCallback(idle);
+  };
+}
+
+/** Fetch every screen's code once the first pictures are in and the page is idle. */
 export function prefetchScreens(): () => void {
-  const go = () => {
+  return afterFirstPictures(() => {
     const ib = getIbFlags().store.get().on ? [ibCore] : [];
     for (const load of [feedScreens, searchScreen, forYou, tune, player, settingsHome, artists, artistPage, settingsPages, signIn, filterSheets, tagTargetsChunk, motionFx, statePanels, shellScreens, ...ib]) void load().catch(() => {});
-  };
-  if (typeof requestIdleCallback === "function") {
-    const id = requestIdleCallback(go, { timeout: 3000 });
-    return () => cancelIdleCallback(id);
-  }
-  const t = setTimeout(go, 1500);
-  return () => clearTimeout(t);
+  });
 }
