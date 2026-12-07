@@ -3136,3 +3136,37 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   never stops on it, and short enough to feel like stopping.
 - **Not checked:** how long e621's two calls take on the owner's account (the browser didn't record
   them).
+
+## 2026-12-07 — For You: Update ranking says why; marks name specific tags (owner: "mysteriously appear", "really generic tags")
+- **Owner:** "in for you the update ranking will mysteriously appear, sometimes after I've loaded the
+  results already and it'll result in a change and I don't know why", and, with a card (#6902822) marked
+  "male/male" and "male": "really generic tags matched on some of the posts and it's a little confusing
+  why they showed up versus others".
+- **Why the pill came on its own:** the ranking's signature held, besides the favorites and pins, the
+  learned fit's sample date and the implications key. Every launch runs a sync in the background, so a
+  fit read from IndexedDB after the 3 s wait, a fit learned again, or implications looked up again
+  offered the pill with nothing the owner had done, and it gave no reason.
+- **Change (`rec.ts` `inputsOf`, `staleOf`):**
+  - The inputs have two parts. What you did (favorites, Inkbunny favorites, pins, mutes, Tune's
+    settings, Taste ↔ Popular) offers the pill, which says what: "Update ranking · 3 new favorites",
+    "· 1 new Inkbunny favorite", "· Pins changed", "· Mutes changed", "· Tune changed". What only the
+    model did is taken by the next ranking without asking: a pull ranks again at once instead of
+    saying "Already fresh", and the 30-minute TTL still ends a saved list.
+  - It's offered once the sync has settled, so one tap takes the looked-up tags and the new fit.
+  - Found while building: favorites merged into the profile mid-sync (Inkbunny's, landing between two
+    syncs) could be ranked before their tags' e621 counts were looked up, so they weighed nothing.
+    The old signature hid this behind the fit changing after. Now the first ranking waits for those
+    lookups (`lookingUp`), and a ranking made without them offers "· Taste updated" once they're in.
+  - A saved ranking from before (one string) reads as quietly stale: no pill, a pull ranks again.
+  - The pill drops in (220 ms) instead of blinking on; none with reduced motion.
+- **Marks (`weights.ts` `reasonWeights`, `rec.ts` `reasonsOf`):** the learned ranking compares the
+  favorites with a sample of all e621, so the everyday tags of someone's favorites weigh most there
+  and named nearly every card, though nearly every post For You searched has them too. The marks and
+  Post info's "For you because" now take the learned weights scaled by the site-breadth damping tag
+  match already uses (SITE_HALF; unknown count: halved; a pin unscaled), and skip a broader tag
+  implied by a narrower marked one (only tag match did). The 2026-11-28 rule holds: every marked tag
+  counted in the ranking; of those, the specific ones are named. The ranking itself is unchanged.
+  A list keeps the marks it was made with until Update ranking (the 2026-11-28 "Not changed" item).
+- **Tests:** `src/state/__tests__/rec-inputs.test.ts` (12). `e2e/foryou.spec.ts` and
+  `e2e/ib-foryou.spec.ts` pass; `foryou.spec.ts:54` times out waiting for the learn step on a loaded
+  machine, on the code before this change too.

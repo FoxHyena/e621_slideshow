@@ -24,7 +24,7 @@ import type { Profile, Seed } from "@/lib/recommend/profile";
 import { seedKey, withSeeds } from "@/lib/recommend/seeds";
 import { e6Id } from "@/lib/ib/ids";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
-import { computeWeights, coveredTags, NO_OVERRIDES, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
+import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, reasonWeights, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
 import { storage } from "@/lib/storage";
 import { toast } from "@/shell/toast";
 import { getSession } from "./session";
@@ -107,15 +107,124 @@ export function learnedOf(s: RecState): Map<string, number> | null {
   return p && s.fit?.favKey === favKey(p) ? withOverrides(s.fit, s.overrides, (t) => p.tags[t]?.cat === "artist") : null;
 }
 
-/** Changes whenever ranking inputs do, so a ranked list knows it's stale. */
-export function signatureOf(s: RecState): string {
+/**
+ * What a ranking was made from (For You keeps it with the list, and a saved list with its ids), in two
+ * parts. What you did: the favorites (e621's and Inkbunny's), pins and mutes, and Tune's own settings
+ * (`tune`); a change there offers **Update ranking**, saying which. And what only the model did: a fit
+ * learned again against a new sample, implications looked up again. Those change the order a little and
+ * are taken by the next ranking (a pull, ⋯ › Refresh, the 30 minutes running out) without a pill:
+ * owner, 2026-12-07, "the update ranking will mysteriously appear... and I don't know why".
+ */
+export function inputsOf(s: RecState, tune: readonly unknown[] = []): string {
   const fit = s.profile && s.fit?.favKey === favKey(s.profile) ? s.fit : null;
-  const sig: unknown[] = [s.profile?.favIds.length ?? 0, s.profile?.favIds[0] ?? null, s.overrides, fit?.negAt ?? null];
-  // implications between this profile's tags change what's covered and searched; with none, the signature reads as it did
-  if (s.profile?.ib) sig.push(seedKey(s.profile.ib));
-  const implied = impliedKey(s);
-  if (implied) sig.push(implied);
-  return JSON.stringify(sig);
+  const ib = s.profile?.ib;
+  const asked: Inputs = {
+    v: 2,
+    favs: s.profile?.favIds.length ?? 0,
+    first: s.profile?.favIds[0] ?? null,
+    ib: ib?.length ?? 0,
+    ibKey: seedKey(ib),
+    overrides: s.overrides,
+    tune: [...tune],
+    looking: lookingUp(s) > 0,
+    quiet: [fit?.negAt ?? null, impliedKey(s)],
+  };
+  return JSON.stringify(asked);
+}
+
+interface Inputs {
+  v: 2;
+  favs: number;
+  first: number | null;
+  ib: number;
+  ibKey: string;
+  overrides: Overrides;
+  tune: unknown[];
+  /** some of the profile's tags weren't looked up yet (`lookingUp`): a ranking then can't weigh them */
+  looking: boolean;
+  quiet: unknown[];
+}
+
+function parseInputs(s: string): Inputs | null {
+  try {
+    const x = JSON.parse(s) as Partial<Inputs> | null;
+    return x && typeof x === "object" && !Array.isArray(x) && x.v === 2 ? (x as Inputs) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Why a ranking is out of date, for the Update ranking pill. */
+export type Stale =
+  | { why: "favs"; n: number }
+  | { why: "ib"; n: number }
+  | { why: "pins" | "mutes" | "tune" | "learned" };
+
+/**
+ * How the inputs a ranking was made from (`was`) differ from the profile's now (`now`), both
+ * `inputsOf`: null when they don't, "quiet" when only the model's own part did (or `was` was saved
+ * before the inputs had parts), else the first of what you changed.
+ */
+export function staleOf(was: string, now: string): Stale | "quiet" | null {
+  if (was === now) return null;
+  const a = parseInputs(was);
+  const b = parseInputs(now);
+  if (!a || !b) return "quiet";
+  if (a.favs !== b.favs || a.first !== b.first) return { why: "favs", n: b.favs - a.favs };
+  if (a.ibKey !== b.ibKey) return { why: "ib", n: b.ib - a.ib };
+  const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  if (!same(a.overrides.pinned, b.overrides.pinned)) return { why: "pins" };
+  if (!same(a.overrides.muted, b.overrides.muted)) return { why: "mutes" };
+  if (!same(a.overrides, b.overrides) || !same(a.tune, b.tune)) return { why: "tune" };
+  // ranked while new favorites' tags were being looked up: those tags weighed nothing in it
+  if (a.looking && !b.looking) return { why: "learned" };
+  return "quiet";
+}
+
+/** The pill's few words for a `Stale` ("3 new favorites"). */
+export function staleWords(s: Stale): string {
+  const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  switch (s.why) {
+    case "favs":
+      return s.n > 0 ? plural(s.n, "new favorite") : "Favorites changed";
+    case "ib":
+      return s.n > 0 ? plural(s.n, "new Inkbunny favorite") : "Inkbunny favorites changed";
+    case "pins":
+      return "Pins changed";
+    case "mutes":
+      return "Mutes changed";
+    case "tune":
+      return "Tune changed";
+    case "learned":
+      return "Taste updated";
+  }
+}
+
+/**
+ * The weights For You names a post's reasons by (its marked tags, Post info's "For you because"), and
+ * the implications that keep a broader tag from being named beside its narrower one. The learned ones
+ * when fit, by how specific each is on e621 (weights.ts `reasonWeights`), else tag match's own.
+ */
+export function reasonsOf(s: RecState): { weights: Map<string, number>; implied: Implied } {
+  const implied = exceptPinned(impliedOf(s), s.overrides.pinned);
+  const learned = learnedOf(s);
+  if (!learned) return { weights: weightsOf(s), implied };
+  return { weights: reasonWeights(learned, countsOf(s.cache), s.cache.site?.n ?? 0, s.overrides.pinned), implied };
+}
+
+const lookups = new WeakMap<RecState, number>();
+/**
+ * How many of the profile's tags that ranking weighs by their e621 count (sync.ts `tagsToLookUp`) have no count
+ * yet: a sync merges new favorites (or Inkbunny's) into the profile before it looks their tags up. For You waits
+ * for these before a first ranking, and a ranking made without them offers Update ranking once they're in.
+ */
+export function lookingUp(s: RecState): number {
+  let n = lookups.get(s);
+  if (n === undefined) {
+    n = s.profile ? tagsToLookUp(s.profile).filter((t) => !s.cache.counts[t]).length : 0;
+    lookups.set(s, n);
+  }
+  return n;
 }
 
 const impliedKeys = new WeakMap<RecState, string>();

@@ -30,7 +30,7 @@ import { Dropdown } from "@/shell/Dropdown";
 import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
-import { getRec, impliedOf, learnedOf, signatureOf, weightsOf, type RecState } from "@/state/rec";
+import { getRec, impliedOf, inputsOf, learnedOf, lookingUp, reasonsOf, staleOf, staleWords, weightsOf, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
@@ -165,19 +165,13 @@ export function ForYouScreen() {
   const ready = session.ready && r.loaded && r.name === name && !ibWait;
 
   const weights = useMemo(() => weightsOf(r), [r.profile, r.cache, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the tags For You picked each post for (DESIGN.md "Tag", a marked tag): one array per post while the weights hold
-  // the tags that ranked each post (owner, 2026-11-28: marks shouldn't hide what counted): learned when fit
-  const learnedNow = useMemo(() => learnedOf(r), [r.profile, r.fit, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
-  const learnedMarks = useMemo(() => learnedNow && markerFor(learnedNow), [learnedNow]);
-  const matchMarks = useMemo(() => markerFor(weights, exceptPinned(impliedOf(r), r.overrides.pinned)), [weights, r.cache, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
-  const marks = learnedMarks || matchMarks;
   const plan = useMemo(
     () => (r.profile ? searchTiers(weights, r.overrides, breadth, (t) => isName(r.profile?.tags[t]?.cat), rounds, impliedOf(r)) : []),
     [weights, r.profile, r.cache, r.overrides, breadth, rounds], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const filterKey = JSON.stringify([name, applied.media, applied.date, applied.minScore, ratings]);
   // (off reads as before the switch, so a ranking saved then isn't offered as stale)
-  const inputs = JSON.stringify(rounds > 1 ? [signatureOf(r), breadth, rounds] : [signatureOf(r), breadth]);
+  const inputs = inputsOf(r, [breadth, rounds]);
   const canRank = ready && !!name && plan.length > 0;
   const inputsRef = useRef(inputs);
   useEffect(() => {
@@ -191,8 +185,9 @@ export function ForYouScreen() {
     setChoice(null);
     setRefresh(null);
   }
-  // The first ranking waits for a first-ever sync to finish learning, so it isn't stale at once.
-  const firstWait = choice === null && r.syncing && !r.fit;
+  // The first ranking waits for a first-ever sync to finish learning, so it isn't stale at once, and for any
+  // favorites a sync just merged to have their tags looked up, so they count in it (rec.ts `lookingUp`).
+  const firstWait = choice === null && r.syncing && (!r.fit || lookingUp(r) > 0);
   // A new account or new filters: show the saved ranking for them if it's fresh, else rank now.
   if (canRank && !firstWait && choice?.filterKey !== filterKey) {
     const saved = storage.loadRanked(name);
@@ -250,6 +245,13 @@ export function ForYouScreen() {
   const feed = useMemo(() => make(choice), [choice, canRank, filterKey, generation]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = useMemo(() => make(refresh), [refresh, canRank, filterKey, generation]); // eslint-disable-line react-hooks/exhaustive-deps
   useShownFeed(feed);
+  // The tags For You picked each post for (DESIGN.md "Tag", a marked tag): one array per post. Named by
+  // the profile as it was when this list was made, so a fit or a sync that lands later doesn't change
+  // the marks under you (the list, too, keeps its order until Update ranking); weights.ts `reasonWeights`.
+  const marks = useMemo(() => {
+    const { weights: w, implied } = reasonsOf(r);
+    return markerFor(w, implied);
+  }, [feed, r.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => (next ? reg.retain(next) : undefined), [reg, next]);
   useStore(feed?.version ?? reg.generation, (v) => v);
   useStore(next?.version ?? reg.generation, (v) => v);
@@ -305,7 +307,14 @@ export function ForYouScreen() {
   const nextFailed = !!refresh && !!next?.queue.error;
   // a restored list holds ids only: ordered by another Taste ↔ Popular, it can't re-sort, so it's stale
   const otherWeight = !!choice?.restore && (choice.restore.qw ?? QUALITY_WEIGHT) !== qw;
-  const stale = !!choice && (choice.inputs !== inputs || otherWeight) && canRank;
+  // what you changed since this list was ranked offers the pill, saying what; what only the model
+  // changed (`staleOf` "quiet") is taken by the next ranking without asking (rec.ts `inputsOf`)
+  const changed = choice && canRank ? staleOf(choice.inputs, inputs) : null;
+  // offered once the sync has settled: favorites join the profile before their tags are looked up and the fit
+  // is learned again, so a tap mid-sync ranked without them and needed a second pill (the quiet part) after
+  const stale = !!choice && canRank && ((changed !== null && changed !== "quiet" && !r.syncing) || otherWeight);
+  const outdated = !!choice && canRank && (changed !== null || otherWeight);
+  const why = !nextReady && changed && changed !== "quiet" ? staleWords(changed) : otherWeight && !nextReady ? "Tune changed" : null;
   const ranking = q instanceof RecommendedQueue && !q.exhausted && !q.error;
   const at = q ? rankedAtOf(q) : null;
 
@@ -325,7 +334,7 @@ export function ForYouScreen() {
   // stays until the Update ranking pill swaps the new one in. ⋯ › Refresh always ranks again.
   const pull = () => {
     if (!choice || busy) return;
-    if (!stale && at !== null && Date.now() - at < FRESH_MS) {
+    if (!outdated && at !== null && Date.now() - at < FRESH_MS) {
       const m = Math.max(1, Math.round((Date.now() - at) / 60_000));
       toast(`Already fresh, ranked ${m} min ago`);
       return;
@@ -401,6 +410,7 @@ export function ForYouScreen() {
             <div className="top-pill-row">
               <button type="button" className="top-pill" onClick={update} data-testid="update-ranking">
                 <ArrowUp aria-hidden /> Update ranking
+                {why && <span className="top-pill-why">· {why}</span>}
               </button>
             </div>
           )}
