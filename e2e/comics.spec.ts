@@ -29,15 +29,21 @@ test.beforeEach(async ({ page }) => {
   ];
 });
 
-/** A sideways drag across the viewer's picture, as a finger would (a mouse turns pages too). */
-async function drag(page: Page, dx: number) {
+/**
+ * A sideways drag across the viewer's picture, as a finger would (a mouse turns pages too). `stepMs`
+ * between moves: 0 is a flick; a slow drag waits between them. `up: false` keeps the finger down.
+ */
+async function drag(page: Page, dx: number, { stepMs = 0, up = true }: { stepMs?: number; up?: boolean } = {}) {
   const box = (await page.getByTestId("viewer-stage").boundingBox())!;
   const y = box.y + box.height / 2;
   const x = box.x + box.width / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(x + (dx * i) / 8, y);
-  await page.mouse.up();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(x + (dx * i) / 8, y);
+    if (stepMs) await page.waitForTimeout(stepMs);
+  }
+  if (up) await page.mouse.up();
 }
 
 test.describe("on a phone", () => {
@@ -94,8 +100,8 @@ test.describe("on a phone", () => {
     await expect(viewer(page)).toHaveAttribute("data-post-id", "2004");
     await drag(page, 200);
     await expect(viewer(page)).toHaveAttribute("data-post-id", "2002");
-    // a short drag doesn't turn
-    await drag(page, -30);
+    // a short, slow drag doesn't turn
+    await drag(page, -30, { stepMs: 40 });
     await page.waitForTimeout(500);
     await expect(viewer(page)).toHaveAttribute("data-post-id", "2002");
     // turning replaced the page: one Back closes the viewer
@@ -185,10 +191,79 @@ test("on a computer: two glass buttons and the arrow keys turn the page", async 
   await prev.click();
   await expect(viewer(page)).toHaveAttribute("data-post-id", "2003");
   await expect(viewer(page).getByTestId("viewer-prev")).toBeDisabled();
-  // the turned-to page slides all the way in (it once stayed off to the side)
-  await expect(viewer(page).getByTestId("viewer-pic")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+  // the turned-to page stands where it should (it once stayed off to the side)
+  await expect(viewer(page).getByTestId("viewer-pic")).toHaveCSS("transform", "none");
+  await expect(viewer(page).locator(".viewer-track")).toHaveCSS("transform", "none");
   await shot(page, "comic-viewer-desktop");
 });
+
+test.describe("pages side by side", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the next page is beside this one: a drag brings it in with the finger, and a turn lands it without waiting", async ({ page }) => {
+    await page.goto("/search?tags=wolf&view=2005");
+    await expect(viewer(page)).toHaveAttribute("data-pages", "");
+    // page 3's neighbours stand either side, off the stage
+    const beside = viewer(page).getByTestId("viewer-beside");
+    await expect(beside).toHaveCount(2);
+    await expect(viewer(page).locator('[data-testid=viewer-beside][data-side="next"]')).toHaveAttribute("data-post-id", "2002");
+    await expect(viewer(page).locator('[data-testid=viewer-beside][data-side="prev"]')).toHaveAttribute("data-post-id", "2001");
+    // a slow drag partway: the next page has come in by as much as the page went
+    await drag(page, -160, { stepMs: 30, up: false });
+    const next = (await viewer(page).locator('[data-testid=viewer-beside][data-side="next"]').boundingBox())!;
+    const pic = (await viewer(page).getByTestId("viewer-pic").boundingBox())!;
+    expect(Math.round(pic.x)).toBe(-160);
+    const stage = (await page.getByTestId("viewer-stage").boundingBox())!;
+    expect(Math.round(next.x)).toBe(Math.round(stage.width) + 16 - 160);
+    await page.mouse.up();
+    await expect(viewer(page)).toHaveAttribute("data-post-id", "2002");
+    // the turned-to page was ready: no waiting place, no fade-in again
+    await expect(viewer(page).getByTestId("viewer-well")).toHaveCount(0);
+    await expect(viewer(page).getByTestId("viewer-pic").locator("> img")).not.toHaveAttribute("data-pic-in", "");
+    await expect(viewer(page).locator(".viewer-track")).toHaveCSS("transform", "none");
+  });
+
+  test("a quick flick turns the page; a flick back to where it began doesn't", async ({ page }) => {
+    await page.goto("/search?tags=wolf&view=2005");
+    await expect(viewer(page)).toHaveAttribute("data-pages", "");
+    // 40 px in 40 ms: flung
+    await swipe(page, [-10, -20, -30, -40], 10);
+    await expect(viewer(page)).toHaveAttribute("data-post-id", "2002");
+    await expect(viewer(page).locator(".viewer-track")).toHaveCSS("transform", "none");
+    // out 100 px slowly, then flung back toward the start: it stays
+    await swipe(page, [-20, -40, -60, -80, -100], 40, [-90, -80, -70], 8);
+    await page.waitForTimeout(500);
+    await expect(viewer(page)).toHaveAttribute("data-post-id", "2002");
+    await expect(viewer(page).locator(".viewer-track")).toHaveCSS("transform", "none");
+  });
+});
+
+/**
+ * A finger's swipe across the stage at a real pace, sent in the page itself (the test's own mouse is too
+ * slow to flick here): to each of `xs` (from the middle) `ms` apart, then to each of `then` `thenMs` apart.
+ */
+async function swipe(page: Page, xs: number[], ms: number, then: number[] = [], thenMs = 0) {
+  await page.getByTestId("viewer-stage").evaluate(
+    async (stage, { xs, ms, then, thenMs }) => {
+      const r = stage.getBoundingClientRect();
+      const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+      const send = (type: string, dx: number) =>
+        stage.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x + dx, clientY: y }));
+      const wait = (t: number) => new Promise((res) => setTimeout(res, t));
+      send("pointerdown", 0);
+      for (const dx of xs) {
+        await wait(ms);
+        send("pointermove", dx);
+      }
+      for (const dx of then) {
+        await wait(thenMs);
+        send("pointermove", dx);
+      }
+      send("pointerup", then.length ? then[then.length - 1] : xs[xs.length - 1]);
+    },
+    { xs, ms, then, thenMs },
+  );
+}
 
 test("a page turn doesn't open the viewer again: no fade over the feed", async ({ page }) => {
   // every time the viewer's open (a fade and a rise) starts
