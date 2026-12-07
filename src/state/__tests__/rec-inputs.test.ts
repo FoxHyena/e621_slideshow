@@ -3,7 +3,7 @@ import { makePost } from "@/lib/__tests__/fixtures";
 import { favKey, type Learned } from "@/lib/recommend/model";
 import type { Profile } from "@/lib/recommend/profile";
 import type { TagCache } from "@/lib/recommend/sync";
-import { pickedFor, reasonWeights, NO_OVERRIDES, SITE_HALF } from "@/lib/recommend/weights";
+import { reasonWeights, NO_OVERRIDES, SITE_HALF } from "@/lib/recommend/weights";
 
 /**
  * For You's ranking inputs in two parts (rec.ts `inputsOf`, `staleOf`), and the reasons it names a post by
@@ -15,7 +15,7 @@ vi.mock("@/shell/toast", () => ({ toast: vi.fn() }));
 vi.mock("@/lib/bigStorage", () => ({ bigStorage: { available: async () => false, get: async () => undefined, set: async () => true, del: async () => {} } }));
 vi.mock("@/lib/e621/client", () => ({}));
 
-const { inputsOf, lookingUp, reasonsOf, staleOf, staleWords } = await import("../rec");
+const { inputsOf, lookingUp, reasonsOf, reasonTags, staleOf, staleWords } = await import("../rec");
 type RecState = Parameters<typeof inputsOf>[0];
 
 const profile = (favIds: number[], ib?: number[]): Profile => ({
@@ -74,7 +74,8 @@ describe("inputsOf and staleOf", () => {
   });
 
   it("names Inkbunny favorites joining", () => {
-    expect(staleOf(was, inputsOf(state(profile([5, 4, 3], [9])), [6, 1]))).toEqual({ why: "ib", n: 1 });
+    // as `withSeeds` makes it: Inkbunny's after e621's own
+    expect(staleOf(was, inputsOf(state(profile([5, 4, 3, 9], [9])), [6, 1]))).toEqual({ why: "ib", n: 1 });
   });
 
   it("names pins, mutes and Tune's settings", () => {
@@ -116,18 +117,15 @@ describe("reasonsOf", () => {
   const fit: Learned = { favKey: favKey(p), negAt: 1, weights: [["male/male", 3], ["male", 2.5], ["otter", 1.2], ["mustelid", 1]] };
 
   it("names the specific tags that counted, not the everyday ones", () => {
-    const { weights, implied } = reasonsOf(state(p, { fit }));
-    expect(pickedFor(post, weights, 2, implied)).toEqual(["otter", "male/male"]);
+    expect(reasonTags(post, reasonsOf(state(p, { fit })), 2)).toEqual(["otter", "male/male"]);
   });
 
   it("doesn't name a broader tag beside the narrower one that implies it", () => {
-    const { weights, implied } = reasonsOf(state(p, { fit }));
-    expect(pickedFor(post, weights, 3, implied)).not.toContain("mustelid");
+    expect(reasonTags(post, reasonsOf(state(p, { fit })), 3)).not.toContain("mustelid");
   });
 
   it("names a pin as it weighs, however broad", () => {
-    const { weights, implied } = reasonsOf(state(p, { fit, overrides: { pinned: ["male"], muted: [] } }));
-    expect(pickedFor(post, weights, 1, implied)).toEqual(["male"]);
+    expect(reasonTags(post, reasonsOf(state(p, { fit, overrides: { pinned: ["male"], muted: [] } })), 1)).toEqual(["male"]);
   });
 
   it("uses tag match's own weights before a fit", () => {

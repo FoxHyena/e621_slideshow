@@ -5,7 +5,7 @@ import type { Profile, Seed } from "@/lib/recommend/profile";
 import { withSeeds } from "@/lib/recommend/seeds";
 import type { TagCache } from "@/lib/recommend/sync";
 import { learnedScore } from "@/lib/recommend/learn";
-import { pickedFor, NO_OVERRIDES } from "@/lib/recommend/weights";
+import { NO_OVERRIDES } from "@/lib/recommend/weights";
 
 /**
  * Review of adda3d0 (For You: Update ranking says why; marks name specific tags). Each test here
@@ -16,7 +16,7 @@ vi.mock("@/shell/toast", () => ({ toast: vi.fn() }));
 vi.mock("@/lib/bigStorage", () => ({ bigStorage: { available: async () => false, get: async () => undefined, set: async () => true, del: async () => {} } }));
 vi.mock("@/lib/e621/client", () => ({}));
 
-const { inputsOf, reasonsOf, staleOf, staleWords } = await import("../rec");
+const { inputsOf, reasonsOf, reasonTags, staleOf, staleWords } = await import("../rec");
 type RecState = Parameters<typeof inputsOf>[0];
 type Why = Exclude<ReturnType<typeof staleOf>, "quiet" | null>;
 
@@ -109,8 +109,7 @@ describe("review: the implied filter on learned marks", () => {
     const s = state(p, { fit });
     // mustelid is 3 of this post's learned score (+ rating feature 0); otter is 0.01 of it
     expect(learnedScore(post, new Map(fit.weights))).toBeCloseTo(5.01);
-    const { weights, implied } = reasonsOf(s);
-    const marked = pickedFor(post, weights, 2, implied);
+    const marked = reasonTags(post, reasonsOf(s), 2);
     // commit message: "skip a broader tag implied by a narrower *marked* one"
     expect(marked.includes("otter") || marked.includes("mustelid")).toBe(true);
   });

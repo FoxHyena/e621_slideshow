@@ -300,13 +300,31 @@ export function reasonWeights(
  * The weights are the ones that ranked it: the learned ones when there are, else tag match, where a
  * tag another one implies counts for nothing (`impliedWithin`) and so isn't a reason either.
  */
-export function pickedFor(post: Pick<Post, "tags">, weights: ReadonlyMap<string, number>, n = 2, implied: Implied = NO_IMPLIED): string[] {
+export function pickedFor(
+  post: Pick<Post, "tags">,
+  weights: ReadonlyMap<string, number>,
+  n = 2,
+  implied: Implied = NO_IMPLIED,
+  /**
+   * Which implications keep a broader tag from being named. "weighted" (tag match): any weighted narrower
+   * tag on the post, as it then adds nothing to the score. "named" (the learned ranking, where every tag
+   * counts in full): only a narrower tag named before it, so a broader tag that counted isn't hidden by a
+   * weak one that isn't named (a review of 2026-12-07).
+   */
+  held: "weighted" | "named" = "weighted",
+): string[] {
   const tags = Object.values(post.tags)
     .flat()
     .filter((t): t is string => !!t);
-  const held = impliedWithin(tags, weights, implied);
-  return tags
-    .filter((t) => (weights.get(t) ?? 0) > 0 && !held.has(t))
-    .sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0))
-    .slice(0, n);
+  const ranked = tags.filter((t) => (weights.get(t) ?? 0) > 0).sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0));
+  if (held === "weighted") {
+    const out = impliedWithin(tags, weights, implied);
+    return ranked.filter((t) => !out.has(t)).slice(0, n);
+  }
+  const named: string[] = [];
+  for (const t of ranked) {
+    if (named.length >= n) break;
+    if (!named.some((m) => m !== t && implied(m).includes(t))) named.push(t);
+  }
+  return named;
 }

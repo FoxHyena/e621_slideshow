@@ -29,8 +29,7 @@ import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
 import { getPrefs } from "@/state/prefs";
-import { pickedFor } from "@/lib/recommend/weights";
-import { getRec, reasonsOf } from "@/state/rec";
+import { getRec, reasonsOf, reasonTags, shownMarksOf } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { StyleRow } from "./styles";
@@ -227,12 +226,14 @@ export const RATING: Record<Rating, string> = { s: "Safe", q: "Questionable", e:
 
 /**
  * "For you because you fav otter and cozy a lot": the post's two tags that counted most in its ranking
- * and say most about it, as its marked tags on the card (rec.ts `reasonsOf`).
+ * and say most about it: the ones its card marks, from the list For You has on show (rec.ts `shownMarksOf`).
  */
 function useWhy(post: Post, forYou: boolean): string[] {
   const rec = useStore(getRec().store, (r) => r);
-  const reasons = useMemo(() => (forYou ? reasonsOf(rec) : null), [forYou, rec]);
-  return reasons ? pickedFor(post, reasons.weights, 2, reasons.implied) : [];
+  const shown = forYou ? shownMarksOf() : null;
+  const reasons = useMemo(() => (forYou && !shown ? reasonsOf(rec) : null), [forYou, shown, rec]);
+  if (shown) return shown(post);
+  return reasons ? reasonTags(post, reasons) : [];
 }
 
 export const fileSize = (bytes: number) => (bytes >= 1 << 20 ? `${(bytes / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);

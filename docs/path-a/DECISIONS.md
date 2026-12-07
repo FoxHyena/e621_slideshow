@@ -3167,6 +3167,19 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   implied by a narrower marked one (only tag match did). The 2026-11-28 rule holds: every marked tag
   counted in the ranking; of those, the specific ones are named. The ranking itself is unchanged.
   A list keeps the marks it was made with until Update ranking (the 2026-11-28 "Not changed" item).
+- **A fresh code review** found five, each shown by a failing test (`rec-inputs-cases.test.ts`,
+  `e2e/foryou-marks.spec.ts`), now fixed:
+  - Inkbunny favorites joining or leaving read as e621's ("1 new favorite"): `withSeeds` puts them in
+    `favIds`. The favorites part now counts e621's own, apart from Inkbunny's.
+  - Two favorites added and one removed read "1 new favorite": the inputs keep the newest 100 ids
+    and count the ones not there before.
+  - A broader tag that counted most was hidden by a weak narrower tag that wasn't named: with the
+    learned weights, where every tag counts in full, only a *named* narrower tag keeps its broader
+    tag from being named (`pickedFor`'s `held: "named"`). Tag match keeps the 2026-11-28 rule.
+  - Post info's "For you because" followed today's profile while the card kept its list's marks:
+    it now asks the list on show (`shownMarksOf`).
+  - A ranking saved in the older form never offered the pill, even after a pin: its pins, mutes and
+    Tune settings are read from the older form.
 - **Tests:** `src/state/__tests__/rec-inputs.test.ts` (12). `e2e/foryou.spec.ts` and
   `e2e/ib-foryou.spec.ts` pass; `foryou.spec.ts:54` times out waiting for the learn step on a loaded
   machine, on the code before this change too.

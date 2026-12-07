@@ -30,7 +30,7 @@ import { Dropdown } from "@/shell/Dropdown";
 import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
-import { getRec, impliedOf, inputsOf, learnedOf, lookingUp, reasonsOf, staleOf, staleWords, weightsOf, type RecState } from "@/state/rec";
+import { getRec, impliedOf, inputsOf, learnedOf, lookingUp, reasonsOf, reasonTags, setShownMarks, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
@@ -41,7 +41,7 @@ import { onFeedTag } from "./actions";
 import { useIbSeedsWait } from "./ibSeedsWait";
 import { FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, useFeed, useShownFeed } from "./feedParts";
 import { ErrorPanel, quietEmpty, StateBlock } from "@/components/State";
-import { exceptPinned, MIN_SUPPORT, pickedFor, type Implied } from "@/lib/recommend/weights";
+import { exceptPinned, MIN_SUPPORT } from "@/lib/recommend/weights";
 import { e6Id, e6Number } from "@/lib/ib/ids";
 
 /** How long a saved ranking is shown again instead of ranking afresh (UX §3). */
@@ -75,15 +75,12 @@ export const rankedAtOf = (q: SlideQueue): number | null =>
 
 const POPULAR: FeedSpec = { kind: "search", tags: "order:rank", filters: DEFAULT_FILTERS };
 
-/**
- * A card's marked tags, one array per post while `weights` holds, so a memoized card doesn't redraw.
- * `weights` are the ones that ranked the list: the learned ones when fit, else tag match with `implied`.
- */
-function markerFor(weights: ReadonlyMap<string, number>, implied?: Implied): (post: Post) => string[] {
+/** A card's marked tags (rec.ts `reasonTags`), one array per post while `reasons` hold, so a memoized card doesn't redraw. */
+function markerFor(reasons: Reasons): (post: Post) => string[] {
   const seen = new WeakMap<Post, string[]>();
   return (post) => {
     let m = seen.get(post);
-    if (!m) seen.set(post, (m = pickedFor(post, weights, 2, implied)));
+    if (!m) seen.set(post, (m = reasonTags(post, reasons)));
     return m;
   };
 }
@@ -248,10 +245,12 @@ export function ForYouScreen() {
   // The tags For You picked each post for (DESIGN.md "Tag", a marked tag): one array per post. Named by
   // the profile as it was when this list was made, so a fit or a sync that lands later doesn't change
   // the marks under you (the list, too, keeps its order until Update ranking); weights.ts `reasonWeights`.
-  const marks = useMemo(() => {
-    const { weights: w, implied } = reasonsOf(r);
-    return markerFor(w, implied);
-  }, [feed, r.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marks = useMemo(() => markerFor(reasonsOf(r)), [feed, r.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Post info's "For you because" names what the card marks (player/sheets.tsx)
+  useEffect(() => {
+    setShownMarks(marks);
+    return () => setShownMarks(null);
+  }, [marks]);
   useEffect(() => (next ? reg.retain(next) : undefined), [reg, next]);
   useStore(feed?.version ?? reg.generation, (v) => v);
   useStore(next?.version ?? reg.generation, (v) => v);

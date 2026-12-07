@@ -24,7 +24,7 @@ import type { Profile, Seed } from "@/lib/recommend/profile";
 import { seedKey, withSeeds } from "@/lib/recommend/seeds";
 import { e6Id } from "@/lib/ib/ids";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
-import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, reasonWeights, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
+import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, pickedFor, reasonWeights, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
 import { storage } from "@/lib/storage";
 import { toast } from "@/shell/toast";
 import { getSession } from "./session";
@@ -118,10 +118,13 @@ export function learnedOf(s: RecState): Map<string, number> | null {
 export function inputsOf(s: RecState, tune: readonly unknown[] = []): string {
   const fit = s.profile && s.fit?.favKey === favKey(s.profile) ? s.fit : null;
   const ib = s.profile?.ib;
+  // `withSeeds` puts Inkbunny's after e621's own: these are e621's, newest first
+  const own = s.profile ? s.profile.favIds.slice(0, s.profile.favIds.length - (ib?.length ?? 0)) : [];
   const asked: Inputs = {
     v: 2,
-    favs: s.profile?.favIds.length ?? 0,
-    first: s.profile?.favIds[0] ?? null,
+    favs: own.length,
+    first: own[0] ?? null,
+    recent: own.slice(0, RECENT_KEPT),
     ib: ib?.length ?? 0,
     ibKey: seedKey(ib),
     overrides: s.overrides,
@@ -132,10 +135,16 @@ export function inputsOf(s: RecState, tune: readonly unknown[] = []): string {
   return JSON.stringify(asked);
 }
 
+/** The newest e621 favorites kept with a ranking's inputs, to count the new ones by. */
+const RECENT_KEPT = 100;
+
 interface Inputs {
   v: 2;
+  /** e621's own favorites, without Inkbunny's (`ib`) */
   favs: number;
   first: number | null;
+  /** the newest of them, at most RECENT_KEPT (missing in inputs read from the older format) */
+  recent?: number[];
   ib: number;
   ibKey: string;
   overrides: Overrides;
@@ -145,10 +154,32 @@ interface Inputs {
   quiet: unknown[];
 }
 
+/** Whether `s` is inputs as `inputsOf` makes them now (a saved ranking may hold the older one-string form). */
+export function isInputs(s: string): boolean {
+  return parseInputs(s) !== null;
+}
+
 function parseInputs(s: string): Inputs | null {
   try {
     const x = JSON.parse(s) as Partial<Inputs> | null;
     return x && typeof x === "object" && !Array.isArray(x) && x.v === 2 ? (x as Inputs) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The parts of the older one-string inputs (`[signature, breadth, rounds?]`, the signature `[favorites, first,
+ * overrides, ...]`) that still say what you changed: the pins and mutes, and Tune's settings. Its favorites
+ * counted Inkbunny's too, so they're taken as `now`'s; only a pin, a mute or Tune can then offer the pill.
+ */
+function parseLegacy(s: string, now: Inputs): Inputs | null {
+  try {
+    const outer = JSON.parse(s) as unknown[];
+    const sig = JSON.parse(String(outer[0])) as unknown[];
+    const overrides = sig[2] as Overrides;
+    if (!Array.isArray(outer) || typeof outer[1] !== "number" || !overrides || !Array.isArray(overrides.pinned)) return null;
+    return { ...now, overrides, tune: [outer[1], outer[2] ?? 1], quiet: [] };
   } catch {
     return null;
   }
@@ -167,10 +198,15 @@ export type Stale =
  */
 export function staleOf(was: string, now: string): Stale | "quiet" | null {
   if (was === now) return null;
-  const a = parseInputs(was);
   const b = parseInputs(now);
+  const a = b && (parseInputs(was) ?? parseLegacy(was, b));
   if (!a || !b) return "quiet";
-  if (a.favs !== b.favs || a.first !== b.first) return { why: "favs", n: b.favs - a.favs };
+  if (a.favs !== b.favs || a.first !== b.first) {
+    // how many of the newest are new (an unfavorite meanwhile doesn't take one off); without the older list, the change in count
+    const seen = a.recent && new Set(a.recent);
+    const n = seen && b.recent ? b.recent.filter((id) => !seen.has(id)).length : b.favs - a.favs;
+    return { why: "favs", n };
+  }
   if (a.ibKey !== b.ibKey) return { why: "ib", n: b.ib - a.ib };
   const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
   if (!same(a.overrides.pinned, b.overrides.pinned)) return { why: "pins" };
@@ -205,12 +241,32 @@ export function staleWords(s: Stale): string {
  * the implications that keep a broader tag from being named beside its narrower one. The learned ones
  * when fit, by how specific each is on e621 (weights.ts `reasonWeights`), else tag match's own.
  */
-export function reasonsOf(s: RecState): { weights: Map<string, number>; implied: Implied } {
+export interface Reasons {
+  weights: Map<string, number>;
+  implied: Implied;
+  /** weights.ts `pickedFor`'s `held`: "named" for the learned ranking, where every tag counts in full */
+  held: "weighted" | "named";
+}
+
+export function reasonsOf(s: RecState): Reasons {
   const implied = exceptPinned(impliedOf(s), s.overrides.pinned);
   const learned = learnedOf(s);
-  if (!learned) return { weights: weightsOf(s), implied };
-  return { weights: reasonWeights(learned, countsOf(s.cache), s.cache.site?.n ?? 0, s.overrides.pinned), implied };
+  if (!learned) return { weights: weightsOf(s), implied, held: "weighted" };
+  return { weights: reasonWeights(learned, countsOf(s.cache), s.cache.site?.n ?? 0, s.overrides.pinned), implied, held: "named" };
 }
+
+/** A post's `n` reasons by `reasonsOf`, strongest first. */
+export function reasonTags(post: Pick<Post, "tags">, r: Reasons, n = 2): string[] {
+  return pickedFor(post, r.weights, n, r.implied, r.held);
+}
+
+/**
+ * The marker For You's list on show names its posts' reasons by (its cards' marked tags), so Post info's
+ * "For you because" names the same ones; null when For You hasn't made one. For You sets it.
+ */
+let shownMarks: ((post: Post) => string[]) | null = null;
+export const setShownMarks = (m: ((post: Post) => string[]) | null) => void (shownMarks = m);
+export const shownMarksOf = () => shownMarks;
 
 const lookups = new WeakMap<RecState, number>();
 /**
