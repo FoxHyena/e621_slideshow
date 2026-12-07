@@ -162,10 +162,15 @@ function useFill(name: string, start: boolean): Fill {
       parseBlacklist(blacklistOf(prefs)),
       read,
     );
-    // its one page read: what it has is what the card shows (fewer than three left by the filters too)
-    const finish = () => q && setFill({ posts: q.posts.slice(0, 3), total: q.total, done: true });
+    // its one page read: what it has is what the card shows (fewer than three left by the filters too). Not once it is disposed
+    // (another screen opened over the page): its read was dropped, not done, and the card reads again when the page shows
+    let live = true;
+    const finish = () => live && q && setFill({ posts: q.posts.slice(0, 3), total: q.total, done: true });
     void q.ensure(2).then(finish, finish);
-    return () => q?.dispose();
+    return () => {
+      live = false;
+      q?.dispose();
+    };
   }, [name, start]);
   return fill;
 }
