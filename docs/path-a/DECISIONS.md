@@ -3258,8 +3258,8 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   `checked`, set once e621 has answered (or there's no key); Following paints its kept first posts
   only then. The rest of that launch work stands: the posts before the marker row, the kept first
   posts for a day, the kept shell first, the first pictures before the idle downloads.
-- **Builder's call:** a post you blacklisted must never show, even for a few seconds; that is worth
-  the one request's wait.
+- **Builder's call, the owner's yes (2026-12-07, "Those sound good too"):** a post you blacklisted must
+  never show, even for a few seconds; that is worth the one request's wait.
 
 ## 2026-12-07 — Going back moves like iOS; nothing leaves a bar under the app (owner's complaints)
 - **The owner,** on the installed app on iPhone: "there are a number of navigation interactions on the

@@ -1135,7 +1135,7 @@ The audit's P1–P8, highest impact first. Two earlier decisions change here, bo
   - Watch on an artist the app has already seen skips the user-id lookup: the id comes from submission replies (`artistIds.ts`, up to 2000 names).
 - **P8, autocomplete and pictures.**
   - The artist lookup in Search's suggestions ran on the **page** lane. *(Undone by the review below: it was on `user` before, not bg, so `page` put it behind feed refills; it is on `user` again.)*
-  - The Worker asks Cloudflare to keep **thumbnails, screen files and avatars** at the edge for 30 days (`cf.cacheEverything`, `cacheTtlByStatus`; errors and redirects are never kept), so a second view doesn't go back to Inkbunny. Full files (Zoom, Save) and HEADs are not kept. **The Worker still stores nothing of its own** (no KV, no logs), but Cloudflare's cache now holds public pictures. **This needs the owner's yes before the Worker is deployed again.**
+  - The Worker asks Cloudflare to keep **thumbnails, screen files and avatars** at the edge for 30 days (`cf.cacheEverything`, `cacheTtlByStatus`; errors and redirects are never kept), so a second view doesn't go back to Inkbunny. Full files (Zoom, Save) and HEADs are not kept. **The Worker still stores nothing of its own** (no KV, no logs), but Cloudflare's cache now holds public pictures. **Owner's yes, 2026-12-07** ("Those sound good too", to the edge cache and the timeouts below): the Worker may be deployed with it.
 - **Tests.** `ib-client.test.ts` (two in flight, a second between starts, slow and 504 don't pause, the 20 s timeout, the guest record and its age, a sign-in outliving the caller's abort), `slow.test.ts` (server), `ib-smooth.test.ts` (first batch and carry, budget counts, previews, the slow re-ask, `heartLanded`, artist ids), `ib-bridge-wiring.test.ts` (late match spares the reader), `useAskAgain.test.ts`, `favs-ib-chunk-fails.test.ts`, `worker/test/edge.test.ts`.
 ## 2026-12-07 — Review of the smoothness pass (5725576^..564161f): what it proved, and the fixes (branch `ib-fixes`)
 - **Two requests in the same millisecond (O12.1).** The pump hands a task its second as a ticket. A task that first waited on a guest sign-in someone else started (a screen that was left, Search's `warmIbGuest`) then sent on that stale ticket without booking, so `booked` stayed seconds in the past and the next queued call went out at once. Now every real send books its own second (`sending()` in `client.ts`: `booked` is never behind the last send), whether it went on a ticket or after waiting. Tests: `ib-lane-cases.test.ts` › "a second between starts (O12.1) …" (a left screen's sign-in, and the warm-up's).
@@ -1146,3 +1146,11 @@ The audit's P1–P8, highest impact first. Two earlier decisions change here, bo
 - **A heart undone while its code loaded** said "Couldn't reach Inkbunny" when the chunk failed, though the heart already showed what Inkbunny has. It now says nothing then. Test: `favs-ib-chunk-fails.test.ts`.
 - **A Watch suggestion card left mid-read** (another screen opened over the artist page disposes its preview queue) was marked done with no posts by its `finish`: empty wells, no shimmer, under the screen on top. `finish` now does nothing for a disposed queue; the card reads again when the page shows. Test: e2e `ib-watch.spec.ts` › "a card left mid-read …" (fails without the fix).
 - **First-load cost:** FeedView gains one layout effect (a few lines, and it returns at once for e621's queues, which have no `reached`); the rest is in the Inkbunny chunk or the player's.
+
+## 2026-12-07 — Owner: the smoothness pass's two changes stand
+- **Owner, to the edge cache and the shorter timeouts:** "Those sound good too". The Worker's Cloudflare
+  edge cache of thumbnails, screen files and avatars (P8) may go out with its next deploy; the lane's
+  20 s timeout and the route's 2 × 8 s tries (P2) stay as built. The earlier decisions they change
+  (the 65 s timeout, 2026-11-29 S1d round 3 #1; "the Worker stores nothing", decision 1, which still
+  holds for anything of its own) are superseded.
+- **Not done here:** the deploy itself (`wrangler deploy`, the owner's login).
