@@ -97,7 +97,8 @@ export default function Shell() {
         if (document.title !== SITE_NAME) document.title = SITE_NAME;
         landed = null;
       }
-      const gesture = performance.now() - swiped.current < 1500;
+      // 0: no swipe yet (not "a swipe at the page's first moment", which took the motion off every move in its first 1.5 s)
+      const gesture = swiped.current > 0 && performance.now() - swiped.current < 1500;
       swiped.current = 0;
       const dir = booting || gesture ? "none" : direction(prev, next);
       const left = baseOf(prev);

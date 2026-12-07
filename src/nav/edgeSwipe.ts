@@ -129,6 +129,8 @@ interface Drag {
   keep: MutationObserver | null;
   /** moves the swipe onto the element that replaced `top` (see EdgeTarget's `follow`) */
   swap: MutationObserver | null;
+  /** the element on show now, when `top` can be replaced mid-swipe (EdgeTarget's `follow`) */
+  follow?: () => HTMLElement | null;
   /** cleaned up: nothing more happens to it */
   done: boolean;
 }
@@ -184,6 +186,24 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
     if (u) u.scrollTop = 0;
   };
 
+  /**
+   * The element under the finger was replaced (a comic's page turned under it): the swipe carries the new
+   * one from where the old one was, in the same frame, and the old one's styles go with it. Run by the
+   * observer, and by settleEdge first: the shell's layout effect for the turn comes before the observer.
+   */
+  const retarget = (d: Drag): boolean => {
+    if (d.done || d.top.isConnected || !d.follow) return false;
+    const el = d.follow();
+    if (!el || el === d.top) return false;
+    const transition = d.top.style.transition;
+    delete d.top.dataset.edge;
+    d.top = el;
+    setStyles(d.saved, el, { transform: "translate3d(0,0,0)", "will-change": "transform", "box-shadow": "-6px 0 24px rgba(0,0,0,.35)", transition });
+    el.dataset.edge = "";
+    apply(d, d.x);
+    return true;
+  };
+
   const start = (t: EdgeTarget & { kind: "drag" }): Drag => {
     // never two at once
     if (live) cleanup(live);
@@ -221,22 +241,10 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
     top.parentElement?.appendChild(dim);
     const d: Drag = { top, under, dim, width, saved, x: 0, keep, swap: null, done: false };
     live = d;
-    // the element under the finger was replaced (a comic's page turned under it): the swipe carries the new
-    // one from where the old one was, in the same frame, and the old one's styles go with it
-    const follow = t.follow;
     const parent = top.parentElement;
-    if (follow && parent) {
-      d.swap = new MutationObserver(() => {
-        if (d.done || d.top.isConnected) return;
-        const el = follow();
-        if (!el || el === d.top) return;
-        const transition = d.top.style.transition;
-        delete d.top.dataset.edge;
-        d.top = el;
-        setStyles(saved, el, { transform: "translate3d(0,0,0)", "will-change": "transform", "box-shadow": "-6px 0 24px rgba(0,0,0,.35)", transition });
-        el.dataset.edge = "";
-        apply(d, d.x);
-      });
+    if (t.follow && parent) {
+      d.follow = t.follow;
+      d.swap = new MutationObserver(() => retarget(d));
       d.swap.observe(parent, { childList: true });
     }
     apply(d, 0);
@@ -287,6 +295,7 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
   };
   /** Whether a drag's screens are no longer the ones on show: a navigation came from elsewhere. */
   const stale = (d: Drag) => {
+    retarget(d);
     if (!d.top.isConnected || d.top.getClientRects().length === 0) return true;
     // React has shown the screen under (Back landed on it): neither our display nor <Activity>'s
     const shown = d.under?.style.getPropertyValue("display");
