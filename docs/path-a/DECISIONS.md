@@ -3228,10 +3228,11 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   deploy downloads and "New version ready" offers it on the first launch after it. Old versions' caches
   still go when a new worker activates, which is only once its install has cached its shell and every
   chunk it names.
-- **Owner's call needed:** DESIGN.md says "A cold start runs the new version without asking". With the
-  kept shell first, the first launch after a deploy runs the version this device kept and offers the new
-  one with the toast; the launch after that runs it without asking. Network-first gave the new version on
-  the first launch, at the price of waiting for the network on every launch (up to 3 s).
+- **Owner, 2026-12-07: "keep the cached-first launch, that tradeoff is fine."** With the kept shell
+  first, the first launch after a deploy runs the version this device kept and offers the new one with the
+  toast; the launch after that runs it without asking. Network-first gave the new version on the first
+  launch, at the price of waiting for the network on every launch (up to 3 s). DESIGN.md's "A new
+  version" line now says so.
 - **Not changed:** the lane's 550 ms gap counts from when the previous request ended, not started, and
   two requests never overlap (ENGINEERING §0); a feed card's waiting picture wears the band, not a
   blurred small file (owner, 2026-12-01: the blurred file is the viewer's and the slideshow's); how the key
