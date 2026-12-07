@@ -1,6 +1,7 @@
 import type { Post } from "@/lib/e621/types";
 import { setOwner } from "@/lib/slideshow/pages";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
+import { noteArtistId } from "./artistIds";
 import { bridgeSubmission, within } from "./bridgeFeed";
 import { ibCall, ibEpoch, IbError, isIbAbort, type IbLane } from "./client";
 
@@ -73,6 +74,20 @@ export function staleSubmission(sub: number, epoch = ibEpoch()) {
   if (e) e.at = 0;
 }
 
+/**
+ * A heart landed on Inkbunny (P6, 2026-12-07): what is kept of the submission says so at once (its flag and its count, every
+ * page), so a feed opened within `FRESH_MS` that reuses it, the comic page and the viewer show the new heart, not the old
+ * one. Its age is kept: only Inkbunny's own answer renews it.
+ */
+export function heartLanded(sub: number, faved: boolean, epoch = ibEpoch()) {
+  const e = kept.get(keyOf(sub, epoch));
+  const p = e?.post;
+  if (!e || !p || p.stats.is_favorited === faved) return;
+  const stats = { ...p.stats, is_favorited: faved, fav_count: Math.max(0, p.stats.fav_count + (faved ? 1 : -1)) };
+  const pages = p.ib?.pages?.map((q) => ({ ...q, stats: { ...q.stats, is_favorited: faved, fav_count: stats.fav_count } }));
+  e.post = { ...p, stats, ...(p.ib ? { ib: pages ? { ...p.ib, pages } : p.ib } : {}) };
+}
+
 export interface AskOpts {
   /** ask for the description too (the comic page shows it) */
   describe?: boolean;
@@ -134,6 +149,7 @@ function ask(sub: number, { describe = false, fresh = false, lane = "user" }: As
     )
       .then((r) => {
         const raw = (r.submissions ?? []).find((s) => String(s.submission_id) === String(sub));
+        if (raw) noteArtistId(raw.username, raw.user_id);
         // a reply that can't be adapted is an error to show (and not kept), not a submission that isn't there
         let post: Post | null = null;
         try {

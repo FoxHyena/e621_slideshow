@@ -37,6 +37,7 @@ import { nearestOlder } from "@/lib/feed/order";
 import { postRef } from "@/nav/postLinks";
 import { pictureLoaded } from "@/state/ibFlags";
 import { PagesGlyph, tilePages } from "./tileMark";
+import { useAskAgain } from "./useAskAgain";
 
 /** Start the next page this far before the end (UX §5). */
 const PREFETCH_PX = 1500;
@@ -269,10 +270,13 @@ export function FeedView({
   }, [measure]);
 
   // Load the first page, and more as the end comes within reach.
+  const inReach = posts.length === 0 || view.top + view.height > total - PREFETCH_PX;
   useEffect(() => {
     if (q.error || q.exhausted) return;
-    if (posts.length === 0 || view.top + view.height > total - PREFETCH_PX) void q.ensure(posts.length - 1);
-  }, [q, posts.length, view, total, q.error, q.exhausted]);
+    if (inReach) void q.ensure(posts.length - 1);
+  }, [q, posts.length, view, total, inReach, q.error, q.exhausted]);
+  // a load that stopped with nothing new (cancelled while nobody held the feed) asks again while the end is in reach
+  useAskAgain(q, inReach);
 
   // a site asked us to slow down: try again in a moment (Inkbunny's by its own cause and 30 s, UX §12)
   const ib = q.site === "ib";
