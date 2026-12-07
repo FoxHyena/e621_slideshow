@@ -23,4 +23,31 @@ describe("an Inkbunny heart that can't be sent", () => {
     expect(said).toEqual(["Couldn't reach Inkbunny"]);
     expect(f.store.get().changedIb).toBe(0);
   });
+
+  it("says nothing when the tap was undone before the chunk failed: the heart already shows what Inkbunny has", async () => {
+    const said: string[] = [];
+    let fail!: () => void;
+    const sent: boolean[] = [];
+    const ib: IbHeartDeps = {
+      state: () => ({ user: "me", hearts: "ok" }),
+      send: (_, add) => {
+        sent.push(add);
+        return new Promise((_, reject) => (fail = () => reject(new Error("Loading chunk 123 failed"))));
+      },
+      signIn: () => {},
+      open: () => {},
+    };
+    const f = createFavs(() => null, (m) => said.push(m), undefined, ib);
+    const post = makePost({ id: ibKey(5, 0), stats });
+    f.toggle(post);
+    await vi.waitFor(() => expect(sent).toEqual([true]));
+    // undone while the code is still loading
+    f.toggle(post);
+    expect(favedOf(f.store.get(), post)).toBe(false);
+    fail();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(favedOf(f.store.get(), post)).toBe(false);
+    expect(said).toEqual([]);
+    expect(sent).toEqual([true]);
+  });
 });

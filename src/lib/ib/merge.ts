@@ -231,6 +231,22 @@ export class MergedQueue implements SlideQueue {
     return this.inflight;
   }
 
+  /** The reader's place, told to each child as its own: the child's last post shown at or above `index` (P3's late match). */
+  reached(index: number) {
+    for (const l of this.lanes) {
+      const q = l.child.queue;
+      if (!q.reached) continue;
+      for (let i = Math.min(index, this.posts.length - 1); i >= 0; i--) {
+        const id = this.posts[i].id;
+        if (this.lane(id) !== l) continue;
+        const at = q.posts.findIndex((p) => p.id === id);
+        if (at < 0) continue;
+        q.reached(at);
+        break;
+      }
+    }
+  }
+
   remove(id: PostId) {
     this.lane(id)?.child.queue.remove(id);
   }

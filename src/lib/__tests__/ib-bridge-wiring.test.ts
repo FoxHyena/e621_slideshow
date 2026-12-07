@@ -243,6 +243,8 @@ describe("IbQueue with the bridge (matched posts gain e621's tags for the blackl
     await vi.advanceTimersByTimeAsync(BRIDGE_WAIT_MS + 1);
     await done;
     expect(q.posts).toHaveLength(30);
+    // the first screen shows two cards (FeedView tells the queue the furthest one on screen)
+    q.reached(1);
     await vi.advanceTimersByTimeAsync(6000);
     // the one in view stays, now with its e621 twin; the far one goes, and nothing before it moved
     expect(subs(q)).toHaveLength(29);
@@ -261,6 +263,7 @@ describe("IbQueue with the bridge (matched posts gain e621's tags for the blackl
     await vi.advanceTimersByTimeAsync(BRIDGE_WAIT_MS + 1);
     await done;
     expect(q.posts).toHaveLength(30);
+    q.reached(1);
     await vi.advanceTimersByTimeAsync(6000);
     expect(subs(q)).toContain(102);
     expect(subs(q)).not.toContain(129);

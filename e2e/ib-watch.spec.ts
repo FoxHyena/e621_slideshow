@@ -204,6 +204,37 @@ test("a card's Watch watches without asking for more suggestions; its name opens
   await expect(page).toHaveURL(/\/ib-artist\/Otter_Inks$/);
 });
 
+test("a card left mid-read (another screen opened over the page) is still waiting, not done with nothing, and fills on the way back", async ({ page, hosts }) => {
+  hosts.allowE621();
+  const mock = await setup(page);
+  // Otter_Inks's card read (a preview: 6 a page) is held until released
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let asked = 0;
+  await page.route("**/ib/api/search.php", async (route) => {
+    const body = new URLSearchParams(route.request().postData() ?? "");
+    if (body.get("username") === "Otter_Inks" && body.get("submissions_per_page") === "6" && asked++ === 0) await held;
+    await route.fallback();
+  });
+  await openArtist(page);
+  await button(page).click();
+  const otter = page.locator('[data-testid="ib-sugg-card"][data-artist="Otter_Inks"]');
+  await expect.poll(() => asked).toBe(1);
+  await expect(otter.locator(".sugg-tile[data-pic-wait]")).toHaveCount(3);
+  // another screen over the page: the card's read is dropped with its queue
+  await page.locator('[data-artist="Quiet_One"] .sugg-who').click();
+  await expect(page).toHaveURL(/\/ib-artist\/Quiet_One$/);
+  await page.waitForTimeout(1000);
+  // the card under it hasn't been read: still waiting (its wells), not "done" with no posts
+  await expect(otter.locator(".sugg-tile[data-pic-wait]")).toHaveCount(3);
+  release();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/ib-artist/${ARTIST}$`));
+  await expect(otter.getByTestId("ib-sugg-line")).toHaveText("4 submissions");
+  await expect(otter.locator(".sugg-tile img")).toHaveCount(3);
+  expect(mock.calls.filter((c) => c.script === "search" && c.fields.username === "Otter_Inks").length).toBeGreaterThanOrEqual(1);
+});
+
 test("no suggestions: nothing opens", async ({ page, hosts }) => {
   hosts.allowE621();
   const mock = await setup(page);
