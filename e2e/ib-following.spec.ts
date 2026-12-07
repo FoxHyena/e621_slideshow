@@ -344,6 +344,8 @@ test("signing out of Inkbunny leaves the inbox: e621's landing and the row, no i
   await page.goto("/settings/account");
   await page.getByTestId("account-ib-signout").click();
   await page.getByTestId("sign-out-confirm-ib").click();
+  // the sheet closes once Inkbunny's sign-out is done (its code may still be on its way: the idle prefetch waits for the first pictures)
+  await expect(page.getByTestId("sign-out-confirm-ib")).toHaveCount(0, { timeout: 10_000 });
   const before = searches(mock).length;
   await page.goto("/following");
   await expect(page.getByTestId("following-signed-out")).toBeVisible();
