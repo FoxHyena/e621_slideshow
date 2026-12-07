@@ -5,6 +5,7 @@ import { IB_SIGN_IN_SHEET } from "@/nav/routes";
 import { toast } from "@/shell/toast";
 import { actionLook } from "@/shell/toastLook";
 import { holdHeart } from "./heartWire";
+import { heartLanded } from "./submission";
 import { signInAgain } from "./toastAct";
 import type { IbHeartOutcome } from "@/state/favs";
 import { getIbSession, type ReadingOnly } from "@/state/ib";
@@ -67,6 +68,8 @@ export async function ibHeart(submission: number, add: boolean): Promise<IbHeart
     const r = await webQueue.fav(submission, add);
     switch (r.result) {
       case "ok":
+        // what is kept of the submission shows the heart at once (a feed reusing it, the comic page, the viewer)
+        heartLanded(submission, add);
         return "ok";
       case "friends-only":
         toast.error("Only the artist's friends can favorite this");
