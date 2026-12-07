@@ -11,6 +11,12 @@
  * frame, so the page can't scroll under the finger, and an up-or-down one still scrolls the page.
  * Listeners on the window would make every scroll on the page wait for script. A tap on the strip
  * goes to whatever is under it.
+ *
+ * The strip claims only a first finger: while another touch is down it lets touches through (a pinch
+ * whose second finger lands at the edge), and a second finger ends a swipe, which springs back. So do
+ * a touchcancel, a turn of the device, and a navigation that comes from somewhere else mid-swipe.
+ * While a sheet is open there is no strip (globals.css), so a sheet scrolls from its left edge too;
+ * passive listeners on the window still close it once a finger has come 64 from the edge.
  */
 
 const EDGE_PX = 20;
@@ -72,19 +78,27 @@ export function velocity(samples: readonly (readonly [number, number])[]): numbe
   return t1 > t0 ? (x1 - x0) / (t1 - t0) : 0;
 }
 
-/** An element's inline styles before the drag, to put back. */
-type Saved = [el: HTMLElement, props: Record<string, [string, string]>];
-function setStyles(saved: Saved[], el: HTMLElement, props: Record<string, string>, important = false): void {
-  let entry = saved.find((s) => s[0] === el);
-  if (!entry) saved.push((entry = [el, {}]));
+/**
+ * Each element's own inline values from before any swipe touched it, kept until a cleanup puts them
+ * back: a swipe cut short can't hand the styles it set to the next one as the originals.
+ */
+const pristine = new WeakMap<HTMLElement, Record<string, [string, string]>>();
+/** The elements a drag has styled. */
+type Saved = Set<HTMLElement>;
+function setStyles(saved: Saved, el: HTMLElement, props: Record<string, string>, important = false): void {
+  let own = pristine.get(el);
+  if (!own) pristine.set(el, (own = {}));
+  saved.add(el);
   for (const [k, v] of Object.entries(props)) {
-    if (!(k in entry[1])) entry[1][k] = [el.style.getPropertyValue(k), el.style.getPropertyPriority(k)];
+    if (!(k in own)) own[k] = [el.style.getPropertyValue(k), el.style.getPropertyPriority(k)];
     el.style.setProperty(k, v, important ? "important" : "");
   }
 }
-function restoreStyles(saved: Saved[]): void {
-  for (const [el, props] of saved) {
-    for (const [k, [v, p]] of Object.entries(props)) {
+function restoreStyles(saved: Saved): void {
+  for (const el of saved) {
+    const own = pristine.get(el);
+    pristine.delete(el);
+    for (const [k, [v, p]] of Object.entries(own ?? {})) {
       if (k === "display") continue; // see cleanup
       if (v) el.style.setProperty(k, v, p);
       else el.style.removeProperty(k);
@@ -104,19 +118,23 @@ interface Drag {
   under: HTMLElement | null;
   dim: HTMLElement;
   width: number;
-  saved: Saved[];
+  saved: Saved;
   x: number;
   /** keeps `under` shown while React re-hides it (a hidden <Activity> committing an update sets display: none again) */
   keep: MutationObserver | null;
+  /** cleaned up: nothing more happens to it */
+  done: boolean;
 }
 
-let landing: (() => void) | null = null;
+let settled: (() => void) | null = null;
 /**
- * The shell has drawn the screen Back landed on: put the dragged screens' styles back, in the same
- * frame (a layout effect), so nothing flashes between the swipe's end and the new screen.
+ * The shell has drawn a new screen. When it is the one Back landed on, put the dragged screens'
+ * styles back, in the same frame (a layout effect), so nothing flashes between the swipe's end and
+ * the new screen. A swipe whose screens a navigation from elsewhere has changed (the Back button, a
+ * tab) is dropped the same way, and makes no Back of its own.
  */
 export function settleEdge(): void {
-  landing?.();
+  settled?.();
 }
 
 /** Returns a cleanup. Does nothing outside standalone mode. */
@@ -131,6 +149,9 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
   let g: G | null = null;
   /** a finishing or springing motion: new touches wait */
   let busy = false;
+  /** the drag on screen, from its first frame to its cleanup (under the finger, or finishing) */
+  let live: Drag | null = null;
+  let landing: (() => void) | null = null;
 
   const apply = (d: Drag, x: number) => {
     d.x = x;
@@ -140,8 +161,25 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
     d.dim.style.opacity = String(DIM * (1 - p));
   };
 
+  const cleanup = (d: Drag) => {
+    if (d.done) return;
+    d.done = true;
+    if (live === d) live = null;
+    d.keep?.disconnect();
+    restoreStyles(d.saved);
+    delete d.top.dataset.edge;
+    d.dim.remove();
+    const u = d.under;
+    // Still ours (a cancel, or Back landed somewhere else): hidden again, as <Activity> had it. When
+    // Back landed on it, React has shown it and cleared the override already.
+    if (u && u.style.getPropertyValue("display") === "flow-root") u.style.setProperty("display", "none", "important");
+    if (u) u.scrollTop = 0;
+  };
+
   const start = (t: EdgeTarget & { kind: "drag" }): Drag => {
-    const saved: Saved[] = [];
+    // never two at once
+    if (live) cleanup(live);
+    const saved: Saved = new Set();
     const width = window.innerWidth;
     const { top, under, underY } = t;
     let keep: MutationObserver | null = null;
@@ -173,21 +211,10 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
     // under the player (55) when it is the one sliding; else between the two screens
     dim.style.zIndex = screen ? "2" : "54";
     top.parentElement?.appendChild(dim);
-    const d: Drag = { top, under, dim, width, saved, x: 0, keep };
+    const d: Drag = { top, under, dim, width, saved, x: 0, keep, done: false };
+    live = d;
     apply(d, 0);
     return d;
-  };
-
-  const cleanup = (d: Drag) => {
-    d.keep?.disconnect();
-    restoreStyles(d.saved);
-    delete d.top.dataset.edge;
-    d.dim.remove();
-    const u = d.under;
-    // Still ours (a cancel, or Back landed somewhere else): hidden again, as <Activity> had it. When
-    // Back landed on it, React has shown it and cleared the override already.
-    if (u && u.style.getPropertyValue("display") === "flow-root") u.style.setProperty("display", "none", "important");
-    if (u) u.scrollTop = 0;
   };
 
   const finish = (d: Drag, back: boolean, v: number) => {
@@ -198,11 +225,13 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
     // a flick carries on at its own speed; else iOS's own pace
     const ms = Math.round(Math.min(340, Math.max(160, Math.abs(v) > 0.3 ? left / Math.abs(v) : (left / d.width) * 420)));
     const tr = `transform ${ms}ms ${EASE}, opacity ${ms}ms ${EASE}`;
-    d.top.style.transition = tr;
-    if (d.under) d.under.style.transition = tr;
+    setStyles(d.saved, d.top, { transition: tr });
+    if (d.under) setStyles(d.saved, d.under, { transition: tr });
     d.dim.style.transition = tr;
     apply(d, to);
     setTimeout(() => {
+      // dropped meanwhile: a navigation from elsewhere has moved on already
+      if (d.done) return;
       d.top.style.transition = "";
       if (d.under) d.under.style.transition = "";
       if (!back) {
@@ -223,6 +252,30 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
       host.back();
     }, ms + 20);
   };
+
+  /** Ends a gesture before its finger has let go: a drag springs back, anything else is forgotten. */
+  const cancel = () => {
+    const cur = g;
+    g = null;
+    if (cur?.mode === "drag" && cur.drag && !cur.drag.done) finish(cur.drag, false, 0);
+  };
+  /** Whether a drag's screens are no longer the ones on show: a navigation came from elsewhere. */
+  const stale = (d: Drag) => {
+    if (!d.top.isConnected || d.top.getClientRects().length === 0) return true;
+    // React has shown the screen under (Back landed on it): neither our display nor <Activity>'s
+    const shown = d.under?.style.getPropertyValue("display");
+    return shown !== undefined && shown !== "flow-root" && shown !== "none";
+  };
+  const settle = () => {
+    if (landing) return landing();
+    const d = live;
+    if (!d || !stale(d)) return;
+    // at once, where it is: the screens it moved aren't the ones on show any more
+    if (g?.drag === d) g.mode = "off";
+    cleanup(d);
+    busy = false;
+  };
+  settled = settle;
 
   const find = (e: TouchEvent) => (g ? [...e.changedTouches].find((t) => t.identifier === g!.id) : undefined);
 
@@ -293,6 +346,51 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, view: window }));
   };
 
+  // Every touch, on the window, passive (no scroll waits on them). A finger that lands while another
+  // is down ends a swipe; and while any touch is down the strip lets the next ones through to what is
+  // under it, so a pinch's second finger at the edge reaches the viewer.
+  let sheet: { id: number; x0: number; y0: number } | null = null;
+  const anyDown = (e: TouchEvent) => {
+    if (e.touches.length > 1) cancel();
+    else delete strip.dataset.through; // (heals one a lost touchend left on)
+    if (e.target !== strip) strip.dataset.through = "";
+    // No strip (a sheet is open): a swipe from the edge still closes the sheet.
+    const t = e.touches[0];
+    sheet =
+      !busy && e.touches.length === 1 && e.target !== strip && t.clientX <= EDGE_PX + 2 && strip.getClientRects().length === 0
+        ? { id: t.identifier, x0: t.clientX, y0: t.clientY }
+        : null;
+  };
+  const anyMove = (e: TouchEvent) => {
+    const s = sheet;
+    const t = s && [...e.changedTouches].find((c) => c.identifier === s.id);
+    if (!s || !t) return;
+    const dx = t.clientX - s.x0;
+    const dy = Math.abs(t.clientY - s.y0);
+    if (dx < -SLOP_PX || dy > Math.max(dx, SLOP_PX)) sheet = null;
+    else if (dx >= TRIGGER_PX) {
+      sheet = null;
+      if (host.begin()?.kind === "trigger") host.back();
+    }
+  };
+  const anyUp = (e: TouchEvent) => {
+    if (e.type === "touchcancel") cancel();
+    if (e.touches.length === 0) {
+      delete strip.dataset.through;
+      sheet = null;
+    }
+  };
+  // a turn of the device: the swipe springs back rather than finish at a width that has gone
+  const resize = () => {
+    if (g?.drag && window.innerWidth !== g.drag.width) cancel();
+  };
+
+  const any = { capture: true, passive: true };
+  window.addEventListener("touchstart", anyDown, any);
+  window.addEventListener("touchmove", anyMove, any);
+  window.addEventListener("touchend", anyUp, any);
+  window.addEventListener("touchcancel", anyUp, any);
+  window.addEventListener("resize", resize);
   strip.addEventListener("touchstart", down, { passive: true });
   strip.addEventListener("touchmove", move, { passive: false });
   strip.addEventListener("touchend", up, { passive: true });
@@ -300,6 +398,13 @@ export function installEdgeSwipe(host: EdgeHost): () => void {
   strip.addEventListener("click", click);
   return () => {
     strip.remove();
+    window.removeEventListener("touchstart", anyDown, any);
+    window.removeEventListener("touchmove", anyMove, any);
+    window.removeEventListener("touchend", anyUp, any);
+    window.removeEventListener("touchcancel", anyUp, any);
+    window.removeEventListener("resize", resize);
     landing?.();
+    if (live) cleanup(live);
+    if (settled === settle) settled = null;
   };
 }

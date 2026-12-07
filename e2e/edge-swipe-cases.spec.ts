@@ -6,6 +6,8 @@ import { mockE621 } from "./mock";
  * the autofocus after the slide): proofs of what it breaks. Same phone set-up as e2e/edge-swipe.spec.ts.
  * These fail at baa74e4 and later; the sheet, pinch and Back-to-Search ones pass on its parent c0e21c1
  * (the second-finger ones need the strip, which the parent doesn't have).
+ * Then the fixes' own cases: a Back from elsewhere and a turn of the phone mid-swipe, and a sheet's
+ * edge swipe with no strip over it.
  */
 
 const { viewport, userAgent, isMobile, hasTouch } = devices["iPhone 13"];
@@ -78,6 +80,61 @@ test("after a swipe a second finger cut short, Back's screen is an ordinary page
     return { position: cs.position, pointerEvents: cs.pointerEvents, dims: document.querySelectorAll(".edge-dim").length };
   });
   expect(res).toEqual({ position: expect.not.stringMatching(/fixed/), pointerEvents: expect.not.stringMatching(/none/), dims: 0 });
+});
+
+/** One finger from the edge to `to` px, held. */
+async function dragTo(cdp: CDPSession, to: number) {
+  await touches(cdp, "touchStart", [{ x: 4, y: 400, id: 1 }]);
+  for (let i = 1; i <= 10; i++) await touches(cdp, "touchMove", [{ x: 4 + ((to - 4) * i) / 10, y: 400 + i, id: 1 }]);
+}
+
+test("a Back from elsewhere mid-swipe drops the swipe, and letting go past the line makes no second Back", async ({ page }) => {
+  await toArtist(page);
+  const cdp = await page.context().newCDPSession(page);
+  await dragTo(cdp, 200);
+  expect((await swipeState(page)).dims).toBe(1);
+  // the Back button (another hand) while the finger is still down, past a third of the width
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(/\/search\?tags=wolf$/);
+  await page.waitForTimeout(300);
+  expect(await swipeState(page)).toEqual({ dims: 0, shown: ["results"], moved: [] });
+  await touches(cdp, "touchMove", [{ x: 220, y: 411, id: 1 }]);
+  await touches(cdp, "touchEnd", []);
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveURL(/\/search\?tags=wolf$/);
+  expect(await swipeState(page)).toEqual({ dims: 0, shown: ["results"], moved: [] });
+});
+
+test("turning the phone mid-swipe springs it back; letting go then goes nowhere", async ({ page }) => {
+  await toArtist(page);
+  const cdp = await page.context().newCDPSession(page);
+  await dragTo(cdp, 200);
+  expect((await swipeState(page)).dims).toBe(1);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(800);
+  expect(await swipeState(page)).toEqual({ dims: 0, shown: ["artist"], moved: [] });
+  await touches(cdp, "touchEnd", []);
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/\/artist\//);
+  expect(await swipeState(page)).toEqual({ dims: 0, shown: ["artist"], moved: [] });
+});
+
+test("with no strip over a sheet, a swipe from the edge still closes the sheet", async ({ page }) => {
+  await page.goto("/search?tags=wolf");
+  await expect(results(page).first()).toBeVisible();
+  await page.getByTestId("play-fab").first().tap();
+  await expect(page.getByTestId("player")).toBeVisible();
+  await page.getByTestId("quick-settings-button").click();
+  await expect(page.getByTestId("sheet-quick-settings")).toBeVisible();
+  await expect(page.locator(".edge-strip")).toBeHidden();
+  await page.waitForTimeout(400);
+  const cdp = await page.context().newCDPSession(page);
+  await touches(cdp, "touchStart", [{ x: 4, y: 200, id: 1 }]);
+  for (let i = 1; i <= 10; i++) await touches(cdp, "touchMove", [{ x: 4 + i * 10, y: 200 + i, id: 1 }]);
+  await touches(cdp, "touchEnd", []);
+  await expect(page.getByTestId("sheet-quick-settings")).toHaveCount(0);
+  await expect(page.getByTestId("player")).toBeVisible();
+  await expect(page.locator(".edge-strip")).toBeVisible();
 });
 
 test("a finger scrolling a long sheet from its left edge scrolls the sheet", async ({ page }) => {

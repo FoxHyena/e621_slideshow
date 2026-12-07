@@ -2016,6 +2016,15 @@ html {
     display: none;
   }
 }
+/* While another touch is down the strip lets the next ones through (a pinch's second finger at the
+   edge); while a sheet is open there is none, so the sheet scrolls from its left edge too (edgeSwipe.ts
+   still closes it from the edge, with passive listeners). */
+.edge-strip[data-through] {
+  pointer-events: none;
+}
+body:has(.sheet-layer) > .edge-strip {
+  display: none;
+}
 .edge-dim {
   position: fixed;
   inset: 0;
