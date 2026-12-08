@@ -355,7 +355,7 @@ function SortSheet({ sort, setSort }: { sort: Sort; setSort: (s: Sort) => void }
 
 /**
  * ⋯ on an artist (DESIGN.md "the row menus"): a followed one offers Share artist, Open on e621 and
- * Unfollow (not Danger: it has Undo); a suggestion offers Not interested and Open on e621.
+ * Snooze for 7 days (or Wake) and Unfollow (not Danger: it has Undo); a suggestion offers Not interested and Open on e621.
  */
 function ArtistSheet({ name, followed }: { name: string; followed: boolean }) {
   const close = () => getNav().back();

@@ -3378,3 +3378,28 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   (at iPhone width only 4 px of a card's hold, from 16 to 20; Search's suggestions start at 68); a
   Back that never lands (the 1.5 s give-up already cleans up).
 - **Not checked:** a real iPhone.
+
+## 2026-12-07 — Snooze an artist for 7 days (owner: "Yes, snooze"; flagged for the owner to look over)
+- **Built** as P9 in QUESTIONS.md asked: client-side only, no tag slots, nothing sent to e621 or Inkbunny. UX "Snooze" says
+  where and what; the store is `src/state/snoozes.ts` (rule in `src/lib/snooze.ts`), kept as `e6ss:v1:snoozes`.
+- **Choices to look over:**
+  1. **Hiding goes in place, a wake starts over.** Snoozing drops loaded posts as a new blacklist line does (FeedView keeps the
+     first visible card anchored); a wake or Undo restarts only the Following feeds that had hidden something, as removing a
+     blacklist line does. The alternative (a "N new posts" pill to re-enter them) was set aside: it would count a snooze as news.
+  2. **A post with several artists is hidden if any one of them sleeps.**
+  3. **Seen and New are untouched.** The seen marker (e621) and the inbox's newest time (Inkbunny) still follow what the site
+     sent, so marking seen covers snoozed posts and a woken artist's posts are not New just for waking. The snooze doesn't count
+     as a "filter" that blocks marking seen.
+  4. **Unfollow or unwatch does not clear a snooze.** The menu then offers only Wake. Sign-out doesn't clear it either: it is a device
+     choice, like the blacklist and hidden artists.
+  5. **A data reset:** the app has no "reset all data" action today. The store has `clear()` for one; whoever adds it should call it.
+  6. **Where it isn't:** the grid tile's menu, Inkbunny's Artists rows (no ⋯ there), and a non-artist tag's page.
+  7. **Wake has a toast too** ("Woke <artist>", Undo puts it back to the end it had). A snooze's label is the date, or "today, 3:40 PM" in its last day.
+  8. **A woken (or Undone) snooze also forgets the saved first page of Following** for the signed-in account, so the instant paint
+     at the next launch doesn't miss them.
+- **Known limits:** the Inkbunny "N new" count (its search rows carry no username) and the e621 "newer posts are waiting" check
+  before marking seen can't leave a snoozed artist out; the same as the blacklist for those two.
+- **Budgets** (first load, e621 only / Inkbunny on): in the report; the store, rule and queue hook are in the first load,
+  the menu rows and note are in each screen's own chunk. Snoozing an e621 artist loads no Inkbunny code (checked by
+  `e2e/snooze.spec.ts`).
+- **Tests:** `src/lib/__tests__/snooze.test.ts`, `src/state/__tests__/snooze-feeds.test.ts`, `e2e/snooze.spec.ts`.

@@ -100,7 +100,7 @@ test("Following lists who you follow: newest poster first, a dot for new, filter
 
   await rows(page).nth(1).getByTestId("artist-more").click();
   const menu = page.getByTestId("sheet-artist");
-  await expect(menu.locator(".well-row")).toHaveText(["Share artist", "Open on e621e621.net", "Unfollow"]);
+  await expect(menu.locator(".well-row")).toHaveText(["Share artist", "Open on e621e621.net", "Snooze for 7 days", "Unfollow"]);
   await expect(menu.getByTestId("artist-e621")).toHaveAttribute("href", "https://e621.net/posts?tags=otter_artist");
   await expect(menu.getByTestId("artist-unfollow")).not.toHaveAttribute("data-danger");
   await shot(page, "artists-row-menu");

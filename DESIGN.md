@@ -980,6 +980,20 @@ What Following shows the first time you sign in, before you follow anyone. Three
 - **Skipped artists:** two lines: "Following 8 artists", then "2 skipped: saffron hare, harbor seal" (on a phone that second line wraps before the names). Past two names: "5 skipped: saffron hare, harbor seal and 3 more". With none skipped it is the one line, "Following 10 artists".
 - **Copy, as drawn:** "Marked as seen on e621" (eye); "e621 allows 500 follows" (alert); "Couldn't follow dune jackal" / "e621 didn't answer. Nothing was changed." (alert, Danger); "Following dune jackal", "Unfollowed dune jackal", "Hidden from suggestions" (the artist's mark, Undo); "Blacklisted otter" (ban, Danger, Undo).
 
+### Snooze
+
+No new visual piece: it reuses the app's own parts.
+
+- **The menu row** is a sheet `well-row`: a Moon icon and "Snooze for 7 days"; asleep, a Sun icon, "Wake" and, small and
+  muted at the end, "until Mon, Dec 14". It sits above "Blacklist this artist" in a post's menu and above Unfollow in an
+  Artists row's menu.
+- **The artist page's note** is the sunk banner (`.nobody-banner`, as the signed-out player's) under Follow: Moon, a bold
+  "Snoozed until Mon, Dec 14", a small "Left out of Following", and the banner's own pill button, "Wake". Full width of the
+  hero, left-aligned, 16 below.
+- **The Artists row's line** reads "Snoozed until Mon, Dec 14 · posted 2h ago" (Inkbunny: "Inkbunny · Snoozed until …") with the
+  snoozed part in the link colour (`--color-link`); the gold New dot is not drawn while asleep.
+- **The toast** is the standard one: the artist's Bends mark, "Snoozed dune jackal for 7 days", Undo with its ring.
+
 ### Artists: Suggested, the sheet, the row menus, Popular artists
 *Owner-approved 2026-11-27 on the check list ("Agree" to each choice listed in `docs/path-a/MORNING-DESIGN.md`; the measurements are mine). Same section of the mock.*
 - **Suggested.** The 44 segmented control, then 16. When three or more artists stand out, the offer row leads: the row from "After Skip for now" ("Follow from your favorites" / "30 artists you favorite a lot"), 16 above the cards. Then one artist card per suggestion at full width, 16 apart, its line reading "You faved 23 of 140". On Suggested only, the card's header ends in a 36 ⋯ after Follow.

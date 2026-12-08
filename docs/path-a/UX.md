@@ -418,6 +418,36 @@ interested. States: reading favorites (loader); too few favorites (explain + Sea
 - States: unknown tag ("No artist called X on e621" + Search); a non-artist tag (works as a tag feed,
   "Follow tag"); 500 follows reached (Follow disabled + note); signed out (Follow → sign-in sheet).
 
+### Snooze (2026-12-07; owner: "Yes, snooze", P9)
+
+Hide an artist you follow from Following for 7 days, without unfollowing.
+
+- **Where.** "Snooze for 7 days" is a row in every artist menu: the artist page's ⋯, an Artists row's ⋯, and a post's ⋯ (for
+  that post's artist). Only for an artist you follow (e621) or watch (Inkbunny). While asleep the same row reads **Wake**
+  with "until Mon, Dec 14" beside it. A grid tile's menu and Inkbunny's Artists rows (they have no ⋯) don't have it;
+  Inkbunny artists are snoozed from their page or a post.
+- **What it does.** For 7 days their posts are left out of e621 Following, the Inkbunny inbox and Both. The follow or watch
+  stays. Search, Favorites, For You, the artist's own page and the player's other feeds are untouched. A post with
+  several artists is left out if any of them sleeps.
+- **Nothing jumps.** Snoozing hides what is loaded in place, as a new blacklist line does; the first visible card stays
+  where it is. A wake (or Undo) starts Following over from the top, as removing a blacklist line does, so the posts are back
+  in their place by time. No pill.
+- **Toast** "Snoozed <artist> for 7 days" with the artist's mark and Undo (Undo is a wake). Waking says "Woke <artist>";
+  its Undo puts the snooze back to the end it had.
+- **Seeing it.** The artist page shows a note under Follow, "Snoozed until Mon, Dec 14 / Left out of Following", with Wake.
+  The Artists row's line starts "Snoozed until …" in the link colour and loses its New dot. The date is "today, 3:40 PM"
+  in the last day.
+- **Ends on its own** after 7 days: the note and row line clear at that moment, and the next Following load has them again.
+- **After it ends** their posts come back in their place by time. A snooze does not make them New: New is still above
+  e621's seen marker (or the Inkbunny threshold), and marking seen covers what was snoozed, since the marker follows what
+  the site sent, not what was shown.
+- **Empty state.** If everything in Following is snoozed or blacklisted it says "N posts are from snoozed artists".
+- **Kept** on this device only, under `e6ss:v1:snoozes`, as `{ "e6:fox": endMs, "ib:Name": endMs }` (site plus lower-case
+  name). Ended ones are dropped on load and on the next write; a corrupt record is none. Nothing is sent to e621 or
+  Inkbunny. It survives sign-out, like the blacklist.
+- **Limits.** The "N new posts" pill counts e621 posts without the snoozed artists, but the Inkbunny count (search rows carry no
+  username) and the "newer posts are waiting" check before marking seen can't leave them out, the same as for the blacklist.
+
 ### Search `/search`
 
 ```
