@@ -6,7 +6,7 @@
  * each as an artist card with three of their newest posts.
  */
 import { ChevronDown, ChevronRight, EyeOff, Heart, CircleMinus, MoreHorizontal, Search, Share } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "@/shell/toast";
 import { ACTION_MS, act } from "@/shell/toastLook";
 import Avatar, { AppMark } from "@/components/Avatar";
@@ -42,7 +42,7 @@ import { getSnoozes } from "@/state/snoozes";
 import { openArtist, openIbSignIn, shareArtist } from "./actions";
 import { NeedsSignIn } from "./feedParts";
 import { Pick, Reading } from "./FirstRun";
-import { SnoozeRow } from "./snooze";
+import { SnoozeRow, useToday } from "./snooze";
 
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
 
@@ -179,10 +179,15 @@ interface Row {
 }
 
 /** "posted 2h ago · you faved 48"; asleep: "Snoozed until Mon, Dec 14 · posted 2h ago" */
-function rowLine(r: Row, now: number): string {
+function rowLine(r: Row, now: number): ReactNode {
   const when = r.at ? `posted ${ago(new Date(r.at).toISOString(), now)} ago` : "posted a while ago";
   const line = r.favs > 0 ? `${when} · you faved ${r.favs}` : when;
-  return r.until === null ? line : `Snoozed until ${untilLabel(r.until, Date.now())} · ${line}`;
+  // only "Snoozed until …" is in the link colour: the rest stays muted
+  return r.until === null ? line : (
+    <>
+      <span className="snz">Snoozed until {untilLabel(r.until, Date.now())}</span> · {line}
+    </>
+  );
 }
 
 export function sortRows(rows: Row[], sort: Sort): Row[] {
@@ -206,6 +211,8 @@ function FollowingList({ sort }: { sort: Sort }) {
   const threshold = fl.threshold === null ? null : Math.max(fl.threshold, fl.seenTo ?? 0);
   const profile = useStore(getRec().store, (s) => s.profile);
   const snoozes = useStore(getSnoozes().store, (m) => m);
+  // (a row that says "today, 3:40 PM" says its date at midnight)
+  useToday();
   // the profile this reads counts Inkbunny favorites: they start with the first screen that reads it (not as the chunk loads)
   useIbSeedsWait();
   const [filter, setFilter] = useState("");

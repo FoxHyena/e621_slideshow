@@ -3383,18 +3383,23 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Built** as P9 in QUESTIONS.md asked: client-side only, no tag slots, nothing sent to e621 or Inkbunny. UX "Snooze" says
   where and what; the store is `src/state/snoozes.ts` (rule in `src/lib/snooze.ts`), kept as `e6ss:v1:snoozes`.
 - **Choices to look over:**
-  1. **Hiding goes in place, a wake starts over.** Snoozing drops loaded posts as a new blacklist line does (FeedView keeps the
-     first visible card anchored); a wake or Undo restarts only the Following feeds that had hidden something, as removing a
-     blacklist line does. The alternative (a "N new posts" pill to re-enter them) was set aside: it would count a snooze as news.
+  1. **Hiding goes in place, and a wake puts the posts back in place (changed by review round 1).** Snoozing drops loaded posts as a new
+     blacklist line does (FeedView keeps the first visible card anchored). Each queue keeps what a snooze took out; a wake, an Undo,
+     the 7 days running out or an unfollow splice those posts back by their time (id; the inbox time on Inkbunny; the merge's key on
+     Both), with nothing fetched, so an Undo seconds later neither sends the reader to the top nor spends Inkbunny's hour. This
+     replaces the first build's restart (UX "Nothing jumps" and "Never lose your place" win). A feed that could not restore would start
+     over; none is such today. Left as it is, like the blacklist: the post under the reader's finger is hidden with the rest.
   2. **A post with several artists is hidden if any one of them sleeps.**
   3. **Seen and New are untouched.** The seen marker (e621) and the inbox's newest time (Inkbunny) still follow what the site
      sent, so marking seen covers snoozed posts and a woken artist's posts are not New just for waking. The snooze doesn't count
      as a "filter" that blocks marking seen.
-  4. **Unfollow or unwatch does not clear a snooze.** The menu then offers only Wake. Sign-out doesn't clear it either: it is a device
-     choice, like the blacklist and hidden artists.
+  4. **Unfollow or unwatch clears the snooze** (owner, 2026-12-07, "Clear it (Recommended)"; the first build kept it). It is treated as a
+     wake, so their posts come back in place. A follow or watch that disappears on its own (the list read again no longer has it)
+     clears it at that read; an unread list (loading, another account) clears nothing. Sign-out does not clear snoozes: they are a
+     device choice, like the blacklist and hidden artists.
   5. **A data reset:** the app has no "reset all data" action today. The store has `clear()` for one; whoever adds it should call it.
   6. **Where it isn't:** the grid tile's menu, Inkbunny's Artists rows (no ⋯ there), and a non-artist tag's page.
-  7. **Wake has a toast too** ("Woke <artist>", Undo puts it back to the end it had). A snooze's label is the date, or "today, 3:40 PM" in its last day.
+  7. **Wake has a toast too** ("Woke <artist>", owner, 2026-12-07: keep; Undo puts it back to the end it had). A snooze's label is the date, or "today, 3:40 PM" in its last day.
   8. **A woken (or Undone) snooze also forgets the saved first page of Following** for the signed-in account, so the instant paint
      at the next launch doesn't miss them.
 - **Known limits:** the Inkbunny "N new" count (its search rows carry no username) and the e621 "newer posts are waiting" check
@@ -3403,3 +3408,6 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   the menu rows and note are in each screen's own chunk. Snoozing an e621 artist loads no Inkbunny code (checked by
   `e2e/snooze.spec.ts`).
 - **Tests:** `src/lib/__tests__/snooze.test.ts`, `src/state/__tests__/snooze-feeds.test.ts`, `e2e/snooze.spec.ts`.
+- **Review round 1** (docs/path-a/REVIEWS.md "Snooze review round 1"): restore in place, expiry while open, the saved first page, the
+  row line's colour, the Wake pill's hit area, the note's slide, the toast's two lines, the empty state's wording and button, the
+  held place in an Inkbunny post's menu, device-locale dates, a clamp on load, merged writes across tabs.

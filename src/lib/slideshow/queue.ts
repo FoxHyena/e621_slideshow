@@ -63,6 +63,11 @@ export interface SlideQueue {
   setRules(rules: BlacklistRule[]): void;
   /** Following: an artist was snoozed since these loaded: drop their posts in place, as setRules does a blacklisted tag's. */
   rehide?(): void;
+  /**
+   * Following: a snooze ended (a wake, an Undo, the 7 days): the posts it took out go back where their time puts them, and
+   * this returns them. Nothing is fetched and nothing above the reader moves but by the posts that come in.
+   */
+  restore?(): Post[];
   /** ranked sources: how well a post matched the profile, and the tags that drove it */
   matchFor?(id: PostId): { score: number; reasons: string[] } | undefined;
   /** stop any background fetching */
@@ -106,6 +111,21 @@ export interface PostFilter {
   stats: QueueStats;
   /** Following: a snoozed artist's post is left out (after the blacklist and the media: only what would have shown is counted) */
   skip?: Hide;
+  /** a post `skip` left out, to be kept for `restore` */
+  onSkipped?: (post: Post) => void;
+}
+
+/** `back` put into `posts` (newest first by `rank`), each where its rank puts it; a tie goes after the post already there. */
+export function placeBack<T>(posts: readonly T[], back: readonly T[], rank: (p: T) => string | number): T[] {
+  const sorted = [...back].sort((a, b) => (rank(a) < rank(b) ? 1 : rank(a) > rank(b) ? -1 : 0));
+  const out: T[] = [];
+  let i = 0;
+  for (const p of posts) {
+    while (i < sorted.length && rank(sorted[i]) > rank(p)) out.push(sorted[i++]);
+    out.push(p);
+  }
+  out.push(...sorted.slice(i));
+  return out;
 }
 
 /** Whether a fetched post can be shown; counts hidden and blacklisted posts in `f.stats`. */
@@ -126,6 +146,7 @@ export function acceptPost(post: Post, f: PostFilter): boolean {
   }
   if (f.skip?.(post)) {
     f.stats.snoozed = (f.stats.snoozed ?? 0) + 1;
+    f.onSkipped?.(post);
     return false;
   }
   return true;
@@ -151,6 +172,8 @@ export class PostQueue implements SlideQueue {
   seeded = false;
 
   private seen = new Set<PostId>();
+  /** posts a snoozed artist's kept out (as they loaded, or by `rehide`), for `restore` */
+  private snoozedOut: Post[] = [];
   private nextPage: string | number;
   private inflight: Promise<void> | null = null;
   private rules: BlacklistRule[];
@@ -283,15 +306,35 @@ export class PostQueue implements SlideQueue {
   rehide() {
     const hide = this.hide;
     if (!hide) return;
-    const kept = this.posts.filter((p) => !hide(p));
-    if (kept.length === this.posts.length) return;
-    this.stats.snoozed = (this.stats.snoozed ?? 0) + this.posts.length - kept.length;
-    this.posts = kept;
+    const gone = this.posts.filter((p) => hide(p));
+    if (gone.length === 0) return;
+    this.snoozedOut.push(...gone);
+    this.stats.snoozed = (this.stats.snoozed ?? 0) + gone.length;
+    this.posts = this.posts.filter((p) => !gone.includes(p));
     this.onChange();
   }
 
+  /** A snooze ended: what it kept out goes back by id (newest first), as it would have loaded. */
+  restore(): Post[] {
+    const hide = this.hide;
+    if (this.snoozedOut.length === 0) return [];
+    const back: Post[] = [];
+    const still: Post[] = [];
+    for (const p of this.snoozedOut) {
+      if (hide?.(p)) still.push(p);
+      else if (blacklistedBy(this.rules, p, this.ctx)) this.stats.blacklisted++;
+      else back.push(p);
+    }
+    if (still.length === this.snoozedOut.length) return [];
+    this.stats.snoozed = Math.max(0, (this.stats.snoozed ?? 0) - (this.snoozedOut.length - still.length));
+    this.snoozedOut = still;
+    this.posts = placeBack(this.posts, back, (p) => e6Number(p.id));
+    this.onChange();
+    return back;
+  }
+
   private accept(post: Post): boolean {
-    return acceptPost(post, { seen: this.seen, media: this.media, rules: this.rules, ctx: this.ctx, stats: this.stats, skip: this.hide });
+    return acceptPost(post, { seen: this.seen, media: this.media, rules: this.rules, ctx: this.ctx, stats: this.stats, skip: this.hide, onSkipped: (p) => this.snoozedOut.push(p) });
   }
 
   private async refill() {

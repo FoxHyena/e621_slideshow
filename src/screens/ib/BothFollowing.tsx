@@ -482,11 +482,20 @@ function BothFeed({
               text={stats.snoozed ? ibNoMatch(filtered ? 1 : 0, stats) : "Your filters, ratings or blacklist hide everything new."}
               testId="following-empty"
               actions={
-                filtered && (
-                  <button type="button" className="btn-tonal" onClick={() => change({ ...filters, media: DEFAULT_FILTERS.media, hideFaved: false })}>
-                    Reset filters
-                  </button>
-                )
+                filtered || stats.snoozed ? (
+                  <>
+                    {filtered && (
+                      <button type="button" className="btn-tonal" onClick={() => change({ ...filters, media: DEFAULT_FILTERS.media, hideFaved: false })}>
+                        Reset filters
+                      </button>
+                    )}
+                    {stats.snoozed ? (
+                      <button type="button" className="btn-tonal" onClick={() => void getNav().goTab("artists")} data-testid="see-artists">
+                        See your artists
+                      </button>
+                    ) : null}
+                  </>
+                ) : undefined
               }
             />
           ) : followCount === null || followCount === 0 ? (

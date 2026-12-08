@@ -17,11 +17,13 @@ import { getIbWatches } from "@/state/ibWatches";
 import { useStore } from "@/state/store";
 import { WATCH_ON_INKBUNNY } from "./EmptyInbox";
 import { learnedIcon } from "./IbArtist";
+import { useToday } from "@/screens/snooze";
 
 export function IbWatchRows({ only = false }: { only?: boolean }) {
   const watches = getIbWatches();
   const s = useStore(watches.store, (x) => x);
   const snoozes = useStore(getSnoozes().store, (m) => m);
+  useToday();
   useEffect(() => void watches.ensure(), [watches]);
   if (s.status === "error")
     return (
@@ -61,7 +63,15 @@ export function IbWatchRows({ only = false }: { only?: boolean }) {
               <Avatar seed={w.name.toLowerCase()} photo={learnedIcon(w.name)} className="row-mark" />
               <span className="row-text">
                 <b>{w.name.replaceAll("_", " ")}</b>
-                <small data-snoozed={until !== null || undefined}>{until === null ? "Inkbunny" : `Inkbunny · Snoozed until ${untilLabel(until)}`}</small>
+                <small data-snoozed={until !== null || undefined}>
+                  {until === null ? (
+                    "Inkbunny"
+                  ) : (
+                    <>
+                      Inkbunny · <span className="snz">Snoozed until {untilLabel(until)}</span>
+                    </>
+                  )}
+                </small>
               </span>
             </button>
           </li>

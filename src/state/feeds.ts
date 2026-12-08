@@ -104,10 +104,10 @@ export interface Registry {
   /** Apply a new blacklist to every live feed. */
   setBlacklist(text: string): void;
   /**
-   * The snoozes changed (UX "Snooze"). A snooze hides the artist's loaded posts in place, as a blacklist line does. A wake can't
-   * bring posts back, so a feed that had hidden some starts over (`woke`), as taking a blacklist line away does.
+   * The snoozes changed (UX "Snooze"). A snooze hides the artist's loaded posts in place, as a blacklist line does; one that ended
+   * (a wake, an Undo, the 7 days, an unfollow) puts the posts it kept out back where their time puts them, with nothing fetched.
    */
-  rehide(woke: boolean): void;
+  rehide(): void;
   /** bumps when feeds were dropped, so screens ask again */
   generation: Store<number>;
   /**
@@ -239,9 +239,13 @@ export function createRegistry(
       if (had.size === has.size) return;
       for (const f of feeds.values()) f.queue.setRules(next);
     },
-    rehide(woke) {
-      if (woke) dropMatching((f) => (f.queue.stats.snoozed ?? 0) > 0);
-      for (const f of feeds.values()) f.queue.rehide?.();
+    rehide() {
+      for (const f of feeds.values()) {
+        f.queue.rehide?.();
+        f.queue.restore?.();
+      }
+      // a feed that left posts out and can't bring them back starts over (none does today: every queue keeps what it hid)
+      dropMatching((f) => !f.queue.restore && (f.queue.stats.snoozed ?? 0) > 0);
     },
     bind(entryKey, f) {
       const old = bound.get(entryKey);
@@ -277,16 +281,8 @@ export function getFeeds(): Registry {
       last = b;
       reg.setBlacklist(b);
     });
-    // A snooze hides loaded posts in place; a wake starts the feeds that hid some over (as a blacklist line taken away does)
-    const snoozes = getSnoozes().store;
-    let had = snoozes.get();
-    snoozes.subscribe(() => {
-      const next = snoozes.get();
-      // (a snooze that ended on its own and was pruned with this write is not a wake)
-      const woke = Object.keys(had).some((k) => had[k] > Date.now() && (!(k in next) || next[k] < had[k]));
-      had = next;
-      reg.rehide(woke);
-    });
+    // A snooze hides loaded posts in place; one that ended puts them back in place (nothing is fetched)
+    getSnoozes().store.subscribe(() => reg.rehide());
     // Signed out, or another account: For You's rankings (made with the old key) stop at once.
     const session = getSession().store;
     const who = () => {

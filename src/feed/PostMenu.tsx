@@ -15,7 +15,7 @@ import { openPaused } from "@/player/intent";
 import { blacklistLine, sharePost } from "@/screens/actions";
 import { artistScreen, postRef, postScreen } from "@/nav/postLinks";
 import { sitePostUrl } from "@/nav/siteLinks";
-import { SnoozeRow, useCanSnooze, useSnoozedUntil } from "@/screens/snooze";
+import { SnoozeHold, SnoozeRow, useSnoozeTarget } from "@/screens/snooze";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
 import { favedOf, getFavs, heartLands, heartOf } from "@/state/favs";
@@ -111,7 +111,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           <span>Share post</span>
         </button>
         {onSite}
-        {artist && <PostSnooze site={site} artist={artist} label={name!} photo={post.ib?.icon} close={close} />}
+        {artist && <PostSnooze site={site} post={post} photo={post.ib?.icon} close={close} />}
         {artist && (
           <button
             type="button"
@@ -134,11 +134,11 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
   );
 }
 
-/** Snooze for 7 days, for the post's artist: only one you follow or watch, or Wake for one asleep. */
-function PostSnooze(p: { site: Site; artist: string; label: string; photo?: string | null; close: () => unknown }) {
-  const can = useCanSnooze(p.site, p.artist);
-  const asleep = useSnoozedUntil(p.site, p.artist) !== null;
-  return can || asleep ? <SnoozeRow site={p.site} name={p.artist} label={p.label} photo={p.photo} close={p.close} /> : null;
+/** Snooze for 7 days, for the first of the post's artists you follow or watch (or one asleep, for Wake). A place is held while Inkbunny's list is read. */
+function PostSnooze(p: { site: Site; post: Post; photo?: string | null; close: () => unknown }) {
+  const { name, pending } = useSnoozeTarget(p.site, artists(p.post));
+  if (pending) return <SnoozeHold />;
+  return name ? <SnoozeRow site={p.site} name={name} label={artistLabel(p.post, name)} photo={p.photo} close={p.close} /> : null;
 }
 
 /** "Open post": the post's own page (DESIGN.md "A post on its own"), the first row of a post's ⋯. */

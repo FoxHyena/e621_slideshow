@@ -3317,6 +3317,7 @@ img[data-pic-in] {
   color: var(--color-link);
 }
 .nobody-sign-in {
+  position: relative;
   flex: none;
   height: 36px;
   padding: 0 14px;
@@ -3329,6 +3330,12 @@ img[data-pic-in] {
   word-spacing: 0.08em;
   --ls-footnote: normal;
   letter-spacing: normal;
+}
+/* a 36 control's touch area is 44 (DESIGN.md Control heights) */
+.nobody-sign-in::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 .nobody-sign-in:active {
   transform: translateY(2px);
@@ -3345,8 +3352,31 @@ img[data-pic-in] {
   margin: 0 0 16px;
   text-align: left;
 }
-.row-text small[data-snoozed] {
+.row-text small .snz {
   color: var(--color-link);
+}
+/* the note opens and shuts over 200 ms (height by the grid's row, which a transition can run) */
+.snooze-slot {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms ease-out,
+    opacity 200ms ease-out;
+}
+.snooze-slot[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.snooze-slot > div {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .snooze-slot {
+    transition: none;
+  }
 }
 /* over the player: the same shape in the player's glass */
 .player-nobody {

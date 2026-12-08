@@ -8,7 +8,7 @@ import { DEFAULT_SEARCH } from "@/lib/settings";
 import { PostQueue, type PageFetcher } from "@/lib/slideshow/queue";
 
 // a wake forgets the saved first posts of the signed-in account: here nobody is
-vi.mock("../session", () => ({ getSession: () => ({ store: { get: () => ({ user: null, remember: false }) } }) }));
+vi.mock("../session", () => ({ getSession: () => ({ store: { get: () => ({ user: null, remember: false, creds: null, link: null }), subscribe: () => () => {} } }) }));
 
 /** Following leaves a snoozed artist's posts out (UX "Snooze"): e621's feed, Inkbunny's inbox, Both. */
 
@@ -107,30 +107,74 @@ describe("e621's Following", () => {
     expect(idsOf(page.queue)).toHaveLength(10);
   });
 
-  it("the registry hides in place when a snooze starts, and starts Following over when one ends", async () => {
-    const r = feeds.createRegistry(() => async () => e6Posts());
+  it("the registry hides in place when a snooze starts, and puts the posts back in place when it ends: no refetch, the same feed", async () => {
+    const fetcher = vi.fn(async () => e6Posts());
+    const r = feeds.createRegistry(() => fetcher);
     const f = r.get(following, env);
     const page = r.get({ ...following, tags: "fox_artist" }, env);
     await Promise.all([f.queue.ensure(0), page.queue.ensure(0)]);
+    const calls = fetcher.mock.calls.length;
     snoozes.getSnoozes().snooze("e6", "fox_artist");
-    r.rehide(false);
+    r.rehide();
     expect(idsOf(f.queue)).toEqual([9, 7, 5, 3, 1]);
     // the artist's own page is never touched
     expect(idsOf(page.queue)).toHaveLength(10);
     expect(r.get(following, env)).toBe(f);
-    // a wake: what was hidden can't come back in place, so the feed that hid some starts over
+    // a wake: they come back where their time puts them, with nothing asked of e621
     snoozes.getSnoozes().wake("e6", "fox_artist");
-    r.rehide(true);
-    expect(r.get(following, env)).not.toBe(f);
+    r.rehide();
+    expect(r.get(following, env)).toBe(f);
+    expect(idsOf(f.queue)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(f.queue.stats.snoozed).toBe(0);
+    expect(fetcher.mock.calls.length).toBe(calls);
     expect(r.get({ ...following, tags: "fox_artist" }, env)).toBe(page);
+  });
+
+  it("a snooze Undone at once is as if it never was: the same posts in the same order, snoozing again hides them again", async () => {
+    const r = feeds.createRegistry(() => async () => e6Posts());
+    const f = r.get(following, env);
+    await f.queue.ensure(0);
+    for (let i = 0; i < 3; i++) {
+      snoozes.getSnoozes().snooze("e6", "otter_artist");
+      r.rehide();
+      expect(idsOf(f.queue)).toEqual([10, 8, 6, 4, 2]);
+      snoozes.getSnoozes().wake("e6", "otter_artist");
+      r.rehide();
+      expect(idsOf(f.queue)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    }
+  });
+
+  it("only the woken artist's posts come back while another stays asleep", async () => {
+    const r = feeds.createRegistry(() => async () => e6Posts());
+    const f = r.get(following, env);
+    await f.queue.ensure(0);
+    snoozes.getSnoozes().snooze("e6", "otter_artist");
+    snoozes.getSnoozes().snooze("e6", "fox_artist");
+    r.rehide();
+    expect(idsOf(f.queue)).toEqual([]);
+    snoozes.getSnoozes().wake("e6", "fox_artist");
+    r.rehide();
+    expect(idsOf(f.queue)).toEqual([10, 8, 6, 4, 2]);
+    expect(f.queue.stats.snoozed).toBe(5);
   });
 
   it("a wake that hid nothing leaves the feed as it is", async () => {
     const r = feeds.createRegistry(() => async () => e6Posts());
     const f = r.get(following, env);
     await f.queue.ensure(0);
-    r.rehide(true);
+    r.rehide();
     expect(r.get(following, env)).toBe(f);
+  });
+
+  it("posts that loaded while snoozed come back after it ends too, even from a page that came later", async () => {
+    snoozes.getSnoozes().snooze("e6", "fox_artist");
+    const r = feeds.createRegistry(() => async () => e6Posts());
+    const f = r.get(following, env);
+    await f.queue.ensure(0);
+    expect(idsOf(f.queue)).toEqual([9, 7, 5, 3, 1]);
+    snoozes.getSnoozes().wake("e6", "fox_artist");
+    r.rehide();
+    expect(idsOf(f.queue)).toHaveLength(10);
   });
 });
 
@@ -183,6 +227,21 @@ describe("Inkbunny's inbox", () => {
     expect(q.stats.snoozed).toBe(3);
   });
 
+  it("Undo puts them back by inbox time, and asks Inkbunny for nothing", async () => {
+    const call = inboxCall(6);
+    const q = inbox(call);
+    await q.ensure(0);
+    const asked = call.mock.calls.length;
+    snoozes.getSnoozes().snooze("ib", "Odd_One");
+    q.rehide();
+    expect(q.posts).toHaveLength(3);
+    snoozes.getSnoozes().wake("ib", "Odd_One");
+    expect(q.restore().map((p) => p.ib?.sub)).toEqual([1001, 1003, 1005]);
+    expect(q.posts.map((p) => p.ib?.sub)).toEqual([1000, 1001, 1002, 1003, 1004, 1005]);
+    expect(q.stats.snoozed).toBe(0);
+    expect(call.mock.calls.length).toBe(asked);
+  });
+
   it("other feeds of Inkbunny's own (an artist's gallery) are not asked to hide", async () => {
     snoozes.getSnoozes().snooze("ib", "Odd_One");
     const q = ibFeeds.ibQueue({ kind: "artist", name: "Odd_One" }, { ratings: ALL, media: MEDIA, user: null }, [], () => {}, inboxCall(2) as never);
@@ -214,4 +273,56 @@ describe("Both's Following", () => {
     expect(q.posts.filter((p) => !p.ib)).toHaveLength(0);
     expect(q.posts.filter((p) => p.ib)).toHaveLength(3);
   });
+
+  it("an Undo puts the posts back among the shown ones in the merge's own order, and asks neither site for anything", async () => {
+    const s = DEFAULT_SEARCH;
+    const e6Fetch = vi.fn<PageFetcher>(async () => e6Posts());
+    const e6Side = new PostQueue(buildQuery(s), s.media, e6Fetch, {}, () => {}, snoozes.hideSnoozed);
+    const call = inboxCall(6);
+    const ibSide = new ib.IbQueue("inbox", ib.searchFields({ kind: "inbox" }, call as never), { ratings: ALL, media: MEDIA, rules: [], call: call as never, inbox: true, hide: snoozes.hideSnoozed });
+    const mk = () =>
+      new merge.MergedQueue("both:test2", () => [
+        { site: "e6", queue: e6Side, key: (p) => `0|${String(p.id).padStart(6, "0")}` },
+        { site: "ib", queue: ibSide, key: (p) => `0|${p.ib?.inbox ?? ""}` },
+      ]);
+    const q = mk();
+    for (let n = 0; n < 50 && !q.exhausted; n++) await q.ensure(q.posts.length);
+    const before = q.posts.map((p) => p.id);
+    const asked = e6Fetch.mock.calls.length + call.mock.calls.length;
+    snoozes.getSnoozes().snooze("e6", "fox_artist");
+    snoozes.getSnoozes().snooze("ib", "Even_One");
+    q.rehide();
+    expect(q.posts.length).toBeLessThan(before.length);
+    snoozes.getSnoozes().wake("e6", "fox_artist");
+    snoozes.getSnoozes().wake("ib", "Even_One");
+    q.restore();
+    expect(q.posts.map((p) => p.id)).toEqual(before);
+    expect(e6Fetch.mock.calls.length + call.mock.calls.length).toBe(asked);
+  });
 });
+
+describe("an unfollow ends the snooze (owner, 2026-12-07)", () => {
+  const set = async (followed: string[], status: "ready" | "loading" = "ready", user = "me") => {
+    const { getFollows } = await import("../follows");
+    getFollows().store.set((s) => ({ ...s, user, status, followed: new Set(followed) }));
+  };
+
+  it("an artist you stop following is woken, and their posts come back in place", async () => {
+    await set(["fox_artist", "otter_artist"]);
+    snoozes.getSnoozes().snooze("e6", "fox_artist");
+    snoozes.getSnoozes().snooze("e6", "otter_artist");
+    await set(["otter_artist"]);
+    expect(snoozes.getSnoozes().until("e6", "fox_artist")).toBeNull();
+    expect(snoozes.getSnoozes().until("e6", "otter_artist")).not.toBeNull();
+  });
+
+  it("a list that is still being read (or another account's) wakes nobody", async () => {
+    await set(["fox_artist"]);
+    snoozes.getSnoozes().snooze("e6", "fox_artist");
+    await set([], "loading");
+    await set(["x"], "ready");
+    await set([], "ready", "someone_else");
+    expect(snoozes.getSnoozes().until("e6", "fox_artist")).not.toBeNull();
+  });
+});
+

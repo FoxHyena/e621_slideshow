@@ -105,7 +105,7 @@ export function ibNoMatch(filtersOn: number, stats: { blacklisted: number; hidde
   const posts = (n: number) => `${n} ${n === 1 ? "post is" : "posts are"}`;
   if (stats.rated) parts.push(`${posts(stats.rated)} left out by your ratings`);
   if (stats.blacklisted) parts.push(`${posts(stats.blacklisted)} hidden by your blacklist`);
-  if (stats.snoozed) parts.push(`${posts(stats.snoozed)} from snoozed artists`);
+  if (stats.snoozed) parts.push(stats.snoozed === 1 ? "1 post is hidden because its artist is snoozed" : `${stats.snoozed} posts are hidden because their artists are snoozed`);
   if (stats.hidden) parts.push(`${stats.hidden} ${stats.hidden === 1 ? "post needs" : "posts need"} you signed in to Inkbunny`);
   if (parts.length === 0) return "Nothing on Inkbunny matches this search.";
   // two read "a and b"; three or more take the Oxford comma

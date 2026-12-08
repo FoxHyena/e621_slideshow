@@ -980,7 +980,7 @@ What Following shows the first time you sign in, before you follow anyone. Three
 - **Skipped artists:** two lines: "Following 8 artists", then "2 skipped: saffron hare, harbor seal" (on a phone that second line wraps before the names). Past two names: "5 skipped: saffron hare, harbor seal and 3 more". With none skipped it is the one line, "Following 10 artists".
 - **Copy, as drawn:** "Marked as seen on e621" (eye); "e621 allows 500 follows" (alert); "Couldn't follow dune jackal" / "e621 didn't answer. Nothing was changed." (alert, Danger); "Following dune jackal", "Unfollowed dune jackal", "Hidden from suggestions" (the artist's mark, Undo); "Blacklisted otter" (ban, Danger, Undo).
 
-### Snooze
+### Snoozing an artist
 
 No new visual piece: it reuses the app's own parts.
 
@@ -988,11 +988,18 @@ No new visual piece: it reuses the app's own parts.
   muted at the end, "until Mon, Dec 14". It sits above "Blacklist this artist" in a post's menu and above Unfollow in an
   Artists row's menu.
 - **The artist page's note** is the sunk banner (`.nobody-banner`, as the signed-out player's) under Follow: Moon, a bold
-  "Snoozed until Mon, Dec 14", a small "Left out of Following", and the banner's own pill button, "Wake". Full width of the
-  hero, left-aligned, 16 below.
+  "Snoozed until Mon, Dec 14", a small "Left out of Following", and the banner's own pill button, "Wake" (36 tall, its touch area
+  extended to 44 by an invisible `::before`, as every 36 control's: this holds for the Sign in banners that share the class). Full
+  width of the hero, left-aligned, 16 below. It opens and shuts over 200 ms (height and opacity, ease-out; none under reduced
+  motion), and where the page is scrolled past the hero the scroll takes the change, so the card in view stays where it was.
 - **The Artists row's line** reads "Snoozed until Mon, Dec 14 · posted 2h ago" (Inkbunny: "Inkbunny · Snoozed until …") with the
-  snoozed part in the link colour (`--color-link`); the gold New dot is not drawn while asleep.
-- **The toast** is the standard one: the artist's Bends mark, "Snoozed dune jackal for 7 days", Undo with its ring.
+  with only "Snoozed until Mon, Dec 14" in the link colour (`--color-link`), the "Inkbunny ·" and "· posted 2h ago" parts staying
+  muted; the gold New dot is not drawn while asleep. Dates are in the device's locale, in these shapes.
+- **The toast** is the standard one: the artist's Bends mark, "Snoozed dune jackal" with the second line "Left out of Following for 7
+  days", Undo with its ring. An Inkbunny artist is "dune jackal (Inkbunny)", as in the blacklist row; the Wake toast too.
+- **Where a post's ⋯ waits for Inkbunny's watch list** the row's place is held (52, nothing drawn), so the rows under the finger don't move.
+- **The empty Following** says "3 posts are hidden because their artists are snoozed" ("1 post is hidden because its artist is
+  snoozed") with a tonal "See your artists" that opens Artists.
 
 ### Artists: Suggested, the sheet, the row menus, Popular artists
 *Owner-approved 2026-11-27 on the check list ("Agree" to each choice listed in `docs/path-a/MORNING-DESIGN.md`; the measurements are mine). Same section of the mock.*

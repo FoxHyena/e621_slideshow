@@ -145,7 +145,7 @@ export function noMatchSentence(filtersOn: number, stats: { blacklisted: number;
   if (filtersOn > 0) parts.push(`${NUMBER[filtersOn] ?? filtersOn} ${filtersOn === 1 ? "filter is" : "filters are"} on`);
   const posts = (n: number) => `${n} ${n === 1 ? "post is" : "posts are"}`;
   if (stats.blacklisted > 0) parts.push(`${posts(stats.blacklisted)} hidden by your blacklist`);
-  if (stats.snoozed) parts.push(`${posts(stats.snoozed)} from snoozed artists`);
+  if (stats.snoozed) parts.push(stats.snoozed === 1 ? "1 post is hidden because its artist is snoozed" : `${stats.snoozed} posts are hidden because their artists are snoozed`);
   if (stats.hidden > 0) parts.push(`${stats.hidden} ${stats.hidden === 1 ? "post needs" : "posts need"} you signed in`);
   if (parts.length === 0) return "Nothing on e621 matches this search.";
   const s = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")}, and ${parts.at(-1)}`;

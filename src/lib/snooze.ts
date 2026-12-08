@@ -38,8 +38,8 @@ export function snoozedPost(map: SnoozeMap, post: Post, now: number): boolean {
   return Object.keys(map).length > 0 && credited(post).some((n) => n !== "" && untilOf(map, site, n, now) !== null);
 }
 
-const DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
-const CLOCK = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+const DAY = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+const CLOCK = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** "Mon, Dec 14", or "today, 3:40 PM" in its last day: the end of a snooze, as the screens say it. */
 export function untilLabel(until: number, now: number = Date.now()): string {

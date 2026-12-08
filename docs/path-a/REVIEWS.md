@@ -1028,3 +1028,43 @@ load (the prints video test; 3 of 3 alone, player untouched); new e2e: the drop 
 pool waiting for it, the drain over 900 ms, the jar's catch-up, reduced motion, the signed-out Sign in
 row; budgets JS cold load **199.1 KB**, CLS 0, 0 long tasks.
 
+## Snooze review round 1 (2026-12-07)
+
+One code review and one UX review of "Snooze an artist for 7 days"; the owner answered the two open questions (an unfollow clears the
+snooze; the Wake toast stays "Woke <artist>").
+
+**Important, fixed**
+1. **Undo and Wake restarted the feeds.** `rehide(woke)` dropped every Following feed that had hidden something: an Undo seconds later
+   sent the reader to the top and refetched (Both: Inkbunny's hour). Now each queue keeps the posts a snooze took out (`snoozedOut`;
+   as they load, and by `rehide`, with Inkbunny's held ones) and `restore()` splices them back by id / inbox time; the merge puts
+   them among what it emitted by its own key, those below the last emitted go through the pump. Tests: `snooze-feeds.test.ts`
+   (e621, inbox, Both: same feed, same order, no fetch; one artist of two waking), `snooze.spec.ts` (the card in view holds, no Following ask).
+2. **Expiry while the app is open** did nothing: loaded posts stayed hidden, rows kept saying "Snoozed until". One timer in
+   `createSnoozes` for the earliest end (and a check when a hidden page comes back) prunes, saves and tells the registry, which restores.
+   Tests with fake timers (`snooze.test.ts`) and e2e (Artists row, open Following).
+3. **A saved first page** kept while an artist slept lacks their posts after the snooze ends by itself. `saveFeedHead` stamps the
+   soonest running e621 snooze end (`snoozeUntil`) and `loadFeedHead` ignores a head past it. Test in `snooze.test.ts`.
+4. **The Artists row coloured the whole line.** Only "Snoozed until …" is in `.snz` (link colour); the Inkbunny row too.
+5. **The Wake pill's hit area** is 44 (`.nobody-sign-in::before`), which also fixes the Sign in banners.
+6. **The note pushed the feed 68 px.** It slides open and shut over 200 ms; when the page is scrolled past the hero the scroll takes
+   the change (measured by how far what follows the note moved, so a browser that anchors itself isn't doubled: Chrome measured 135
+   before that). e2e: Undo from the toast with the page scrolled, the card in view moves at most 2 px.
+7. **The toast** is "Snoozed <name>" over "Left out of Following for 7 days"; Inkbunny is "<name> (Inkbunny)" (Wake too). e2e at 320
+   and 375 with a long name.
+8. **The empty state** says "3 posts are hidden because their artists are snoozed" / "1 post is hidden because its artist is
+   snoozed", with a tonal "See your artists" (Following, Inkbunny, Both).
+9. **An Inkbunny post's ⋯** read the watch list late and the Snooze row popped in under the finger. The list is read at once when it
+   is loaded; else the row's height is held until it is read.
+10. **Dates** use the device's locale (the shapes kept).
+
+**Nits, fixed:** `loadSnoozes` clamps an end to now + 7 days; a write re-reads storage and merges (another tab's snooze isn't lost) and a
+`storage` event is listened to; a post with several artists offers the first that is followed or watched (or asleep, for Wake); the Wake
+pill is labelled "Wake <name>" and the menu row's name is "Wake, until Mon, Dec 14" ("Snooze <name> for 7 days"); the row labels refresh at midnight and at
+expiry; DESIGN.md's heading is "Snoozing an artist".
+
+**Owner's answers, built:** unfollow or unwatch (and a follow no longer listed) clears the snooze like a wake (DECISIONS choice 4, tests
+in `snooze-feeds.test.ts` and `snooze.spec.ts`); "Woke <artist>" stays.
+
+**Left as is:** the post under the reader's finger isn't protected when its artist is snoozed (parity with the blacklist; a post open
+in the viewer is not special-cased: documented in DECISIONS choice 1); Seen and New are untouched (choice 3).
+

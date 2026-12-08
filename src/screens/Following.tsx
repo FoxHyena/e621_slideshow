@@ -505,11 +505,20 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
               text={noMatchSentence(filtersOn(filters), stats)}
               testId="following-empty"
               actions={
-                filtered && (
-                  <button type="button" className="btn-tonal" onClick={() => change({ ...DEFAULT_FILTERS })}>
-                    Reset filters
-                  </button>
-                )
+                filtered || stats.snoozed ? (
+                  <>
+                    {filtered && (
+                      <button type="button" className="btn-tonal" onClick={() => change({ ...DEFAULT_FILTERS })}>
+                        Reset filters
+                      </button>
+                    )}
+                    {stats.snoozed ? (
+                      <button type="button" className="btn-tonal" onClick={() => void getNav().goTab("artists")} data-testid="see-artists">
+                        See your artists
+                      </button>
+                    ) : null}
+                  </>
+                ) : undefined
               }
             />
           ) : (

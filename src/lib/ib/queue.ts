@@ -2,7 +2,7 @@ import type { Post, Rating } from "@/lib/e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "@/lib/query/blacklist";
 import type { SearchSettings } from "@/lib/settings";
 import { getIbFlags } from "@/state/ibFlags";
-import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type Hide, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
+import { acceptPost, PAGE_SIZE, placeBack, REFILL_THRESHOLD, type Hide, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
 import { bridgePosts } from "./bridge";
 import { BRIDGE_WAIT_MS, e621User, within } from "./bridgeFeed";
@@ -129,6 +129,8 @@ export class IbQueue implements SlideQueue {
   private seen = new Set<PostId>();
   /** accepted posts the hour's limit kept back: the first ones shown when it lifts */
   private held: Post[] = [];
+  /** posts a snoozed artist's kept out, and whether each was waiting in `held`: for `restore` */
+  private snoozedOut: { post: Post; held: boolean }[] = [];
   /** submissions taken from memory: not kept again (a bridged copy would renew their age) */
   private reused = new Set<number>();
   /** the search has no more pages (`exhausted` is also the limit's); with the inbox's memory the feed is over once `carry` is taken too */
@@ -284,21 +286,43 @@ export class IbQueue implements SlideQueue {
       this.unavailable++;
       return false;
     }
-    return acceptPost(post, { seen: this.seen, media: this.opts.media, rules: this.rules, ctx: this.opts.ctx ?? {}, stats: this.stats, skip: this.opts.hide });
+    return acceptPost(post, { seen: this.seen, media: this.opts.media, rules: this.rules, ctx: this.opts.ctx ?? {}, stats: this.stats, skip: this.opts.hide, onSkipped: (p) => this.snoozedOut.push({ post: p, held: false }) });
   }
 
   /** An artist was snoozed since these loaded: their posts go in place, with what the hour's limit holds back (as `setRules` does). */
   rehide() {
     const hide = this.opts.hide;
     if (!hide) return;
-    const kept = this.posts.filter((p) => !hide(p));
-    const heldKept = this.held.filter((p) => !hide(p));
-    const gone = this.posts.length - kept.length + this.held.length - heldKept.length;
-    if (gone === 0) return;
-    this.stats.snoozed = (this.stats.snoozed ?? 0) + gone;
-    this.posts = kept;
-    this.held = heldKept;
+    const gone = this.posts.filter((p) => hide(p));
+    const goneHeld = this.held.filter((p) => hide(p));
+    if (gone.length + goneHeld.length === 0) return;
+    this.snoozedOut.push(...gone.map((post) => ({ post, held: false })), ...goneHeld.map((post) => ({ post, held: true })));
+    this.stats.snoozed = (this.stats.snoozed ?? 0) + gone.length + goneHeld.length;
+    this.posts = this.posts.filter((p) => !gone.includes(p));
+    this.held = this.held.filter((p) => !goneHeld.includes(p));
     this.onChange();
+  }
+
+  /** A snooze ended: what it kept out goes back by its inbox time (newest first), with what was waiting on the hour's limit. */
+  restore(): Post[] {
+    const hide = this.opts.hide;
+    if (this.snoozedOut.length === 0) return [];
+    const still: typeof this.snoozedOut = [];
+    const back: Post[] = [];
+    const backHeld: Post[] = [];
+    for (const o of this.snoozedOut) {
+      if (hide?.(o.post)) still.push(o);
+      else if (blacklistedBy(this.rules, o.post, this.opts.ctx)) this.stats.blacklisted++;
+      else (o.held ? backHeld : back).push(o.post);
+    }
+    if (still.length === this.snoozedOut.length) return [];
+    this.stats.snoozed = Math.max(0, (this.stats.snoozed ?? 0) - (this.snoozedOut.length - still.length));
+    this.snoozedOut = still;
+    const rank = (p: Post) => p.ib?.inbox ?? "";
+    this.posts = placeBack(this.posts, back, rank);
+    this.held = placeBack(this.held, backHeld, rank);
+    this.onChange();
+    return back;
   }
 
   private async refill(): Promise<void> {

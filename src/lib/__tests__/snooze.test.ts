@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { e6Id, ibKey } from "@/lib/ib/ids";
 import { pruned, SNOOZE_MS, snoozedPost, snoozeKey, untilLabel, untilOf } from "@/lib/snooze";
 import { storage } from "@/lib/storage";
@@ -198,3 +198,69 @@ describe("the store", () => {
     expect(ls.has("e6ss:v1:snoozes")).toBe(false);
   });
 });
+
+describe("while the app is open and across tabs", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("ends a snooze on its own at its time: one timer, the store and the device both drop it, the screens are told", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const woke = vi.fn();
+    const api = createSnoozes(() => Date.now(), storage.saveSnoozes, woke);
+    api.snooze("e6", "late");
+    vi.advanceTimersByTime(2 * DAY);
+    api.snooze("e6", "early", Date.now() + DAY);
+    const heard = vi.fn();
+    api.store.subscribe(heard);
+    vi.advanceTimersByTime(DAY + 100);
+    // "early" ended first, "late" is still there
+    expect(Object.keys(api.store.get())).toEqual(["e6:late"]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(woke).toHaveBeenCalledTimes(1);
+    expect(Object.keys(JSON.parse(ls.get("e6ss:v1:snoozes")!))).toEqual(["e6:late"]);
+    vi.advanceTimersByTime(5 * DAY + 100);
+    expect(api.store.get()).toEqual({});
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(ls.has("e6ss:v1:snoozes")).toBe(false);
+    // nothing left to wait for: no timer
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a snooze Undone has no timer left behind", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const api = createSnoozes(() => Date.now(), storage.saveSnoozes, () => {});
+    api.snooze("e6", "a");
+    api.wake("e6", "a");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("an end more than 7 days off (a clock that was ahead) is held to 7 days from now", () => {
+    ls.set("e6ss:v1:snoozes", JSON.stringify({ "e6:fox": NOW + 90 * DAY, "e6:ok": NOW + DAY }));
+    expect(storage.loadSnoozes(NOW)).toEqual({ "e6:fox": NOW + 7 * DAY, "e6:ok": NOW + DAY });
+  });
+
+  it("another tab's snooze isn't written over by this tab's, nor its wake undone", () => {
+    const api = createSnoozes(() => NOW, storage.saveSnoozes, () => {});
+    // another tab snoozed "other" after this one loaded
+    ls.set("e6ss:v1:snoozes", JSON.stringify({ "e6:other": NOW + DAY }));
+    api.snooze("e6", "mine");
+    expect(Object.keys(JSON.parse(ls.get("e6ss:v1:snoozes")!)).sort()).toEqual(["e6:mine", "e6:other"]);
+  });
+
+  it("saved first posts are not painted once a snooze that was running when they were kept has ended", () => {
+    const post = makePost({ id: e6Id(5), tags: { artist: ["fox"], general: [] } });
+    storage.saveSnoozes({ "e6:fox": NOW + DAY });
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    storage.saveFeedHead("me", { key: "k", at: NOW, posts: [post], rawMax: 5 }, true);
+    expect(storage.loadFeedHead("me", "k", NOW + 1000, 10 * DAY)?.posts).toHaveLength(1);
+    // the snooze ended: the first posts lack the artist's
+    expect(storage.loadFeedHead("me", "k", NOW + DAY + 1, 10 * DAY)).toBeNull();
+    // with no snooze running when they were kept, they stay as they were
+    storage.saveSnoozes({});
+    storage.saveFeedHead("me", { key: "k", at: NOW, posts: [post], rawMax: 5 }, true);
+    expect(storage.loadFeedHead("me", "k", NOW + 3 * DAY, 10 * DAY)?.posts).toHaveLength(1);
+  });
+});
+

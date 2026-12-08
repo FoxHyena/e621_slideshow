@@ -363,18 +363,27 @@ function InboxFeed({
               text={stats.snoozed ? ibNoMatch(filtered ? 1 : 0, stats) : "Your filters, ratings or blacklist hide everything in your inbox."}
               testId="following-empty"
               actions={
-                filtered && (
-                  <button
-                    type="button"
-                    className="btn-tonal"
-                    onClick={() => {
-                      getPrefs().setFollowing({ ...filters, media: DEFAULT_FILTERS.media, hideFaved: false });
-                      toTop(visible);
-                    }}
-                  >
-                    Reset filters
-                  </button>
-                )
+                filtered || stats.snoozed ? (
+                  <>
+                    {filtered && (
+                      <button
+                        type="button"
+                        className="btn-tonal"
+                        onClick={() => {
+                          getPrefs().setFollowing({ ...filters, media: DEFAULT_FILTERS.media, hideFaved: false });
+                          toTop(visible);
+                        }}
+                      >
+                        Reset filters
+                      </button>
+                    )}
+                    {stats.snoozed ? (
+                      <button type="button" className="btn-tonal" onClick={() => void getNav().goTab("artists")} data-testid="see-artists">
+                        See your artists
+                      </button>
+                    ) : null}
+                  </>
+                ) : undefined
               }
             />
           ) : (

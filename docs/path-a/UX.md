@@ -427,21 +427,27 @@ Hide an artist you follow from Following for 7 days, without unfollowing.
   with "until Mon, Dec 14" beside it. A grid tile's menu and Inkbunny's Artists rows (they have no ⋯) don't have it;
   Inkbunny artists are snoozed from their page or a post.
 - **What it does.** For 7 days their posts are left out of e621 Following, the Inkbunny inbox and Both. The follow or watch
-  stays. Search, Favorites, For You, the artist's own page and the player's other feeds are untouched. A post with
+  stays (for a post by several artists, the row is for the first you follow). Search, Favorites, For You, the artist's own page and the player's other feeds are untouched. A post with
   several artists is left out if any of them sleeps.
 - **Nothing jumps.** Snoozing hides what is loaded in place, as a new blacklist line does; the first visible card stays
-  where it is. A wake (or Undo) starts Following over from the top, as removing a blacklist line does, so the posts are back
-  in their place by time. No pill.
-- **Toast** "Snoozed <artist> for 7 days" with the artist's mark and Undo (Undo is a wake). Waking says "Woke <artist>";
+  where it is. A wake, an Undo, the 7 days running out or an unfollow put the posts it kept out back where their time puts them:
+  the same feed, nothing fetched, the card in view where it was. (A feed that could not do that would start over, but none
+  does today.) The post under the reader's finger when its artist is snoozed leaves with the rest, as for a blacklist line.
+- **Toast** "Snoozed <artist>" over "Left out of Following for 7 days" (an Inkbunny artist is "<artist> (Inkbunny)"), with the artist's mark and Undo (Undo is a wake). Waking says "Woke <artist>";
   its Undo puts the snooze back to the end it had.
 - **Seeing it.** The artist page shows a note under Follow, "Snoozed until Mon, Dec 14 / Left out of Following", with Wake.
   The Artists row's line starts "Snoozed until …" in the link colour and loses its New dot. The date is "today, 3:40 PM"
   in the last day.
-- **Ends on its own** after 7 days: the note and row line clear at that moment, and the next Following load has them again.
+- **Ends on its own** after 7 days, even with the app open: one timer, at the earliest end, drops the ended ones, and the posts come
+  back in place as for a wake; the note and the row lines clear at that moment (and the app asks again when a hidden page comes
+  back to the front). Another tab's change is read as this tab's.
+- **Unfollowing or unwatching ends the snooze** (owner, 2026-12-07: "Clear it"), as a wake; so does a follow or watch that e621 or
+  Inkbunny no longer lists once the list is read again. Following them again shows their posts at once.
 - **After it ends** their posts come back in their place by time. A snooze does not make them New: New is still above
   e621's seen marker (or the Inkbunny threshold), and marking seen covers what was snoozed, since the marker follows what
   the site sent, not what was shown.
-- **Empty state.** If everything in Following is snoozed or blacklisted it says "N posts are from snoozed artists".
+- **Empty state.** If everything in Following is snoozed or blacklisted it says "N posts are hidden because their artists are snoozed",
+  with "See your artists".
 - **Kept** on this device only, under `e6ss:v1:snoozes`, as `{ "e6:fox": endMs, "ib:Name": endMs }` (site plus lower-case
   name). Ended ones are dropped on load and on the next write; a corrupt record is none. Nothing is sent to e621 or
   Inkbunny. It survives sign-out, like the blacklist.
