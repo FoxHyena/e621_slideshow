@@ -368,6 +368,7 @@ export class IbQueue implements SlideQueue {
         // the hour's limit (never the inbox's): what doesn't fit waits in `held`, and stops the feed
         const take = this.budget(fresh.filter((p) => this.accept(p)));
         this.posts.push(...take);
+        this.land();
         // the limit stopped the feed: no more pages until it lifts
         if (this.held.length > 0) break;
         if (take.length > 0) break;
@@ -394,6 +395,7 @@ export class IbQueue implements SlideQueue {
         } else this.fail(e);
       }
     } finally {
+      this.land();
       if (!signal.aborted) {
         this.loading = false;
         this.onChange();
@@ -441,9 +443,27 @@ export class IbQueue implements SlideQueue {
   private async bridged(fresh: Post[], signal: AbortSignal): Promise<Post[]> {
     const bridge = this.opts.bridge;
     if (!bridge || fresh.length === 0 || signal.aborted) return fresh;
-    const r = await within(bridge(fresh, signal), BRIDGE_WAIT_MS, (m) => !signal.aborted && this.adopt(m));
+    // a match that comes after the cap waits until the page's posts are pushed (`land`): adopted sooner it would be
+    // applied to posts that are not there yet, and lost
+    this.landing = true;
+    const r = await within(bridge(fresh, signal), BRIDGE_WAIT_MS, (m) => {
+      if (signal.aborted) return;
+      if (this.landing) this.late.push(m);
+      else this.adopt(m);
+    });
     if (r.late || !r.value || signal.aborted) return fresh;
     return this.keepBridged(bridgePosts(fresh, r.value, e621User()));
+  }
+
+  /** The page being bridged is not pushed yet: late matches wait in `late`. */
+  private landing = false;
+  private late: ReadonlyMap<PostId, Post>[] = [];
+
+  /** The page is pushed (or given up): the matches that came late are applied to the posts as they are now. */
+  private land() {
+    this.landing = false;
+    const late = this.late.splice(0);
+    for (const m of late) this.adopt(m);
   }
 
   /** Bridged posts are what the comic page and the viewer find when they open the submission. */

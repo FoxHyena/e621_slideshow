@@ -16,7 +16,7 @@ import { isIb, type PostId } from "./ids";
 /** Posts kept at most (a feed holds at most 600; the oldest go first). */
 export const MEMO_MAX = 1500;
 /**
- * How long a feed waits on e621 before it shows its page without the match (it joins late, `IbQueue.adopt`). Was 4 s: every
+ * How long a feed waits on e621 before it shows its page without the match (it joins late, `IbQueue.adopt`, once the page is pushed). Was 4 s: every
  * Inkbunny page then waited on a slow e621 (DECISIONS 2026-12-07). A match e621 answers within this still hides a blacklisted
  * post before it is shown; a later one hides it only past where the reader is.
  */
