@@ -265,3 +265,47 @@ describe("S3b review round 2, finding 2: each seed's features reach the learned 
     expect(favKey(rec.store.get().profile!)).toContain(":2:");
   });
 });
+
+describe("follow-ups batch 2: setSeeds compares what a seed carries, not only its id", () => {
+  it("the same ids with other tags are a change: the profile takes them, and another sync follows", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    rec.setSeeds([seed(10, { general: ["fox"] })]);
+    await settle();
+    const calls = api.getFavorites.mock.calls.length;
+    expect(rec.store.get().profile!.tags.fox?.n).toBe(2);
+    rec.setSeeds([seed(10, { general: ["otter"] })]);
+    // at once, before any sync: the profile counts the new tag and no longer the old seed's
+    expect(rec.store.get().profile!.tags.otter?.n).toBe(1);
+    expect(rec.store.get().profile!.tags.fox?.n).toBe(1);
+    await settle();
+    expect(api.getFavorites.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  it("the same ids with another rating are a change too", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    rec.setSeeds([seed(10)]);
+    await settle();
+    const calls = api.getFavorites.mock.calls.length;
+    rec.setSeeds([{ ...seed(10), rating: "e" }]);
+    await settle();
+    expect(api.getFavorites.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  it("the same content in another order, or with its tags listed in another order, is no change", async () => {
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    rec.setSeeds([seed(10, { general: ["fox", "red_fox"] }), seed(11, { general: ["wolf"], artist: ["a"] })]);
+    await settle();
+    const calls = api.getFavorites.mock.calls.length;
+    const profile = rec.store.get().profile;
+    rec.setSeeds([seed(11, { artist: ["a"], general: ["wolf"] }), seed(10, { general: ["red_fox", "fox"] })]);
+    await settle();
+    expect(api.getFavorites.mock.calls.length).toBe(calls);
+    expect(rec.store.get().profile).toBe(profile);
+  });
+});

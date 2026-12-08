@@ -21,7 +21,7 @@ import {
   type Negatives,
 } from "@/lib/recommend/model";
 import type { Profile, Seed } from "@/lib/recommend/profile";
-import { seedKey, withSeeds } from "@/lib/recommend/seeds";
+import { sameSeeds, seedKey, withSeeds } from "@/lib/recommend/seeds";
 import { e6Id } from "@/lib/ib/ids";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
 import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, pickedFor, reasonWeights, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
@@ -477,8 +477,7 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
       });
     },
     setSeeds(next) {
-      const same = next.length === seeds.length && next.every((x, i) => x.id === seeds[i].id);
-      if (same) return;
+      if (sameSeeds(next, seeds)) return;
       seeds = next;
       if (!account) return;
       if (base) patch({ profile: withSeeds(base, seeds) });
