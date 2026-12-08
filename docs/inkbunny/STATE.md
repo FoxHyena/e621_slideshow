@@ -34,10 +34,10 @@ Open follow-ups (S1h): the owner should confirm Inkbunny's real BBCode tag list 
 stripped: `plainDescription`, `src/nav/postLinks.ts`); `useIbPost` and `useViewedPost` pass no abort signal, so a screen left
 mid-ask still finishes its (shared, kept) ask (left on purpose, DECISIONS 2026-12-02); the 200 ms busy dot on the "Show Inkbunny in the app" switch.
 
-Open follow-ups (S3 library): `bigStorage.open` has no timeout (pre-existing); measure whether `large`/`small` hashes add matches on real e621 (needs the owner's OK to make real e621 requests).
+Open follow-ups (S3 library): measure whether `large`/`small` hashes add matches on real e621 (needs the owner's OK to make real e621 requests).
 
 Follow-ups: strip the Worker to pictures only (review + the owner's deploy yes); a longer sign-in
-timeout; the Worker's test exports so `wrangler dev` works; G6 on a `va.` picture path through the
+timeout; G6 on a `va.` picture path through the
 Worker; the deferred minors in REVIEWS.
 
 ## Checklist
@@ -51,7 +51,7 @@ Worker; the deferred minors in REVIEWS.
   - [x] S2a sign-in, sessions, sign-out (branch `s2a-signin`): the Inkbunny sign-in sheet, both sessions, Remember, sign-out, Settings › Sources, the compact Sign in wells, PRODUCT principle 4; unit 902, first load 196.5 KB, two review rounds (code + security each), round 2 clean (REVIEWS "S2a review round 1, 2"); merged here (on a blocked well, Open on Inkbunny is quiet under Sign in and tonal alone). Owner's live walk: TESTING "S2a" L1–L11 (after the merge); P3's day-long half (O3.4) is L10
   - [x] S2b Following inbox (branch `s2b-inbox`): marker M, threshold T, New, Updated, divider, rid expiry, the "Sign in" rows and the e621 · Inkbunny chip (Both is S4's); unit 933, e2e only the known failures, first load 197.3 KB (e621-only); two code review rounds, round 2 clean (REVIEWS "S2b review round 1, 2"). **Open: QUESTIONS Q10** (an Inkbunny-on, signed-in cold /following is ~245 KB). Owner's walk: TESTING "S2b" F1–F10
   - [x] S2c the heart (branch `s2c-heart`, from 8cd51f1 + 6f95bd8): `webFav`, `webQueue`, `ibHeart` and every fallback (friends-only, refused, busy, unreachable, expired session with the pending heart, Reading only with the outlined "Open on Inkbunny ↗" pill), the second "Inkbunny" pill on a matched post (replaced by one heart, Inkbunny's, at the owner's walk: 4a72cbd), `favs.reset(site)`, watched artists (`ibWatches`: Artists › Following, the artist page, the inbox's count and "watch no one"), Favorites on Inkbunny's chip, Hide favorited on the inbox. DECISIONS "S2c"; OBLIGATIONS OD.4/OD.5/OR.2/O6.3 and O-S2c.1–6 passing; owner walk in TESTING "S2c" (the owner presses the real hearts). First load 199.1 KB (e621-only) and 254.0 KB (Inkbunny on, signed in; Q10 open).
-- [ ] S3 Bridge (P9 linking, P10, P11): [x] library layer done and reviewed (4 rounds, the last clean), merged at 30ad658 with the default artist search wired (`getArtistsByUrl`, bg lane); [x] **S3a** (branch `s3a-bridge-ui`, from S1's tip; DECISIONS "S3 split"): the md5 lookup in feeds and on a cold post, e621 tags for the blacklist, the "Also on e621" footnote and row, the e621 heart on a matched post, the artist bridge and its confirm, e621's sign-in sheet colours over an Inkbunny screen (e2e); [x] **S3b** (branch `s3b-foryou`, from 6e4cce8; DECISIONS "S3b"): Inkbunny favorites into For You through matched e621 posts (`readSeeds`, `src/state/ibSeeds.ts`, `rec.setSeeds`/`withSeeds`, not recommended back, kept a day with Remember, For You waits for what was kept) and the Sources footnote (UX §17); OBLIGATIONS O-S3b.1–9; owner checks TESTING "S3b" FY1–FY7; unit 1080, e2e 486 passed, first load 199.0 KB (e621-only), 255.7 KB (Inkbunny on, signed in); three review rounds, the third clean (REVIEWS "S3b review round 1–3"). Open follow-up: `setSeeds` compares ids only
+- [ ] S3 Bridge (P9 linking, P10, P11): [x] library layer done and reviewed (4 rounds, the last clean), merged at 30ad658 with the default artist search wired (`getArtistsByUrl`, bg lane); [x] **S3a** (branch `s3a-bridge-ui`, from S1's tip; DECISIONS "S3 split"): the md5 lookup in feeds and on a cold post, e621 tags for the blacklist, the "Also on e621" footnote and row, the e621 heart on a matched post, the artist bridge and its confirm, e621's sign-in sheet colours over an Inkbunny screen (e2e); [x] **S3b** (branch `s3b-foryou`, from 6e4cce8; DECISIONS "S3b"): Inkbunny favorites into For You through matched e621 posts (`readSeeds`, `src/state/ibSeeds.ts`, `rec.setSeeds`/`withSeeds`, not recommended back, kept a day with Remember, For You waits for what was kept) and the Sources footnote (UX §17); OBLIGATIONS O-S3b.1–9; owner checks TESTING "S3b" FY1–FY7; unit 1080, e2e 486 passed, first load 199.0 KB (e621-only), 255.7 KB (Inkbunny on, signed in); three review rounds, the third clean (REVIEWS "S3b review round 1–3"). (`setSeeds` compares ids only: fixed in follow-ups batch 2)
 - [x] S4 Both (P8, P9 dropping), split in two (DECISIONS "S4 split"; branch `s4-both` from e0254b4)
   - [x] S4a (chip, Sources note, `MergedQueue`, twins dropped in the feed, Favorites on Both): `src/lib/ib/merge.ts`, `bothFeeds.ts`, `src/screens/ib/BothFavorites.tsx`, `BothRow.tsx`; OBLIGATIONS O8.1, O9.1-3, O-S4a.1-2 passing; unit 1103 (+34), e2e 504 passed + ib-both 6/6, first load 199.1 KB (e621-only), 258.3 KB (Inkbunny on, signed in); review rounds: see REVIEWS "S4a"
   - [x] S4b (Following on Both with both markers, the 1.5 s first paint, the combined mark, the one heart that favorites both sites): `BothFollowing.tsx`, `bothFollowing` in `bothFeeds.ts`, `favs.ts` `both`, `PostFoot` "Also on Inkbunny", `markSeen(…, quiet)`; OBLIGATIONS O8.2, O-S4b.1 passing; unit 1124, e2e 504 passed + the 7 known (full run), first load 199.3 KB (e621-only), 262.5 KB Inkbunny on and signed in (ceiling 265, QUESTIONS Q10 update); review rounds: REVIEWS "S4a round 1-2", "S4b round 1-2"
@@ -115,9 +115,8 @@ sits over the first card's fav pill; the reader chip's chevron direction (inheri
 
 ## S2a, S3a and S2b merged (scratch `merge-s3a`, then fast-forwarded here)
 Unit 984; e2e 446 passed + the 7 environment-only; first load 198.0 KB e621-only (2 KB room), 250.5 KB with
-Inkbunny on and signed in (Q10, waiting on the owner). Open follow-ups: `IbQueue.bridged()`/`adopt()` can miss a
-late twin that lands between the 4 s cap and the page push (push first, then adopt); the first inbox page waits
-up to 4 s on a slow e621.
+Inkbunny on and signed in (Q10, waiting on the owner). Open follow-up: the first inbox page waits
+up to 4 s on a slow e621. (`IbQueue.bridged()`/`adopt()` missing a late twin: fixed in follow-ups batch 2.)
 
 
 ## S2 UX and design round 1 (results)
@@ -147,3 +146,5 @@ branch lands on a docs-only commit, cad4903, so the code doesn't decide it; main
 Budgets on a production build (local prod, 3640): e621-only 201.0 KB (limit 210), Inkbunny on and signed in
 228.2 KB (guard 232). Production: Q9's Firewall rule live; `IB_ON`, `NEXT_PUBLIC_IB_WORKER` set. Left: the merge
 (the owner's), then the owner's checks on real accounts (TESTING: L6, L10, L11, F3, F8, F9, H2, H5–H7, W3, B1–B8).
+
+Done in follow-ups batch 2 (branch `worktree-agent-ad67305f88a0af3d6`, from 7b26fd2): `bigStorage.open` times out (4 s), handles `onblocked`, retries on the next call and closes a late connection; a late cross-post match waits for the page push and is then adopted; `setSeeds` compares a seed's rating and tags (any order); the Worker's exports verified for `wrangler dev` (only the default handler; `pnpm -C worker typecheck` and `test` pass, `wrangler deploy --dry-run` builds; no code change, nothing deployed).

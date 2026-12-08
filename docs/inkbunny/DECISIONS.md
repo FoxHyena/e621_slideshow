@@ -1154,3 +1154,9 @@ The audit's P1–P8, highest impact first. Two earlier decisions change here, bo
   (the 65 s timeout, 2026-11-29 S1d round 3 #1; "the Worker stores nothing", decision 1, which still
   holds for anything of its own) are superseded.
 - **Deployed by the owner, 2026-12-07** (`wrangler deploy`, the owner's login): the edge cache is live.
+
+## Follow-ups batch 2
+- **`bigStorage.open` gives up after 4 s** (`OPEN_TIMEOUT_MS`) and on `onblocked`; the next call opens afresh, and a connection that opens after the timeout is closed. Safari and private modes can leave an open unanswered; every reader, For You's learned ranking included, now falls back softly (`available` false, `get` undefined, `set` false). An open also lets go on `versionchange`. Test: `bigStorage-open.test.ts`.
+- **A late cross-post match is held until the page is pushed** (`IbQueue.landing`/`land()`), then adopted against the posts as they are. Adopted at once it could run in the same microtask turn as the cap, before the page's posts were in `posts`, and the twin was lost (a blacklisted twin stayed on screen). The cap (`BRIDGE_WAIT_MS`) is unchanged. Test: `ib-bridge-wiring.test.ts` › "a match that lands in the gap".
+- **`setSeeds` compares id, rating and tags**, not only ids (`sameSeeds`, `src/lib/recommend/seeds.ts`): changed tags or rating are a change, so Update ranking is offered and the profile follows. The same seeds in another order, or with their tags in another order, are not (the ranking counts tags, so order does not matter). Test: `rec-seeds.test.ts`.
+- **The Worker's exports** (`wrangler dev`): `worker/src/index.ts` already exports only the default handler. Checked with typecheck, the Worker's tests and `wrangler deploy --dry-run` (builds without an account); no code change, nothing deployed.

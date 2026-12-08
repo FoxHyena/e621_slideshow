@@ -1875,3 +1875,11 @@ Five findings, all fixed.
 3. **Fixed.** A Cloudflare challenge is usually a 403 with an HTML body (or a `cf-mitigated` header): now status 0 before the 401/403 check, so `session.verify` keeps the saved key. A 403 with a JSON body still refuses it. Tests in `lane.test.ts` and `stores.test.ts`.
 4. **Fixed.** One test each for PostQueue, IbQueue and MergedQueue: cancel mid-refill, loading clears, the next `ensure` loads posts.
 5. **Nits, fixed.** `what` in `ibBlockedWords` is used (the guest words), so it stays and only the `void` went; the redundant `!files.original.url` guards in `ibFound`, `useViewedPost` and the queue are gone (`adaptPage` nulls every URL when `why` is set); OBLIGATIONS O6.7 now says hidden is its own state.
+
+## Follow-ups batch 2 (build log)
+Four STATE follow-ups, from 7b26fd2, one commit each. Each fix has a test that failed before it (checked by running the test on the code without the fix).
+1. `bigStorage.open` timeout. Before: all four of the new `bigStorage-open.test.ts` cases that need the fix failed (`available`/`get`/`set` stayed pending; no `OPEN_TIMEOUT_MS`). A hand-made `indexedDB` stands in (no `fake-indexeddb` in the repo, none added).
+2. Late match and the page push. Before: `ib-bridge-wiring.test.ts` › "is applied once the page's posts are pushed" failed (the blacklisted twin stayed in the feed). The test settles the bridge in the same synchronous timer run as the cap, which puts the answer in the cap's own microtask turn.
+3. `setSeeds`. Before: the three new `rec-seeds.test.ts` cases failed (changed tags and a changed rating were ignored; a reorder triggered a sync).
+4. Worker exports: no change needed; typecheck, 40 tests and `wrangler deploy --dry-run` (output in the scratchpad, not deployed) pass.
+Checks are in the final report of the run.
