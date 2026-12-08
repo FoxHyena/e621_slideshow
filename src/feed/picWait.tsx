@@ -61,9 +61,18 @@ export function usePicWait(src: string | null | undefined, onLoad?: () => void, 
       if (el?.complete && el.getAttribute("src")) settle(el.getAttribute("src"));
     },
     onLoad: (e: SyntheticEvent<HTMLImageElement>) => {
-      // after 200 ms the band could have been showing: the picture fades in over it
-      if (now() - drawn.at > 200) e.currentTarget.setAttribute("data-pic-in", "");
-      settle(src ?? null);
+      const el = e.currentTarget;
+      const fade = now() - drawn.at > 200;
+      const reveal = () => {
+        // after 200 ms the band could have been showing: the picture fades in over it
+        if (fade && el.isConnected) el.setAttribute("data-pic-in", "");
+        settle(src ?? null);
+      };
+      // `load` is the file in; `decoding="async"` leaves its pixels for later. Fading in (or dropping the band
+      // from) a picture that is not decoded yet is what WebKit draws half-way or not at all until a repaint, so
+      // the reveal waits for the bitmap (a failed decode reveals anyway).
+      if (fade && typeof el.decode === "function") el.decode().then(reveal, reveal);
+      else reveal();
       onLoad?.();
     },
     onError: () => {

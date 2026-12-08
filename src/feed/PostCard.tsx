@@ -37,6 +37,12 @@ import { getIbFlags, pictureLoaded } from "@/state/ibFlags";
 const DOUBLE_TAP_MS = 200;
 /** The first cards of a feed: their pictures load at once, ahead of everything else (ENGINEERING §5). */
 const FIRST_CARDS = 2;
+/**
+ * An eager picture that has neither loaded nor failed this long after it was asked for is asked for again, once
+ * (iOS Safari can drop a request it began while the page was still settling, and say nothing: the well then waits
+ * for good, until the viewer asks for the same file). One that errors is asked for again once, too.
+ */
+const PIC_STALL_MS = 15_000;
 /** Tags shown before the "+N" tag. */
 const TAGS_SHOWN = 12;
 
@@ -129,20 +135,37 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
   const clip = useRef<HTMLVideoElement>(null);
   const [burst, setBurst] = useState(0);
   const [failed, setFailed] = useState(false);
-  const picSrc = kind === "video" ? poster : src;
+  /** 1 once the picture has been asked for again */
+  const [again, setAgain] = useState(0);
+  const counted = useRef(false);
+  const base = kind === "video" ? poster : src;
+  // asked for again: a new address, so the browser starts a request instead of joining the one that went quiet
+  const picSrc = base && again ? `${base}${base.includes("?") ? "&" : "?"}again=${again}` : base;
   const { wait, well, img: pic } = usePicWait(
     picSrc,
     () => {
       pictureLoaded(post.id, true);
-      pictureSettled();
+      if (!counted.current) pictureSettled();
+      counted.current = true;
     },
     () => {
-      setFailed(true);
-      pictureLoaded(post.id, false);
-      pictureSettled();
+      // a first miss is asked for again (a dropped request, a blip); the second is the file's own
+      if (again < 1) setAgain(1);
+      else {
+        setFailed(true);
+        pictureLoaded(post.id, false);
+      }
+      if (!counted.current) pictureSettled();
+      counted.current = true;
     },
   );
   const first = index < FIRST_CARDS;
+  const waiting = wait !== undefined && !failed && kind !== "video";
+  useEffect(() => {
+    if (!first || !waiting || again > 0) return;
+    const t = setTimeout(() => setAgain(1), PIC_STALL_MS);
+    return () => clearTimeout(t);
+  }, [first, waiting, again, picSrc]);
   const lastTap = useRef(0);
   const single = useRef<ReturnType<typeof setTimeout>>(undefined);
   // A card windowed out mid double-tap window mustn't open the player afterwards.
