@@ -38,11 +38,13 @@ const DOUBLE_TAP_MS = 200;
 /** The first cards of a feed: their pictures load at once, ahead of everything else (ENGINEERING §5). */
 const FIRST_CARDS = 2;
 /**
- * An eager picture that has neither loaded nor failed this long after it was asked for is asked for again, once
- * (iOS Safari can drop a request it began while the page was still settling, and say nothing: the well then waits
- * for good, until the viewer asks for the same file). One that errors is asked for again once, too.
+ * An eager first-two-cards picture that has neither loaded nor failed this long after it was asked for is asked
+ * for again, once (iOS Safari can drop a request it began while the page was still settling, and say nothing: the
+ * well then waits for good, until the viewer asks for the same file). The wait is long because the new address
+ * starts from zero: a slow download that is still coming must not be cut short. Any picture card (never a
+ * video's poster) that errors is asked for again once too: a blip is not "Can't show this one" for good.
  */
-const PIC_STALL_MS = 15_000;
+const PIC_STALL_MS = 25_000;
 /** Tags shown before the "+N" tag. */
 const TAGS_SHOWN = 12;
 
@@ -150,7 +152,7 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
     },
     () => {
       // a first miss is asked for again (a dropped request, a blip); the second is the file's own
-      if (again < 1) setAgain(1);
+      if (again < 1 && kind !== "video") setAgain(1);
       else {
         setFailed(true);
         pictureLoaded(post.id, false);
@@ -376,7 +378,7 @@ function PostCardImpl({ post, index, mediaHeight, live, still, now, hold, fresh 
           <MoreHorizontal aria-hidden />
         </button>
       </header>
-      <CardMedia post={post} index={index} height={mediaHeight} live={live} still={still} onOpen={onOpen} onFaved={faved} />
+      <CardMedia key={String(post.id)} post={post} index={index} height={mediaHeight} live={live} still={still} onOpen={onOpen} onFaved={faved} />
       {!tagless && <div ref={tagRow} className="post-tags" data-testid="card-tags" onScroll={fadeTags}>
         {shown.map(([c, t]) => (
           <button
