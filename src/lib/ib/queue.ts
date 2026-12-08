@@ -233,6 +233,8 @@ export class IbQueue implements SlideQueue {
     this.abort.abort();
     this.abort = new AbortController();
     this.inflight = null;
+    this.landing = null;
+    this.late = [];
     if (this.loading) {
       this.loading = false;
       this.onChange();
@@ -368,7 +370,7 @@ export class IbQueue implements SlideQueue {
         // the hour's limit (never the inbox's): what doesn't fit waits in `held`, and stops the feed
         const take = this.budget(fresh.filter((p) => this.accept(p)));
         this.posts.push(...take);
-        this.land();
+        this.land(signal);
         // the limit stopped the feed: no more pages until it lifts
         if (this.held.length > 0) break;
         if (take.length > 0) break;
@@ -395,7 +397,7 @@ export class IbQueue implements SlideQueue {
         } else this.fail(e);
       }
     } finally {
-      this.land();
+      this.land(signal);
       if (!signal.aborted) {
         this.loading = false;
         this.onChange();
@@ -445,10 +447,10 @@ export class IbQueue implements SlideQueue {
     if (!bridge || fresh.length === 0 || signal.aborted) return fresh;
     // a match that comes after the cap waits until the page's posts are pushed (`land`): adopted sooner it would be
     // applied to posts that are not there yet, and lost
-    this.landing = true;
+    this.landing = signal;
     const r = await within(bridge(fresh, signal), BRIDGE_WAIT_MS, (m) => {
       if (signal.aborted) return;
-      if (this.landing) this.late.push(m);
+      if (this.landing === signal) this.late.push(m);
       else this.adopt(m);
     });
     if (r.late || !r.value || signal.aborted) return fresh;
@@ -456,14 +458,19 @@ export class IbQueue implements SlideQueue {
   }
 
   /** The page being bridged is not pushed yet: late matches wait in `late`. */
-  private landing = false;
+  private landing: AbortSignal | null = null;
   private late: ReadonlyMap<PostId, Post>[] = [];
 
-  /** The page is pushed (or given up): the matches that came late are applied to the posts as they are now. */
-  private land() {
-    this.landing = false;
+  /**
+   * The page is pushed (or given up): the matches that came late are applied to the posts as they are now. Only the refill
+   * that is bridging (its signal owns `landing`) may do this, and not once it was cancelled: a refill left over from before
+   * `cancel()` must not touch the next one's wait.
+   */
+  private land(signal: AbortSignal) {
+    if (this.landing !== signal) return;
+    this.landing = null;
     const late = this.late.splice(0);
-    for (const m of late) this.adopt(m);
+    if (!signal.aborted) for (const m of late) this.adopt(m);
   }
 
   /** Bridged posts are what the comic page and the viewer find when they open the submission. */

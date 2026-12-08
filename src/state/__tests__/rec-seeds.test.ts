@@ -11,11 +11,12 @@ import { makePost } from "@/lib/__tests__/fixtures";
 const remember = vi.hoisted(() => ({ on: true }));
 vi.mock("@/state/session", () => ({ getSession: () => ({ store: { get: () => ({ remember: remember.on }) } }) }));
 vi.mock("@/shell/toast", () => ({ toast: vi.fn() }));
-const big = vi.hoisted(() => ({ on: false, kv: new Map<string, unknown>() }));
+const big = vi.hoisted(() => ({ on: false, failRead: false, kv: new Map<string, unknown>() }));
 vi.mock("@/lib/bigStorage", () => ({
   bigStorage: {
     available: async () => big.on,
-    get: async (k: string) => (big.on ? big.kv.get(k) : undefined),
+    get: async (k: string) => (big.on && !big.failRead ? big.kv.get(k) : undefined),
+    getChecked: async (k: string) => (big.on && !big.failRead ? { ok: true, value: big.kv.get(k) } : { ok: false }),
     set: async (k: string, v: unknown) => {
       big.kv.set(k, v);
       return true;
@@ -58,6 +59,7 @@ beforeEach(() => {
   api.gate = null;
   remember.on = true;
   big.on = false;
+  big.failRead = false;
   big.kv.clear();
 });
 afterEach(() => {
@@ -307,5 +309,25 @@ describe("follow-ups batch 2: setSeeds compares what a seed carries, not only it
     await settle();
     expect(api.getFavorites.mock.calls.length).toBe(calls);
     expect(rec.store.get().profile).toBe(profile);
+  });
+});
+
+describe("review round 1: a failed read of the kept data never leads to an overwrite", () => {
+  it("when IndexedDB can't be read, the kept features, negatives and fit are left as they were", async () => {
+    big.on = true;
+    const { rec, settle } = await make();
+    rec.setAccount(CREDS, USER);
+    await settle();
+    const kept = new Map(big.kv);
+    expect(kept.size).toBeGreaterThan(0);
+    big.failRead = true;
+    const writes = new Map<string, unknown>();
+    const { bigStorage } = await import("@/lib/bigStorage");
+    const set = bigStorage.set;
+    bigStorage.set = async (k, v) => (writes.set(k, v), set(k, v));
+    rec.rebuild();
+    await settle();
+    expect([...writes.keys()]).toEqual([]);
+    expect(big.kv).toEqual(kept);
   });
 });

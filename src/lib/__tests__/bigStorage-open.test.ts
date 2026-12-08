@@ -82,11 +82,12 @@ describe("bigStorage when indexedDB.open never answers", () => {
   });
 
   it("the next call opens afresh, and works if the browser answers this time", async () => {
-    const { bigStorage, OPEN_TIMEOUT_MS } = await load();
+    const { bigStorage, OPEN_TIMEOUT_MS, OPEN_BACKOFF_MS } = await load();
     const first = watch(bigStorage.available());
     await vi.advanceTimersByTimeAsync(OPEN_TIMEOUT_MS + 1);
     expect(first.value).toBe(false);
     expect(requests).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(OPEN_BACKOFF_MS);
     const next = watch(bigStorage.get<string>("k"));
     expect(requests).toHaveLength(2);
     answer(requests[1], "stored");
@@ -95,12 +96,13 @@ describe("bigStorage when indexedDB.open never answers", () => {
   });
 
   it("a connection that opens after the timeout is closed, not kept", async () => {
-    const { bigStorage, OPEN_TIMEOUT_MS } = await load();
+    const { bigStorage, OPEN_TIMEOUT_MS, OPEN_BACKOFF_MS } = await load();
     void bigStorage.available();
     await vi.advanceTimersByTimeAsync(OPEN_TIMEOUT_MS + 1);
     answer(requests[0]);
     expect(closed).toBe(1);
-    // and the next call does not reuse it
+    // and the next call, once the backoff is over, does not reuse it
+    await vi.advanceTimersByTimeAsync(OPEN_BACKOFF_MS);
     void bigStorage.available();
     expect(requests).toHaveLength(2);
   });
@@ -123,5 +125,24 @@ describe("bigStorage when indexedDB.open never answers", () => {
     expect(a.value).toBe(true);
     expect(await bigStorage.available()).toBe(true);
     expect(requests).toHaveLength(1);
+  });
+});
+
+describe("after a timeout (review round 1)", () => {
+  it("calls during the backoff fail at once and make no new open request; after it, one is made", async () => {
+    const { bigStorage, OPEN_TIMEOUT_MS, OPEN_BACKOFF_MS } = await load();
+    void bigStorage.available();
+    await vi.advanceTimersByTimeAsync(OPEN_TIMEOUT_MS + 1);
+    for (let i = 0; i < 5; i++) {
+      const a = watch(bigStorage.available());
+      const g = watch(bigStorage.get("k"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(a).toEqual({ state: "done", value: false });
+      expect(g).toEqual({ state: "done", value: undefined });
+    }
+    expect(requests).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(OPEN_BACKOFF_MS);
+    void bigStorage.available();
+    expect(requests).toHaveLength(2);
   });
 });

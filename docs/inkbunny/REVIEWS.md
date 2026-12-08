@@ -1883,3 +1883,9 @@ Four STATE follow-ups, from 7b26fd2, one commit each. Each fix has a test that f
 3. `setSeeds`. Before: the three new `rec-seeds.test.ts` cases failed (changed tags and a changed rating were ignored; a reorder triggered a sync).
 4. Worker exports: no change needed; typecheck, 40 tests and `wrangler deploy --dry-run` (output in the scratchpad, not deployed) pass.
 Checks are in the final report of the run.
+
+## Follow-ups batch 2, review round 1
+1. **Important, fixed.** `land()` ran for a cancelled refill and cleared the next refill's `landing`. Each refill's signal now owns `landing`; only it lands, a cancelled one drops its late matches, and `cancel()` clears `landing` and `late`. Test: `ib-bridge-wiring.test.ts` › "cancel then ensure while the old refill still bridges" (failed before: the blacklisted twin stayed).
+2. **Important, fixed.** With opens now able to fail, a failed `bigStorage.get` read as "nothing stored" and the sync wrote over the real record. `rec.ts` reads the kept features, negatives and fit with `getChecked`; a failed read skips learning and the write. `OPEN_TIMEOUT_MS` is now 10 s (a large database on a phone opens slowly; the 4 s in the DECISIONS note is superseded). Test: `rec-seeds.test.ts` › "a failed read of the kept data never leads to an overwrite" (failed before: features, negatives and fit were written).
+3. **Nit, fixed.** After a timeout, calls fail at once for `OPEN_BACKOFF_MS` (30 s) and make no new `indexedDB.open`. Test: `bigStorage-open.test.ts` › "after a timeout" (fails with the backoff check removed).
+4. **Nit, left.** `seeds.ts` unchanged; the old side's signature is not cached (seed lists are small, and it runs only when seeds change).

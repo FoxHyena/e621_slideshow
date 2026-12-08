@@ -8,15 +8,20 @@ const DB_NAME = "e6ss";
 const STORE = "kv";
 
 /**
- * How long an open may take before it counts as failed. Safari and some private modes never answer `indexedDB.open` (no
+ * How long an open may take before it counts as failed (long: a large database on a phone can open slowly, and giving up early
+ * would leave the learned ranking unread). Safari and some private modes never answer `indexedDB.open` (no
  * success, error or blocked), and everything waiting on it, For You's learned ranking included, would wait with it.
  */
-export const OPEN_TIMEOUT_MS = 4000;
+export const OPEN_TIMEOUT_MS = 10_000;
+/** After a timeout, calls fail at once for this long instead of piling up more `indexedDB.open` requests on a browser that isn't answering. */
+export const OPEN_BACKOFF_MS = 30_000;
+let backoffUntil = 0;
 
 let db: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   if (db) return db;
+  if (Date.now() < backoffUntil) return Promise.reject(new Error("IndexedDB did not answer lately"));
   const attempt = new Promise<IDBDatabase>((resolve, reject) => {
     // settled: answered, or given up on (a success after that is a late connection nobody wants)
     let settled = false;
@@ -26,7 +31,10 @@ function open(): Promise<IDBDatabase> {
       clearTimeout(timer);
       reject(e instanceof Error ? e : new Error("IndexedDB did not open"));
     };
-    const timer = setTimeout(() => giveUp(new Error("IndexedDB open timed out")), OPEN_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      backoffUntil = Date.now() + OPEN_BACKOFF_MS;
+      giveUp(new Error("IndexedDB open timed out"));
+    }, OPEN_TIMEOUT_MS);
     try {
       const req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE);

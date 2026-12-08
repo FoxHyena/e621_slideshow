@@ -360,7 +360,10 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         // only with Remember: otherwise they live in memory and go with the tab (ENGINEERING.md)
         const keep = getSession().store.get().remember;
         const canLearn = await bigStorage.available();
-        const storedFeats = canLearn ? (keep ? await bigStorage.get<FavFeatures>(featKey(name)) : own ? ownFeats : undefined) : undefined;
+        // a read that failed is not "nothing stored": learning then waits for a visit that can read, so the real record isn't overwritten
+        const read1 = canLearn && keep ? await bigStorage.getChecked<FavFeatures>(featKey(name)) : null;
+        const readable = !read1 || read1.ok;
+        const storedFeats = canLearn ? (read1 ? (read1.ok ? read1.value : undefined) : own ? ownFeats : undefined) : undefined;
         const loaded = full ? null : keep ? storage.loadProfile(name) : own;
         const start = loaded && canLearn && !covers(storedFeats, loaded) ? null : loaded;
         const read: Post[] = [];
@@ -386,19 +389,22 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         if (cancelled) return;
         patch({ cache: c });
         storage.saveTagCache(c);
-        if (canLearn) {
+        if (canLearn && readable) {
           try {
             const feats = mergeFeatures(storedFeats, m, [...read, ...mine.map((x) => ({ ...x, id: e6Id(x.id) }))]);
             if (keep) await bigStorage.set(featKey(name), feats);
             else ownFeats = feats;
             const search = (q: string, page: number, limit: number) => searchPosts(q, page, limit, creds, undefined, "bg");
-            const neg = await refreshNegatives(await bigStorage.get<Negatives>(NEG_KEY), search, now(), onProgress);
+            const kept = await bigStorage.getChecked<Negatives>(NEG_KEY);
+            if (!kept.ok) return;
+            const neg = await refreshNegatives(kept.value, search, now(), onProgress);
             await bigStorage.set(NEG_KEY, neg);
             onProgress({ phase: "learn", done: 0 });
-            const l = await fitLearned(keep ? await bigStorage.get<Learned>(learnedKey(name)) : undefined, m, feats, neg, () => cancelled, onProgress);
+            const prior = keep ? await bigStorage.getChecked<Learned>(learnedKey(name)) : null;
+            const l = await fitLearned(prior?.ok ? prior.value : undefined, m, feats, neg, () => cancelled, onProgress);
             if (cancelled || !l) return;
             patch({ fit: l });
-            if (keep) await bigStorage.set(learnedKey(name), l);
+            if (keep && (!prior || prior.ok)) await bigStorage.set(learnedKey(name), l);
           } catch (e) {
             // Ranking falls back to tag match; the profile itself is fine.
             if (!cancelled) warn(`Couldn't learn your taste: ${e instanceof Error ? e.message : String(e)}`);
