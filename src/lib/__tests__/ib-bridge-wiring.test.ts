@@ -285,6 +285,57 @@ describe("IbQueue with the bridge (matched posts gain e621's tags for the blackl
   });
 });
 
+describe("a match that lands in the gap between the cap and the page push", () => {
+  it("is applied once the page's posts are pushed: a blacklisted twin does not slip through (follow-up batch 2)", async () => {
+    vi.useFakeTimers();
+    e621Has((h) => h === hex(2200), { general: ["gore"] });
+    // the bridge answers on a timer that sits right behind the cap's own: both fire in one synchronous run, so the answer
+    // settles in the same microtask drain that reports "late" and before the page is pushed
+    const page = [ibPost(21), ibPost(22), ibPost(23)];
+    const found = await lookupMatches(page);
+    const gap: IbQueueBridge = () =>
+      new Promise((resolve) => {
+        queueMicrotask(() => setTimeout(() => resolve(found), BRIDGE_WAIT_MS));
+      });
+    const q = queue(inkbunny(page), gap, parseBlacklist("gore"));
+    const done = q.ensure(0);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.advanceTimersByTime(BRIDGE_WAIT_MS);
+    await vi.advanceTimersByTimeAsync(0);
+    await done;
+    expect(q.posts.map((p) => p.ib!.sub)).toEqual([21, 23]);
+    expect(q.stats.blacklisted).toBe(1);
+  });
+});
+
+describe("a cancelled refill does not touch the next one's landing (review round 1)", () => {
+  it("cancel then ensure while the old refill still bridges: the new page's gap match is still held until its push", async () => {
+    vi.useFakeTimers();
+    e621Has((h) => h === hex(2200), { general: ["gore"] });
+    const page = [ibPost(21), ibPost(22), ibPost(23)];
+    const found = await lookupMatches(page);
+    let calls = 0;
+    // the first refill's bridge never answers; the second's answers in the cap's own microtask turn
+    const bridge: IbQueueBridge = () =>
+      ++calls === 1
+        ? new Promise(() => {})
+        : new Promise((resolve) => {
+            queueMicrotask(() => setTimeout(() => resolve(found), BRIDGE_WAIT_MS));
+          });
+    const q = queue(inkbunny(page), bridge, parseBlacklist("gore"));
+    void q.ensure(0);
+    await vi.advanceTimersByTimeAsync(0);
+    q.cancel();
+    const done = q.ensure(0);
+    await vi.advanceTimersByTimeAsync(0);
+    // the old refill's cap fires first (it was registered first) and its `finally` runs inside the new refill
+    vi.advanceTimersByTime(BRIDGE_WAIT_MS);
+    await vi.advanceTimersByTimeAsync(0);
+    await done;
+    expect(q.posts.map((p) => p.ib!.sub)).toEqual([21, 23]);
+  });
+});
+
 describe("what a bridged post shows of its artist, and what the blacklist reads", () => {
   it("only the Inkbunny artist is credited; e621's artist tags stay for the blacklist (O-S3a.3)", async () => {
     e621Has((h) => h === hex(3100), { general: ["fox"], artist: ["e6_name", "second"] });

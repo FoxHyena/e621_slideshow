@@ -1875,3 +1875,17 @@ Five findings, all fixed.
 3. **Fixed.** A Cloudflare challenge is usually a 403 with an HTML body (or a `cf-mitigated` header): now status 0 before the 401/403 check, so `session.verify` keeps the saved key. A 403 with a JSON body still refuses it. Tests in `lane.test.ts` and `stores.test.ts`.
 4. **Fixed.** One test each for PostQueue, IbQueue and MergedQueue: cancel mid-refill, loading clears, the next `ensure` loads posts.
 5. **Nits, fixed.** `what` in `ibBlockedWords` is used (the guest words), so it stays and only the `void` went; the redundant `!files.original.url` guards in `ibFound`, `useViewedPost` and the queue are gone (`adaptPage` nulls every URL when `why` is set); OBLIGATIONS O6.7 now says hidden is its own state.
+
+## Follow-ups batch 2 (build log)
+Four STATE follow-ups, from 7b26fd2, one commit each. Each fix has a test that failed before it (checked by running the test on the code without the fix).
+1. `bigStorage.open` timeout. Before: all four of the new `bigStorage-open.test.ts` cases that need the fix failed (`available`/`get`/`set` stayed pending; no `OPEN_TIMEOUT_MS`). A hand-made `indexedDB` stands in (no `fake-indexeddb` in the repo, none added).
+2. Late match and the page push. Before: `ib-bridge-wiring.test.ts` › "is applied once the page's posts are pushed" failed (the blacklisted twin stayed in the feed). The test settles the bridge in the same synchronous timer run as the cap, which puts the answer in the cap's own microtask turn.
+3. `setSeeds`. Before: the three new `rec-seeds.test.ts` cases failed (changed tags and a changed rating were ignored; a reorder triggered a sync).
+4. Worker exports: no change needed; typecheck, 40 tests and `wrangler deploy --dry-run` (output in the scratchpad, not deployed) pass.
+Checks are in the final report of the run.
+
+## Follow-ups batch 2, review round 1
+1. **Important, fixed.** `land()` ran for a cancelled refill and cleared the next refill's `landing`. Each refill's signal now owns `landing`; only it lands, a cancelled one drops its late matches, and `cancel()` clears `landing` and `late`. Test: `ib-bridge-wiring.test.ts` › "cancel then ensure while the old refill still bridges" (failed before: the blacklisted twin stayed).
+2. **Important, fixed.** With opens now able to fail, a failed `bigStorage.get` read as "nothing stored" and the sync wrote over the real record. `rec.ts` reads the kept features, negatives and fit with `getChecked`; a failed read skips learning and the write. `OPEN_TIMEOUT_MS` is now 10 s (a large database on a phone opens slowly; the 4 s in the DECISIONS note is superseded). Test: `rec-seeds.test.ts` › "a failed read of the kept data never leads to an overwrite" (failed before: features, negatives and fit were written).
+3. **Nit, fixed.** After a timeout, calls fail at once for `OPEN_BACKOFF_MS` (30 s) and make no new `indexedDB.open`. Test: `bigStorage-open.test.ts` › "after a timeout" (fails with the backoff check removed).
+4. **Nit, left.** `seeds.ts` unchanged; the old side's signature is not cached (seed lists are small, and it runs only when seeds change).
