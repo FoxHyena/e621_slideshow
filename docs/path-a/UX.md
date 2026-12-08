@@ -441,8 +441,11 @@ Hide an artist you follow from Following for 7 days, without unfollowing.
 - **Ends on its own** after 7 days, even with the app open: one timer, at the earliest end, drops the ended ones, and the posts come
   back in place as for a wake; the note and the row lines clear at that moment (and the app asks again when a hidden page comes
   back to the front). Another tab's change is read as this tab's.
-- **Unfollowing or unwatching ends the snooze** (owner, 2026-12-07: "Clear it"), as a wake; so does a follow or watch that e621 or
-  Inkbunny no longer lists once the list is read again. Following them again shows their posts at once.
+- **Unfollowing or unwatching ends the snooze** (owner, 2026-12-07: "Clear it"), as a wake. e621: once e621 has confirmed the
+  unfollow (one it refuses leaves the snooze, and the follow comes back). Inkbunny: when the watch list read again no longer has
+  them. A list read again that merely comes back short is not an unfollow: an e621 list read clears nothing, and an Inkbunny list
+  with no names after a longer one, or a reply with no list at all, is a failed read that changes nothing. Following them again
+  shows their posts at once.
 - **After it ends** their posts come back in their place by time. A snooze does not make them New: New is still above
   e621's seen marker (or the Inkbunny threshold), and marking seen covers what was snoozed, since the marker follows what
   the site sent, not what was shown.

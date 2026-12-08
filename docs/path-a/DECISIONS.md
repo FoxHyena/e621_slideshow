@@ -3394,14 +3394,20 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
      sent, so marking seen covers snoozed posts and a woken artist's posts are not New just for waking. The snooze doesn't count
      as a "filter" that blocks marking seen.
   4. **Unfollow or unwatch clears the snooze** (owner, 2026-12-07, "Clear it (Recommended)"; the first build kept it). It is treated as a
-     wake, so their posts come back in place. A follow or watch that disappears on its own (the list read again no longer has it)
-     clears it at that read; an unread list (loading, another account) clears nothing. Sign-out does not clear snoozes: they are a
-     device choice, like the blacklist and hidden artists.
+     wake, so their posts come back in place. **e621: only when e621 has confirmed the unsubscribe** (round 2: the simpler of the two
+     options; the follows list isn't known to come whole, and one that came short would have woken every snooze, so a re-read clears
+     nothing). **Inkbunny: when the watch list read again no longer has the name**, except that a reply with no `watches` array is a
+     failed read (the old list stays) and an empty list after a longer one wakes nothing. An unread list (loading, another account)
+     clears nothing. Sign-out does not clear snoozes: they are a device choice, like the blacklist and hidden artists.
   5. **A data reset:** the app has no "reset all data" action today. The store has `clear()` for one; whoever adds it should call it.
   6. **Where it isn't:** the grid tile's menu, Inkbunny's Artists rows (no ⋯ there), and a non-artist tag's page.
   7. **Wake has a toast too** ("Woke <artist>", owner, 2026-12-07: keep; Undo puts it back to the end it had). A snooze's label is the date, or "today, 3:40 PM" in its last day.
-  8. **A woken (or Undone) snooze also forgets the saved first page of Following** for the signed-in account, so the instant paint
-     at the next launch doesn't miss them.
+  8. **The saved first page of Following keeps the snoozed artist's posts (round 2; round 1 forgot or stamped it).** The page kept for the
+     next launch's instant paint is what e621 sent, snoozed artists' posts included; the queue leaves them out as it seeds and keeps
+     them for a wake, which then restores in place with no fetch. Options weighed: (a) strip them and forget or stamp the page on a
+     wake (round 1: a head with no such posts never gets them back, as paging goes on below it, and a stamp threw the page away
+     for the 7 days' end), (b) keep it whole (chosen: the simplest that is right; the page costs nothing extra to keep, and nothing
+     painted at launch shows a snoozed artist). The pill's count still leaves them out.
 - **Known limits:** the Inkbunny "N new" count (its search rows carry no username) and the e621 "newer posts are waiting" check
   before marking seen can't leave a snoozed artist out; the same as the blacklist for those two.
 - **Budgets** (first load, e621 only / Inkbunny on): in the report; the store, rule and queue hook are in the first load,
@@ -3411,3 +3417,6 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Review round 1** (docs/path-a/REVIEWS.md "Snooze review round 1"): restore in place, expiry while open, the saved first page, the
   row line's colour, the Wake pill's hit area, the note's slide, the toast's two lines, the empty state's wording and button, the
   held place in an Inkbunny post's menu, device-locale dates, a clamp on load, merged writes across tabs.
+- **Review round 2** (docs/path-a/REVIEWS.md "Snooze review round 2"): the saved first page kept whole (choice 8), a restored post never
+  stranded in Both, Inkbunny's reached mark following a restore, one expiry timer, another tab's snooze arming this tab's timer
+  and merged writes on expiry, an unfollow clearing only once confirmed (choice 4), an odd Inkbunny reply no longer wiping snoozes.
