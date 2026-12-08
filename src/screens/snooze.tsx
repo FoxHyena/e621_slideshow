@@ -164,28 +164,39 @@ export function SnoozeNote({ site, name, label, photo }: { site: Site; name: str
     }
   }, [until, phase]);
   /* eslint-enable react-hooks/set-state-in-effect */
-  // A hero that grows or shrinks above the feed would move what is in view. Where the page is scrolled past it, the scroll takes the
-  // change, by how far what follows the note has moved on the screen: a browser that anchors the scroll itself leaves nothing to take.
+  // A hero that grows or shrinks above the feed would move what is in view. Where the page is scrolled past it, the scroll goes to
+  // where it was plus the change: an absolute place, so a browser that anchors the scroll by itself (and has already moved it by the
+  // same change, or not yet) is neither doubled nor missed. `y0` is where the page was scrolled before this frame's layout.
   const slot = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = slot.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    let n: Element | null = el;
-    while (n && !n.nextElementSibling) n = n.parentElement;
-    const after = n?.nextElementSibling;
-    if (!after) return;
-    let at = after.getBoundingClientRect().top;
-    const sync = () => void (at = after.getBoundingClientRect().top);
+    let was = el.offsetHeight;
+    let y0 = window.scrollY;
+    const onScroll = () => void (y0 = window.scrollY);
+    // the browser's own anchoring (Chrome) is off while the note moves, so only this moves the page
+    const root = document.documentElement;
+    let anchor: ReturnType<typeof setTimeout> | undefined;
     const ro = new ResizeObserver(() => {
-      const now = after.getBoundingClientRect().top;
-      if (now !== at && el.getBoundingClientRect().top < 0) window.scrollBy({ top: now - at, behavior: "instant" });
-      sync();
+      const h = el.offsetHeight;
+      const d = h - was;
+      was = h;
+      if (d !== 0 && el.getBoundingClientRect().top < 0) {
+        root.style.overflowAnchor = "none";
+        clearTimeout(anchor);
+        anchor = setTimeout(() => root.style.removeProperty("overflow-anchor"), 400);
+        const to = Math.max(0, y0 + d);
+        if (Math.abs(window.scrollY - to) >= 1) window.scrollTo({ top: to, behavior: "instant" });
+      }
+      y0 = window.scrollY;
     });
     ro.observe(el);
-    window.addEventListener("scroll", sync, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       ro.disconnect();
-      window.removeEventListener("scroll", sync);
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(anchor);
+      root.style.removeProperty("overflow-anchor");
     };
   }, [phase === "off"]); // eslint-disable-line react-hooks/exhaustive-deps -- the element is there or not
   if (phase === "off") return null;

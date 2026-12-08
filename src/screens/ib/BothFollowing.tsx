@@ -267,7 +267,7 @@ function BothFeed({
       headAt.current = { q: e6q, at: Date.now() };
       headSig.current = "";
     }
-    const list = e6q.posts.slice(0, FEED_HEAD_POSTS).map((p) => (favState.overlay.has(p.id) ? { ...p, stats: { ...p.stats, is_favorited: favedOf(favState, p), fav_count: favCountOf(favState, p) } } : p));
+    const list = (e6q.headPosts?.(FEED_HEAD_POSTS) ?? e6q.posts.slice(0, FEED_HEAD_POSTS)).map((p) => (favState.overlay.has(p.id) ? { ...p, stats: { ...p.stats, is_favorited: favedOf(favState, p), fav_count: favCountOf(favState, p) } } : p));
     const sig = list.map((p) => `${p.id}${p.stats.is_favorited ? "f" : ""}`).join();
     if (sig === headSig.current) return;
     headSig.current = sig;

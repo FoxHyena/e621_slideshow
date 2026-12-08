@@ -24,7 +24,7 @@ import { forgetKeptOnSignOut } from "@/state/ibSeedsKept";
 if (typeof window !== "undefined") forgetKeptOnSignOut(getIbFlags().store);
 
 // Snooze (UX "Snooze"): a post's ⋯ menu, which isn't in this chunk, asks whether you watch the post's artist
-import { getIbWatches } from "@/state/ibWatches";
+import { getIbWatches, unwatched } from "@/state/ibWatches";
 import { getSnoozes, registerIbWatching } from "@/state/snoozes";
 registerIbWatching({ watching: (name) => getIbWatches().watching(name), ensure: () => getIbWatches().ensure(), subscribe: (l) => getIbWatches().store.subscribe(l) });
 // Unwatching (or a watch Inkbunny no longer lists) ends the snooze: watching again shows their posts at once (owner, 2026-12-07)
@@ -35,8 +35,6 @@ registerIbWatching({ watching: (name) => getIbWatches().watching(name), ensure: 
     const next = watches.get();
     const was = prev;
     prev = next;
-    if (was.status !== "ready" || next.status !== "ready" || was.user !== next.user) return;
-    const kept = new Set(next.watches.map((w) => w.name.toLowerCase()));
-    for (const w of was.watches) if (!kept.has(w.name.toLowerCase())) getSnoozes().wake("ib", w.name);
+    for (const name of unwatched(was, next)) getSnoozes().wake("ib", name);
   });
 }

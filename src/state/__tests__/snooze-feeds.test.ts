@@ -7,9 +7,6 @@ import { buildQuery } from "@/lib/query/build";
 import { DEFAULT_SEARCH } from "@/lib/settings";
 import { PostQueue, type PageFetcher } from "@/lib/slideshow/queue";
 
-// a wake forgets the saved first posts of the signed-in account: here nobody is
-vi.mock("../session", () => ({ getSession: () => ({ store: { get: () => ({ user: null, remember: false, creds: null, link: null }), subscribe: () => () => {} } }) }));
-
 /** Following leaves a snoozed artist's posts out (UX "Snooze"): e621's feed, Inkbunny's inbox, Both. */
 
 let ls: Map<string, string>;
@@ -95,6 +92,38 @@ describe("e621's Following", () => {
     q.seed(e6Posts().slice(0, 4), 10);
     expect(idsOf(q)).toEqual([9, 7]);
     expect(q.rawMax).toBe(10);
+  });
+
+  it("the first page kept for the next launch holds the snoozed artist's posts too, so a wake after that launch finds them: no refetch", async () => {
+    const sn = snoozes.getSnoozes();
+    sn.snooze("e6", "fox_artist");
+    const s = DEFAULT_SEARCH;
+    const first = new PostQueue(buildQuery(s), s.media, async () => e6Posts(), {}, () => {}, snoozes.hideSnoozed);
+    await first.ensure(0);
+    expect(idsOf(first)).toEqual([9, 7, 5, 3, 1]);
+    const kept = first.headPosts(10);
+    expect(kept.map((p) => Number(p.id))).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    // the next launch paints the kept page (still snoozed: left out)...
+    const fetcher = vi.fn<PageFetcher>(async () => []);
+    const next = new PostQueue(buildQuery(s), s.media, fetcher, {}, () => {}, snoozes.hideSnoozed);
+    next.seed(kept, 10);
+    expect(idsOf(next)).toEqual([9, 7, 5, 3, 1]);
+    // ...and a wake puts the artist's posts back in place
+    sn.wake("e6", "fox_artist");
+    next.restore();
+    expect(idsOf(next)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("the kept first page doesn't count a snoozed artist's new posts for the pill, but keeps them", async () => {
+    snoozes.getSnoozes().snooze("e6", "fox_artist");
+    const s = DEFAULT_SEARCH;
+    const q = new PostQueue(buildQuery(s), s.media, async () => e6Posts(), {}, () => {}, snoozes.hideSnoozed);
+    q.seed(e6Posts().slice(5), 5); // ids 5..1 loaded
+    const fresh = await q.freshHead();
+    expect(fresh.posts).toHaveLength(10);
+    // above 5: 10 (fox) 9 8 (fox) 7 6 (fox): two are not the sleeping artist's
+    expect(fresh.newer.count).toBe(2);
   });
 
   it("the registry gives only Following's search the filter: the artist's page, Search and Favorites show them", async () => {
@@ -227,6 +256,32 @@ describe("Inkbunny's inbox", () => {
     expect(q.stats.snoozed).toBe(3);
   });
 
+  it("the post the reader reached stays the reached one as posts above it go and come back (a late match must not take out a card in view)", async () => {
+    const q = inbox(inboxCall(6));
+    await q.ensure(0);
+    const mark = () => (q as unknown as { mark: number }).mark;
+    q.reached(4); // 1004 is on screen
+    snoozes.getSnoozes().snooze("ib", "Odd_One"); // 1001, 1003, 1005 leave
+    q.rehide();
+    // 1004 is now the third card
+    expect(q.posts[mark()].ib?.sub).toBe(1004);
+    snoozes.getSnoozes().wake("ib", "Odd_One");
+    q.restore();
+    expect(q.posts.map((p) => p.ib?.sub)).toEqual([1000, 1001, 1002, 1003, 1004, 1005]);
+    expect(q.posts[mark()].ib?.sub).toBe(1004);
+  });
+
+  it("a reached post that itself is hidden is stood for by the one before it", async () => {
+    const q = inbox(inboxCall(6));
+    await q.ensure(0);
+    const mark = () => (q as unknown as { mark: number }).mark;
+    q.reached(3); // 1003, an Odd_One's
+    snoozes.getSnoozes().snooze("ib", "Odd_One");
+    q.rehide();
+    expect(q.posts.map((p) => p.ib?.sub)).toEqual([1000, 1002, 1004]);
+    expect(q.posts[mark()].ib?.sub).toBe(1002);
+  });
+
   it("Undo puts them back by inbox time, and asks Inkbunny for nothing", async () => {
     const call = inboxCall(6);
     const q = inbox(call);
@@ -302,27 +357,44 @@ describe("Both's Following", () => {
 });
 
 describe("an unfollow ends the snooze (owner, 2026-12-07)", () => {
-  const set = async (followed: string[], status: "ready" | "loading" = "ready", user = "me") => {
-    const { getFollows } = await import("../follows");
-    getFollows().store.set((s) => ({ ...s, user, status, followed: new Set(followed) }));
+  const row = { id: 1, tag_id: 1001, tag_name: "fox_artist", category: 1, created_at: "" };
+  const start = async (unsubscribe: () => Promise<void>, list: () => unknown[] = () => [row]) => {
+    const { createFollows } = await import("../follows");
+    snoozes.getSnoozes(); // (listens for unfollows)
+    const f = createFollows({ say: () => {}, signIn: () => {} }, { list: vi.fn(async () => list()), subscribe: vi.fn(), unsubscribe: vi.fn(unsubscribe) } as never);
+    f.setAccount({ username: "me", apiKey: "k" }, "me", false);
+    await f.ensure();
+    return f;
   };
 
-  it("an artist you stop following is woken, and their posts come back in place", async () => {
-    await set(["fox_artist", "otter_artist"]);
+  it("an artist you stop following is woken once e621 has said yes, and their posts come back in place", async () => {
+    const f = await start(async () => {});
     snoozes.getSnoozes().snooze("e6", "fox_artist");
     snoozes.getSnoozes().snooze("e6", "otter_artist");
-    await set(["otter_artist"]);
+    f.setFollowed("fox_artist", false);
+    await vi.waitFor(() => expect(f.store.get().changed).toBe(1));
     expect(snoozes.getSnoozes().until("e6", "fox_artist")).toBeNull();
     expect(snoozes.getSnoozes().until("e6", "otter_artist")).not.toBeNull();
   });
 
-  it("a list that is still being read (or another account's) wakes nobody", async () => {
-    await set(["fox_artist"]);
+  it("an unfollow e621 refuses leaves the snooze (the follow is back)", async () => {
+    const { E621Error } = await import("@/lib/e621/client");
+    const f = await start(async () => void (await Promise.reject(new E621Error("no", 500))));
     snoozes.getSnoozes().snooze("e6", "fox_artist");
-    await set([], "loading");
-    await set(["x"], "ready");
-    await set([], "ready", "someone_else");
+    f.setFollowed("fox_artist", false);
+    await vi.waitFor(() => expect(f.store.get().followed.has("fox_artist")).toBe(true));
+    expect(snoozes.getSnoozes().until("e6", "fox_artist")).not.toBeNull();
+  });
+
+  it("a list read again that is short (or empty) wakes nobody: it isn't known to come whole", async () => {
+    let rows: unknown[] = [row];
+    const f = await start(async () => {}, () => rows);
+    snoozes.getSnoozes().snooze("e6", "fox_artist");
+    // (a read that came back without the follow: the shown list changes, the snooze doesn't)
+    rows = [];
+    f.store.set((x) => ({ ...x, followed: new Set<string>() }));
+    await f.ensure();
+    expect(f.store.get().followed.has("fox_artist")).toBe(false);
     expect(snoozes.getSnoozes().until("e6", "fox_artist")).not.toBeNull();
   });
 });
-

@@ -303,7 +303,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
     }
     // the posts on show are older than the first page already kept
     if (headAt.current.kept) return;
-    const posts = q.posts.slice(0, FEED_HEAD_POSTS).map((p) =>
+    const posts = (q.headPosts?.(FEED_HEAD_POSTS) ?? q.posts.slice(0, FEED_HEAD_POSTS)).map((p) =>
       favState.overlay.has(p.id) ? { ...p, stats: { ...p.stats, is_favorited: favedOf(favState, p), fav_count: favCountOf(favState, p) } } : p,
     );
     const sig = posts.map((p) => `${p.id}${p.stats.is_favorited ? "f" : ""}`).join();

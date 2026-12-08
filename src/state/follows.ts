@@ -80,10 +80,16 @@ function skipReason(reason: string): string {
 
 class SkipError extends Error {}
 
+const unfollowed = new Set<(name: string) => void>();
+/** Hear of every unfollow e621 confirmed (the app's own, not a list read again: that may come short). */
+export const onUnfollowed = (fn: (name: string) => void): void => void unfollowed.add(fn);
+const emitUnfollowed = (name: string) => unfollowed.forEach((fn) => fn(name));
+
 export function createFollows(
   ui: FollowsUi,
   api = { list: getSubscriptions, subscribe, unsubscribe },
   now: () => number = Date.now,
+  told: (name: string) => void = emitUnfollowed,
 ): FollowsApi {
   const store = createStore<FollowsState>({ user: null, status: "idle", followed: new Set(), changed: 0, checking: false });
   let creds: Credentials | null = null;
@@ -216,6 +222,7 @@ export function createFollows(
         server.delete(name);
         // The same row under an alias's new name goes too.
         if (id !== null) for (const [n, i] of server) if (i === id) server.delete(n);
+        told(name);
       }
     } catch (e) {
       if (mine !== epoch) return;

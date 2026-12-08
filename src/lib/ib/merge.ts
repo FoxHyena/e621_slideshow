@@ -312,7 +312,14 @@ export class MergedQueue implements SlideQueue {
    */
   restore(): Post[] {
     const back: { lane: Lane; post: Post }[] = [];
-    for (const l of this.lanes) for (const post of l.child.queue.restore?.() ?? []) back.push({ lane: l, post });
+    for (const l of this.lanes) {
+      const ps = l.child.queue.restore?.() ?? [];
+      for (const post of ps) back.push({ lane: l, post });
+      // the lane looks again from the lowest post that came back: a head the merge had passed (below a twin it dropped) is reached again
+      const list = l.child.queue.posts;
+      const at = list.findIndex((p) => ps.some((r) => r.id === p.id));
+      if (at >= 0) l.at = Math.min(l.at, at);
+    }
     const keyOf = (p: Post) => this.lane(p.id)?.child.key(p) ?? NO_KEY;
     back.sort((a, b) => (a.lane.child.key(a.post) < b.lane.child.key(b.post) ? 1 : -1));
     for (const { lane, post } of back) {

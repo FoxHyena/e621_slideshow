@@ -68,6 +68,11 @@ export interface SlideQueue {
    * this returns them. Nothing is fetched and nothing above the reader moves but by the posts that come in.
    */
   restore?(): Post[];
+  /**
+   * The first `n` posts as e621 sent them, snoozed artists' included: what Following keeps for the next launch's instant paint. Kept
+   * whole, so a wake after that launch finds their posts in it (a head without them would never have them: paging goes on below it).
+   */
+  headPosts?(n: number): Post[];
   /** ranked sources: how well a post matched the profile, and the tags that drove it */
   matchFor?(id: PostId): { score: number; reasons: string[] } | undefined;
   /** stop any background fetching */
@@ -280,11 +285,12 @@ export class PostQueue implements SlideQueue {
     if (this.built.paging !== "cursor") return { posts: [], rawMax: 0, newer: { count: 0, more: false } };
     const above = this.rawMax;
     const raw = await this.fetcher(this.built.query, "", PAGE_SIZE, { lane: "user", signal: this.abort.signal });
-    const f: PostFilter = { seen: new Set(), media: this.media, rules: this.rules, ctx: this.ctx, stats: { hidden: 0, blacklisted: 0 }, skip: this.hide };
+    // (snoozed artists' posts stay in what is kept: a wake would find them there; the count leaves them out)
+    const f: PostFilter = { seen: new Set(), media: this.media, rules: this.rules, ctx: this.ctx, stats: { hidden: 0, blacklisted: 0 } };
     const posts = raw.filter((p) => acceptPost(p, f));
     const ids = raw.map((p) => e6Number(p.id)); // P6: e621-only today
     const rawAbove = ids.filter((id) => id > above).length;
-    const count = above === 0 ? 0 : posts.filter((p) => e6Number(p.id) > above && !this.seen.has(p.id)).length;
+    const count = above === 0 ? 0 : posts.filter((p) => e6Number(p.id) > above && !this.seen.has(p.id) && !this.hide?.(p)).length;
     // the whole page is above what's loaded: there may be more past it
     const more = above !== 0 && (count > NEWER_MAX || (raw.length >= PAGE_SIZE && rawAbove === raw.length));
     return { posts, rawMax: ids.length ? Math.max(...ids) : 0, newer: { count: Math.min(count, NEWER_MAX), more } };
@@ -312,6 +318,10 @@ export class PostQueue implements SlideQueue {
     this.stats.snoozed = (this.stats.snoozed ?? 0) + gone.length;
     this.posts = this.posts.filter((p) => !gone.includes(p));
     this.onChange();
+  }
+
+  headPosts(n: number): Post[] {
+    return placeBack(this.posts, this.snoozedOut, (p) => e6Number(p.id)).slice(0, n);
   }
 
   /** A snooze ended: what it kept out goes back by id (newest first), as it would have loaded. */

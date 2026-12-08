@@ -2,6 +2,7 @@ import type { Credentials } from "./e621/client";
 import { bigStorage } from "./bigStorage";
 import type { CurrentUser, Post, SavedSearchRow } from "./e621/types";
 import { DEFAULT_BLACKLIST } from "./query/blacklist";
+import { SNOOZE_MS } from "./snooze";
 import type { DateFilter } from "./query/date";
 import type { Profile } from "./recommend/profile";
 import { EMPTY_TAG_CACHE, NO_OVERRIDES } from "./recommend/empty";
@@ -111,11 +112,6 @@ export interface FeedHead {
   posts: Post[];
   /** the highest id e621 sent for that page, before the blacklist and filters */
   rawMax?: number;
-  /**
-   * When the soonest e621 snooze running as these were saved ends (stamped by `saveFeedHead`): they were read without that
-   * artist's posts, so once it has ended they are not the feed any more and are not painted.
-   */
-  snoozeUntil?: number;
 }
 /** Saved first posts this new are the feed as it is: a launch paints them and only counts what came since. */
 export const FEED_HEAD_TTL = 10 * 60_000;
@@ -305,17 +301,12 @@ export const storage = {
   loadFeedHead: (username: string, key: string, now: number, maxAge = FEED_HEAD_TTL): FeedHead | null => {
     const h = readAccount<FeedHead>(`feedHead:${username}`);
     if (!h || h.key !== key || typeof h.at !== "number" || now - h.at > maxAge || !Array.isArray(h.posts)) return null;
-    // a snooze that was running when these were kept has ended since (on its own, or the app was shut): they lack that artist's posts
-    if (typeof h.snoozeUntil === "number" && h.snoozeUntil <= now) return null;
     // P6: e621-only today
     const posts = h.posts.filter((p) => p && Number.isSafeInteger(p.id) && idFrom(Number(p.id)) !== null && siteOf(p) === "e6" && p.files?.original);
     return posts.length ? { ...h, posts } : null;
   },
   /** Kept only with Remember on: a this-tab sign-in keeps nothing about its feed on disk. */
-  saveFeedHead: (username: string, head: FeedHead | null, remember: boolean) => {
-    const ends = head ? Object.entries(storage.loadSnoozes(Date.now())).filter(([k]) => k.startsWith("e6:")).map(([, until]) => until) : [];
-    writeAccount(`feedHead:${username}`, remember ? (head && ends.length ? { ...head, snoozeUntil: Math.min(...ends) } : head) : null, remember);
-  },
+  saveFeedHead: (username: string, head: FeedHead | null, remember: boolean) => writeAccount(`feedHead:${username}`, remember ? head : null, remember),
   loadSubs: (username: string): SubsRecord | null => {
     const r = readAccount<SubsRecord>(`subs:${username}`);
     if (!r || typeof r.at !== "number" || !Array.isArray(r.tags)) return null;
@@ -347,7 +338,7 @@ export const storage = {
     const v = read<unknown>("snoozes", {});
     if (!v || typeof v !== "object" || Array.isArray(v)) return {};
     // (an end more than 7 days off was written by a clock that was ahead: it ends 7 days from now at most)
-    const top = now + 7 * 86_400_000; // (SNOOZE_MS: lib/snooze imports this file's neighbours)
+    const top = now + SNOOZE_MS;
     return Object.fromEntries(
       Object.entries(v)
         .filter((e): e is [string, number] => /^(e6|ib):.+/.test(e[0]) && typeof e[1] === "number" && Number.isFinite(e[1]) && e[1] > now)

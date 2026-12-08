@@ -4,7 +4,7 @@ import { IbError } from "@/lib/ib/client";
 import { e6Id, ibKey, submissionOf } from "@/lib/ib/ids";
 import { createWebQueue } from "@/lib/ib/webQueue";
 import { webFav } from "@/lib/ib/web";
-import { parseWatches, createIbWatches } from "@/state/ibWatches";
+import { parseWatches, createIbWatches, unwatched, type IbWatchesState } from "@/state/ibWatches";
 import { createFavs, favCountOf, favedOf, heartOf, type IbHeartDeps, type IbHeartOutcome } from "@/state/favs";
 
 /** The Inkbunny heart's pieces (S2c: OD.4, OD.5, OR.2; ENGINEERING §4, §7): fakes only. */
@@ -328,5 +328,45 @@ describe("the watchlist", () => {
     who = null;
     w.sync();
     expect(w.store.get()).toMatchObject({ user: null, status: "idle" });
+  });
+
+  it("a reply with no list is a failed read, not an empty list: the list that was read stays", async () => {
+    let now = 0;
+    const replies: unknown[] = [{ watches: [{ user_id: "1", username: "A_B" }] }, { error_code: 5 }, null, { watches: "no" }];
+    const call = vi.fn(async () => replies.shift());
+    const w = createIbWatches(() => "Me", call as never, () => now);
+    await w.ensure();
+    expect(w.watching("a_b")).toBe(true);
+    for (let n = 0; n < 3; n++) {
+      now += 11 * 60_000;
+      await w.ensure();
+      expect(w.watching("a_b")).toBe(true);
+      expect(w.store.get().status).toBe("ready");
+    }
+  });
+
+  it("with no list yet, a reply with no list says it couldn't read it", async () => {
+    const w = createIbWatches(() => "Me", (async () => ({})) as never, () => 0);
+    await w.ensure();
+    expect(w.store.get()).toMatchObject({ status: "error", error: "unreachable" });
+  });
+
+  it("what a new list no longer holds is what was unwatched: not from a list still read, another account's, or one that came back empty", () => {
+    const st = (names: string[], over: Partial<IbWatchesState> = {}): IbWatchesState => ({
+      user: "Me",
+      status: "ready",
+      error: null,
+      watches: names.map((name) => ({ name, id: null })),
+
+      ...over,
+    });
+    expect(unwatched(st(["A", "B", "C"]), st(["A", "c"]))).toEqual(["B"]);
+    expect(unwatched(st(["A", "B"]), st(["A", "B"]))).toEqual([]);
+    expect(unwatched(st(["A", "B"]), st([], { status: "loading" }))).toEqual([]);
+    expect(unwatched(st(["A", "B"]), st(["A"], { user: "other" }))).toEqual([]);
+    // a list that came back empty after a longer one
+    expect(unwatched(st(["A", "B"]), st([]))).toEqual([]);
+    // but unwatching the only one is an unwatch
+    expect(unwatched(st(["A"]), st([]))).toEqual(["A"]);
   });
 });

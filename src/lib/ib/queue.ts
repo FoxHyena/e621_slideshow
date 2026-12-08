@@ -298,9 +298,22 @@ export class IbQueue implements SlideQueue {
     if (gone.length + goneHeld.length === 0) return;
     this.snoozedOut.push(...gone.map((post) => ({ post, held: false })), ...goneHeld.map((post) => ({ post, held: true })));
     this.stats.snoozed = (this.stats.snoozed ?? 0) + gone.length + goneHeld.length;
+    const reached = this.posts[this.mark];
     this.posts = this.posts.filter((p) => !gone.includes(p));
     this.held = this.held.filter((p) => !goneHeld.includes(p));
+    this.followMark(reached);
     this.onChange();
+  }
+
+  /**
+   * `mark` is an index, so it follows the post the reader reached when posts leave or join above it: a late e621 match must not take
+   * out a card in view (`adopt`). A reached post that left is stood for by the last one before it that is still here.
+   */
+  private followMark(reached: Post | undefined) {
+    if (reached === undefined) return;
+    const at = this.posts.findIndex((p) => p.id === reached.id);
+    const time = reached.ib?.inbox ?? "";
+    this.mark = at >= 0 ? at : this.posts.filter((p) => (p.ib?.inbox ?? "") >= time).length - 1;
   }
 
   /** A snooze ended: what it kept out goes back by its inbox time (newest first), with what was waiting on the hour's limit. */
@@ -319,8 +332,10 @@ export class IbQueue implements SlideQueue {
     this.stats.snoozed = Math.max(0, (this.stats.snoozed ?? 0) - (this.snoozedOut.length - still.length));
     this.snoozedOut = still;
     const rank = (p: Post) => p.ib?.inbox ?? "";
+    const reached = this.posts[this.mark];
     this.posts = placeBack(this.posts, back, rank);
     this.held = placeBack(this.held, backHeld, rank);
+    this.followMark(reached);
     this.onChange();
     return back;
   }
