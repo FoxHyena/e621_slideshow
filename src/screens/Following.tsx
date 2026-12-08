@@ -13,7 +13,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Wordmark } from "@/components/Wordmark";
 import { DEFAULT_FILTERS, filtersOn, isDefaultFilters, type Filters } from "@/lib/feed/filters";
 import type { Post } from "@/lib/e621/types";
-import { dividerIndex, feedRows, isNew, newCountLabel, withSuggestions } from "@/lib/following/feed";
+import { dividerIndex, feedRows, isNew, newCountLabel, SUBSCRIPTIONS, withSuggestions } from "@/lib/following/feed";
 import { scrolledPast, SEEN_IDLE_MS, shouldMarkSeen } from "@/lib/following/marker";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { getNav, openSheetName } from "@/nav/history";
@@ -42,8 +42,6 @@ import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
 
 const CHIPS: ChipId[] = ["media", "hideFaved"];
-/** e621's metatag for the tags you follow (one tag toward the search limit). */
-export const SUBSCRIPTIONS = "search:subscriptions";
 const POPULAR: FeedSpec = { kind: "search", tags: "order:rank", filters: DEFAULT_FILTERS };
 
 const NO_POSTS: Post[] = [];
@@ -499,7 +497,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
         anchorKey={feed ? `following:${feed.key}` : undefined}
         empty={(stats) =>
           // something was there, and the filters or the blacklist took it: say so, never "nothing yet"
-          filtered || stats.blacklisted + stats.hidden > 0 ? (
+          filtered || stats.blacklisted + stats.hidden + (stats.snoozed ?? 0) > 0 ? (
             <StateBlock
               mood="look"
               screen

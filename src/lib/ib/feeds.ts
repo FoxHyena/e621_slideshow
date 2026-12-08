@@ -3,6 +3,7 @@ import type { BlacklistRule } from "@/lib/query/blacklist";
 import type { SearchSettings } from "@/lib/settings";
 import type { Feed, Registry } from "@/state/feeds";
 import { getIbWatches, type IbWatchesApi } from "@/state/ibWatches";
+import { hideSnoozed } from "@/state/snoozes";
 import { lookupMatches } from "./bridgeFeed";
 import { ibCall, type IbCallOpts } from "./client";
 import { FIRST_BATCH, IbQueue, type IbCall, type IbSearchFields } from "./queue";
@@ -143,6 +144,8 @@ export function ibQueue(spec: IbFeedSpec, env: IbFeedEnv, rules: BlacklistRule[]
     inbox: spec.kind === "inbox",
     memory: spec.kind === "inbox" ? env.user : null,
     watching: spec.kind === "inbox" ? watchingKnown : undefined,
+    // Following's inbox (alone, or as a side of Both) leaves out the artists you snoozed
+    hide: spec.kind === "inbox" ? hideSnoozed : undefined,
     hideFaved: env.hideFaved,
     firstBatch: FIRST_BATCH,
     // a preview reads a few posts, one page, behind what you opened (P1: six cards could spend the hour, two calls each at your priority)

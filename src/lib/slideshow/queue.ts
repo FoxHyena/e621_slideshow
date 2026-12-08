@@ -21,7 +21,12 @@ export interface QueueStats {
   blacklisted: number;
   /** Inkbunny: posts the ratings in Settings leave out */
   rated?: number;
+  /** Following: posts of a snoozed artist (counted only when nothing else would have hidden them) */
+  snoozed?: number;
 }
+
+/** Whether Following leaves a post out: an artist snoozed (src/state/snoozes.ts) */
+export type Hide = (post: Post) => boolean;
 
 export interface SearchProgress {
   /** pages fetched so far; how many remain isn't known until a short page arrives */
@@ -56,6 +61,8 @@ export interface SlideQueue {
   retryNow?(): void;
   /** Swap the blacklist mid-show: drops loaded posts it now hides and filters later pages. */
   setRules(rules: BlacklistRule[]): void;
+  /** Following: an artist was snoozed since these loaded: drop their posts in place, as setRules does a blacklisted tag's. */
+  rehide?(): void;
   /** ranked sources: how well a post matched the profile, and the tags that drove it */
   matchFor?(id: PostId): { score: number; reasons: string[] } | undefined;
   /** stop any background fetching */
@@ -97,6 +104,8 @@ export interface PostFilter {
   rules: BlacklistRule[];
   ctx: MatchContext;
   stats: QueueStats;
+  /** Following: a snoozed artist's post is left out (after the blacklist and the media: only what would have shown is counted) */
+  skip?: Hide;
 }
 
 /** Whether a fetched post can be shown; counts hidden and blacklisted posts in `f.stats`. */
@@ -113,6 +122,10 @@ export function acceptPost(post: Post, f: PostFilter): boolean {
   if (!f.media[kind]) return false;
   if (blacklistedBy(f.rules, post, f.ctx)) {
     f.stats.blacklisted++;
+    return false;
+  }
+  if (f.skip?.(post)) {
+    f.stats.snoozed = (f.stats.snoozed ?? 0) + 1;
     return false;
   }
   return true;
@@ -149,6 +162,7 @@ export class PostQueue implements SlideQueue {
     private fetcher: PageFetcher,
     private ctx: MatchContext = {},
     private onChange: () => void = () => {},
+    private hide?: Hide,
   ) {
     this.rules = built.rules;
     this.nextPage = built.paging === "cursor" ? "" : 1;
@@ -230,7 +244,7 @@ export class PostQueue implements SlideQueue {
   async countNewer(limit = NEWER_MAX): Promise<{ count: number; more: boolean }> {
     if (this.built.paging !== "cursor" || this.rawMax === 0) return { count: 0, more: false };
     const raw = await this.fetcher(`${this.built.query} id:>${this.rawMax}`.trim(), 1, limit, { lane: "user", signal: this.abort.signal });
-    const f: PostFilter = { seen: new Set(this.seen), media: this.media, rules: this.rules, ctx: this.ctx, stats: { hidden: 0, blacklisted: 0 } };
+    const f: PostFilter = { seen: new Set(this.seen), media: this.media, rules: this.rules, ctx: this.ctx, stats: { hidden: 0, blacklisted: 0 }, skip: this.hide };
     return { count: raw.filter((p) => acceptPost(p, f)).length, more: raw.length >= limit };
   }
 
@@ -243,7 +257,7 @@ export class PostQueue implements SlideQueue {
     if (this.built.paging !== "cursor") return { posts: [], rawMax: 0, newer: { count: 0, more: false } };
     const above = this.rawMax;
     const raw = await this.fetcher(this.built.query, "", PAGE_SIZE, { lane: "user", signal: this.abort.signal });
-    const f: PostFilter = { seen: new Set(), media: this.media, rules: this.rules, ctx: this.ctx, stats: { hidden: 0, blacklisted: 0 } };
+    const f: PostFilter = { seen: new Set(), media: this.media, rules: this.rules, ctx: this.ctx, stats: { hidden: 0, blacklisted: 0 }, skip: this.hide };
     const posts = raw.filter((p) => acceptPost(p, f));
     const ids = raw.map((p) => e6Number(p.id)); // P6: e621-only today
     const rawAbove = ids.filter((id) => id > above).length;
@@ -265,8 +279,19 @@ export class PostQueue implements SlideQueue {
     this.onChange();
   }
 
+  /** An artist was snoozed since these loaded: their posts go in place (the view keeps its place, as for a blacklisted tag). */
+  rehide() {
+    const hide = this.hide;
+    if (!hide) return;
+    const kept = this.posts.filter((p) => !hide(p));
+    if (kept.length === this.posts.length) return;
+    this.stats.snoozed = (this.stats.snoozed ?? 0) + this.posts.length - kept.length;
+    this.posts = kept;
+    this.onChange();
+  }
+
   private accept(post: Post): boolean {
-    return acceptPost(post, { seen: this.seen, media: this.media, rules: this.rules, ctx: this.ctx, stats: this.stats });
+    return acceptPost(post, { seen: this.seen, media: this.media, rules: this.rules, ctx: this.ctx, stats: this.stats, skip: this.hide });
   }
 
   private async refill() {

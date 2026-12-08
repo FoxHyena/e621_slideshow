@@ -22,3 +22,8 @@ void getIbSession();
 // But a sign-out forgets what the device kept of the seeds whether or not they were started (no profile, no network).
 import { forgetKeptOnSignOut } from "@/state/ibSeedsKept";
 if (typeof window !== "undefined") forgetKeptOnSignOut(getIbFlags().store);
+
+// Snooze (UX "Snooze"): a post's ⋯ menu, which isn't in this chunk, asks whether you watch the post's artist
+import { getIbWatches } from "@/state/ibWatches";
+import { registerIbWatching } from "@/state/snoozes";
+registerIbWatching({ watching: (name) => getIbWatches().watching(name), ensure: () => getIbWatches().ensure(), subscribe: (l) => getIbWatches().store.subscribe(l) });

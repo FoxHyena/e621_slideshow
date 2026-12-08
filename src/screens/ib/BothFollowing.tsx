@@ -41,6 +41,7 @@ import { shallow, useStore } from "@/state/store";
 import { BothRow } from "./BothRow";
 import { LateChip } from "./LateChip";
 import { EmptyInbox } from "./EmptyInbox";
+import { ibNoMatch } from "./params";
 
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
 const FollowingSheets = lazy(() => import("@/screens/FollowingSheets"));
@@ -473,12 +474,12 @@ function BothFeed({
         route={route}
         anchorKey={feed ? `following:${feed.key}` : undefined}
         empty={(stats) =>
-          filtered || stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 ? (
+          filtered || stats.blacklisted + stats.hidden + (stats.rated ?? 0) + (stats.snoozed ?? 0) > 0 ? (
             <StateBlock
               mood="look"
               screen
               head="No posts match"
-              text="Your filters, ratings or blacklist hide everything new."
+              text={stats.snoozed ? ibNoMatch(filtered ? 1 : 0, stats) : "Your filters, ratings or blacklist hide everything new."}
               testId="following-empty"
               actions={
                 filtered && (

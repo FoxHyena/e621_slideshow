@@ -10,7 +10,9 @@ import { useEffect } from "react";
 import Avatar from "@/components/Avatar";
 import { StateBlock } from "@/components/State";
 import { TryAgain } from "@/components/StatePanels";
+import { untilLabel, untilNow } from "@/lib/snooze";
 import { getNav } from "@/nav/history";
+import { getSnoozes } from "@/state/snoozes";
 import { getIbWatches } from "@/state/ibWatches";
 import { useStore } from "@/state/store";
 import { WATCH_ON_INKBUNNY } from "./EmptyInbox";
@@ -19,6 +21,7 @@ import { learnedIcon } from "./IbArtist";
 export function IbWatchRows({ only = false }: { only?: boolean }) {
   const watches = getIbWatches();
   const s = useStore(watches.store, (x) => x);
+  const snoozes = useStore(getSnoozes().store, (m) => m);
   useEffect(() => void watches.ensure(), [watches]);
   if (s.status === "error")
     return (
@@ -49,17 +52,21 @@ export function IbWatchRows({ only = false }: { only?: boolean }) {
   return (
     <>
       <ul className="list-group" data-testid="ib-watch-list">
-        {s.watches.map((w) => (
+        {s.watches.map((w) => {
+          // asleep: Following leaves their posts out (UX "Snooze")
+          const until = untilNow(snoozes, "ib", w.name);
+          return (
           <li key={w.name} className="list-row artist-row" data-testid="ib-watch-row" data-artist={w.name}>
             <button type="button" className="artist-row-open" onClick={() => getNav().push({ screen: { kind: "ibArtist", name: w.name }, play: null })}>
               <Avatar seed={w.name.toLowerCase()} photo={learnedIcon(w.name)} className="row-mark" />
               <span className="row-text">
                 <b>{w.name.replaceAll("_", " ")}</b>
-                <small>Inkbunny</small>
+                <small data-snoozed={until !== null || undefined}>{until === null ? "Inkbunny" : `Inkbunny · Snoozed until ${untilLabel(until)}`}</small>
               </span>
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
       <p className="list-foot" data-testid="ib-watch-count">
         You watch {s.watches.length} {s.watches.length === 1 ? "artist" : "artists"} on Inkbunny

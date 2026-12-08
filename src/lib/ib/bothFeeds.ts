@@ -2,11 +2,13 @@ import { searchPosts, type Credentials } from "@/lib/e621/client";
 import type { Post, Rating } from "@/lib/e621/types";
 import { DEFAULT_FILTERS, type Filters } from "@/lib/feed/filters";
 import type { BlacklistRule } from "@/lib/query/blacklist";
+import { SUBSCRIPTIONS } from "@/lib/following/feed";
 import { buildQuery, DEFAULT_TAG_LIMIT } from "@/lib/query/build";
 import type { SearchSettings } from "@/lib/settings";
-import { PostQueue, type SlideQueue } from "@/lib/slideshow/queue";
+import { PostQueue, type Hide, type SlideQueue } from "@/lib/slideshow/queue";
 import { storage, type FeedHead } from "@/lib/storage";
 import { feedKey, feedSearch, type Feed, type FeedSpec, type Registry } from "@/state/feeds";
+import { hideSnoozed } from "@/state/snoozes";
 import { ibCall } from "./client";
 import { ibQueue, type IbFeedEnv, type IbFeedSpec, type IbOrder } from "./feeds";
 import { isNewIb, normTime } from "./following";
@@ -43,20 +45,18 @@ export function bothFeedKey(kind: BothKind, env: BothEnv): string {
 /** A post's time as one comparable string, both sites alike (UTC, microseconds), or `NO_KEY` when it has none. */
 export const timeKey = (raw: string | null | undefined): string => normTime(raw) ?? NO_KEY;
 
-/** e621's metatag for the tags you follow (the same as Following's `SUBSCRIPTIONS`; that module is a screen, so not imported here). */
-const SUBSCRIPTIONS = "search:subscriptions";
 /** How long Following on Both waits for Inkbunny's first page before showing e621's alone (UX §10). */
 export const IB_FIRST_PAINT_MS = 1500;
 
 type E6Side = Pick<BothEnv, "ratings" | "e6">;
 
 /** The e621 side, as the registry builds it for a spec (src/state/feeds.ts `get`), but not registered. */
-function e621Queue(spec: FeedSpec, env: E6Side, rules: BlacklistRule[], onChange: () => void): PostQueue {
+function e621Queue(spec: FeedSpec, env: E6Side, rules: BlacklistRule[], onChange: () => void, hide?: Hide): PostQueue {
   const limit = env.e6.user?.tag_query_limit ?? DEFAULT_TAG_LIMIT;
   const feedEnv = { ratings: env.ratings, creds: env.e6.creds, user: env.e6.user };
   const built = { ...buildQuery(feedSearch(spec, feedEnv), limit), rules };
   const creds = env.e6.creds;
-  return new PostQueue(built, spec.filters.media, (tags, page, n, opts) => searchPosts(tags, page, n, creds, opts?.signal, opts?.lane), { username: env.e6.user?.name }, onChange);
+  return new PostQueue(built, spec.filters.media, (tags, page, n, opts) => searchPosts(tags, page, n, creds, opts?.signal, opts?.lane), { username: env.e6.user?.name }, onChange, hide);
 }
 
 /** Your favorites on both sites in one list, newest uploaded first (UX §8). Not fetched until a screen asks. */
@@ -169,7 +169,7 @@ export function bothFollowing(registry: Registry, env: BothFollowingEnv): Feed {
         if (env.e6Failed !== null) e6 = failedQueue(env.e6Failed);
         else if (!env.e6Follows) e6 = emptyQueue();
         else {
-          const q = e621Queue(e6Spec, env, rules, changed);
+          const q = e621Queue(e6Spec, env, rules, changed, hideSnoozed);
           // e621 paints first, from the first page it saved last time (the same record e621-only Following keeps)
           if (env.e6Head) q.seed(env.e6Head.posts, env.e6Head.rawMax);
           e6 = q;

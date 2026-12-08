@@ -37,6 +37,7 @@ import { getPrefs } from "@/state/prefs";
 import { shallow, useStore } from "@/state/store";
 import { EmptyInbox } from "./EmptyInbox";
 import { IbChips } from "./IbChips";
+import { ibNoMatch } from "./params";
 import { useIbFeed } from "./useIbFeed";
 
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
@@ -354,12 +355,12 @@ function InboxFeed({
         route={route}
         anchorKey={feed ? `following:${feed.key}` : undefined}
         empty={(stats) =>
-          filtered || stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 ? (
+          filtered || stats.blacklisted + stats.hidden + (stats.rated ?? 0) + (stats.snoozed ?? 0) > 0 ? (
             <StateBlock
               mood="look"
               screen
               head="No posts match"
-              text="Your filters, ratings or blacklist hide everything in your inbox."
+              text={stats.snoozed ? ibNoMatch(filtered ? 1 : 0, stats) : "Your filters, ratings or blacklist hide everything in your inbox."}
               testId="following-empty"
               actions={
                 filtered && (

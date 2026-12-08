@@ -3338,6 +3338,16 @@ img[data-pic-in] {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
 }
+/* Snooze (DESIGN.md "Snooze"): the sunk banner again, under the artist page's Follow while they sleep, with Wake at its end.
+   16 below it, as under Follow; its words stand at the left though the hero is centred. A row that says it (Artists) is in Link Blue. */
+.artist-hero .snooze-note {
+  width: 100%;
+  margin: 0 0 16px;
+  text-align: left;
+}
+.row-text small[data-snoozed] {
+  color: var(--color-link);
+}
 /* over the player: the same shape in the player's glass */
 .player-nobody {
   position: absolute;

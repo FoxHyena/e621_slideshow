@@ -2,7 +2,7 @@ import type { Post, Rating } from "@/lib/e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "@/lib/query/blacklist";
 import type { SearchSettings } from "@/lib/settings";
 import { getIbFlags } from "@/state/ibFlags";
-import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
+import { acceptPost, PAGE_SIZE, REFILL_THRESHOLD, type Hide, type QueueCause, type QueueStats, type SlideQueue } from "@/lib/slideshow/queue";
 import { adaptSubmission, type IbSubmissionRaw } from "./adapt";
 import { bridgePosts } from "./bridge";
 import { BRIDGE_WAIT_MS, e621User, within } from "./bridgeFeed";
@@ -53,6 +53,8 @@ export interface IbQueueOpts {
   memory?: string | null;
   /** Whether you watch this artist (`getIbWatches().watching`): false, null while the list isn't known */
   watching?: (artist: string) => boolean | null;
+  /** The inbox only: a snoozed artist's post is left out (`state/snoozes.ts`), as it fills and, by `rehide`, once loaded */
+  hide?: Hide;
   /** Hide favorited (S2c): a post the account has favorited on Inkbunny (`favorite`) is passed over, as e621's `-fav:you` does */
   hideFaved?: boolean;
   /** Ids a search page lists (100 when left out): a few for a small preview (an "Inkbunny suggests" card) */
@@ -282,7 +284,21 @@ export class IbQueue implements SlideQueue {
       this.unavailable++;
       return false;
     }
-    return acceptPost(post, { seen: this.seen, media: this.opts.media, rules: this.rules, ctx: this.opts.ctx ?? {}, stats: this.stats });
+    return acceptPost(post, { seen: this.seen, media: this.opts.media, rules: this.rules, ctx: this.opts.ctx ?? {}, stats: this.stats, skip: this.opts.hide });
+  }
+
+  /** An artist was snoozed since these loaded: their posts go in place, with what the hour's limit holds back (as `setRules` does). */
+  rehide() {
+    const hide = this.opts.hide;
+    if (!hide) return;
+    const kept = this.posts.filter((p) => !hide(p));
+    const heldKept = this.held.filter((p) => !hide(p));
+    const gone = this.posts.length - kept.length + this.held.length - heldKept.length;
+    if (gone === 0) return;
+    this.stats.snoozed = (this.stats.snoozed ?? 0) + gone;
+    this.posts = kept;
+    this.held = heldKept;
+    this.onChange();
   }
 
   private async refill(): Promise<void> {

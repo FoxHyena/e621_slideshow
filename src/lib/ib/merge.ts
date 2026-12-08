@@ -210,11 +210,12 @@ export class MergedQueue implements SlideQueue {
   }
 
   get stats(): QueueStats {
-    const s: QueueStats = { hidden: 0, blacklisted: 0, rated: 0 };
+    const s: QueueStats = { hidden: 0, blacklisted: 0, rated: 0, snoozed: 0 };
     for (const l of this.lanes) {
       s.hidden += l.child.queue.stats.hidden;
       s.blacklisted += l.child.queue.stats.blacklisted;
       s.rated = (s.rated ?? 0) + (l.child.queue.stats.rated ?? 0);
+      s.snoozed = (s.snoozed ?? 0) + (l.child.queue.stats.snoozed ?? 0);
     }
     return s;
   }
@@ -292,6 +293,13 @@ export class MergedQueue implements SlideQueue {
 
   setRules(rules: BlacklistRule[]) {
     for (const l of this.lanes) l.child.queue.setRules(rules);
+    this.sync();
+    this.onChange();
+  }
+
+  /** An artist was snoozed: each side drops their loaded posts in place, as for a blacklist line. */
+  rehide() {
+    for (const l of this.lanes) l.child.queue.rehide?.();
     this.sync();
     this.onChange();
   }
