@@ -137,6 +137,41 @@ test("the e621 button's userscript is served, named for updates", async ({ reque
   const script = await res.text();
   expect(script).toContain("// ==UserScript==");
   // the button on e621 says the app's name; the script keeps its name in the manager, so it updates
-  expect(script).toContain('play.textContent = "▶ eLicks21"');
+  expect(script).toContain('"▶ eLicks21"');
   expect(script).toContain("// @name         e621 Slideshow button");
+});
+
+/** e621's search box as its pages draw it (e621ng posts/partials/common/_search), around the userscript. */
+async function e621Page(page: import("@playwright/test").Page, url: string, tags = "") {
+  await page.route("https://e621.net/**", (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><section class="post-search"><form action="/posts" class="post-search-form"><textarea name="tags">${tags}</textarea></form></section><div id="image-and-nav"></div>`,
+    }),
+  );
+  await page.goto(url);
+  const script = await (await page.request.get("/e621-slideshow.user.js")).text();
+  await page.addScriptTag({ content: script });
+}
+
+test("the userscript on a post's page: Open in eLicks21 opens the post; the search button only with a search", async ({ page }) => {
+  await e621Page(page, "https://e621.net/posts/5983958?q=southnorth", "southnorth");
+  await expect(page.locator("#e6ss-post")).toHaveAttribute("href", "https://e621.cumdump.dog/post/5983958");
+  await expect(page.locator("#e6ss-post")).toHaveText("▶ Open in eLicks21");
+  const play = page.locator("#e6ss-slideshow");
+  await expect(play).toHaveText("▶ Play search in eLicks21");
+  await expect(play).toHaveAttribute("href", "https://e621.cumdump.dog/?tags=southnorth");
+  // the post's button comes first, under the search box
+  expect(await page.evaluate(() => document.querySelector("#e6ss-post")?.nextElementSibling?.id)).toBe("e6ss-slideshow");
+
+  await e621Page(page, "https://e621.net/posts/12345");
+  await expect(page.locator("#e6ss-post")).toHaveAttribute("href", "https://e621.cumdump.dog/post/12345");
+  await expect(page.locator("#e6ss-slideshow")).toBeHidden();
+});
+
+test("the userscript on a search page: one button that plays the search", async ({ page }) => {
+  await e621Page(page, "https://e621.net/posts?tags=wolf+solo", "wolf solo");
+  await expect(page.locator("#e6ss-post")).toHaveCount(0);
+  await expect(page.locator("#e6ss-slideshow")).toHaveText("▶ eLicks21");
+  await expect(page.locator("#e6ss-slideshow")).toHaveAttribute("href", "https://e621.cumdump.dog/?tags=wolf+solo");
 });

@@ -43,7 +43,7 @@ import { TagText, tagText } from "@/components/TagText";
 import { useStore } from "@/state/store";
 import { blacklistLine, copyText, defaultFilters, onFeedTag, openArtist } from "./actions";
 import { NotSignedIn } from "@/components/NotSignedIn";
-import { SearchForm } from "./SearchForm";
+import { openPost, SearchForm } from "./SearchForm";
 import { shareUrlFor } from "@/player/share";
 import type { Route } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
@@ -63,6 +63,12 @@ async function replaceScreen(route: Route, sheetOpen: boolean) {
   nav.replace(route);
   if (isLocked()) setLockedY(0);
   else window.scrollTo(0, 0);
+}
+
+/** A pasted post link in the edit sheet: the sheet closes, then the post opens over Results (Back comes back to them). */
+async function openPostFromSheet(id: number) {
+  if (openSheetName()) await getNav().back();
+  openPost(id);
 }
 
 // ---- Results ------------------------------------------------------------------
@@ -191,7 +197,7 @@ export function ResultsScreen({ params }: { params: string }) {
       <FilterSheet sheet={sheet} filters={r.filters} apply={(f) => go({ ...r, filters: f })} />
       {sheet === "edit" && (
         <Sheet title="Search" full testId="sheet-edit">
-          <SearchForm initial={r.tags} onSubmit={search} />
+          <SearchForm initial={r.tags} onSubmit={search} onPost={(id) => void openPostFromSheet(id)} />
         </Sheet>
       )}
       {sheet === "menu" && <ResultsMenu />}

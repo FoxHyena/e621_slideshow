@@ -188,12 +188,25 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
     case "post":
     case "comic":
       return parts.length === 2 && /^[1-9]\d{0,9}$/.test(parts[1]) ? { kind: parts[0], id: Number(parts[1]) } : notFound(path);
+    // e621's own paths, for a link with e621.net swapped for this site (next.config.ts redirects them too, but
+    // the service worker answers a returning visitor from its shell first): the first write puts ours in the bar
+    case "posts":
+      if (parts.length === 1) return { kind: "root", params: e621Search(params) };
+      return parts.length === 2 && /^[1-9]\d{0,9}$/.test(parts[1]) ? { kind: "post", id: Number(parts[1]) } : notFound(path);
+    case "pools":
+      return parts.length === 2 && /^[1-9]\d{0,9}$/.test(parts[1]) ? { kind: "comic", id: Number(parts[1]) } : notFound(path);
     default:
       return notFound(path);
   }
 }
 
 const notFound = (path: string): Screen => ({ kind: "notFound", path });
+
+/** An e621 search link's query as a launch link's (`tags=…` alone; e621's `page=` and the rest don't apply here). */
+function e621Search(params: string): string {
+  const tags = new URLSearchParams(params).get("tags")?.trim();
+  return tags ? new URLSearchParams({ tags }).toString() : "";
+}
 
 /** The `/ib-*` screens, or null for any other path. */
 function parseIbScreen(path: string, parts: string[], params: string): Screen | null {

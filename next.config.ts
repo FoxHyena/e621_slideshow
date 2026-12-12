@@ -112,6 +112,17 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_IB_ANNOUNCE: process.env.NEXT_PUBLIC_IB_ANNOUNCE === "1" ? "1" : "0",
   },
   /**
+   * e621's own paths, so swapping e621.net for this site in a link opens the same thing here: a post,
+   * a pool as a comic, and a search as a launch link (`/?tags=…`; the query comes along by itself).
+   */
+  async redirects() {
+    return [
+      { source: "/posts/:id(\\d{1,10})", destination: "/post/:id", permanent: false },
+      { source: "/pools/:id(\\d{1,10})", destination: "/comic/:id", permanent: false },
+      { source: "/posts", destination: "/", permanent: false },
+    ];
+  },
+  /**
    * The picture viewer's Save (DESIGN.md "A post on its own"): e621's file host lets only e621.net
    * read its files (CORS), so Save asks for the file here, same-origin, and this passes it through.
    * Only e621's own file shape (`/data/ab/cd/<md5>.<ext>`): it proxies nothing else. Owner

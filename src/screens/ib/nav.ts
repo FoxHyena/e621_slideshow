@@ -1,3 +1,4 @@
+import { readPasted } from "@/lib/query/pasted";
 import { bothResultsScreen, resultsScreen } from "@/nav/siteLinks";
 import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
@@ -39,7 +40,10 @@ export function openIbResults(text: string): void {
 
 /** Search on Both, and remember it as a recent one (Both's own list: a Both query is not a tag search nor a keyword search). */
 export function openBothResults(text: string): void {
-  const t = text.trim().replace(/\s+/g, " ");
+  // a pasted e621 post link or number opens the post; a pool's or a search's link searches its tags
+  const pasted = readPasted(text);
+  if (pasted?.kind === "post") return void getNav().push({ screen: { kind: "post", id: pasted.id }, play: null });
+  const t = (pasted ? pasted.tags : text).trim().replace(/\s+/g, " ");
   if (!t) return;
   getPrefs().addBothHistory(t);
   getNav().push({ screen: bothResultsScreen(t), play: null });

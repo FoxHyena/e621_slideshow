@@ -33,7 +33,8 @@ Success: Following is the first thing the owner opens each day, and catching up 
 
 - e621's API: 2 requests/second hard limit; e621.net pages are behind a Cloudflare bot check, so the
   e621ng source is the reference for behavior.
-- The userscript adds "▶ Slideshow" to e621 search pages and opens this app with that search.
+- The userscript adds "▶ eLicks21" to e621 search pages and opens this app with that search, and
+  "▶ Open in eLicks21" to a post's page, which opens that post here.
 - Share links (query + optional sign-in fragment) and launch links are in the wild and must keep working.
 - Content is adult art; most users browse explicit content. Ratings and a client-side blacklist control
   what is shown.
