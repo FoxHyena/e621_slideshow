@@ -57,13 +57,42 @@ export function usePicWait(src: string | null | undefined, onLoad?: () => void, 
   const img = {
     ref: (el: HTMLImageElement | null) => {
       pic.current = el;
-      // one that finished before React could listen (cached, or failed once) is settled too
-      if (el?.complete && el.getAttribute("src")) settle(el.getAttribute("src"));
+      // One that finished before React could listen (cached, or failed once) is settled too. A loaded one at once;
+      // a complete one with nothing in it is broken, or WebKit still reporting the last address as a new one
+      // starts: settled only if a frame on it is still complete, still empty and still for the same address.
+      if (!el || !el.complete) return;
+      const at = el.getAttribute("src");
+      if (!at) return;
+      if (el.naturalWidth > 0) settle(at);
+      else
+        requestAnimationFrame(() => {
+          if (pic.current === el && el.complete && el.naturalWidth === 0 && el.getAttribute("src") === at) settle(at);
+        });
     },
     onLoad: (e: SyntheticEvent<HTMLImageElement>) => {
-      // after 200 ms the band could have been showing: the picture fades in over it
-      if (now() - drawn.at > 200) e.currentTarget.setAttribute("data-pic-in", "");
-      settle(src ?? null);
+      const el = e.currentTarget;
+      const fade = now() - drawn.at > 200;
+      const reveal = () => {
+        // this load's picture is gone (the address changed, as in a retry): its fade and settling aren't the new one's
+        if (el.getAttribute("src") !== (src ?? null)) return;
+        // after 200 ms the band could have been showing: the picture fades in over it
+        if (fade) el.setAttribute("data-pic-in", "");
+        settle(src ?? null);
+      };
+      // `load` is the file in; `decoding="async"` leaves its pixels for later. Fading in (or dropping the band
+      // from) a picture that is not decoded yet is what WebKit draws half-way or not at all until a repaint, so
+      // the reveal waits for the bitmap (a failed decode reveals anyway).
+      // (raced with 2 s, so a decode that hangs can't keep the band on)
+      if (fade && typeof el.decode === "function") {
+        let once = false;
+        const go = () => {
+          if (once) return;
+          once = true;
+          reveal();
+        };
+        el.decode().then(go, go);
+        setTimeout(go, 2000);
+      } else reveal();
       onLoad?.();
     },
     onError: () => {

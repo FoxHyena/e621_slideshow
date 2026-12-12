@@ -8,14 +8,17 @@ import { usePicWait, WaitImg } from "../picWait";
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let complete = false;
+let width = 0;
 let root: Root;
 let host: HTMLDivElement;
 let clock = 1000;
 
 beforeEach(() => {
   complete = false;
+  width = 0;
   clock = 1000;
   Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => complete });
+  Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true, get: () => width });
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   host = document.createElement("div");
   document.body.append(host);
@@ -64,8 +67,26 @@ describe("usePicWait", () => {
 
   it("a picture already complete at mount never keeps waiting", () => {
     complete = true;
+    width = 64;
     render(h(Probe, { src: "a.png" }));
     expect(well().hasAttribute("data-pic-wait")).toBe(false);
+  });
+
+  it("a complete but empty one (failed before React listened) settles a frame on; one that starts again meanwhile does not", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((f) => frames.push(f));
+    complete = true;
+    render(h(Probe, { src: "a.png" }));
+    expect(well().hasAttribute("data-pic-wait")).toBe(true);
+    act(() => frames.splice(0).forEach((f) => f(0)));
+    expect(well().hasAttribute("data-pic-wait")).toBe(false);
+
+    // a retry: WebKit still says complete for a moment after the address changes; the frame finds a load under way
+    render(h(Probe, { src: "b.png" }));
+    expect(well().hasAttribute("data-pic-wait")).toBe(true);
+    complete = false;
+    act(() => frames.splice(0).forEach((f) => f(0)));
+    expect(well().hasAttribute("data-pic-wait")).toBe(true);
   });
 
   it("a reused element given another src waits again, and the old fade-in is gone", () => {

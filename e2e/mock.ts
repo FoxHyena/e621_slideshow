@@ -495,7 +495,7 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     const url = route.request().url();
     state.media.push(url);
     if (url.endsWith(".webm")) return serveClip(route);
-    return route.fulfill({ body: IMG, contentType: url.endsWith(".jpg") ? "image/jpeg" : "image/png" });
+    return route.fulfill({ body: IMG, contentType: url.split("?")[0].endsWith(".jpg") ? "image/jpeg" : "image/png" });
   });
 
   return state;
