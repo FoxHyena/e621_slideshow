@@ -41,6 +41,7 @@ import { shallow, useStore } from "@/state/store";
 import { BothRow } from "./BothRow";
 import { LateChip } from "./LateChip";
 import { EmptyInbox } from "./EmptyInbox";
+import { ibNoMatch } from "./params";
 
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
 const FollowingSheets = lazy(() => import("@/screens/FollowingSheets"));
@@ -266,7 +267,7 @@ function BothFeed({
       headAt.current = { q: e6q, at: Date.now() };
       headSig.current = "";
     }
-    const list = e6q.posts.slice(0, FEED_HEAD_POSTS).map((p) => (favState.overlay.has(p.id) ? { ...p, stats: { ...p.stats, is_favorited: favedOf(favState, p), fav_count: favCountOf(favState, p) } } : p));
+    const list = (e6q.headPosts?.(FEED_HEAD_POSTS) ?? e6q.posts.slice(0, FEED_HEAD_POSTS)).map((p) => (favState.overlay.has(p.id) ? { ...p, stats: { ...p.stats, is_favorited: favedOf(favState, p), fav_count: favCountOf(favState, p) } } : p));
     const sig = list.map((p) => `${p.id}${p.stats.is_favorited ? "f" : ""}`).join();
     if (sig === headSig.current) return;
     headSig.current = sig;
@@ -473,19 +474,28 @@ function BothFeed({
         route={route}
         anchorKey={feed ? `following:${feed.key}` : undefined}
         empty={(stats) =>
-          filtered || stats.blacklisted + stats.hidden + (stats.rated ?? 0) > 0 ? (
+          filtered || stats.blacklisted + stats.hidden + (stats.rated ?? 0) + (stats.snoozed ?? 0) > 0 ? (
             <StateBlock
               mood="look"
               screen
               head="No posts match"
-              text="Your filters, ratings or blacklist hide everything new."
+              text={stats.snoozed ? ibNoMatch(filtered ? 1 : 0, stats) : "Your filters, ratings or blacklist hide everything new."}
               testId="following-empty"
               actions={
-                filtered && (
-                  <button type="button" className="btn-tonal" onClick={() => change({ ...filters, media: DEFAULT_FILTERS.media, hideFaved: false })}>
-                    Reset filters
-                  </button>
-                )
+                filtered || stats.snoozed ? (
+                  <>
+                    {filtered && (
+                      <button type="button" className="btn-tonal" onClick={() => change({ ...filters, media: DEFAULT_FILTERS.media, hideFaved: false })}>
+                        Reset filters
+                      </button>
+                    )}
+                    {stats.snoozed ? (
+                      <button type="button" className="btn-tonal" onClick={() => void getNav().goTab("artists")} data-testid="see-artists">
+                        See your artists
+                      </button>
+                    ) : null}
+                  </>
+                ) : undefined
               }
             />
           ) : followCount === null || followCount === 0 ? (

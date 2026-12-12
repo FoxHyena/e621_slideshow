@@ -48,6 +48,17 @@ export function parseWatches(reply: unknown): IbWatch[] {
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
 }
 
+/**
+ * The names a new watch list no longer holds (Snooze ends for them: unwatching clears it). Nothing for a list still being read, another
+ * account's, or one that came back empty after a longer one: a list can be wrong, and a wrong one must not wake every snooze.
+ */
+export function unwatched(was: IbWatchesState, next: IbWatchesState): string[] {
+  if (was.status !== "ready" || next.status !== "ready" || was.user !== next.user) return [];
+  if (next.watches.length === 0 && was.watches.length > 1) return [];
+  const kept = new Set(next.watches.map((w) => w.name.toLowerCase()));
+  return was.watches.filter((w) => !kept.has(w.name.toLowerCase())).map((w) => w.name);
+}
+
 export interface IbWatchesApi {
   store: Store<IbWatchesState>;
   /** Read the list (once a visit, unless `force`); resolves when it is there or failed. Never rejects. */
@@ -112,6 +123,11 @@ export function createIbWatches(user: () => string | null, call: typeof ibCall =
       const run = call("watchlist", {}, { lane: "page" }).then(
         (r) => {
           if (at !== epoch) return;
+          // a reply with no list is not an empty list: a failed read, the old list stays (an odd answer must not read as "watch no one")
+          if (!Array.isArray((r as { watches?: unknown } | null)?.watches)) {
+            store.set((x) => ({ ...x, status: x.watches.length ? "ready" : "error", error: "unreachable" }));
+            return;
+          }
           readAt = now();
           store.set((x) => ({ ...x, status: "ready", error: null, watches: withTouched(parseWatches(r)) }));
         },

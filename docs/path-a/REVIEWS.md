@@ -1028,3 +1028,80 @@ load (the prints video test; 3 of 3 alone, player untouched); new e2e: the drop 
 pool waiting for it, the drain over 900 ms, the jar's catch-up, reduced motion, the signed-out Sign in
 row; budgets JS cold load **199.1 KB**, CLS 0, 0 long tasks.
 
+## Snooze review round 1 (2026-12-07)
+
+One code review and one UX review of "Snooze an artist for 7 days"; the owner answered the two open questions (an unfollow clears the
+snooze; the Wake toast stays "Woke <artist>").
+
+**Important, fixed**
+1. **Undo and Wake restarted the feeds.** `rehide(woke)` dropped every Following feed that had hidden something: an Undo seconds later
+   sent the reader to the top and refetched (Both: Inkbunny's hour). Now each queue keeps the posts a snooze took out (`snoozedOut`;
+   as they load, and by `rehide`, with Inkbunny's held ones) and `restore()` splices them back by id / inbox time; the merge puts
+   them among what it emitted by its own key, those below the last emitted go through the pump. Tests: `snooze-feeds.test.ts`
+   (e621, inbox, Both: same feed, same order, no fetch; one artist of two waking), `snooze.spec.ts` (the card in view holds, no Following ask).
+2. **Expiry while the app is open** did nothing: loaded posts stayed hidden, rows kept saying "Snoozed until". One timer in
+   `createSnoozes` for the earliest end (and a check when a hidden page comes back) prunes, saves and tells the registry, which restores.
+   Tests with fake timers (`snooze.test.ts`) and e2e (Artists row, open Following).
+3. **A saved first page** kept while an artist slept lacks their posts after the snooze ends by itself. `saveFeedHead` stamps the
+   soonest running e621 snooze end (`snoozeUntil`) and `loadFeedHead` ignores a head past it. Test in `snooze.test.ts`.
+4. **The Artists row coloured the whole line.** Only "Snoozed until …" is in `.snz` (link colour); the Inkbunny row too.
+5. **The Wake pill's hit area** is 44 (`.nobody-sign-in::before`), which also fixes the Sign in banners.
+6. **The note pushed the feed 68 px.** It slides open and shut over 200 ms; when the page is scrolled past the hero the scroll takes
+   the change (measured by how far what follows the note moved, so a browser that anchors itself isn't doubled: Chrome measured 135
+   before that). e2e: Undo from the toast with the page scrolled, the card in view moves at most 2 px.
+7. **The toast** is "Snoozed <name>" over "Left out of Following for 7 days"; Inkbunny is "<name> (Inkbunny)" (Wake too). e2e at 320
+   and 375 with a long name.
+8. **The empty state** says "3 posts are hidden because their artists are snoozed" / "1 post is hidden because its artist is
+   snoozed", with a tonal "See your artists" (Following, Inkbunny, Both).
+9. **An Inkbunny post's ⋯** read the watch list late and the Snooze row popped in under the finger. The list is read at once when it
+   is loaded; else the row's height is held until it is read.
+10. **Dates** use the device's locale (the shapes kept).
+
+**Nits, fixed:** `loadSnoozes` clamps an end to now + 7 days; a write re-reads storage and merges (another tab's snooze isn't lost) and a
+`storage` event is listened to; a post with several artists offers the first that is followed or watched (or asleep, for Wake); the Wake
+pill is labelled "Wake <name>" and the menu row's name is "Wake, until Mon, Dec 14" ("Snooze <name> for 7 days"); the row labels refresh at midnight and at
+expiry; DESIGN.md's heading is "Snoozing an artist".
+
+**Owner's answers, built:** unfollow or unwatch (and a follow no longer listed) clears the snooze like a wake (DECISIONS choice 4, tests
+in `snooze-feeds.test.ts` and `snooze.spec.ts`); "Woke <artist>" stays.
+
+**Left as is:** the post under the reader's finger isn't protected when its artist is snoozed (parity with the blacklist; a post open
+in the viewer is not special-cased: documented in DECISIONS choice 1); Seen and New are untouched (choice 3).
+
+
+## Snooze review round 2 (2026-12-07)
+
+A fresh code review of round 1's commit. Each fix has a test that fails without it.
+
+1. **A saved first page without the snoozed artist's posts was never repaired by Wake.** Paging goes on below the page, so a page
+   stripped of them could not get them back. Chosen: save the page whole (`PostQueue.headPosts`, `freshHead` unfiltered, its count
+   still leaving the sleeping artist out); the seed keeps them for the wake, which restores in place with no fetch. The round-1
+   `snoozeUntil` stamp and the forget on wake are gone. DECISIONS choice 8. Tests: `snooze-feeds.test.ts` (a re-launched queue wakes
+   in place with no fetch; the pill's count), `snooze.test.ts` (a snooze leaves the saved page alone).
+2. **`MergedQueue.restore` could strand a post** below everything emitted, behind a head the merge had passed (twins it dropped). Each
+   lane now looks again from the lowest restored index (`lane.at`). Test: `ib-merge.test.ts` (multi-page Inkbunny posts that emit first,
+   the e621 copies dropped, the restored post still comes out).
+3. **`IbQueue.restore` left `mark` where it was**, so a late e621 match could take out the card in view. `restore` and `rehide` both
+   follow the reached post (a hidden one is stood for by the one before it). Test: `snooze-feeds.test.ts`.
+4. **A timer leak:** `expire` called from outside the timer left its chain running beside the next. It clears the pending timer first.
+   Test: five calls leave one timer.
+5. **Another tab's snooze didn't arm this tab's timer.** The `storage` listener goes through `reload()` (set, arm, tell the screens);
+   `expire` and `put` merge storage before writing, so one tab ending a snooze doesn't write over another's. Tests: `snooze.test.ts`
+   (reload arms and ends on time; another tab's wake; expiry and wake keep the other tab's snooze).
+6. **An odd Inkbunny watch-list reply wiped every Inkbunny snooze.** A reply with no `watches` array is a failed read and the list
+   stays; an empty list after a longer one wakes nothing (`unwatched`, used by the Inkbunny boot). e621: a snooze clears only once the
+   unsubscribe has succeeded (`onUnfollowed`), not when a re-read lacks the follow: the follows list isn't known to come whole (the simpler
+   option; DECISIONS choice 4). Tests: `ib-heart.test.ts`, `follows.test.ts`, `snooze-feeds.test.ts`.
+
+**Nits:** the timer's delay is held to 2^31 - 1 ms (test). `SnoozeNote` reads layout (`getBoundingClientRect`) only inside its observer, and
+moves the page to an absolute place (where it was before the frame plus the note's change) with Chrome's own scroll anchoring off while
+the note moves: the first try at "less what the browser scrolled" still doubled in Chrome from the second frame (measured 126 px for a 68 px
+note), because the browser's step lands after the observer's. The e2e card-in-view check holds (0 to 2 px). `storage.ts` takes
+`SNOOZE_MS` from the rule (`lib/snooze` imports only small modules already in the first load).
+
+**Checks:** tsc, eslint and vitest (1479 tests) clean; `check:gate-off` ok; e2e in Chrome (snooze 21, Following, Inkbunny Following, Both,
+artist, Artists, post-more, toast): all pass but the two Chrome-only failures that also fail on main (`following.spec.ts:315`,
+`toast.spec.ts:36`). Budgets: e621-only 204.9 KB (limit 210), Inkbunny on 231.9 KB (limit 234).
+
+**Left out:** no e2e for a re-launch with a saved first page, or for two tabs; both are unit-tested (`snooze-feeds.test.ts`,
+`snooze.test.ts`).

@@ -15,6 +15,7 @@ import { openPaused } from "@/player/intent";
 import { blacklistLine, sharePost } from "@/screens/actions";
 import { artistScreen, postRef, postScreen } from "@/nav/postLinks";
 import { sitePostUrl } from "@/nav/siteLinks";
+import { SnoozeHold, SnoozeRow, useSnoozeTarget } from "@/screens/snooze";
 import { useScreen } from "@/shell/context";
 import { Sheet } from "@/shell/Sheet";
 import { favedOf, getFavs, heartLands, heartOf } from "@/state/favs";
@@ -22,7 +23,7 @@ import type { Post } from "@/lib/e621/types";
 import type { Feed } from "@/state/feeds";
 import { getGoo } from "@/state/goo";
 import { useStore } from "@/state/store";
-import { siteOf, type PostId } from "@/lib/ib/ids";
+import { siteOf, type PostId, type Site } from "@/lib/ib/ids";
 
 /** `page`: the post page's own ⋯ (no Open post, no Play: the page has none), given its `post`. */
 export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; id: PostId; post?: Post; page?: boolean }) {
@@ -110,6 +111,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           <span>Share post</span>
         </button>
         {onSite}
+        {artist && <PostSnooze site={site} post={post} photo={post.ib?.icon} close={close} />}
         {artist && (
           <button
             type="button"
@@ -130,6 +132,13 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
       )}
     </Sheet>
   );
+}
+
+/** Snooze for 7 days, for the first of the post's artists you follow or watch (or one asleep, for Wake). A place is held while Inkbunny's list is read. */
+function PostSnooze(p: { site: Site; post: Post; photo?: string | null; close: () => unknown }) {
+  const { name, pending } = useSnoozeTarget(p.site, artists(p.post));
+  if (pending) return <SnoozeHold />;
+  return name ? <SnoozeRow site={p.site} name={name} label={artistLabel(p.post, name)} photo={p.photo} close={p.close} /> : null;
 }
 
 /** "Open post": the post's own page (DESIGN.md "A post on its own"), the first row of a post's ⋯. */

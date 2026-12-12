@@ -23,7 +23,7 @@ const KEY = { username: "fox", apiKey: "k" };
 const row = (tag_name: string, id: number): TagSubscription => ({ id, tag_id: id + 1000, tag_name, category: 1, created_at: "" });
 
 /** A fake e621: a follow list with stable ids, and switches for failures. */
-function setup(opts: { list?: string[]; fail?: boolean; t?: { now: number }; remember?: boolean } = {}) {
+function setup(opts: { list?: string[]; fail?: boolean; t?: { now: number }; remember?: boolean; told?: (name: string) => void } = {}) {
   const ids = new Map<string, number>();
   const idOf = (n: string) => ids.get(n) ?? (ids.set(n, 100 + ids.size), ids.get(n)!);
   let subs = [...(opts.list ?? [])];
@@ -45,7 +45,7 @@ function setup(opts: { list?: string[]; fail?: boolean; t?: { now: number }; rem
     }),
   };
   const t = opts.t ?? { now: 1_000_000 };
-  const f = createFollows({ say: (message, o) => said.push({ message, ...o }), signIn }, api as never, () => t.now);
+  const f = createFollows({ say: (message, o) => said.push({ message, ...o }), signIn }, api as never, () => t.now, opts.told);
   f.setAccount(KEY, "fox", opts.remember ?? true);
   return { f, api, said, signIn, t, subs: () => subs, setSubs: (s: string[]) => (subs = s) };
 }
@@ -104,6 +104,31 @@ describe("follows", () => {
     expect(api.unsubscribe).toHaveBeenCalledWith(100, KEY);
     expect(subs()).toEqual([]);
     expect(said[1]).toMatchObject({ message: "Unfollowed artist b" });
+  });
+
+  it("tells of an unfollow only once e621 has confirmed it: not a failed one, not a follow that a re-read no longer lists", async () => {
+    const told = vi.fn();
+    const { f, setSubs, t } = setup({ list: ["artist_a", "artist_b"], told });
+    await f.ensure();
+    f.setFollowed("artist_a", false);
+    // shown unfollowed at once, but e621 hasn't said yes yet
+    expect(told).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(f.store.get().changed).toBe(1));
+    expect(told).toHaveBeenCalledExactlyOnceWith("artist_a");
+    // a list read again that is short of a follow (a reply that came partial) is not an unfollow
+    setSubs([]);
+    t.now += SUBS_TTL + 1;
+    await f.ensure();
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells of nothing when e621 refuses the unfollow", async () => {
+    const told = vi.fn();
+    const { f, said } = setup({ fail: true, list: ["artist_a"], told });
+    await f.ensure();
+    f.setFollowed("artist_a", false);
+    await vi.waitFor(() => expect(said.filter((s) => s.error)).toHaveLength(1));
+    expect(told).not.toHaveBeenCalled();
   });
 
   it("rolls back and says why when e621 fails (the failing mock)", async () => {

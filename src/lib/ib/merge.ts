@@ -113,6 +113,8 @@ export class MergedQueue implements SlideQueue {
   /** bumps on cancel/dispose: a fill that started before it leaves the queue alone */
   private run = 0;
   private first = true;
+  /** where `emit` puts a post when a snooze's posts come back among the emitted ones */
+  private insertAt: number | null = null;
   private shown = new ShownMd5s();
   /**
    * File hashes (every page's) and submission numbers of the Inkbunny posts emitted → the post: an e621 post that arrives later with
@@ -210,11 +212,12 @@ export class MergedQueue implements SlideQueue {
   }
 
   get stats(): QueueStats {
-    const s: QueueStats = { hidden: 0, blacklisted: 0, rated: 0 };
+    const s: QueueStats = { hidden: 0, blacklisted: 0, rated: 0, snoozed: 0 };
     for (const l of this.lanes) {
       s.hidden += l.child.queue.stats.hidden;
       s.blacklisted += l.child.queue.stats.blacklisted;
       s.rated = (s.rated ?? 0) + (l.child.queue.stats.rated ?? 0);
+      s.snoozed = (s.snoozed ?? 0) + (l.child.queue.stats.snoozed ?? 0);
     }
     return s;
   }
@@ -294,6 +297,44 @@ export class MergedQueue implements SlideQueue {
     for (const l of this.lanes) l.child.queue.setRules(rules);
     this.sync();
     this.onChange();
+  }
+
+  /** An artist was snoozed: each side drops their loaded posts in place, as for a blacklist line. */
+  rehide() {
+    for (const l of this.lanes) l.child.queue.rehide?.();
+    this.sync();
+    this.onChange();
+  }
+
+  /**
+   * A snooze ended: each side puts its posts back, and those that belong among what was emitted already go in there, by the merge's
+   * own order (a post below the last one emitted is left to the merge, which reaches it in turn). Nothing is asked of either site.
+   */
+  restore(): Post[] {
+    const back: { lane: Lane; post: Post }[] = [];
+    for (const l of this.lanes) {
+      const ps = l.child.queue.restore?.() ?? [];
+      for (const post of ps) back.push({ lane: l, post });
+      // the lane looks again from the lowest post that came back: a head the merge had passed (below a twin it dropped) is reached again
+      const list = l.child.queue.posts;
+      const at = list.findIndex((p) => ps.some((r) => r.id === p.id));
+      if (at >= 0) l.at = Math.min(l.at, at);
+    }
+    const keyOf = (p: Post) => this.lane(p.id)?.child.key(p) ?? NO_KEY;
+    back.sort((a, b) => (a.lane.child.key(a.post) < b.lane.child.key(b.post) ? 1 : -1));
+    for (const { lane, post } of back) {
+      const k = lane.child.key(post);
+      const at = this.posts.findIndex((q) => keyOf(q) < k);
+      // below everything emitted: the pump reaches it in its turn
+      if (at < 0) continue;
+      this.insertAt = at;
+      lane.taken.add(post.id);
+      this.take(lane, post);
+      this.insertAt = null;
+    }
+    this.sync();
+    this.onChange();
+    return this.posts;
   }
 
   /** The Inkbunny post that was dropped for this e621 post (P9), if any: its twin, for "Also on Inkbunny" */
@@ -434,7 +475,8 @@ export class MergedQueue implements SlideQueue {
   private emit(post: Post) {
     this.noteIb(post);
     this.origin.set(post.id, post);
-    this.posts.push(this.decorate(post));
+    if (this.insertAt === null) this.posts.push(this.decorate(post));
+    else this.posts.splice(this.insertAt, 0, this.decorate(post));
   }
 
   /**
