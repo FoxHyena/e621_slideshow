@@ -10,6 +10,8 @@ import { useState, type ReactNode } from "react";
 import TagInput from "@/components/TagInput";
 import { normTags } from "@/lib/feed/filters";
 import { buildQuery, DEFAULT_TAG_LIMIT } from "@/lib/query/build";
+import { readPasted } from "@/lib/query/pasted";
+import { getNav } from "@/nav/history";
 import { DEFAULT_SEARCH } from "@/lib/settings";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
@@ -17,14 +19,22 @@ import { useStore } from "@/state/store";
 /** Show the tag counter once a search uses this many. */
 const COUNT_FROM = 30;
 
+/** Open an e621 post's own page, over the current screen. */
+export function openPost(id: number): void {
+  getNav().push({ screen: { kind: "post", id }, play: null });
+}
+
 export function SearchForm({
   initial,
   onSubmit,
+  onPost = openPost,
   onBack,
   icon,
 }: {
   initial: string;
   onSubmit: (tags: string) => void;
+  /** a pasted post link or number (`readPasted`): its page opens instead of a search for it */
+  onPost?: (id: number) => void;
   /** the Search screen's top row: back, the field, and Search once there's something to search */
   onBack?: () => void;
   /** what leads the field in place of the magnifier: the site's mark, while Inkbunny is on (S6) */
@@ -36,6 +46,15 @@ export function SearchForm({
   const used = buildQuery({ ...DEFAULT_SEARCH, tags }, limit).tagCount;
   const over = used > limit;
   const submit = () => {
+    // a pasted e621 link or a post number isn't a tag: e621 would find nothing for it
+    const pasted = readPasted(tags);
+    if (pasted?.kind === "post") return onPost(pasted.id);
+    if (pasted) {
+      // a search link's tags: past your tag limit they stay in the box, where the counter says so
+      const t = normTags(pasted.tags);
+      if (buildQuery({ ...DEFAULT_SEARCH, tags: t }, limit).tagCount > limit) return setTags(t);
+      return onSubmit(t);
+    }
     if (!over) onSubmit(normTags(tags));
   };
   const go = (

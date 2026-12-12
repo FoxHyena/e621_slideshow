@@ -70,6 +70,8 @@ Signed out, **For You** shows what's popular and Search works as usual.
 - **Hold a grid tile** (or right-click it on a computer) for Favorite, Open artist, Play from here and
   Open on e621.
 - **Search** with e621 autocomplete; any e621 syntax works. Searches can be saved with the star.
+  Paste an e621 link instead: a post's link (or `#123`, `id:123`, a post number of 5+ digits) opens
+  that post, a pool's link plays the pool, and a search's link runs its tags.
 - Your place in each feed is kept across Back, tab switches and reloads.
 
 ### Artist pages
@@ -277,11 +279,15 @@ default filters (all ratings and media, newest first), so you see the same posts
 and playback settings (style, speed…) still apply, and nothing is saved. The [userscript](#userscript)
 uses these.
 
+**e621's own paths** work here too: swap `e621.net` for this site in a link. `/posts/123` opens the post,
+`/pools/77` the comic, and `/posts?tags=wolf` plays the search as a launch link.
+
 ## Userscript
 
 Adds an **▶ eLicks21** button under the search box on e621.net and e926.net. It plays what's in
 the search box (or the pool you're on): the same posts e621 shows, in your saved slideshow style
-and speed.
+and speed. On a post's page, **▶ Open in eLicks21** opens that post here; the search button stays
+(as **▶ Play search in eLicks21**) when the page came from a search.
 
 ### Install
 

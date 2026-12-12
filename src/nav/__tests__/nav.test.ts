@@ -46,6 +46,15 @@ describe("routes", () => {
     expect(p("/search?tags=wolf&post=1").screen).toEqual({ kind: "results", params: "tags=wolf&post=1" });
   });
 
+  it("reads e621's own paths: a link with e621.net swapped for this site", () => {
+    expect(p("/posts/5983958?q=southnorth")).toEqual({ screen: { kind: "post", id: 5983958 }, play: null });
+    expect(routeUrl(p("/posts/5983958?q=southnorth"))).toBe("/post/5983958");
+    expect(p("/pools/77").screen).toEqual({ kind: "comic", id: 77 });
+    expect(p("/posts?tags=wolf+solo&page=2").screen).toEqual({ kind: "root", params: "tags=wolf+solo" });
+    expect(p("/posts").screen).toEqual({ kind: "root", params: "" });
+    for (const u of ["/posts/0", "/posts/x", "/posts/1/2", "/pools", "/pools/x"]) expect(p(u).screen.kind).toBe("notFound");
+  });
+
   it("treats unknown paths as not found", () => {
     for (const u of ["/nope", "/settings/nope", "/artist", "/artist/a/b", "/for-you/x", "/artist/%E0%A4%A"]) {
       expect(p(u).screen.kind).toBe("notFound");
