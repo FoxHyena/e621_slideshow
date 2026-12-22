@@ -138,6 +138,11 @@ Sheets (bottom sheets on phone, popovers on desktop; each adds a history entry, 
   "Update ranking"). Posts go in only on pill tap (smooth-scroll to top,
   then insert with a slide-down) or pull to refresh. Inserting keeps the card under the header in place
   (measure, insert, `scrollBy` the difference), since Safari has no `overflow-anchor`.
+- **Reading a list again never takes it away** (2026-12-21): a refresh (the pill, a pull, ⋯ › Refresh), Retry on Both's row, and
+  Favorites after a heart elsewhere read the new list beside the one on show. It takes over once its first page is in and it reaches
+  the place you're at; an open player or sheet holds it until it closes. If it can't be read, the old list stays: Following says
+  "Couldn't refresh: …" and offers the pill again if it was up; Favorites says nothing and asks again on the next visit. Following's
+  status line reads "Refreshing…" meanwhile.
 - **Chrome on scroll:** the large title collapses to a 44 px bar; the chips row and the Play button hide on
   scroll down and return on scroll up.
 - **Bottom stack** (bottom to top, each above `env(safe-area-inset-bottom)`): tab bar → Play button

@@ -13,8 +13,8 @@ import { MergedQueue } from "@/lib/ib/merge";
 import { IbQueue } from "@/lib/ib/queue";
 import { onSiteTag } from "./tags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
+import { useReread } from "@/screens/reread";
 import { useScreen } from "@/shell/context";
-import { getFavs } from "@/state/favs";
 import { getArtists } from "@/state/artists";
 import { getFeeds } from "@/state/feeds";
 import { bothFavLine, ibFavCount } from "@/state/favTotals";
@@ -25,22 +25,13 @@ import { BothRow } from "./BothRow";
 import { IbChips } from "./IbChips";
 import { useBothFavorites } from "./useBothFeed";
 
-/** The heart count this screen last saw, kept across its remounts: a heart given elsewhere since means the list is read again. */
-let seenChanged: number | null = null;
-
 export function BothFavoritesScreen() {
-  const { entry, visible, sheet } = useScreen();
+  const { entry, sheet } = useScreen();
   const [media, onMedia] = useState(DEFAULT_FILTERS.media);
   const feed = useBothFavorites(media);
   useStore(feed?.version ?? getFeeds().generation, (v) => v);
   const [grid, setGrid] = useState(false);
-  useEffect(() => {
-    if (!visible || !feed) return;
-    const { changed: e6, changedIb } = getFavs().store.get();
-    const changed = e6 + changedIb;
-    if (seenChanged !== null && seenChanged !== changed) getFeeds().drop(feed.key);
-    seenChanged = changed;
-  }, [visible, feed]);
+  useReread(feed, (s) => s.changed + s.changedIb);
   const route = entry.route;
   const q = feed?.queue instanceof MergedQueue ? feed.queue : null;
   // the count line (S5): what each site holds; Inkbunny's is known once its first page is in

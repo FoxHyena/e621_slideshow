@@ -13,7 +13,7 @@ import { mediaKind, type Post, type TagCategoryName } from "@/lib/e621/types";
 import { GRID, gridRange, indexAt, layoutGrid, layoutRows, mediaHeight, plainRows, tallCap, tileAt, visibleRange, type FeedRow } from "@/lib/feed/layout";
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import { tagTargetsChunk } from "@/shell/lazy";
-import type { Feed } from "@/state/feeds";
+import { noteHere, type Feed } from "@/state/feeds";
 import type { QueueStats } from "@/lib/slideshow/queue";
 import { ErrorPanel, SitePanel, SlowDownPanel, SlowDownRow } from "@/components/State";
 import { skipBackOff } from "@/lib/e621/client";
@@ -356,17 +356,20 @@ export function FeedView({
     else if (!q.loading && posts.length > 0) void q.ensure(posts.length - 1);
   });
 
-  // Posts hidden above the view (a new blacklist line) or a new width move the cards: keep the first
-  // card in view where it was, so what's under your finger stays put (UX §5 "hides in place").
-  const keep = useRef<{ id: PostId; top: number } | null>(null);
+  // Posts hidden above the view (a new blacklist line), a list read again or a new width move the cards: keep the first
+  // card in view where it was, so what's under your finger stays put (UX §5 "hides in place"). If that one is gone (a
+  // favorite taken back), the next one that is still here.
+  const keep = useRef<{ id: PostId; top: number }[]>([]);
   useLayoutEffect(() => {
-    const k = keep.current;
-    if (k && !grid && !isLocked()) {
-      const i = posts.findIndex((p) => p.id === k.id);
-      if (i >= 0 && topOf(i) !== k.top) window.scrollBy(0, topOf(i) - k.top);
-    }
+    if (!grid && !isLocked())
+      for (const k of keep.current) {
+        const i = posts.findIndex((p) => p.id === k.id);
+        if (i < 0) continue;
+        if (topOf(i) !== k.top) window.scrollBy(0, topOf(i) - k.top);
+        break;
+      }
     const i = rows.length && view.top > 0 ? postAt(Math.min(indexAt(layout, view.top), rows.length - 1)) : -1;
-    keep.current = i >= 0 && !grid ? { id: posts[i].id, top: topOf(i) } : null;
+    keep.current = i >= 0 && !grid ? posts.slice(i, i + 4).map((p, k) => ({ id: p.id, top: topOf(i + k) })) : [];
   });
 
   // The grid switched on or off: the page's offset alone would land somewhere else (the grid is far
@@ -440,18 +443,22 @@ export function FeedView({
     if (!Number.isFinite(top)) return;
     const listTop = el.getBoundingClientRect().top + window.scrollY;
     window.scrollTo(0, Math.max(0, listTop + top - REVEAL_GAP));
-    keep.current = null;
+    keep.current = [];
     // a saved place still being looked for doesn't take the view back later
     restored.current = true;
   });
 
   // The furthest post on screen (any part of it), read from the page after the switches above have scrolled it: Inkbunny's
   // late e621 match leaves it and those above it, and may still hide what the reader hasn't reached (P3). Not `ensure`'s index.
+  // The feed is told too, so one read again reaches this far before it takes this one's place (`feeds.ts` `renew`).
   useLayoutEffect(() => {
-    const m = q.reached && width > 0 && posts.length > 0 ? measure() : null;
-    if (!m || !q.reached) return;
-    const y = m.top + m.height;
-    q.reached(Math.min(posts.length - 1, grid ? Math.ceil(y / tiles.pitch) * tiles.cols - 1 : postAt(Math.min(indexAt(layout, y), rows.length - 1))));
+    const m = width > 0 && posts.length > 0 ? measure() : null;
+    if (!m) return;
+    const at = (y: number) => (grid ? Math.floor(y / tiles.pitch) * tiles.cols : postAt(Math.min(indexAt(layout, y), rows.length - 1)));
+    const last = Math.min(posts.length - 1, at(m.top + m.height) + (grid ? tiles.cols - 1 : 0));
+    q.reached?.(last);
+    const first = Math.max(0, Math.min(last, at(m.top)));
+    noteHere(feed, m.top > 0 ? { id: posts[first].id, index: last, span: last - first } : null);
   });
 
   // The player closing over this list centres the last post it showed (or the nearest older one).

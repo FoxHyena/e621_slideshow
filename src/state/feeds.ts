@@ -15,7 +15,9 @@ import { SUBSCRIPTIONS } from "@/lib/following/feed";
 import { parseBlacklist, type BlacklistRule } from "@/lib/query/blacklist";
 import { buildQuery, DEFAULT_TAG_LIMIT, favoritesTags } from "@/lib/query/build";
 import type { SearchSettings } from "@/lib/settings";
-import { PostQueue, type PageFetcher, type SlideQueue } from "@/lib/slideshow/queue";
+import { PAGE_SIZE, PostQueue, type PageFetcher, type SlideQueue } from "@/lib/slideshow/queue";
+import type { PostId } from "@/lib/ib/ids";
+import { isLocked, whenUnlocked } from "@/nav/scroll";
 import { blacklistOf, getPrefs } from "./prefs";
 import { getSession } from "./session";
 import { getSnoozes, hideSnoozed } from "./snoozes";
@@ -52,6 +54,18 @@ export interface Feed {
   lastUsed: number;
   /** never evicted; its owner drops it when done with it (For You's rankings, costly to redo) */
   keep: boolean;
+  /** makes its queue, for `renew` to make another */
+  make: (onChange: () => void) => SlideQueue;
+  /** where the reader is in it: the first post in view and how many are (null: at the top). FeedView writes it. */
+  here?: { id: PostId; index: number; span: number } | null;
+}
+
+export const noteHere = (f: Feed, here: Feed["here"]): void => void (f.here = here);
+
+/** What came of a `renew`: `error` is why the old list stayed; neither, and the list was let go meanwhile (another account, a filter). */
+export interface Renewed {
+  ok: boolean;
+  error?: string;
 }
 
 /** The search a feed runs, with Favorites' `fav:` and Hide-favorited's `-fav:` filled in. */
@@ -86,6 +100,12 @@ export interface Registry {
   custom(key: string, make: (onChange: () => void, rules: BlacklistRule[]) => SlideQueue, opts?: { keep?: boolean }): Feed;
   /** A screen is showing the feed; the returned function lets it go. */
   retain(feed: Feed): () => void;
+  /**
+   * Read a feed again without taking away the one on show: the new one loads beside it and takes its place once it has its first
+   * page (and has reached the reader's place). If it fails, the old one stays and `error` says why. `build` makes a feed of another
+   * key instead; `swapped` runs just before the screens hear of it. A second ask while one is under way joins it.
+   */
+  renew(feed: Feed, opts?: { build?: (reg: Registry) => Feed; swapped?: (next: Feed) => void }): Promise<Renewed>;
   /** Drop a feed so the next `get` starts it over. */
   drop(key: string): void;
   /**
@@ -99,6 +119,8 @@ export interface Registry {
    * feed matched, since a screen may hold one the registry evicted.
    */
   dropWhere(prefix: string): void;
+  /** Let go of every read under way (`renew`): the account they were made with has left. */
+  stopRenewals(): void;
   peek(key: string): Feed | undefined;
   size(): number;
   /** Apply a new blacklist to every live feed. */
@@ -135,6 +157,15 @@ export function createRegistry(
   const generation = createStore(0);
   const bindings = createStore(0);
   let rules = parseBlacklist(blacklist);
+  /** the feeds being read again: the one on show → the one that will take its place */
+  const renewals = new Map<Feed, { next: Feed; done: Promise<Renewed> }>();
+  const stopRenewal = (f: Feed) => {
+    const r = renewals.get(f);
+    renewals.delete(f);
+    r?.next.queue.dispose?.();
+  };
+  /** every feed a change to what is hidden must reach: those in the registry, and those about to be */
+  const everyFeed = () => [...feeds.values(), ...[...renewals.values()].map((r) => r.next)];
 
   // Dropping only forgets the feed: a hidden screen (and its player) may still hold and page it.
   // Its waiting requests go, though; paging it again asks afresh.
@@ -146,6 +177,7 @@ export function createRegistry(
   /** Stop and drop the feeds that match (the account changed: what one account saw is not served to the next). Screens ask again. */
   const dropMatching = (test: (f: Feed) => boolean, always = false) => {
     let any = always;
+    for (const [f, r] of [...renewals]) if (test(f) || test(r.next)) stopRenewal(f);
     for (const f of [...feeds.values()]) {
       if (!test(f)) continue;
       f.queue.dispose?.();
@@ -154,11 +186,14 @@ export function createRegistry(
     }
     if (any) generation.set((g) => g + 1);
   };
+  const create = (key: string, spec: FeedSpec | null, make: (onChange: () => void) => SlideQueue, keep = false): Feed => {
+    const version = createStore(0);
+    return { key, spec, queue: make(() => version.set((v) => v + 1)), version, refs: 0, lastUsed: now(), keep, make };
+  };
   const add = (key: string, spec: FeedSpec | null, make: (onChange: () => void) => SlideQueue, keep = false): Feed => {
     let f = feeds.get(key);
     if (!f) {
-      const version = createStore(0);
-      f = { key, spec, queue: make(() => version.set((v) => v + 1)), version, refs: 0, lastUsed: now(), keep };
+      f = create(key, spec, make, keep);
       feeds.set(key, f);
       evict(f);
     }
@@ -174,6 +209,7 @@ export function createRegistry(
   const unheld = (f: Feed) => {
     if (f.refs > 0 || f.keep) return;
     for (const b of bound.values()) if (b === f) return;
+    stopRenewal(f);
     f.queue.cancel?.();
   };
   const evict = (keep: Feed) => {
@@ -188,9 +224,68 @@ export function createRegistry(
     }
   };
 
-  return {
+  /** Whether a feed read again has reached where the reader is in the one on show: that post and the rest of the view, or well past where it stood. */
+  const reaches = (q: SlideQueue, here: Feed["here"]): boolean => {
+    if (q.exhausted) return true;
+    if (!here) return q.posts.length > 0;
+    const i = q.posts.findIndex((p) => p.id === here.id);
+    return q.posts.length > (i < 0 ? here.index + PAGE_SIZE : i + here.span);
+  };
+  const renew = async (f: Feed, next: Feed, swapped?: (next: Feed) => void): Promise<Renewed> => {
+    const q = next.queue;
+    // nothing on show to keep (an error, an empty list): the new one shows itself loading, as a first load does
+    const bare = f.queue.posts.length === 0;
+    for (let idle = 0; !bare; ) {
+      // an open player or sheet keeps the list it was opened over; the reader may be further on when it closes
+      while (isLocked()) await whenUnlocked();
+      if (renewals.get(f)?.next !== next) return { ok: false };
+      // (on Both, a side that answered for the old list and fails now is a failure too: its posts would vanish)
+      const lost = q.failures?.find((x) => x.cause !== "cap" && !f.queue.failures?.some((o) => o.site === x.site));
+      const error = q.error ?? lost?.message ?? (idle > 2 ? "no answer" : null);
+      if (error !== null) {
+        stopRenewal(f);
+        return { ok: false, error };
+      }
+      if (reaches(q, f.here)) break;
+      const n = q.posts.length;
+      await q.ensure(n - 1);
+      idle = q.posts.length === n ? idle + 1 : 0;
+    }
+    renewals.delete(f);
+    const at = feeds.get(next.key);
+    // someone started this list over meanwhile
+    if (at && at !== f && next.key === f.key) {
+      q.dispose?.();
+      return { ok: false };
+    }
+    if (at) drop(at);
+    next.here = f.here;
+    next.lastUsed = now();
+    feeds.set(next.key, next);
+    evict(next);
+    swapped?.(next);
+    generation.set((g) => g + 1);
+    if (bare) await q.ensure(0);
+    return { ok: true };
+  };
+
+  const api: Registry = {
     generation,
     bindings,
+    renew(f, { build, swapped } = {}) {
+      const under = renewals.get(f);
+      if (under) return under.done;
+      const q = f.queue;
+      // still on its first page: that is the fresh list
+      if (q.loading && q.posts.length === 0) {
+        swapped?.(f);
+        return q.ensure(0).then(() => ({ ok: true }));
+      }
+      const next = build ? build({ ...api, custom: (key, make, opts) => create(key, null, (onChange) => make(onChange, rules), opts?.keep) }) : create(f.key, f.spec, f.make, f.keep);
+      const r = { next, done: Promise.resolve<Renewed>({ ok: false }) };
+      renewals.set(f, r);
+      return (r.done = renew(f, next, swapped));
+    },
     get(spec, env) {
       const key = feedKey(spec, env);
       return add(key, spec, (onChange) => {
@@ -217,12 +312,16 @@ export function createRegistry(
     drop(key) {
       // An evicted feed (a hidden tab's) is gone already: screens still holding it move on all the same.
       const f = feeds.get(key);
-      if (f) drop(f);
+      if (f) {
+        stopRenewal(f);
+        drop(f);
+      }
       generation.set((g) => g + 1);
     },
     dropKept: () => dropMatching((f) => f.keep),
     // always says so: a feed evicted earlier is no longer here to match, yet a hidden screen still holds it (and its queue of the old account)
     dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix), true),
+    stopRenewals: () => [...renewals.keys()].forEach(stopRenewal),
     peek: (key) => feeds.get(key),
     size: () => feeds.size,
     setBlacklist(text) {
@@ -232,15 +331,16 @@ export function createRegistry(
       const has = lines(next);
       rules = next;
       if ([...had].some((l) => !has.has(l))) {
+        api.stopRenewals();
         feeds.clear();
         generation.set((g) => g + 1);
         return;
       }
       if (had.size === has.size) return;
-      for (const f of feeds.values()) f.queue.setRules(next);
+      for (const f of everyFeed()) f.queue.setRules(next);
     },
     rehide() {
-      for (const f of feeds.values()) {
+      for (const f of everyFeed()) {
         f.queue.rehide?.();
         f.queue.restore?.();
       }
@@ -267,6 +367,7 @@ export function createRegistry(
     },
     bound: (entryKey) => bound.get(entryKey),
   };
+  return api;
 }
 
 let instance: Registry | null = null;
@@ -296,6 +397,7 @@ export function getFeeds(): Registry {
       if (next === account) return;
       const had = account;
       account = next;
+      reg.stopRenewals();
       if (had !== null) reg.dropKept();
       // Both holds this account too (its e621 child was made with the old key)
       reg.dropWhere("both:");

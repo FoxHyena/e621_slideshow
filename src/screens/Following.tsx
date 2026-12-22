@@ -35,7 +35,7 @@ import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/
 import { BothFollowingScreen, IbFollowingScreen, IbNag, SignInE621Row } from "@/shell/lazy";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openSignIn } from "./actions";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useFeed } from "./feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, scrollUp, useFeed, useRefresh } from "./feedParts";
 import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 
 /** only the signed-in feed pulls to refresh: a signed-out cold load never fetches it */
@@ -80,19 +80,6 @@ function toTop(visible: boolean) {
   if (!visible) return;
   if (isLocked()) setLockedY(0);
   else window.scrollTo(0, 0);
-}
-
-/** Smooth-scroll to the top (instant with reduced motion), then run `then`. */
-function scrollUpThen(then: () => void) {
-  if (isLocked() || window.scrollY <= 0) return then();
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
-  const started = performance.now();
-  const wait = () => {
-    if (window.scrollY <= 1 || performance.now() - started > 900) then();
-    else requestAnimationFrame(wait);
-  };
-  requestAnimationFrame(wait);
 }
 
 /** The new-posts pill's label: "↑ 6 new posts", "↑ 30+ new posts", or just "New posts" before a count. */
@@ -441,28 +428,31 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
     getPrefs().setFollowing(f);
     toTop(visible);
   };
-  /** `pill`: the new-posts pill starts from e621's first page read behind the launch's paint, if it's recent. */
-  const refresh = (pill = false) => {
-    if (!feed) return;
+  const { busy, offer, refresh: renew } = useRefresh(feed);
+  const pill = !busy && (offer || fs.newer || fs.stale || !!newer);
+  /** the list stays until the new one is in (feedParts.tsx `useRefresh`) */
+  const refresh = (up = true) => {
     following.clearNewer();
-    setCounted(null);
     lastCheck.current = 0;
-    const behind = readBehind.current;
     readBehind.current = null;
-    const fromBehind = pill && behind?.key === feed.key && Date.now() - behind.at < FEED_HEAD_TTL && !fs.stale;
-    // The saved first page is now old: the new feed starts from e621, not from it.
-    if (session.user && !fromBehind) storage.saveFeedHead(session.user.name, null, session.remember);
-    getFeeds().drop(feed.key);
-    toTop(visible);
+    return renew(pill, up);
   };
-  const showNewer = () => scrollUpThen(() => refresh(true));
+  /** The new-posts pill starts from e621's first page read behind the launch's paint, if it's recent: it is here already. */
+  const showNewer = () => {
+    const behind = readBehind.current;
+    if (!feed || behind?.key !== feed.key || Date.now() - behind.at >= FEED_HEAD_TTL || fs.stale) return void refresh();
+    void scrollUp().then(() => {
+      readBehind.current = null;
+      lastCheck.current = 0;
+      following.clearNewer();
+      getFeeds().drop(feed.key);
+      toTop(visible);
+    });
+  };
   // Pull to refresh: what you follow, and the feed from its first page; the spinner waits for it.
-  const pull = async () => {
-    if (!feed) return;
+  const pull = () => {
     void following.reread();
-    refresh();
-    const env = { ratings: getPrefs().store.get().search.ratings, creds: session.creds, user: session.user };
-    await getFeeds().get(spec, env).queue.ensure(0);
+    return refresh(false);
   };
 
   const caughtNote = fs.marked === "e621" ? "Marked as seen on e621" : fs.marked === "local" ? "Marked as seen on this device" : undefined;
@@ -474,7 +464,9 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
         <PullToRefresh enabled={visible && !sheet && !play} onRefresh={pull} />
       </Suspense>
       <p className="screen-sub" aria-live="polite" data-testid="following-status">
-        {label && unseen > 0 ? (
+        {busy ? (
+          REFRESHING
+        ) : label && unseen > 0 ? (
           <>
             <b>{label}</b> since your last visit
           </>
@@ -483,7 +475,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
         )}
       </p>
       <ChipsRow filters={filters} chips={CHIPS} onChange={change} />
-      {(fs.newer || fs.stale || newer) && (
+      {pill && (
         <div className="top-pill-row">
           <button type="button" className="top-pill" onClick={showNewer} data-testid="new-posts-pill">
             <ArrowUp aria-hidden /> {newPostsLabel(newer)}
@@ -566,7 +558,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
             sheet={sheet}
             count={{ n: newCount, more }}
             canMark={newCount > 0 && !fs.marking}
-            onRefresh={() => refresh()}
+            onRefresh={() => void refresh()}
             onMark={() => attempt.current(true)}
           />
         </Suspense>

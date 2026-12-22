@@ -6,7 +6,7 @@
  * link agree; a filter change replaces this history entry and starts the feed over.
  */
 import { Link2, MoreHorizontal, Search, Star } from "lucide-react";
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
 
 import {
   dateLabel,
@@ -31,8 +31,7 @@ import { Dropdown } from "@/shell/Dropdown";
 import { getNav, openSheetName } from "@/nav/history";
 import { useScreen } from "@/shell/context";
 import { Sheet, SheetAction } from "@/shell/Sheet";
-import { getFavs } from "@/state/favs";
-import { getFeeds, type FeedSpec } from "@/state/feeds";
+import type { FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { getIbFlags } from "@/state/ibFlags";
@@ -48,6 +47,7 @@ import { shareUrlFor } from "@/player/share";
 import type { Route } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { poolIdOf, usePoolFeed, usePoolName } from "@/feed/comics";
+import { useReread } from "./reread";
 import { ALL_RATINGS, FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, Toolbar, useFeed } from "./feedParts";
 
 /**
@@ -316,16 +316,7 @@ function E621Favorites({ params, banner }: { params: string; banner?: ReactNode 
   const { creds, user, ready } = useStore(getSession().store, (s) => s);
   const signedIn = !!creds && !!user;
   const feed = useFeed(spec, null);
-  // Coming back after favoriting or unfavoriting anywhere: read the list again. While you're here a
-  // removed favorite stays (dimmed heart) so nothing vanishes under you.
-  const { visible } = useScreen();
-  const seen = useRef<number | null>(null);
-  useEffect(() => {
-    if (!visible || !feed) return;
-    const changed = getFavs().store.get().changed;
-    if (seen.current !== null && seen.current !== changed) getFeeds().drop(feed.key);
-    seen.current = changed;
-  }, [visible, feed]);
+  useReread(feed, (s) => s.changed);
   const [grid, setGrid] = useState(false);
   const route = entry.route;
   const go = (f: Filters) => {

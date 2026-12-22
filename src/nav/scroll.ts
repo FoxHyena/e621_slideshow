@@ -115,7 +115,13 @@ export function unlockScroll(): void {
   locked = null;
   Object.assign(document.body.style, prev);
   window.scrollTo(0, land);
+  // (two frames: the list has read where it landed by then)
+  requestAnimationFrame(() => requestAnimationFrame(() => waiting.splice(0).forEach((go) => go())));
 }
+
+const waiting: (() => void)[] = [];
+/** Resolves once nothing (the player, a sheet) holds the page: a list under one is never swapped, as its place couldn't be kept. */
+export const whenUnlocked = (): Promise<void> => (locked ? new Promise((go) => waiting.push(go)) : Promise.resolve());
 
 /** While locked, change where the page lands when it unlocks (the player closing onto a post). */
 export function setLockedY(y: number): void {

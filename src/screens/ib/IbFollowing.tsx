@@ -24,7 +24,7 @@ import { paramId } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { openIbSignIn } from "@/screens/actions";
 import { onIbTag } from "./tags";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, useRefresh } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
 import { toast } from "@/shell/toast";
@@ -54,19 +54,6 @@ function toTop(visible: boolean) {
   if (!visible) return;
   if (isLocked()) setLockedY(0);
   else window.scrollTo(0, 0);
-}
-
-/** Smooth-scroll to the top (instant with reduced motion), then run `then`. */
-function scrollUpThen(then: () => void) {
-  if (isLocked() || window.scrollY <= 0) return then();
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
-  const started = performance.now();
-  const wait = () => {
-    if (window.scrollY <= 1 || performance.now() - started > 900) then();
-    else requestAnimationFrame(wait);
-  };
-  requestAnimationFrame(wait);
 }
 
 /** The new-posts pill's words, as e621's: "6 new posts", "100+ new posts". */
@@ -286,17 +273,15 @@ function InboxFeed({
     if (playedNew.current) attempt.current(false);
   }, [play, threshold, posts, fresh]);
 
-  const refresh = () => {
-    if (!feed) return;
-    setCounted(null);
+  const { busy, offer, refresh: renew } = useRefresh(feed);
+  const pill = !busy && (offer || fs.newer || !!newer);
+  // the list stays until the new one is in; that one reads the same threshold: it is the session's
+  const refresh = (up = true) => {
+    fol.setNewer(false);
     lastCheck.current = 0;
     failedAt.current = null;
-    getFeeds().drop(feed.key);
-    toTop(visible);
-    // the next feed reads the same threshold: it is the session's
-    fol.setNewer(false);
+    return renew(pill, up);
   };
-  const showNewer = () => scrollUpThen(refresh);
   const onMedia = (media: typeof filters.media) => {
     getPrefs().setFollowing({ ...filters, media });
     toTop(visible);
@@ -329,10 +314,12 @@ function InboxFeed({
     <>
       {head(unseen > 0 ? label : null, tools)}
       <Suspense fallback={null}>
-        <PullToRefresh enabled={visible && !sheet && !play} onRefresh={async () => refresh()} />
+        <PullToRefresh enabled={visible && !sheet && !play} onRefresh={() => refresh(false)} />
       </Suspense>
       <p className="screen-sub" aria-live="polite" data-testid="following-status">
-        {label && unseen > 0 ? (
+        {busy ? (
+          REFRESHING
+        ) : label && unseen > 0 ? (
           <>
             <b>{label}</b> since your last visit
           </>
@@ -342,9 +329,9 @@ function InboxFeed({
       </p>
       <IbChips media={filters.media} onMedia={onMedia} hideFaved={filters.hideFaved} onHideFaved={onHideFaved} />
       {below}
-      {(fs.newer || newer) && (
+      {pill && (
         <div className="top-pill-row">
-          <button type="button" className="top-pill" onClick={showNewer} data-testid="new-posts-pill">
+          <button type="button" className="top-pill" onClick={() => void refresh()} data-testid="new-posts-pill">
             <ArrowUp aria-hidden /> {pillLabel(newer)}
           </button>
         </div>
@@ -407,7 +394,7 @@ function InboxFeed({
             sheet={sheet}
             count={{ n: newCount, more }}
             canMark={newCount > 0}
-            onRefresh={refresh}
+            onRefresh={() => void refresh()}
             onMark={() => attempt.current(true)}
             where="on this device"
           />

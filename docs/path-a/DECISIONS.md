@@ -3420,3 +3420,13 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Review round 2** (docs/path-a/REVIEWS.md "Snooze review round 2"): the saved first page kept whole (choice 8), a restored post never
   stranded in Both, Inkbunny's reached mark following a restore, one expiry timer, another tab's snooze arming this tab's timer
   and merged writes on expiry, an unfollow clearing only once confirmed (choice 4), an odd Inkbunny reply no longer wiping snoozes.
+
+## 2026-12-21 — A list being read again stays on show (audit slice 1)
+- **One rule for Following, Favorites and Both's Retry:** the old list stays until the new one can take over, and for good if it can't be
+  read (`Registry.renew`, ENGINEERING §3). Before, each refresh dropped the feed first, so a slow or failed reply left an empty screen.
+- **Favorites reads quietly.** Nobody asked for that read, so a failure has no toast; the next visit asks again.
+- **On Both, one side failing during a refresh fails the refresh** if that side is in the list on show: taking the new list would drop
+  half the posts. A side that had failed already doesn't hold it back.
+- **The launch's fresh page still swaps at once** (the pill right after a launch): it is in hand, so there is nothing to wait for.
+- Rejected: keeping each screen's own copy of the old posts (seven copies of the same bookkeeping, and the player would page a feed
+  the registry no longer had); merging new posts into the old queue (removed favorites and re-ordered pages can't be told apart).
