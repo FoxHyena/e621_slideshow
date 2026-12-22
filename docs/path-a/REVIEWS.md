@@ -1208,3 +1208,8 @@ A fresh reviewer with the diff and the spec. No important finding verified; one 
 - Not taken: "Try now" clears the other tabs' bookings too (a tap, once; the gap between a tab's own requests stays). A tap on Goo before its
   drawing arrives does nothing, and a drawing that couldn't load stays away until a reload (as every other late chunk). Chat apps that
   open links in a real browser and aren't on the list: Teams, LINE and Kakao name themselves with names that are.
+
+### Round 2 (2026-12-21)
+A new reviewer had the fixes and the whole change. Nothing important. Seen and left: a tab whose turn was already booked sends that one
+request during another tab's "e621 is busy" pause; in the minute after a frozen tab held the lock, two tabs can go over the limit
+between them; a second open tab keeps the account (and its lines) until it is reloaded, as it did before.
