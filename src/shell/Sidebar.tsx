@@ -28,6 +28,7 @@ import { newOnFollowing } from "@/state/following";
 import { getGoo } from "@/state/goo";
 import { getIbFlags } from "@/state/ibFlags";
 import { useSwitch } from "@/state/site";
+import type { FeedSite } from "@/state/sources";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 
@@ -67,9 +68,10 @@ export interface SidebarProps {
   onTab: (t: Tab) => void;
   onSearch: () => void;
   hidden: boolean;
+  face: FeedSite;
 }
 
-export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarProps) {
+export default function Sidebar({ current, onTab, onSearch, hidden, face }: SidebarProps) {
   const narrow = useNarrow();
   const fresh = useStore(newOnFollowing, (n) => n);
   // a link's borrowed sign-in isn't this browser's account
@@ -159,7 +161,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden }: SidebarPro
         />
       )}
       {/* with Inkbunny on, this row IS the switch (it opens the Menu); until its chunk comes, and with Inkbunny off, it is the app's */}
-      {sw ? <LazySiteSwitch fallback={brand} /> : brand}
+      {sw ? <LazySiteSwitch fallback={brand} site={face} /> : brand}
       <div
         ref={tabsRef}
         className="side-tabs"

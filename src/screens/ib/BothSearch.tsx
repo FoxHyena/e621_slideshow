@@ -12,8 +12,12 @@ import { getNav } from "@/nav/history";
 import { BothSearchField } from "./BothSearchField";
 import { openBothResults, openIbArtist } from "./nav";
 
-export function BothSearchForm() {
-  const [text, setText] = useState("");
+export function BothSearchForm({ initial = "", onText }: { initial?: string; onText?: (text: string) => void }) {
+  const [text, set] = useState(initial);
+  const setText = (t: string) => {
+    set(t);
+    onText?.(t);
+  };
   // Inkbunny's guest session takes a login and a rating on its lane: start it as the screen opens, not at the first autosuggest
   useEffect(() => warmIbGuest(), []);
   return (

@@ -326,11 +326,15 @@ test.describe("a visitor without Inkbunny", () => {
     await expect(page.getByTestId("both-note")).toHaveCount(0);
   });
 
-  test("with Inkbunny turned on but the switch on eLicks21, the same link is still Both's, and keeps the switch where it was", async ({ page }) => {
+  test("with Inkbunny turned on but the switch on eLicks21, the same link is still Both's: the switch says Both there, and your pick is kept", async ({ page }) => {
     await setup(page, { site: "e6" });
     await page.goto("/search?site=both&text=fox");
     await expect.poll(() => shown(page)).toEqual(["e5001", "ib9001", "e5002", "ib9002", "e5003", "ib9003"]);
+    // the switch never contradicts the page (DECISIONS 2026-12-21); a page that follows it shows your pick again
+    await expect(page.getByTestId("site-switch")).toHaveAttribute("data-site-is", "both");
+    await page.getByTestId("tab-following").click();
     await expect(page.getByTestId("site-switch")).toHaveAttribute("data-site-is", "e6");
+    expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:site"))).toBe('"e6"');
   });
 });
 

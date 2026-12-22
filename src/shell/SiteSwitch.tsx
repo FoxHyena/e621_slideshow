@@ -22,10 +22,9 @@ import { Menu, MenuRow } from "@/components/Menu";
 import { HEX, TRI } from "@/components/Avatar";
 import { SiteMark, SiteName, SITE_LABEL, type MarkSite } from "@/components/SiteMark";
 import { runTransition } from "@/nav/transition";
-import { getPrefs } from "@/state/prefs";
-import { currentSite, useSwitch } from "@/state/site";
 import { SWITCH_SITES, type FeedSite } from "@/state/sources";
 import { Dropdown, type Place as DropPlace } from "./Dropdown";
+import { flickFrom, switchTo } from "./switchTo";
 import { capTransform, type TubeGeo } from "./tube";
 
 /** A press held this long raises the bubbles under the thumb; a flick must be over before it. */
@@ -51,19 +50,15 @@ function menuPlace(anchor: HTMLElement | null, _box: HTMLDivElement | null, w: n
   return { top: r.bottom + (r.width < 100 ? 8 : 4), left: Math.max(8, Math.min(left, vw - 8 - w)), maxHeight: Math.max(160, innerHeight - r.bottom - 20) };
 }
 
-/** Go to a side. A flick (`how` = roll) uncovers the colours from the bar (or the sidebar), a pick from the switch. */
-function go(next: FeedSite, how: "switch" | "roll", at: { x: number; y: number }, done?: () => void, side = false): void {
-  if (next === currentSite()) return done?.();
+/** Make a change of side show. A flick (`how` = roll) uncovers the colours from the bar (or the sidebar), a pick from the switch. */
+function reveal(change: () => void, how: "switch" | "roll", at: { x: number; y: number }, side: boolean): void {
   const root = document.documentElement;
   if (side) root.dataset.swFrom = "side";
   else delete root.dataset.swFrom;
   root.style.setProperty("--sw-x", `${Math.round(at.x)}px`);
   root.style.setProperty("--sw-y", `${Math.round(at.y)}px`);
   root.style.setProperty("--sw-r", `${Math.ceil(Math.hypot(Math.max(at.x, innerWidth - at.x), Math.max(at.y, innerHeight - at.y)))}px`);
-  runTransition(how, () => {
-    getPrefs().setSite(next);
-    done?.();
-  });
+  runTransition(how, change);
 }
 
 /**
@@ -98,22 +93,23 @@ export function CapInk({ uid, x, transform, site }: { uid: string; x: number; tr
   );
 }
 
-/** `geo`: the tab bar's geometry (the bar variant stands at its right end, after a divider); none in the sidebar. */
-export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
+/** `geo`: the tab bar's geometry (the bar variant stands at its right end, after a divider); none in the sidebar. `site`: the side it shows. */
+export default function SiteSwitch({ geo, site }: { geo?: TubeGeo; site: FeedSite }) {
   const variant = geo ? "bar" : "side";
   const style: CSSProperties | undefined = geo ? { transform: capTransform(geo, "cap"), width: geo.sw, marginLeft: -geo.sw / 2 } : undefined;
-  const site = useSwitch().choice;
   const btn = useRef<HTMLButtonElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [hot, setHot] = useState<FeedSite | null>(null);
   // the face rolls in after a flick (up = the next side rises from below)
-  const [roll, setRoll] = useState<1 | -1 | 0>(0);
+  const [roll, setRoll] = useState<{ d: 1 | -1; to: FeedSite } | null>(null);
   // the mark's ears grow in once the side has changed, not on the first paint
   const [was, setWas] = useState(site);
   const [fresh, setFresh] = useState(false);
   if (was !== site) {
     setWas(site);
     setFresh(true);
+    // a page of another side came up by itself: that isn't a flick
+    if (roll && roll.to !== site) setRoll(null);
   }
   const open = place !== null;
   // the live values the native handlers read
@@ -138,13 +134,17 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
     // the bubbles go first, so the colours are uncovered over a clean screen
     const back = !!document.activeElement?.closest(".sw-bubbles, .drop");
     flushSync(() => close(back));
-    setRoll(0);
-    go(next, "switch", at, undefined, !geo);
+    void switchTo(next, (change) => {
+      setRoll(null);
+      reveal(change, "switch", at, !geo);
+    });
   };
   const flick = (d: 1 | -1) => {
-    const next = SWITCH_SITES[(SWITCH_SITES.indexOf(now.current.site) + d + SWITCH_SITES.length) % SWITCH_SITES.length];
-    setRoll(d);
-    go(next, "roll", geo ? { x: innerWidth / 2, y: innerHeight } : { x: 0, y: innerHeight / 2 }, undefined, !geo);
+    const next = SWITCH_SITES[(SWITCH_SITES.indexOf(flickFrom(now.current.site)) + d + SWITCH_SITES.length) % SWITCH_SITES.length];
+    void switchTo(next, (change) => {
+      setRoll({ d, to: next });
+      reveal(change, "roll", geo ? { x: innerWidth / 2, y: innerHeight } : { x: 0, y: innerHeight / 2 }, !geo);
+    });
   };
 
   // the three hands, native so they run before the tab bar's own drag (which this switch must not start)
@@ -357,7 +357,7 @@ export default function SiteSwitch({ geo }: { geo?: TubeGeo }) {
         data-site-is={site}
         data-mark-only={bar || undefined}
       >
-        <span className="sw-face" key={site} data-roll={roll || undefined}>
+        <span className="sw-face" key={site} data-roll={roll?.d}>
           <SiteMark className={bar ? undefined : "side-mark"} site={site} live={fresh} />
           {/* on a phone's bar the switch is its mark alone (DESIGN.md, owner "Yes, every phone"); the spoken name as ever */}
           {!bar && <SiteName site={site} />}

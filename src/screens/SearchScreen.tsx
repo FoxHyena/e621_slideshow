@@ -5,7 +5,7 @@
  * your favorites. Submitting opens Results.
  */
 import { ChevronRight, ExternalLink, Heart, Star, Trash2 } from "lucide-react";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { SiteMark } from "@/components/SiteMark";
 import { bothResultsScreen } from "@/nav/siteLinks";
 import { BothSearchForm, IbSearchPane } from "@/shell/lazy";
@@ -14,11 +14,13 @@ import { getIbFlags } from "@/state/ibFlags";
 import { useSwitch } from "@/state/site";
 import { TagText, tagText } from "@/components/TagText";
 import { SORT_LABEL } from "@/lib/feed/filters";
+import { carryWords, leftBehind } from "@/lib/query/carry";
 import type { Order } from "@/lib/settings";
 import { getNav } from "@/nav/history";
 import { getArtists } from "@/state/artists";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
+import type { FeedSite } from "@/state/sources";
 import { useStore } from "@/state/store";
 import { defaultFilters, openResults } from "./actions";
 import { SearchForm } from "./SearchForm";
@@ -56,6 +58,9 @@ export function SearchScreen() {
   const { choice, shown: ibOn } = useSwitch();
   const bothHistory = useStore(getPrefs().store, (p) => p.ib.bothHistory);
   const both = choice === "both";
+  // what you typed comes along when you change sides, and is as you left it when you come back: only typing makes a new draft (DECISIONS 2026-12-21)
+  const [draft, setDraft] = useState<{ text: string; site: FeedSite }>({ text: "", site: choice });
+  const field = { initial: carryWords(draft.text, draft.site, choice), onText: (text: string) => setDraft({ text, site: choice }) };
   const recent = both ? bothHistory : history;
   const ibUserNow = useStore(getIbFlags().store, (f) => f.user);
   // only the signed-in account's own count
@@ -72,7 +77,7 @@ export function SearchScreen() {
           Search
         </h1>
         <Suspense fallback={null}>
-          <IbSearchPane />
+          <IbSearchPane {...field} left={leftBehind(draft.text, draft.site, choice)} />
         </Suspense>
       </div>
     );
@@ -83,10 +88,10 @@ export function SearchScreen() {
       </h1>
       {both ? (
         <Suspense fallback={null}>
-          <BothSearchForm />
+          <BothSearchForm {...field} />
         </Suspense>
       ) : (
-        <SearchForm initial="" onSubmit={(t) => openResults(t)} onBack={() => void nav.back()} icon={ibOn ? <SiteMark site="e6" className="field-mark" /> : undefined} />
+        <SearchForm key="e6" {...field} onSubmit={(t) => openResults(t)} onBack={() => void nav.back()} icon={ibOn ? <SiteMark site="e6" className="field-mark" /> : undefined} />
       )}
 
       {recent.length > 0 && (

@@ -16,6 +16,9 @@ export { bothFavorites, bothFeedKey, bothFollowing, bothFollowingEnv, bothSearch
 export { heartFailure, heartNote, heartSignInOffer, ibHeart, READING_LINE, readingOnlyTap } from "./heart";
 export { cachedSubmission, freshSubmission, ibSubmission, rememberSubmission, resetSubmissions, staleSubmission } from "./submission";
 
+// the same page on the other site, for the site switch (src/shell/switchTo.ts)
+export { crossTo, type Crossing } from "./cross";
+
 // The guest screens ride in the core's chunk: a chunk of their own would cost the first load its name (S1f).
 export { BothFavoritesScreen, BothFollowingScreen, BothResultsScreen, BothSearchForm, IbArtistBridge, IbArtistScreen, IbComicScreen, IbFavoritesScreen, IbFollowingScreen, IbPopularScreen, IbResultsScreen, IbNag, IbOpenPill, IbPhotoMark, IbSearchPane, IbSignInSheet, IbWatchRows, SignInE621Row } from "@/screens/ib";
 export { suggestArtists, suggestKeywords, parseArtists, parseKeywords, SUGGEST_DEBOUNCE_MS, SUGGEST_MIN } from "./suggest";

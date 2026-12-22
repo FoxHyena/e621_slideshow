@@ -26,12 +26,15 @@ export function openPost(id: number): void {
 
 export function SearchForm({
   initial,
+  onText,
   onSubmit,
   onPost = openPost,
   onBack,
   icon,
 }: {
   initial: string;
+  /** every change of the field: Search keeps it for the other sides of the switch */
+  onText?: (text: string) => void;
   onSubmit: (tags: string) => void;
   /** a pasted post link or number (`readPasted`): its page opens instead of a search for it */
   onPost?: (id: number) => void;
@@ -40,7 +43,11 @@ export function SearchForm({
   /** what leads the field in place of the magnifier: the site's mark, while Inkbunny is on (S6) */
   icon?: ReactNode;
 }) {
-  const [tags, setTags] = useState(initial);
+  const [tags, set] = useState(initial);
+  const setTags = (t: string) => {
+    set(t);
+    onText?.(t);
+  };
   const { creds, user } = useStore(getSession().store, (s) => s);
   const limit = user?.tag_query_limit ?? DEFAULT_TAG_LIMIT;
   const used = buildQuery({ ...DEFAULT_SEARCH, tags }, limit).tagCount;

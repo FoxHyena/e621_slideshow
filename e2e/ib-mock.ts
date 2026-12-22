@@ -48,6 +48,8 @@ export interface IbMock {
   calls: { script: string; fields: Record<string, string> }[];
   /** what the next calls answer instead (a status and body), until cleared */
   override: ((script: string) => { status: number; body: unknown } | null) | null;
+  /** milliseconds an API call waits before it answers */
+  apiDelay: ((script: string, fields: Record<string, string>) => number) | null;
   /** the users `username_autosuggest` knows (null: every name exists, with the id 77) */
   users: { id: string; value: string; icon?: string }[] | null;
   /** the keywords `search_autosuggest` offers, with their counts */
@@ -171,6 +173,7 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     watchDelay: 0,
     suggested: [],
     mutate: null,
+    apiDelay: null,
   };
   let members = 0;
   /** the searches made with `get_rid=yes`: what each one lists, for the pages asked of it later (S2b) */
@@ -187,6 +190,8 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
     // an undefined body is an empty reply: the app's own server refusing (ENGINEERING §7)
     if (o) return route.fulfill({ status: o.status, contentType: "application/json", body: o.body === undefined ? "" : JSON.stringify(o.body) });
     const reply = (body: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    const wait = mock.apiDelay?.(script, f) ?? 0;
+    if (wait) await new Promise((r) => setTimeout(r, wait));
     if (script === "login") {
       if (mock.loginDelay) await new Promise((r) => setTimeout(r, mock.loginDelay));
       if (f.username === "guest") return reply({ sid: "guest-sid", user_id: "0" });
@@ -231,7 +236,9 @@ export async function mockInkbunny(page: Page, subs: IbMockSub[] = ibSubs(30)): 
         // Both lists favorites by upload date (S4, PLAN P8): newest posted first, whatever the order they were favorited in
         if (f.favs_user_id && f.orderby === "create_datetime") list = [...list].sort((x, y) => (x.ageDays ?? 0) - (y.ageDays ?? 0));
         if (f.dayslimit) list = list.filter((s) => (s.ageDays ?? 0) <= Number(f.dayslimit));
-        if (f.text) list = list.filter((s) => (s.keywords ?? ["red fox"]).some((k) => k.toLowerCase().includes(f.text.toLowerCase())));
+        // a file's MD5, looked for alone (the site switch)
+        if (f.md5 === "yes") list = list.filter((s) => s.md5?.includes(f.text));
+        else if (f.text) list = list.filter((s) => (s.keywords ?? ["red fox"]).some((k) => k.toLowerCase().includes(f.text.toLowerCase())));
         if (f.orderby === "favs") list = [...list].sort((a, b) => (b.favs ?? 3) - (a.favs ?? 3));
         // the signed-in inbox (S2b): what the account hasn't read, newest added first; a guest has none
         if (f.unread_submissions === "yes") {

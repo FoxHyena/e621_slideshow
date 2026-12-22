@@ -6,6 +6,7 @@ import type { Tab } from "@/nav/routes";
 import { calm } from "@/feed/motion";
 import { getGoo } from "@/state/goo";
 import { useSwitch } from "@/state/site";
+import type { FeedSite } from "@/state/sources";
 import { liveGoo, type GooBar } from "./gooLive";
 import { LazyCapInk, LazySiteSwitch } from "./LazySiteSwitch";
 import { useRail } from "./rail";
@@ -51,6 +52,8 @@ interface Props {
   onTab: (t: Tab) => void;
   onSearch: () => void;
   hidden: boolean;
+  /** the side the switch shows (switchFace): the page's own, else the one picked */
+  face: FeedSite;
 }
 
 /**
@@ -92,7 +95,7 @@ interface Scroll {
   wheel: ReturnType<typeof setTimeout> | 0;
 }
 
-function Tube({ current, onTab, hidden }: Props) {
+function Tube({ current, onTab, hidden, face }: Props) {
   const W = tubeWidth(useViewportWidth());
   // the switch stands at the right end while Inkbunny is on (S5); the four tabs share what is left
   const { shown: sw, choice } = useSwitch();
@@ -373,7 +376,7 @@ function Tube({ current, onTab, hidden }: Props) {
           </button>
         </span>
       </span>
-      {sw && <LazySiteSwitch geo={g} />}
+      {sw && <LazySiteSwitch geo={g} site={face} />}
       <svg className="tube-goo" {...box}>
         <defs>
           <filter id={`goo-bar-${uid}`} filterUnits="userSpaceOnUse" x={-40} y={-40} width={W + 80} height={190} colorInterpolationFilters="sRGB">
@@ -403,7 +406,7 @@ function Tube({ current, onTab, hidden }: Props) {
             </g>
           </g>
           {/* the switch shows through where goo covers it, as a tab does: it never scrolls with the tabs */}
-          {sw && <LazyCapInk uid={uid} x={W / 2} transform={capRot} site={choice} />}
+          {sw && <LazyCapInk uid={uid} x={W / 2} transform={capRot} site={face} />}
         </g>
       </svg>
       <span ref={blade} className="tube-blade" />

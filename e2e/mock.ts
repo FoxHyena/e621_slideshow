@@ -280,6 +280,9 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
         const want = new Set(md5s[1].split(","));
         list = list.filter((p) => want.has(p.files.meta.md5));
       }
+      // `source:*…*`: the posts with a source holding that text, whatever its case
+      const source = tags.match(/(?:^| )source:\*(\S+?)\*/);
+      if (source) list = list.filter((p) => p.sources.some((u) => u.toLowerCase().includes(source[1].toLowerCase())));
       const above = tags.match(/(?:^| )id:>(\d+)/);
       if (above) list = list.filter((p) => p.id > Number(above[1]));
       // `id:1,2,3`: those posts (newest first, like e621)
@@ -313,6 +316,15 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     }
 
     if (url.pathname === "/artists.json") {
+      const slow = state.searchDelay("/artists.json", 1);
+      if (slow) await new Promise((r) => setTimeout(r, slow));
+      if (state.searchFails("/artists.json")) return json(route, { success: false, message: "Mock artists failure" }, 500);
+      // `search[name]`: the one with exactly this name (the site switch)
+      const named = url.searchParams.get("search[name]");
+      if (named !== null) {
+        const one = state.artists.filter((a) => a.name.toLowerCase() === named.toLowerCase());
+        return json(route, one.map((a) => ({ id: a.id, name: a.name, is_active: true, urls: a.urls.map((u) => ({ url: u, normalized_url: u, is_active: true })) })));
+      }
       // `*inkbunny.net/<name>*`: any listed link containing the middle (case-blind, like e621)
       const pattern = url.searchParams.get("search[url_matches]") ?? "";
       state.artistLookups.push(pattern);

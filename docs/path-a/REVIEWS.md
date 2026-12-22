@@ -1220,3 +1220,25 @@ and their test, the build id, the history keys the app writes. Nothing important
 build: a post link in a browser asks e621 nothing, a chat app's preview asks once, `/media/` refuses other sites.
 - Seen and left: Next now replays a Back pressed before the page is ready. The app reads the address itself, and `nav.spec.ts` passes.
 - `next dev` rewrites the heading in `AGENTS.md`; committed, as that file says to.
+
+## The switch carries the page, round 1 (2026-12-21, audit slice 3, steps 1 and 2)
+A fresh reviewer with the diff and the spec. Nothing important. Taken:
+- A page left in the frame before the change still said "Left out: …" for a change that never came; Try again asked from whatever page you
+  were on by then. Both end now with the page they belong to.
+- A No to "Also on e621?" didn't count until you left: the way there and back came from memory. Only the page you started from does now.
+- A share link's ratings were dropped without a word. The line names them.
+- After a flick, any later page of another side made the mark roll again. The pools a comic asks for are cancelled with the look-up; the
+  artist's name is asked in the lane of a tap.
+- The builder's own: phone toasts cut after two lines, so every line got shorter.
+
+Not taken: e621's `order:` on the way to Both (Both's own line under the chips says it isn't used); an account changing during a look-up
+(signing in or out opens a sheet or another page, and that ends it); "the newest Yes may not be last" (it is: an answer is taken out and
+put back at the end). Left: Inkbunny shows its search only what your ratings there allow, so a guest can't find an Adult copy by its file.
+
+## The switch carries the page, round 2 (2026-12-21)
+A new reviewer, for round 1's fixes and the whole again. Nothing important. Taken:
+- A line that followed a failure kept its red mark and its Try again (Sonner writes over a toast and keeps what the new one doesn't name).
+- Finding a page's twin can ask both sites, and the line named the one you picked even when the other had failed. It names the one that did.
+- A No to "Also on e621?" counted from the Inkbunny page only; from the e621 artist the switch still went there by e621's link. Both ways now.
+
+Not taken: a page number past the end of a submission carrying its first page's copy. The post page puts the address right by itself first.

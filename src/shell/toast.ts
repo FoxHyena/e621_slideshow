@@ -38,4 +38,6 @@ function run(show: (m: Sonner) => void) {
 
 export const toast = Object.assign((...a: Args): void => run((m) => void m.toast(...a)), {
   error: (...a: Args): void => run((m) => void m.toast.error(...a)),
+  /** Takes a toast away by its id; nothing to load when none was ever asked for. */
+  dismiss: (id: string): void => void ((wanted || !resolve) && mounted.then((m) => m.toast.dismiss(id))),
 });

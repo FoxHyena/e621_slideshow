@@ -17,7 +17,7 @@ import { activeTab, isBothResults, isIbResults, parentOf, screenKey, tabRoot, TA
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
 import { getSession } from "@/state/session";
-import { THEME_COLOR, themeFor } from "@/nav/theme";
+import { switchFace, THEME_COLOR, themeFor } from "@/nav/theme";
 import { ibLinkOut } from "@/nav/postLinks";
 import { IB_WORKER } from "@/lib/ib/worker";
 import { useSwitch } from "@/state/site";
@@ -351,6 +351,7 @@ export default function Shell() {
       <TabBar
         current={lit}
         hidden={barHidden}
+        face={switchFace(cur.route.screen, sw.choice)}
         onTab={(t) => void onTab(t)}
         onSearch={() => {
           // already on Search ("/" again): its field, not a second Search

@@ -1170,3 +1170,20 @@ The audit's P1–P8, highest impact first. Two earlier decisions change here, bo
   Before it was usually the e621 post, lower down.
 - **Not changed:** a multi-page submission still takes the place of an e621 copy when it has loaded, and both show when it hasn't (owner,
   2026-12-01: nothing shown is taken back). Fixing that too would mean waiting for pages nobody has asked for.
+
+## 2026-12-21 — The switch never contradicts the page (owner; audit slice 3)
+- **The owner approved the audit's rule and its steps 1 to 3**, "including where they replace docs/inkbunny/UX.md §18": the switch shows the
+  same subject on the chosen site, or says there's no version there and leaves the page alone. It never contradicts the page on screen.
+  Step 4 (Inkbunny posts in For You) is not approved and not built.
+- **Replaced:** "the switch is only your saved pick" on Results, an artist, a post, a comic and Tune, where a pick changed the name on the
+  switch and nothing else (§18), and "a link does not move the switch" (§14): it doesn't change your pick, but the switch shows the link's
+  site while you're on it. Kept: a link's own colours, Both for a page of either site, and Settings, where only the colours change.
+- **The builder's, to tell the owner:**
+  - A pick with no version there isn't saved: the app stays on the side you were on, everywhere.
+  - An artist is matched by e621's own link or your earlier Yes, never by name. With only a likely name, the line sends you to the question on
+    the page (§17).
+  - What Inkbunny can't take (a minus, `score:`, e621's Score and Date filters) is named in a line, never dropped silently.
+  - The new page takes the old one's place, so Back doesn't walk through each side you tried.
+  - Finding a post on Inkbunny by its file is one new search there, by MD5, only on a pick and only when e621 has no source link.
+- Not taken: moving the page to Both when a pick finds nothing (it would change your side without a word), and guessing with the first
+  search result.

@@ -354,6 +354,7 @@ Both, else stops on the cap block, with a toast either way.
 - Where Inkbunny isn't set up (production before launch): those links show the state block "Inkbunny
   isn't available on this site yet" · Open on Inkbunny.
 - The userscript and every e621 link keep working unchanged.
+- A link shows its own site on the switch too, while you are on it (§18, 2026-12-21). Your pick is kept for the screens that follow it.
 
 ## 14. The Inkbunny theme (owner, 2026-11-30)
 
@@ -379,7 +380,7 @@ The viewer opened from the player keeps the player's theme (so a Both slideshow 
 
 Paths: Both → an Inkbunny post turns Inkbunny at the post (the cue that you're now on Inkbunny), and
 back is the switch's again. Artists › Following → an Inkbunny artist: Inkbunny. Hold a tag on an Inkbunny post →
-Results on Inkbunny: Inkbunny (a link keeps its own site's colours; it does not move the switch).
+Results on Inkbunny: Inkbunny (a link keeps its own site's colours; the switch shows that site while you are there, and your pick is kept).
 
 **The whole screen follows**, tab bar, header, Play, scrims, dividers and focus rings included, so each
 screen has one accent. The app mark keeps its gold and pale blue where it's the app's logo (the sidebar,
@@ -498,6 +499,19 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
 - **First arrival** (owner 2026-12-01): turning Inkbunny on in Settings moves the tabs to their narrower places (70.5 wide at 375, the last 6 short of the divider), grows the switch in at the bar's end and fades the divider in; the app stays on eLicks21. One toast once ever: "Inkbunny is on" / "Change sides at the end of the bar" ("at the top of the sidebar" on a computer; it replaces "Inkbunny turned on · Undo" that time). No tour. Turning it off: the divider and switch fade out (160 ms), then the tabs move back to 84; no toast. The same arrival and welcome play whatever turned Inkbunny on (a link, a post, a keyword), and the user stays on the screen they asked for.
 - **Changing side.** The new colours are uncovered, never faded: a circle from the switch after a pick (560 ms), a rise from the bar
   after a flick (640 ms), by a View Transition (on a computer the circle comes from the mark and the key's or flick's sweep from the sidebar, 720 ms); the tab bar's own colours change at once. Reduced motion: at once.
+- **The switch never contradicts the page** (owner 2026-12-21, in place of "the switch is only your pick"). A page that belongs to one site
+  shows that site on the switch, whatever you picked: an artist, a post, a comic, Tune, Results. A page of one site is part of Both, so on
+  Both it stays Both; Results are of exactly the side they were searched on. **A pick there takes you to the same thing on that side:**
+  - **Results:** the same words, the Media chip and Most favorited. Inkbunny gets the plain words only (`red_fox` as "red fox"); what it can't
+    take is said: "Left out: -gore, e621 filters" (past three, the first two "and 3 more").
+  - **Search with something typed:** the text comes along the same way, and the note under the field names what was left out. Untouched, it is
+    as you typed it when you come back.
+  - **An artist:** by the link e621 keeps, or your own "Yes, same artist" (§17). A matching name alone is never enough.
+  - **A post or comic:** by e621's source link or the same file, on the same page. An Inkbunny comic opens e621's pool of it, else its first page.
+  - **Back again is the page you came from**, whole. The change replaces the page, so Back goes to where you were before it.
+  - **None there:** one line says so ("No copy of this post found on e621") and nothing changes. A flick or S from there goes on to
+    the side after. **Slow:** the page stays, "Looking on Inkbunny…" after half a second; another pick or leaving the page ends the look.
+    **Failed**, or no answer in 15 s: "Couldn't look on Inkbunny", with Try again.
 - **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on
   eLicks21 and Both; the route stays `/for-you`); Following, Favorites (§16); Search (§5; Both is one box for both sites, S6); Artists:
   eLicks21 lists who you follow on e621 with Suggested, stInkBunny only the artists you watch (no Suggested: Inkbunny has no
