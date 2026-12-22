@@ -25,8 +25,8 @@ import { citedSubmissions, isCopyOf } from "./twins";
 export type Crossing =
   /** the page on the other site; `note`: what it couldn't take along */
   | { kind: "to"; screen: Screen; note?: string }
-  /** no version there, in words for the toast */
-  | { kind: "none"; why: string };
+  /** no version there, in words for the toast; `near`: the closest page that side has, offered and never opened by itself */
+  | { kind: "none"; why: string; near?: { name: string; screen: Screen } };
 
 export interface CrossDeps {
   creds: Credentials | null;
@@ -213,8 +213,15 @@ async function cross(s: Screen, to: FeedSite, d: CrossDeps): Promise<Crossing> {
     case "ibPost":
     case "ibComic":
       return crossPost(s, d);
+    // Inkbunny's Search opened from one of its pages: the plain Search follows the switch, with what was typed
+    case "search":
+      return { kind: "to", screen: { kind: "search" } };
+    case "tab":
+      return { kind: "none", why: "For You is only for e621", near: { name: "Popular on Inkbunny", screen: { kind: "popular" } } };
     case "tune":
       return { kind: "none", why: "Tune is only for e621" };
+    case "popular":
+      return { kind: "none", why: "This Popular is only for Inkbunny" };
     default:
       return { kind: "none", why: `There's no ${NAME[to]} version of this page` };
   }

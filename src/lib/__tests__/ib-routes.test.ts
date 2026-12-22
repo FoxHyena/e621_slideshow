@@ -45,12 +45,22 @@ describe("Inkbunny routes (ENGINEERING §5, O6.4)", () => {
 
   it("Inkbunny search results: site=ib and text", () => {
     expect(ib("/search", "?site=ib&text=fox").screen).toEqual({ kind: "results", params: "site=ib&text=fox" });
-    expect(ib("/search", "?site=ib").screen).toEqual({ kind: "search" });
+    // with no words it is Inkbunny's Search, opened from one of its pages (DECISIONS 2026-12-21)
+    expect(ib("/search", "?site=ib").screen).toEqual({ kind: "search", site: "ib" });
+    expect(screenPath({ kind: "search", site: "ib" })).toBe("/search?site=ib");
+    expect(off("/search", "?site=ib").screen).toEqual({ kind: "search" });
     expect(ib("/search", "?text=fox").screen).toEqual({ kind: "search" });
     // tags= is e621's, whatever else is there (S1b round 1, #2)
     expect(isIbResults("site=ib&text=fox")).toBe(true);
     expect(isIbResults("site=ib&text=fox&tags=wolf")).toBe(false);
     expect(isIbResults("tags=wolf")).toBe(false);
+  });
+
+  it("Popular has its own address, and only in a build with Inkbunny", () => {
+    expect(ib("/popular").screen).toEqual({ kind: "popular" });
+    expect(screenPath({ kind: "popular" })).toBe("/popular");
+    expect(ib("/popular/x").screen.kind).toBe("notFound");
+    expect(off("/popular").screen.kind).toBe("notFound");
   });
 
   it("view= opens the viewer only for a value paramId reads back (S1b round 1, #5)", () => {

@@ -1187,3 +1187,15 @@ The audit's P1–P8, highest impact first. Two earlier decisions change here, bo
   - Finding a post on Inkbunny by its file is one new search there, by MD5, only on a pick and only when e621 has no source link.
 - Not taken: moving the page to Both when a pick finds nothing (it would change your side without a word), and guessing with the first
   search result.
+
+## 2026-12-21 — For You and Popular each have a place (owner; audit slice 3, step 3)
+- **Replaced:** "stInkBunny's second tab is Popular, confirmed" (2026-12-01) and "the second tab keeps the route `/for-you`". The owner
+  approved step 3: the tab never changes meaning. It is For You on every side, and Popular is `/popular`.
+- **The builder's, to tell the owner:**
+  - Popular is two taps away on stInkBunny now (Search, then its row), where it was one. A fifth tab doesn't fit the bar beside the switch.
+  - With stInkBunny picked, For You shows eLicks21 on the switch and wears navy and gold: it is e621's. The other tabs stay Inkbunny's.
+  - "Find more artists" and an unknown artist's "Search" used to move the whole app to stInkBunny. They open Inkbunny's Search as a page of
+    its own (`/search?site=ib`) and leave your pick alone.
+- **Left as they are, on purpose:** Back can land on a tab that shows the side you picked since: tabs follow the pick, and the switch says so.
+  A second browser tab keeps its side until it is reloaded: each tab's switch matches its own page, and changing the page under a reader
+  in another tab would be worse.

@@ -41,7 +41,13 @@ export function ownSite(s: Screen): FeedSite | null {
     case "ibArtist":
     case "ibPost":
     case "ibComic":
+    case "popular":
       return "ib";
+    case "search":
+      return s.site ?? null;
+    // For You is made from e621's posts alone
+    case "tab":
+      return s.tab === "for-you" ? "e6" : null;
     case "results":
       return isIbResults(s.params) ? "ib" : isBothResults(s.params) ? "both" : "e6";
     case "post":
@@ -57,6 +63,9 @@ export function ownSite(s: Screen): FeedSite | null {
   }
 }
 
+/** A page that is of one side only, never part of Both: a search is of exactly the side it was made on. */
+export const isExact = (s: Screen): boolean => s.kind === "results" || s.kind === "root" || s.kind === "search";
+
 /**
  * What the switch shows over a page: never the other site's name. A page of one site is part of Both, so on Both it stays Both;
  * Results are of exactly the side they were searched on.
@@ -64,7 +73,7 @@ export function ownSite(s: Screen): FeedSite | null {
 export function switchFace(s: Screen, choice: FeedSite): FeedSite {
   const own = ownSite(s);
   if (own === null) return choice;
-  return choice === "both" && s.kind !== "results" && s.kind !== "root" ? "both" : own;
+  return choice === "both" && !isExact(s) ? "both" : own;
 }
 
 /** The switch's colours: navy and gold for eLicks21 and Both, Inkbunny's for stInkBunny. */

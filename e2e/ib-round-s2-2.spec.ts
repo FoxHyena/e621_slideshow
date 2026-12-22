@@ -34,12 +34,11 @@ test("the sign-in sheet's Show button reaches 44 tall (finding 2)", async ({ pag
   expect(reach).toBeGreaterThanOrEqual(44);
 });
 
-test("Popular's note sits on the same edge as the chips (finding 3; S5: Popular is a tab)", async ({ page }) => {
+test("Popular's note sits on the same edge as the chips (finding 3)", async ({ page }) => {
   await mockE621(page);
   await mockInkbunny(page, subs());
   await ibOn(page);
-  await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
-  await page.goto("/for-you");
+  await page.goto("/popular");
   const note = page.getByTestId("ib-popular-note");
   await expect(note).toBeVisible();
   const [n, c] = [(await note.boundingBox())!, (await page.getByTestId("chip-media").boundingBox())!];

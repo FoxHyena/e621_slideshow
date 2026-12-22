@@ -1,10 +1,9 @@
 "use client";
 
 /**
- * Popular, the second tab on stInkBunny (S5, docs/inkbunny/UX.md §13): Inkbunny's most favorited, Today · Week · Month,
- * in place of For You. It was Search's empty state until the switch; the feed is the same (`{ kind: "popular", days }`),
- * so Play finds it the same way. The span and the Media chip are kept while the app is open, not in the address (a tab's
- * address has no parameters). Lazily loaded with Inkbunny's other screens.
+ * Popular (`/popular`, docs/inkbunny/UX.md §5): Inkbunny's most favorited, Today · Week · Month. A page of its own, opened from
+ * Inkbunny's Following and Search; from S5 to 2026-12-21 it took For You's place in the tab bar on stInkBunny. The span and the
+ * Media chip are kept while the app is open, not in the address. Lazily loaded with Inkbunny's other screens.
  */
 import { Search } from "lucide-react";
 import { useState } from "react";
@@ -12,12 +11,12 @@ import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useGrid } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useGrid } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
-import { TitleRow } from "@/shell/TitleRow";
 import { getFeeds } from "@/state/feeds";
 import { useStore } from "@/state/store";
 import { IbChips } from "./IbChips";
+import { openIbSearch } from "./nav";
 import { ibNoMatch, POPULAR_HEAD, type Media } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
@@ -50,14 +49,15 @@ export function IbPopularScreen() {
   return (
     <GridSet value={setGrid}>
       <div className="screen-frame" data-grid={grid || undefined} data-testid="ib-popular">
-        <TitleRow title="Popular">
-          <div className="tools">
-            <button type="button" className="toolbar-circle tool-search" aria-label="Search" onClick={() => getNav().push({ screen: { kind: "search" }, play: null }, { from: "for-you" })}>
-              <Search aria-hidden />
-            </button>
-            <GridToggle grid={grid} setGrid={setGrid} />
-          </div>
-        </TitleRow>
+        <Toolbar>
+          <button type="button" className="toolbar-circle tool-search" aria-label="Search" onClick={openIbSearch}>
+            <Search aria-hidden />
+          </button>
+          <GridToggle grid={grid} setGrid={setGrid} />
+        </Toolbar>
+        <h1 tabIndex={-1} className="screen-title">
+          Popular
+        </h1>
         <p className="ib-note" data-testid="ib-popular-note">
           Most favorited on Inkbunny {POPULAR_HEAD[days] ?? "this week"}.
         </p>
@@ -66,7 +66,6 @@ export function IbPopularScreen() {
           feed={feed}
           grid={grid}
           route={route}
-          anchorKey="for-you:popular"
           onTag={onIbTag}
           empty={(stats) => (
             <StateBlock

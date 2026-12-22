@@ -91,9 +91,14 @@ export function IbFollowingScreen({ below }: { below?: ReactNode }) {
             text="Sign in to Inkbunny to see its new posts"
             testId="needs-sign-in"
             actions={
-              <button type="button" className="btn-gold" onClick={openIbSignIn} data-testid="ib-following-sign-in">
-                Sign in
-              </button>
+              <>
+                <button type="button" className="btn-gold" onClick={openIbSignIn} data-testid="ib-following-sign-in">
+                  Sign in
+                </button>
+                <button type="button" className="btn-quiet" onClick={() => getNav().push({ screen: { kind: "popular" }, play: null }, { from: "following" })} data-testid="ib-following-popular">
+                  See Popular
+                </button>
+              </>
             }
           />
         )}

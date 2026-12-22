@@ -28,7 +28,10 @@ export type Screen =
   | { kind: "tune" }
   /** `/features`: "What's inside", the app's features as a list (UX.md "Features") */
   | { kind: "features" }
-  | { kind: "search" }
+  /** `site`: Inkbunny's Search opened from one of its pages, whatever side is picked (`/search?site=ib`) */
+  | { kind: "search"; site?: "ib" }
+  /** `/popular`: Inkbunny's most favorited (docs/inkbunny/UX.md §5) */
+  | { kind: "popular" }
   | { kind: "results"; params: string }
   | { kind: "favorites"; params: string }
   /** `params`: the chips (the same filter params as Favorites), left out when none is set */
@@ -159,6 +162,8 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
     }
     case "features":
       return parts.length === 1 ? { kind: "features" } : notFound(path);
+    case "popular":
+      return parts.length === 1 && ib ? { kind: "popular" } : notFound(path);
     case "search": {
       if (parts.length !== 1) return notFound(path);
       const e6Results = new URLSearchParams(params).get("tags") !== null;
@@ -170,7 +175,7 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
         if (!ib && !new URLSearchParams(e6).get("tags")) return { kind: "search" };
         return { kind: "results", params: e6 };
       }
-      return { kind: "search" };
+      return ib && new URLSearchParams(params).get("site") === "ib" ? { kind: "search", site: "ib" } : { kind: "search" };
     }
     case "favorites":
       return parts.length === 1 ? { kind: "favorites", params } : notFound(path);
@@ -245,7 +250,9 @@ export function screenPath(s: Screen): string {
     case "features":
       return "/features";
     case "search":
-      return "/search";
+      return s.site ? `/search?site=${s.site}` : "/search";
+    case "popular":
+      return "/popular";
     case "results":
       return `/search?${s.params}`;
     case "favorites":

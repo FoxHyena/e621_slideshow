@@ -51,10 +51,8 @@ export function openBothResults(text: string): void {
 
 /**
  * Open Search for an Inkbunny keyword: stInkBunny's Search is Inkbunny's; on Both it is the one box for both sites (S6); from
- * eLicks21 (a cold link, or a screen that only knows it is on Inkbunny) the switch goes to stInkBunny first.
+ * eLicks21 (a cold link) it is Inkbunny's Search as a page of its own, and your pick stays (DECISIONS 2026-12-21).
  */
 export function openIbSearch(): void {
-  const prefs = getPrefs();
-  if (currentSite() === "e6") prefs.setSite("ib");
-  getNav().push({ screen: { kind: "search" }, play: null });
+  getNav().push({ screen: currentSite() === "e6" ? { kind: "search", site: "ib" } : { kind: "search" }, play: null });
 }

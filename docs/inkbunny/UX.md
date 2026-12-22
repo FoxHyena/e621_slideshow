@@ -178,9 +178,13 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
     else), apart from e621's and Inkbunny's. Saved searches are e621's and stay as they are on Both (they open e621's Results).
   - **A Both link without Inkbunny** (a build that has none, or Inkbunny turned off) opens e621's half: the words e621 reads, Media,
     and Most favorited as e621's favorites order.
-- **Popular** is **stInkBunny's second tab** (§18), no longer Search's empty state: "Popular", a line "Most favorited on Inkbunny
-  this week.", by favorites (`orderby=favs`, `dayslimit=7`), with the chips **Media** and **Today · Week · Month**. Its span and Media
-  are kept while the app is open, not in the address (a tab's address has no parameters; `/search?span=` is gone).
+- **Popular** is **a page of its own, `/popular`** (owner 2026-12-21; from S5 until then it was stInkBunny's second tab): Back, "Popular",
+  a line "Most favorited on Inkbunny this week.", by favorites (`orderby=favs`, `dayslimit=7`), with the chips **Media** and **Today ·
+  Week · Month**. Its span and Media are kept while the app is open, not in the address. The ways to it: a row "Popular on Inkbunny" (a
+  flame) under Search's field on stInkBunny and Both, "See Popular" beside Sign in on stInkBunny's signed-out Following, and the
+  line a pick of stInkBunny on For You gives. Not in eLicks21's Search.
+- **Inkbunny's own Search, `/search?site=ib`**: "Find more artists" and "Search" on an Inkbunny page open it while the switch is on
+  eLicks21. It is Inkbunny's for as long as you are on it, and your pick stays; a pick there turns it into the plain Search.
 - Results: the usual Results screen, order chip **Newest · Popular** (no score order on Inkbunny).
 - Recent and Saved searches are per site; the Inkbunny side's
   section headers read "Recent on Inkbunny". Tapping a keyword on an Inkbunny post opens Search on
@@ -368,10 +372,11 @@ wears the switch's colours (stInkBunny is Inkbunny's, eLicks21 and Both are navy
 |---|---|
 | `/ib-artist`, `/ib-post`, `/ib-comic`; any Inkbunny post page, viewer or comic | Inkbunny |
 | Inkbunny's Results (`site=ib&text=`) | Inkbunny, whatever the switch says |
-| Following, Popular (the second tab), Artists, Search, Favorites, Settings (Sources included), the features page | the switch's: Inkbunny on stInkBunny, navy and gold on eLicks21 and Both. No pick yet: Both when both are signed in, Inkbunny when it is the only one signed in (§16), else e621 |
+| Popular (`/popular`), Inkbunny's own Search (`/search?site=ib`) | Inkbunny, whatever the switch says |
+| Following, Artists, Search, Favorites, Settings (Sources included), the features page | the switch's: Inkbunny on stInkBunny, navy and gold on eLicks21 and Both. No pick yet: Both when both are signed in, Inkbunny when it is the only one signed in (§16), else e621 |
 | The player | the feed's: an Inkbunny feed Inkbunny, a Both or e621 feed e621 (slides don't flip) |
 | Both feeds | e621 (each Inkbunny post shows its "Inkbunny" footnote) |
-| An e621 post page, comic, artist page, Tune, e621 Results (a link to an e621 page) | e621, whatever the switch says |
+| For You, Tune, an e621 post page, comic, artist page, e621 Results (a link to an e621 page) | e621, whatever the switch says |
 | With Inkbunny off (no switch) | e621 everywhere but a link to an Inkbunny page |
 | Sign-in sheets | their own site's (§2) |
 | Other sheets and toasts | the screen they open over |
@@ -500,7 +505,7 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
 - **Changing side.** The new colours are uncovered, never faded: a circle from the switch after a pick (560 ms), a rise from the bar
   after a flick (640 ms), by a View Transition (on a computer the circle comes from the mark and the key's or flick's sweep from the sidebar, 720 ms); the tab bar's own colours change at once. Reduced motion: at once.
 - **The switch never contradicts the page** (owner 2026-12-21, in place of "the switch is only your pick"). A page that belongs to one site
-  shows that site on the switch, whatever you picked: an artist, a post, a comic, Tune, Results. A page of one site is part of Both, so on
+  shows that site on the switch, whatever you picked: an artist, a post, a comic, For You, Tune, Popular, Results. A page of one site is part of Both, so on
   Both it stays Both; Results are of exactly the side they were searched on. **A pick there takes you to the same thing on that side:**
   - **Results:** the same words, the Media chip and Most favorited. Inkbunny gets the plain words only (`red_fox` as "red fox"); what it can't
     take is said: "Left out: -gore, e621 filters" (past three, the first two "and 3 more").
@@ -512,11 +517,13 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
   - **None there:** one line says so ("No copy of this post found on e621") and nothing changes. A flick or S from there goes on to
     the side after. **Slow:** the page stays, "Looking on Inkbunny…" after half a second; another pick or leaving the page ends the look.
     **Failed**, or no answer in 15 s: "Couldn't look on Inkbunny", with Try again.
-- **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on
-  eLicks21 and Both; the route stays `/for-you`); Following, Favorites (§16); Search (§5; Both is one box for both sites, S6); Artists:
+- **The four tabs mean the same on every side** (owner 2026-12-21, in place of Popular as stInkBunny's second tab). The second tab is always
+  For You, with the spark. For You is made from e621's posts, so there the switch says eLicks21 (or Both, on Both). A pick of
+  stInkBunny says "For You is only for e621" with a flame button that opens Popular, and changes nothing.
+- **What follows the switch.** Colours (§14); Following, Favorites (§16); Search (§5; Both is one box for both sites, S6); Artists:
   eLicks21 lists who you follow on e621 with Suggested, stInkBunny only the artists you watch (no Suggested: Inkbunny has no
   recommendations), Both the two lists as before.
-- **Popular on stInkBunny** (§5): "Popular" title, a note line, chips Media and Today · Week · Month. Shuffle (in the design's chips)
+- **Popular** (`/popular`, §5): Back, "Popular" title, a note line, chips Media and Today · Week · Month. Shuffle (in the design's chips)
   is not built (needs the API's `random`; later).
 - **Your favorites on Both** (owner, 2026-12-01): the row under Search opens one mixed feed of both sites' favorites, newest uploads
   first (§8); its second line, and the line under the screen's title, read "1,284 on e621 · 312 on Inkbunny" (Inkbunny's count once its

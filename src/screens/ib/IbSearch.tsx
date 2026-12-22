@@ -5,7 +5,7 @@
  * autocomplete, the footnote and "Recent on Inkbunny". (Popular, once its empty state, is the second tab on stInkBunny:
  * IbPopular.) Lazily loaded with Inkbunny's other screens.
  */
-import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flame, Heart } from "lucide-react";
 import { useState } from "react";
 import { getNav } from "@/nav/history";
 import { getIbFlags } from "@/state/ibFlags";
@@ -73,8 +73,29 @@ export function IbSearchPane({ initial = "", onText, left = [] }: { initial?: st
       )}
 
       {/* as on e621's side: the way to your favorites (Inkbunny's; Both's Search is its own, BothSearch.tsx) */}
-      {signedIn && !typing && (
+      {!typing && (
         <ul className="list-group">
+          <li>
+            <a
+              href="/popular"
+              className="list-row"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                getNav().push({ screen: { kind: "popular" }, play: null });
+              }}
+              data-testid="ib-open-popular"
+            >
+              <span className="row-well" aria-hidden>
+                <Flame />
+              </span>
+              <span className="row-text">
+                <b>Popular on Inkbunny</b>
+              </span>
+              <ChevronRight aria-hidden className="row-chev" />
+            </a>
+          </li>
+          {signedIn && (
           <li>
             <a
               href="/favorites"
@@ -95,6 +116,7 @@ export function IbSearchPane({ initial = "", onText, left = [] }: { initial?: st
               <ChevronRight aria-hidden className="row-chev" />
             </a>
           </li>
+          )}
         </ul>
       )}
     </>

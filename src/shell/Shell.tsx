@@ -335,8 +335,6 @@ export default function Shell() {
   }, [held]);
 
   const rail = useRail();
-  // the second tab is Popular on stInkBunny (S5), For You on eLicks21 and Both
-  const stInkBunny = sw.choice === "ib";
   const barHidden = overlay?.route.play != null || !!overlay?.route.view || !!overlay?.route.read;
   const ctx = (e: Entry, visible: boolean) => ({
     entry: e,
@@ -368,7 +366,7 @@ export default function Shell() {
           <section ref={ref} data-id={t} className="screen" data-screen={t}>
             {(t === "for-you" || t === "following" || t === "artists") && roots[t] ? (
               <ScreenContext value={ctx(curRoot === t ? cur : roots[t]!, curRoot === t)}>
-                <Suspense fallback={null}>{t === "following" ? <FollowingScreen /> : t === "artists" ? <ArtistsScreen /> : stInkBunny ? <IbPopularScreen /> : <ForYouScreen />}</Suspense>
+                <Suspense fallback={null}>{t === "following" ? <FollowingScreen /> : t === "artists" ? <ArtistsScreen /> : <ForYouScreen />}</Suspense>
               </ScreenContext>
             ) : rail && roots[t] ? (
               // on a computer Settings is one page, its sheets (keyboard shortcuts, choices) over it
@@ -458,7 +456,9 @@ function PushedScreen({ e }: { e: Entry }) {
     case "notFound":
       return <NotFoundScreen path={screen.path} onHome={() => void nav.goTab("following")} />;
     case "search":
-      return <SearchScreen />;
+      return <SearchScreen site={screen.site} />;
+    case "popular":
+      return <IbPopularScreen />;
     case "results":
       if (isIbResults(screen.params)) return <IbResultsScreen params={screen.params} />;
       // Search on Both (S6); with Inkbunny turned off a link to it opens e621's half

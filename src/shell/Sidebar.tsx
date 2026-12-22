@@ -15,7 +15,7 @@
  * Settings; it throws ten drops into the pool. Not with icons only. Not designed yet, so not here:
  * the wipe's control on a computer.
  */
-import { CircleUser, Droplets, Flame, Rss, Search, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
+import { CircleUser, Droplets, Rss, Search, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Avatar, { AppMark } from "@/components/Avatar";
 import { Pool } from "@/components/Pool";
@@ -38,9 +38,6 @@ const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: "artists", label: "Artists", Icon: Users },
   { tab: "settings", label: "Settings", Icon: Settings },
 ];
-
-/** Popular is the second tab on stInkBunny */
-const POPULAR = { tab: "for-you" as Tab, label: "Popular", Icon: Flame };
 
 const NARROW = "(max-width: 1099px)";
 function useNarrow(): boolean {
@@ -82,9 +79,8 @@ export default function Sidebar({ current, onTab, onSearch, hidden, face }: Side
   const ibOn = useStore(getIbFlags().store, (f) => f.on);
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
   const followsUser = useStore(getFollows().store, (f) => f.user);
-  const { shown: sw, choice } = useSwitch();
-  const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? POPULAR : t)) : TABS;
-  const idx = Math.max(0, tabs.findIndex((t) => t.tab === current));
+  const { shown: sw } = useSwitch();
+  const idx = Math.max(0, TABS.findIndex((t) => t.tab === current));
   // the rail scrolled one row past Settings, showing the secret "Goo" row
   const [open, setOpen] = useState(false);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -176,7 +172,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden, face }: Side
       >
         <div className="side-rail">
           <span className="side-ind" aria-hidden style={{ transform: `translateY(${idx * 48}px)` }} />
-          {tabs.map(({ tab, label, Icon }) => (
+          {TABS.map(({ tab, label, Icon }) => (
             <a
               key={tab}
               href={hrefOf(tab)}

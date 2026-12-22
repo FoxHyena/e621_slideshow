@@ -247,15 +247,20 @@ test.describe("on a phone", () => {
     await expect(sw(page)).toHaveAttribute("data-site-is", "both");
   });
 
-  test("the colours follow the switch, not the screen: stInkBunny is Inkbunny's on every screen, Both is navy and gold", async ({ page }) => {
+  test("the colours follow the switch, not the screen: stInkBunny is Inkbunny's on every screen but For You, Both is navy and gold", async ({ page }) => {
     await setup(page);
     await page.goto("/following");
     await expect(shell(page)).toHaveAttribute("data-site", "e6");
     await pickSite(page, "ib");
-    for (const tab of ["following", "for-you", "artists", "settings"]) {
+    for (const tab of ["following", "artists", "settings"]) {
       await page.getByTestId(`tab-${tab}`).click();
       await expect(shell(page), tab).toHaveAttribute("data-site", "ib");
     }
+    // For You is e621's (DECISIONS 2026-12-21): its colours, and its name on the switch
+    await page.getByTestId("tab-for-you").click();
+    await expect(shell(page)).toHaveAttribute("data-site", "e6");
+    await page.getByTestId("tab-settings").click();
+    await expect(shell(page)).toHaveAttribute("data-site", "ib");
     expect(await page.locator('meta[name="theme-color"]').getAttribute("content")).toBe("#1B1F20");
     await pickSite(page, "both");
     await expect(shell(page)).toHaveAttribute("data-site", "e6");
@@ -270,27 +275,13 @@ test.describe("on a phone", () => {
     await expect(shell(page)).toHaveAttribute("data-site", "e6");
   });
 
-  test("stInkBunny's second tab is Popular (Today · Week · Month); eLicks21 and Both keep For You", async ({ page }) => {
+  test("the second tab is For You on every side (DECISIONS 2026-12-21)", async ({ page }) => {
     await setup(page);
     await page.goto("/following");
-    await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
-    await pickSite(page, "ib");
-    await expect(page.getByTestId("tab-for-you")).toHaveText("Popular");
-    await page.getByTestId("tab-for-you").click();
-    await expect(page).toHaveURL(/\/for-you$/);
-    const pop = page.getByTestId("ib-popular");
-    await expect(pop.getByRole("heading", { name: "Popular" })).toBeVisible();
-    await expect(pop.getByTestId("post-card").first()).toBeVisible();
-    await expect(page.getByTestId("chip-ib-days")).toContainText("Week");
-    await page.getByTestId("chip-ib-days").click();
-    await page.getByTestId("days-1").click();
-    await expect(page.getByTestId("chip-ib-days")).toContainText("Today");
-    await expect(pop.getByTestId("ib-popular-note")).toContainText("today");
-    await pickSite(page, "both");
-    await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
-    await expect(page.getByTestId("ib-popular")).toHaveCount(0);
-    await pickSite(page, "e6");
-    await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
+    for (const site of ["ib", "both", "e6"] as const) {
+      await pickSite(page, site);
+      await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
+    }
   });
 
   test("Search follows the switch: eLicks21's tags, stInkBunny's keywords, and on Both one box for both sites (it no longer asks)", async ({ page }) => {
@@ -704,7 +695,7 @@ test.describe("on a computer", () => {
     await expect(menu(page)).toHaveCount(0);
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
     await expect(shell(page)).toHaveAttribute("data-site", "ib");
-    await expect(page.getByTestId("tab-for-you")).toContainText("Popular");
+    await expect(page.getByTestId("tab-for-you")).toContainText("For You");
     await page.reload();
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
   });

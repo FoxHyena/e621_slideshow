@@ -2,12 +2,12 @@
  * What a pick on the site switch does (docs/inkbunny/DECISIONS.md 2026-12-21, "The switch never contradicts the page"): the same
  * subject on the chosen side, or a line saying there's none there, and then nothing changes. In the switch's own chunk.
  */
-import { RotateCw } from "lucide-react";
+import { Flame, RotateCw } from "lucide-react";
 import { knownPost } from "@/feed/postCache";
 import { skipBackOff } from "@/lib/e621/client";
 import { getNav, isOverlay } from "@/nav/history";
-import { screenKey, type Screen } from "@/nav/routes";
-import { ownSite, switchFace } from "@/nav/theme";
+import { screenKey, tabRoot, type Screen } from "@/nav/routes";
+import { isExact, ownSite, switchFace } from "@/nav/theme";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { currentSite } from "@/state/site";
@@ -39,9 +39,9 @@ const here = () => {
 
 /** Sonner writes a toast over the one with its id and keeps what the new one doesn't name: a failure's red mark and its Try again go here. */
 const PLAIN = { id: ID, type: "default", action: undefined, classNames: undefined } as const;
-const say = (text: string) => {
+const say = (text: string, more: object = {}) => {
   saying = false;
-  toast(text, { ...PLAIN, duration: TOAST_MS });
+  toast(text, { ...PLAIN, ...more, duration: TOAST_MS });
 };
 /** Whatever the last pick said goes. */
 const hush = () => {
@@ -81,7 +81,7 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
     });
   const own = ownSite(screen);
   // the page shows on that side as it is: every screen that follows the switch, a page's own side, and Both for a page of one side
-  if (own === null || own === next || (next === "both" && screen.kind !== "results" && screen.kind !== "root")) {
+  if (own === null || own === next || (next === "both" && !isExact(screen))) {
     return change();
   }
 
@@ -119,7 +119,10 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
     };
     const found = await Promise.race([look(), gone]);
     clearTimeout(slow);
-    if (found.kind === "none") return say(found.why);
+    if (found.kind === "none") {
+      const { near } = found;
+      return say(found.why, near && { ...actionLook(), action: act(near.name, () => nav.push({ screen: near.screen, play: null }, { from: tabRoot(screen) ?? undefined }), Flame) });
+    }
     stop();
     // from here the commit has the last word on the line that shows
     saying = false;
