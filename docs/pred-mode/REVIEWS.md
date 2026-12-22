@@ -21,3 +21,20 @@ learn from, and one big record rewritten every 5 s (9); grid tiles need their ow
 no mechanism (12).
 Partly: exits that never purge (3). Owner's name, spelling and retry: taken. A refused key keeps the data, as it keeps the favorites read; another name's
 sign-in deletes it, and Clear is there signed out too.
+
+## Code review 1: slices A and B (2026-12-22, fresh reviewer, on dc01a16)
+Nine findings, none with the switch off; all taken.
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | Every look redid work growing with the square of the log | `longLimits` pushes in place; looks go into the store together, every 5 s |
+| 2 | A "Not interested" during a refresh came back with the new list | The queue reads the "no"s live, and every list of the visit drops the post |
+| 3 | A restored list could show a post tagged `young` since | `PredListQueue` filters what comes back |
+| 4 | Another tab's Clear went unnoticed until the next write | `log.check()` on coming back to the tab |
+| 5 | A replaced watcher could silence the new one | `listen` answers its own un-listen |
+| 6 | Hiding the page split a look in two | The look so far is told, and its later telling replaces it |
+| 7 | The first render didn't know the switch was on; a chunk that failed said "Pred mode off" | For You reads the switch itself; no pill for a failed chunk |
+| 8 | A name typed with a space kept nothing | Compared as e621 reads it |
+| 9 | Grid tiles told once a visit; without storage, "cleared" on every load | Told again once the grid went; no epoch when nothing is kept |
+
+Found by our own tests on the way: "long" was strictly above the limit, so someone who replays most videos to the cap never had a long look.

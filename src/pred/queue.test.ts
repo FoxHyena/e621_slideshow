@@ -5,7 +5,7 @@ import { parseBlacklist } from "@/lib/query/blacklist";
 import { emptyKept, type Kept } from "@/lib/recommend/pred/memory";
 import { askFor, ASK_MAX, firstDay } from "@/lib/recommend/pred/twins";
 import { RecommendedQueue } from "@/lib/recommend/stream";
-import { PredQueue, type QueueArgs } from "./queue";
+import { PredListQueue, PredQueue, type QueueArgs } from "./queue";
 import type { Vote } from "./twinSync";
 
 const NOW = Date.now();
@@ -14,7 +14,7 @@ const post = (id: number, tagList = ["fox"], over: object = {}) => makePost({ id
 const ids = (q: { posts: { id: unknown }[] }) => q.posts.map((p) => e6Number(p.id as never));
 const WINDOW = "date:>=7_days_ago score:>=5 order:score";
 
-function make({ kept = emptyKept("e"), votes = [] as Vote[], muted = [] as string[], blacklist = "", found = [post(1), post(2), post(3)], twinPosts = [] as ReturnType<typeof post>[], fail = false } = {}) {
+function make({ kept = emptyKept("e"), votes = [] as Vote[], muted = [] as string[], blacklist = "", found = [post(1), post(2), post(3)], twinPosts = [] as ReturnType<typeof post>[], fail = false, no = {} as Kept["no"] } = {}) {
   const fetch = vi.fn(async (q: string) => {
     if (q.includes("id:")) {
       if (fail) throw new Error("down");
@@ -29,7 +29,7 @@ function make({ kept = emptyKept("e"), votes = [] as Vote[], muted = [] as strin
     { media: { image: true, gif: true, video: true }, rules: parseBlacklist(blacklist), ctx: {} } as unknown as QueueArgs[3],
     new Set(muted),
   ];
-  return { fetch, args, pred: (k: Kept = kept) => new PredQueue(k, votes, ...args) };
+  return { fetch, args, pred: (k: Kept = kept) => new PredQueue(k, () => no, votes, null, ...args) };
 }
 
 describe("Pred mode's queue", () => {
@@ -72,6 +72,22 @@ describe("Pred mode's queue", () => {
     await q.ensure();
     expect(q.error).toBeNull();
     expect(ids(q)).toHaveLength(3);
+  });
+
+  it("a Not interested said while it's still searching counts in it", async () => {
+    const no: Kept["no"] = {};
+    const q = make({ no }).pred();
+    no[2] = { at: NOW, feats: [] };
+    await q.ensure();
+    expect(ids(q).sort()).toEqual([1, 3]);
+  });
+
+  it("played back from its ids, leaves out what became young, and the no's", async () => {
+    const kept = { ...emptyKept("e"), no: { 1: { at: NOW, feats: [] } } };
+    const filter = { media: { image: true, gif: true, video: true }, rules: [], ctx: {} } as never;
+    const q = new PredListQueue(kept, [1, 2, 3], async () => [post(1), post(2, ["fox", "young"], { rating: "e" }), post(3)], filter);
+    await q.ensure(0);
+    expect(ids(q)).toEqual([3]);
   });
 
   it("takes a post out and puts it back in its place", async () => {

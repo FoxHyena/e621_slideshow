@@ -2,12 +2,13 @@
 import type { Post } from "@/lib/e621/types";
 import { openLog, peekLog, type PredLog } from "./log";
 export { peekLog };
+import { openFitter } from "./fits";
+import { openTaste, type TasteKeeper } from "./taste";
+import { getRec } from "@/state/rec";
 import { openTwins, twinApi } from "./twinSync";
 import { watch } from "./watch";
 import type { Credentials } from "@/lib/e621/client";
-import { PredListQueue, PredQueue, type QueueArgs } from "./queue";
-import type { SlideQueue } from "@/lib/slideshow/queue";
-import type { IdListQueue } from "@/lib/recommend/restore";
+import { PredListQueue, PredQueue, type QueueArgs, type ReplayArgs } from "./queue";
 
 /** In no other chunk: a test looks for it to prove that nothing of this was fetched with the switch off. */
 export const PRED_MARK = "pred-mode-chunk";
@@ -17,12 +18,14 @@ const TWINS_CHECK_MS = 30 * 60_000;
 export interface Pred {
   name: string;
   log: PredLog;
+  /** its own profile and fit: what For You ranks with (null until the first one is made) */
+  taste: TasteKeeper;
   /** a new ranking, from the arguments today's queue takes */
   rank(...args: QueueArgs): PredQueue;
   /** a saved one, from the arguments the restored list takes */
-  replay(ids: readonly number[], ...rest: ConstructorParameters<typeof IdListQueue> extends [unknown, ...infer R] ? R : never): PredListQueue;
+  replay(ids: readonly number[], ...rest: ReplayArgs): PredListQueue;
   /** "Not interested": out of the list, remembered, and undone by the function it answers */
-  notInterested(post: Post, queue: SlideQueue | undefined): () => void;
+  notInterested(post: Post): () => void;
   stop(): Promise<void>;
 }
 
@@ -36,29 +39,44 @@ export interface Account {
 export async function startPred({ name, id, creds, remember }: Account): Promise<Pred> {
   performance.mark(PRED_MARK);
   const log = await openLog(name, remember);
-  const unwatch = watch((l, post) => log.look(l, post), () => void log.flush());
+  const unwatch = watch((l, post) => log.look(l, post), () => void log.flush(), () => void log.check());
   // people with your taste: only with Remember, and only for a log that is kept
   const twins = log.durable && id !== null ? openTwins(name, id, () => log.store.get().epoch, twinApi(creds)) : null;
   await twins?.load();
   // behind the page's own requests (the `bg` lane), and looked at again as often as a list could be due
   void twins?.run();
+  const taste = openTaste(name, log, getRec(), openFitter());
+  await taste.load();
   const again = twins && setInterval(() => void twins.run(), TWINS_CHECK_MS);
+  // every list of this visit still in use: a "no" leaves the one being made beside the one on show, too
+  let lists: WeakRef<PredQueue | PredListQueue>[] = [];
+  const list = <Q extends PredQueue | PredListQueue>(q: Q): Q => {
+    lists = [...lists.filter((r) => r.deref()), new WeakRef(q)];
+    return q;
+  };
+  const each = (f: (q: PredQueue | PredListQueue) => void) => lists.forEach((r) => r.deref() && f(r.deref()!));
   return {
     name,
     log,
-    rank: (...args) => new PredQueue(log.store.get(), twins?.store.get()?.votes ?? [], ...args),
-    replay: (ids, ...rest) => new PredListQueue(log.store.get(), ids, ...rest),
-    notInterested(post, queue) {
+    taste,
+    rank: (...args) => {
+      log.settle();
+      const kept = log.store.get();
+      return list(new PredQueue(kept, () => log.store.get().no, twins?.store.get()?.votes ?? [], taste.store.get()?.looks ?? null, ...args));
+    },
+    replay: (ids, ...rest) => list(new PredListQueue(log.store.get(), ids, ...rest)),
+    notInterested(post) {
       log.no(post);
-      queue?.dismiss?.(post.id);
+      each((q) => q.dismiss(post.id));
       return () => {
         log.no(post, true);
-        queue?.undismiss?.(post.id);
+        each((q) => q.undismiss(post.id));
       };
     },
     stop() {
       unwatch();
       twins?.stop();
+      taste.stop();
       if (again) clearInterval(again);
       return log.stop();
     },

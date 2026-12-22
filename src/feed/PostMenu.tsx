@@ -168,7 +168,7 @@ function NotInterested({ post, feed, close }: { post: Post; feed: Feed | null; c
   const pred = useStore(predStore, (s) => s.pred);
   if (!pred || !feed?.queue.dismiss) return null;
   return (
-    <button type="button" className="well-row" onClick={() => void close().then(() => notInterested(post, feed.queue))} data-testid="not-interested">
+    <button type="button" className="well-row" onClick={() => void close().then(() => notInterested(post))} data-testid="not-interested">
       <EyeOff aria-hidden />
       <span className="row-text">
         <b>Not interested</b>

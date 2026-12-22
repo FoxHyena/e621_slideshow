@@ -30,7 +30,7 @@ import { Dropdown } from "@/shell/Dropdown";
 import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
-import { needPred, predStore, useKept } from "@/state/pred";
+import { needPred, predStore, useKept, useTaste } from "@/state/pred";
 import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
@@ -185,14 +185,12 @@ export function ForYouScreen() {
   const ibWait = useIbSeedsWait();
   const ready = session.ready && r.loaded && r.name === name && !ibWait;
 
-  const weights = useMemo(() => weightsOf(r), [r.profile, r.cache, r.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
-  const plan = useMemo(
-    () => (r.profile ? searchTiers(weights, r.overrides, breadth, (t) => isName(r.profile?.tags[t]?.cat), rounds, impliedOf(r)) : []),
-    [weights, r.profile, r.cache, r.overrides, breadth, rounds], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const filterKey = JSON.stringify([name, applied.media, applied.date, applied.minScore, ratings]);
   // Pred mode: null while it's off or on its way
-  const { on: predOn, pred, failed: predFailed } = useStore(predStore, (s) => s);
+  // (the switch itself, not the store's word for it: the Shell starts Pred mode after this screen's first render)
+  const predOn = useStore(prefs.store, (p) => !!p.search.pred) && signedIn;
+  const { pred: predMode, failed: predFailed } = useStore(predStore, (s) => s);
+  const taste = useTaste(predMode);
+  const pred = taste ? predMode : null;
   const predComing = predOn && !pred && !predFailed;
   const [predLate, setPredLate] = useState(false);
   useEffect(() => {
@@ -205,7 +203,17 @@ export function ForYouScreen() {
     };
   }, [predComing]);
   const predWait = predComing && !predLate;
-  const predEpoch = useKept(pred?.log, (k) => k?.epoch ?? null);
+  // it ranks by its own profile and fit (src/pred/taste.ts): never today's
+  const mine = useMemo(() => (taste ? { ...r, profile: taste.profile, fit: taste.fit } : r), [taste?.profile, taste?.fit, r]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const weights = useMemo(() => weightsOf(mine), [mine.profile, mine.cache, mine.overrides]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = useMemo(
+    () => (mine.profile ? searchTiers(weights, r.overrides, breadth, (t) => isName(mine.profile?.tags[t]?.cat), rounds, impliedOf(r)) : []),
+    [weights, mine.profile, r.cache, r.overrides, breadth, rounds], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const filterKey = JSON.stringify([name, applied.media, applied.date, applied.minScore, ratings]);
+  // (one that isn't kept has a new one each visit, which says nothing)
+  const predEpoch = useKept(pred?.log.durable ? pred.log : null, (k) => k?.epoch ?? null);
   // (off reads as before the switch, so a ranking saved then isn't offered as stale)
   const inputs = inputsOf(r, [breadth, rounds, ...(pred ? ["pred", predEpoch] : [])]);
   const canRank = ready && !!name && plan.length > 0;
@@ -226,7 +234,7 @@ export function ForYouScreen() {
   }
   // A return visit has last time's profile and fit at once, but ranking with them before the sync has looked for new favorites
   // would offer Update ranking a moment later. A slow e621 can't hold it for long; a first-ever read has nothing to go by.
-  const wait = settling(r);
+  const wait = settling(r) || (!!pred && !pred.taste.fresh(r));
   const [late, setLate] = useState<"check" | "learn" | null>(null);
   useEffect(() => {
     if (!wait) return;
@@ -294,7 +302,7 @@ export function ForYouScreen() {
             if (x?.exhausted && !rankedAt.has(x)) rankedAt.set(x, Date.now());
             onChange();
           },
-          learnedOf(r),
+          learnedOf(mine),
           r.overrides.noArtists ? new Set(r.overrides.pinned) : null,
           qw,
           exceptPinned(impliedOf(r), r.overrides.pinned),
@@ -314,7 +322,7 @@ export function ForYouScreen() {
   // The tags For You picked each post for (DESIGN.md "Tag", a marked tag): one array per post. Named by
   // the profile as it was when this list was made, so a fit or a sync that lands later doesn't change
   // the marks under you (the list, too, keeps its order until Update ranking); weights.ts `reasonWeights`.
-  const marks = useMemo(() => markerFor(reasonsOf(r)), [feed, r.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marks = useMemo(() => markerFor(reasonsOf(choice?.pred ? mine : r)), [feed, r.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   // Post info's "For you because" names what the card marks (player/sheets.tsx)
   useEffect(() => {
     setShownMarks(marks);
@@ -342,13 +350,15 @@ export function ForYouScreen() {
     if (isLocked()) setLockedY(0);
     else window.scrollTo(0, 0);
   });
+  // (a Pred ranking is kept again once a post said no to has left it)
+  const left = choice?.pred ? (q?.posts.length ?? 0) : 0;
   // Keep a finished ranking for a reload or a return (only where the sign-in itself is kept).
   useEffect(() => {
     if (!done || !choice || !name || !getSession().store.get().remember) return;
     const at = rankedAtOf(q);
     if (at === null) return;
     storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids: q.posts.slice(0, RANKED_MAX).map((p) => e6Number(p.id)), at, qw: q.weight, ...(choice.pred && { pred: true }) });
-  }, [done, q, choice, name, qw]);
+  }, [done, q, choice, name, qw, left]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a
   // new ranking instead of handing back a stopped one.
@@ -378,7 +388,9 @@ export function ForYouScreen() {
   // what you changed since this list was ranked offers the pill, saying what; what only the model
   // changed (`staleOf` "quiet") is taken by the next ranking without asking (rec.ts `inputsOf`)
   // (while Pred mode is on its way nothing is known to have changed)
-  const changed = choice && canRank && !predComing ? staleOf(choice.inputs, inputs) : null;
+  const differs = choice && canRank && !predWait ? staleOf(choice.inputs, inputs) : null;
+  // its code couldn't come: a Pred ranking on show isn't out of date for that
+  const changed = differs && differs !== "quiet" && differs.why === "predOff" && predOn ? null : differs;
   // offered once the sync has settled: favorites join the profile before their tags are looked up and the fit
   // is learned again, so a tap mid-sync ranked without them and needed a second pill (the quiet part) after
   const stale = !!choice && canRank && ((changed !== null && changed !== "quiet" && !r.syncing) || otherWeight);

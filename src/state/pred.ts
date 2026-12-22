@@ -7,6 +7,7 @@ import type { Post } from "@/lib/e621/types";
 import type { Did } from "@/lib/recommend/pred/looks";
 import type { Kept } from "@/lib/recommend/pred/memory";
 import type { Account, Pred } from "@/pred";
+import type { Taste } from "@/pred/taste";
 import { afterFirstPictures } from "@/shell/lazy";
 import { getPrefs } from "./prefs";
 import { getSession } from "./session";
@@ -27,8 +28,12 @@ export interface Listener {
 /** What each layer has in front now, so a listener that comes late knows. `grid`: the tiles wholly in view. */
 export const inFront: { [L in Layer]?: InFront } & { grid?: readonly Post[] } = {};
 let listener: Listener | null = null;
-export function listen(l: Listener | null): void {
+/** Answers how to stop: a listener that was replaced since has nothing to stop. */
+export function listen(l: Listener): () => void {
   listener = l;
+  return () => {
+    if (listener === l) listener = null;
+  };
 }
 
 /** The post a surface has in front, for as long as it's mounted and showing. */
@@ -74,6 +79,10 @@ export const predStore = createStore<PredState>({ on: false, pred: null, failed:
 const NOTHING = createStore<Kept | null>(null);
 /** A part of what Pred mode has kept; `select` gets null while there is no log. */
 export const useKept = <T,>(log: { store: Store<Kept> } | null | undefined, select: (k: Kept | null) => T): T => useStore((log?.store ?? NOTHING) as Store<Kept | null>, select);
+
+const NO_TASTE = createStore<Taste | null>(null);
+/** Pred mode's own profile and fit, once there is one. */
+export const useTaste = (pred: Pred | null): Taste | null => useStore(pred?.taste.store ?? NO_TASTE, (t) => t);
 
 /** For You is waiting for it: fetch it now, not after the first pictures. */
 let hurry = () => {};

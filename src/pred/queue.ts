@@ -3,7 +3,8 @@ import type { Post } from "@/lib/e621/types";
 import { e6Number, type PostId } from "@/lib/ib/ids";
 import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
-import { blend } from "@/lib/recommend/pred/blend";
+import { BLEND, blend } from "@/lib/recommend/pred/blend";
+import { looksSay, type LooksFit } from "@/lib/recommend/pred/model";
 import { askFor } from "@/lib/recommend/pred/twins";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { IdListQueue } from "@/lib/recommend/restore";
@@ -12,9 +13,8 @@ import { RecommendedQueue, type RecFetch, type TagQuery } from "@/lib/recommend/
 import type { Vote } from "./twinSync";
 
 export type QueueArgs = ConstructorParameters<typeof RecommendedQueue>;
+export type ReplayArgs = ConstructorParameters<typeof IdListQueue> extends [unknown, ...infer R] ? R : never;
 
-/** How much your twins count beside taste's 1 (docs/pred-mode/LAB.md). */
-export const TWIN_WEIGHT = 0.5;
 const TWINS = "twins";
 
 /** Today's searches, and one for what your twins have in the same window, under the same rating, score and date terms. */
@@ -41,7 +41,11 @@ export class PredQueue extends RecommendedQueue {
   constructor(
     /** what was kept when this ranking began: posts seen while you read it stay in it */
     private kept: Kept,
+    /** said no to by now: a "no" while this is searching counts in it */
+    private no: () => Kept["no"],
     votes: readonly Vote[],
+    /** what your looks taught, by then */
+    private looks: LooksFit | null,
     ...[queries, fetch, ...rest]: QueueArgs
   ) {
     const all = withTwins(queries, votes);
@@ -53,7 +57,7 @@ export class PredQueue extends RecommendedQueue {
 
   protected override order(found: Ranked[], quality: number, taste: (r: Ranked) => number = (r) => r.score): Ranked[] {
     const of = new Map(found.map((r) => [r.post, r]));
-    const v = blend(found.map((r) => r.post), (p) => taste(of.get(p)!), this.votes, { quality, twins: TWIN_WEIGHT });
+    const v = blend(found.map((r) => r.post), (p) => taste(of.get(p)!), this.votes, { ...BLEND, quality }, looksSay(this.looks));
     return found
       .map((r, i) => ({ r, v: v[i] }))
       .sort((a, b) => b.v - a.v || byRank(a.r, b.r))
@@ -62,7 +66,8 @@ export class PredQueue extends RecommendedQueue {
 
   // (not the filter's `skip`: that counts as snoozed, and a snooze changing would drop the whole ranking)
   protected override add(batch: Post[]) {
-    super.add(batch.filter((p) => !isExcluded(p) && !isDone(this.kept, e6Number(p.id))));
+    const no = this.no();
+    super.add(batch.filter((p) => !isExcluded(p) && !isDone(this.kept, e6Number(p.id)) && !no[e6Number(p.id)]));
   }
 
   dismiss(id: PostId) {
@@ -76,13 +81,14 @@ export class PredQueue extends RecommendedQueue {
   }
 }
 
-/** A Pred ranking played back from its ids after a reload: in its order, without what was said no to since. */
+/** A Pred ranking played back from its ids after a reload: in its order, without what was said no to since, or is `young` by now. */
 export class PredListQueue extends IdListQueue {
   private hidden = new Hidden<Post>((p) => p.id);
 
-  constructor(kept: Kept, ids: readonly number[], ...rest: ConstructorParameters<typeof IdListQueue> extends [unknown, ...infer R] ? R : never) {
+  constructor(kept: Kept, ids: readonly number[], ...[fetch, ...rest]: ReplayArgs) {
     super(
       ids.filter((id) => !kept.no[id]),
+      async (...a) => (await fetch(...a)).filter((p) => !isExcluded(p)),
       ...rest,
     );
   }

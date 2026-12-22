@@ -21,7 +21,9 @@ const PENDING_MAX = 1000;
 
 const newEpoch = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 /** Whether the sign-in saved on this device is this account's. */
-const signedInHere = (name: string) => storage.loadCredentials()?.username.toLowerCase() === name.toLowerCase();
+/** (typed as they like: e621 takes a space for an underscore, and any case) */
+const plain = (name: string | undefined) => name?.trim().replaceAll(" ", "_").toLowerCase();
+const signedInHere = (name: string) => plain(storage.loadCredentials()?.username) === plain(name);
 
 export interface PredLog {
   /** everything kept, this tab's newest included */
@@ -36,6 +38,10 @@ export interface PredLog {
   /** Forget everything. False when the device didn't take it. */
   clear(): Promise<boolean>;
   flush(): Promise<void>;
+  /** The looks held back since the last time are in `store` (they go in together: it's work, and a scroll is on). */
+  settle(): void;
+  /** Whether another tab cleared it or signed out since: then this one starts from there. */
+  check(): Promise<void>;
   /** The switch went off, or the account left: what's pending is written, and nothing after. */
   stop(): Promise<void>;
 }
@@ -50,7 +56,7 @@ export async function peekLog(): Promise<PredLog | null> {
 
 /** `peek`: whoever is signed in; it's only there to be read and cleared. */
 export async function openLog(name: string, remember: boolean, now: () => number = Date.now, peek = false): Promise<PredLog> {
-  const [KEPT, NEWS, TWINS] = predKeys(name);
+  const [KEPT, NEWS, TWINS, TASTE] = predKeys(name);
   let kept = emptyKept(newEpoch());
   let durable = false;
   const allowed = () => (peek ? storage.loadPredOwner() === name : signedInHere(name));
@@ -74,13 +80,33 @@ export async function openLog(name: string, remember: boolean, now: () => number
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writing: Promise<void> = Promise.resolve();
 
+  /** not in `store` yet */
+  let held = emptyNews(kept.epoch);
+  const settle = () => {
+    if (!hasNews(held)) return;
+    const news = held;
+    held = emptyNews(news.epoch);
+    store.set((k) => addNews(k, news, now()));
+  };
+
   const add = (n: Partial<News>) => {
     if (stopped) return;
-    const news = { ...emptyNews(pending.epoch), ...n };
-    store.set((k) => addNews(k, news, now()));
-    if (!durable) return;
-    pending = joinNews(pending, news);
+    const news = { ...emptyNews(store.get().epoch), ...n };
+    held = joinNews(held, news);
+    // Not interested is answered at once
+    if (Object.keys(news.no).length) settle();
+    if (durable) pending = joinNews(pending, news);
     timer ??= setTimeout(() => void flush(), FLUSH_MS);
+  };
+  const startOver = (epoch: string) => {
+    pending = emptyNews(epoch);
+    held = emptyNews(epoch);
+    store.set(emptyKept(epoch));
+  };
+  const signedOut = () => {
+    durable = false;
+    stopped = true;
+    startOver(newEpoch());
   };
 
   const write = async () => {
@@ -104,12 +130,10 @@ export async function openLog(name: string, remember: boolean, now: () => number
       pending = { ...all, looks: all.looks.slice(-PENDING_MAX) };
     } else if (gone) {
       // signed out, in this tab or another: nothing of it may come back
-      durable = false;
-      stopped = true;
+      signedOut();
     } else if (other !== null) {
       // cleared in another tab: start from there
-      pending = emptyNews(other);
-      store.set(emptyKept(other));
+      startOver(other);
     } else if (waiting > FOLD_AT) {
       await bigStorage.update([KEPT, NEWS], ([k, n]) => {
         const news = readNews(n);
@@ -121,6 +145,7 @@ export async function openLog(name: string, remember: boolean, now: () => number
   const flush = () => {
     clearTimeout(timer);
     timer = undefined;
+    settle();
     return (writing = writing.then(write));
   };
 
@@ -142,13 +167,22 @@ export async function openLog(name: string, remember: boolean, now: () => number
       const epoch = newEpoch();
       clearTimeout(timer);
       timer = undefined;
-      pending = emptyNews(epoch);
-      store.set(emptyKept(epoch));
+      startOver(epoch);
       if (!durable) return true;
       await writing;
-      return bigStorage.update([NEWS], ([n]) => (readNews(n) ? { [KEPT]: emptyKept(epoch), [NEWS]: emptyNews(epoch), [TWINS]: undefined } : null));
+      return bigStorage.update([NEWS], ([n]) => (readNews(n) ? { [KEPT]: emptyKept(epoch), [NEWS]: emptyNews(epoch), [TWINS]: undefined, [TASTE]: undefined } : null));
     },
     flush,
+    settle,
+    async check() {
+      if (!durable || stopped) return;
+      await writing;
+      const got = await bigStorage.getChecked(NEWS);
+      if (!got.ok || !durable || stopped) return;
+      const there = readNews(got.value);
+      if (!there) signedOut();
+      else if (there.epoch !== store.get().epoch) startOver(there.epoch);
+    },
     async stop() {
       await flush();
       stopped = true;

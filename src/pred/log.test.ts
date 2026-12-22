@@ -146,4 +146,25 @@ describe("Pred mode's log", () => {
     await a.stop();
     expect((await (await tab()).open()).store.get().looks).toHaveLength(700);
   });
+  it("another tab's Clear or sign-out is noticed on coming back, with nothing to write", async () => {
+    const t = await tab();
+    const [a, b] = [await t.open(), await (await tab()).open()];
+    b.look(look(1), post(1));
+    await b.flush();
+    await a.clear();
+    await b.check();
+    expect(b.store.get()).toMatchObject({ seen: {}, epoch: a.store.get().epoch });
+    b.look(look(2), post(2));
+    await b.flush();
+    await signOut(t);
+    await b.check();
+    expect(b.store.get().seen).toEqual({});
+    b.look(look(3), post(3));
+    await b.flush();
+    expect(left()).toEqual([]);
+  });
+  it("knows its account however the name was typed", async () => {
+    signIn("good doggy");
+    expect((await (await tab()).open("Good_Doggy")).durable).toBe(true);
+  });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockE621, type E621Mock } from "./mock";
+import { mockE621, mockPost, type E621Mock } from "./mock";
 
 /** Pred mode (docs/pred-mode): off it is today's For You; on, it keeps looks on the device, and nowhere else. */
 test.use({ viewport: { width: 375, height: 812 } });
@@ -50,6 +50,22 @@ const looks = async (page: Page) => Object.values(await stored(page)).flatMap((r
 const running = (page: Page) => expect.poll(() => page.evaluate((m) => performance.getEntriesByName(m).length, MARK)).toBe(1);
 const firstRanked = (page: Page) => expect(page.getByTestId("post-card").first()).toBeVisible({ timeout: 15_000 });
 const cardIds = (page: Page) => page.getByTestId("post-card").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-post-id"))));
+/** Pred mode has its own fit, made in the worker. */
+const learned = (page: Page) => expect.poll(async () => Object.keys(await stored(page)).some((k) => k.startsWith("predTaste")), { timeout: 15_000 }).toBe(true);
+/** The first visit ranks before there is a fit of its own: Update ranking brings Pred mode's list. */
+async function predList(page: Page) {
+  await running(page);
+  await learned(page);
+  const update = page.getByTestId("update-ranking");
+  await expect
+    .poll(async () => {
+      if (await update.isVisible()) await update.click();
+      return page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester") ?? "{}").pred ?? false);
+    }, { timeout: 15_000 })
+    .toBe(true);
+  await expect(update).toHaveCount(0);
+  await firstRanked(page);
+}
 /** Write what is waiting, as leaving the page does. */
 const leave = (page: Page) => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
 
@@ -121,7 +137,7 @@ test("Not interested takes the post out, Undo puts it back in its place, and it 
   await setup(page);
   await page.goto("/for-you");
   await firstRanked(page);
-  await running(page);
+  await predList(page);
   const before = await cardIds(page);
   const menu = () => page.getByTestId("card-menu").first().click();
   await menu();
@@ -189,4 +205,81 @@ test("a sign-out deletes it all, Clear asks first, and no request ever carries i
   await expect.poll(() => stored(page)).toEqual({});
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("pred")))).toEqual([]);
   expect(sent.filter((s) => /epoch|"ms"|looks|predNews/.test(s))).toEqual([]);
+});
+
+test("people with your taste bring posts your tags wouldn't, through your own filters, and only once a week", async ({ page }) => {
+  const mock = await setup(page);
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+  mock.setFavorites(Array.from({ length: 10 }, (_, i) => ({ id: 2000 + i, tags: ["pawpads", "toebeans", "solo"], favs: 40, created_at: day(90) })));
+  for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, { id: 7, favorite_count: 300 }, { id: 8, favorite_count: 300 }];
+  // 7's list: one with none of my tags, and one never let in. 8 hides theirs.
+  const extra = [
+    { id: 5001, tags: ["clouds"], created_at: day(2) },
+    { id: 5003, tags: ["clouds", "young"], created_at: day(2), rating: "e" as const },
+  ];
+  mock.favsOf[7] = extra.map(mockPost);
+  mock.setPosts([...mock.posts.map((p) => ({ id: p.id, tags: ["pawpads", "toebeans"], artist: `artist_${p.id}` })), ...extra]);
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await running(page);
+  await expect.poll(() => mock.twinReads.includes("favs 8"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(async () => Object.keys(await stored(page)).some((k) => k.startsWith("twins"))).toBe(true);
+  expect(mock.twinReads.filter((r) => r.startsWith("who"))).toHaveLength(10);
+  const reads = mock.twinReads.length;
+  await page.getByTestId("for-you-more").click();
+  await page.getByTestId("for-you-refresh").click();
+  await expect.poll(() => mock.searches.some((s) => /date:>=7_days_ago.* id:[\d,]+$/.test(s.tags)), { timeout: 15_000 }).toBe(true);
+  expect(mock.searches.filter((s) => / id:/.test(s.tags)).every((s) => !s.tags.includes("5003"))).toBe(true);
+  await page.getByTestId("update-ranking").click({ timeout: 15_000 });
+  // backed by twins, it's near the top though none of its tags are mine
+  await expect.poll(async () => (await cardIds(page)).includes(5001)).toBe(true);
+  expect(await cardIds(page)).not.toContain(5003);
+  await page.reload();
+  await firstRanked(page);
+  await page.waitForTimeout(1500);
+  expect(mock.twinReads).toHaveLength(reads);
+});
+
+test("its own fit is made in a worker, and long looks move the next ranking", async ({ page }) => {
+  const mock = await setup(page);
+  mock.setPosts(Array.from({ length: 60 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans", i % 2 ? "scarf" : "hat"], artist: `artist_${i}`, favs: 100 })));
+  const workers: string[] = [];
+  page.on("worker", (w) => workers.push(w.url()));
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await running(page);
+  await learned(page);
+  expect(workers.length).toBeGreaterThan(0);
+  // 300 looks as a past week would have left them: scarf held them, hat didn't
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open("e6ss", 1);
+        open.onsuccess = () => {
+          const s = open.result.transaction("kv", "readwrite");
+          const kv = s.objectStore("kv");
+          const get = kv.get("pred:tester");
+          get.onsuccess = () => {
+            const k = get.result;
+            for (let i = 0; i < 300; i++) {
+              const scarf = i % 4 === 0;
+              k.looks.push({ id: 90_000 + i, at: Date.now() - 86_400_000 + i, s: "feed", m: "image", ms: scarf ? 12_000 : 500 });
+              k.feats[90_000 + i] = ["pawpads", scarf ? "scarf" : "hat", `n${i % 9}`, "rating:s"];
+            }
+            kv.put(k, "pred:tester");
+          };
+          s.oncomplete = () => (open.result.close(), resolve());
+        };
+      }),
+  );
+  await page.evaluate(() => localStorage.removeItem("e6ss:v1:ranked:tester"));
+  await page.reload();
+  await firstRanked(page);
+  await expect.poll(async () => ((await stored(page))["predTaste:tester"] as unknown as { looks: { n: number } | null }).looks?.n ?? 0, { timeout: 15_000 }).toBeGreaterThan(200);
+  await page.getByTestId("for-you-more").click();
+  await page.getByTestId("for-you-refresh").click();
+  await page.getByTestId("update-ranking").click({ timeout: 15_000 });
+  await expect(page.getByTestId("update-ranking")).toHaveCount(0);
+  const top = (await cardIds(page)).slice(0, 4);
+  expect(top.every((id) => id % 2 === 1)).toBe(true);
 });

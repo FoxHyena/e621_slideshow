@@ -117,6 +117,17 @@ export class LookClock {
     this.settle(now);
     const o = this.open;
     this.open = null;
+    this.tell(o);
+  }
+
+  /** The look so far, which may be all there is (the page is going): told again, longer, if it goes on (memory.ts keeps the last). */
+  soFar(now: number) {
+    this.settle(now);
+    this.tell(this.open);
+    this.start(now);
+  }
+
+  private tell(o: Open | null) {
     if (!o) return;
     const timed = o.s !== "play" && o.s !== "grid";
     // Play turns by itself: only what you did there says anything
@@ -125,7 +136,7 @@ export class LookClock {
     const l: Look = { id: o.id, at: o.at, s: o.s, m: o.m };
     if (timed) l.ms = Math.round(o.ms);
     if (timed && o.m === "video" && o.length) l.part = Math.min(VIDEO_MAX, Math.round((o.ms / 1000 / o.length) * 100) / 100);
-    if (o.did.length) l.did = o.did;
+    if (o.did.length) l.did = [...o.did];
     if (o.n !== undefined) l.n = o.n;
     if (o.by) l.by = o.by;
     this.emit(l);
@@ -164,10 +175,12 @@ export class GridSeen {
     const next = new Map<number, number>();
     for (const id of ids) next.set(id, this.since.get(id) ?? now);
     this.since = next;
+    // the grid went: a tile seen again later is seen again
+    if (!ids.length) this.told.clear();
   }
 }
 
-/** Above this share of your own looks on the same surface and kind of media, a look is a long one. */
+/** From this share of your own looks up on the same surface and kind of media, a look is a long one. */
 export const LONG_AT = 0.8;
 export const OWN_MIN = 30;
 /** Until there are OWN_MIN of yours: ms, or for a video the share watched. */
@@ -183,7 +196,11 @@ export function longLimits(looks: readonly Look[]): (l: Look) => number {
   const by = new Map<string, number[]>();
   for (const l of looks) {
     const x = lengthOf(l);
-    if (x !== null) by.set(kindOf(l), [...(by.get(kindOf(l)) ?? []), x]);
+    if (x === null) continue;
+    const k = kindOf(l);
+    const xs = by.get(k);
+    if (xs) xs.push(x);
+    else by.set(k, [x]);
   }
   const at = new Map<string, number>();
   for (const [k, xs] of by) {
@@ -206,6 +223,7 @@ export function saysOf(l: Look, limit: (l: Look) => number): Said {
   if (l.did?.includes("skip")) return "pass";
   const x = lengthOf(l);
   if (x === null) return null;
-  if (x > limit(l)) return "long";
+  // (at the limit counts: videos stop at VIDEO_MAX, so someone who replays most of them has it as their limit)
+  if (x >= limit(l)) return "long";
   return l.s === "feed" && x < limit(l) * PASS_AT ? "pass" : null;
 }

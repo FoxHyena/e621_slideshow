@@ -13,6 +13,8 @@ export interface LearnOptions {
   /** A feature must be on at least this many training posts to get a weight. */
   minSupport?: number;
   iterations?: number;
+  /** How much each example counts, positives then negatives (missing: all alike). */
+  weights?: readonly number[];
 }
 
 /**
@@ -59,7 +61,7 @@ export async function learnWeightsAsync(
 function* fit(
   positives: string[][],
   negatives: string[][],
-  { C = 0.05, minSupport = 3, iterations = ITERATIONS }: LearnOptions,
+  { C = 0.05, minSupport = 3, iterations = ITERATIONS, weights }: LearnOptions,
 ): Generator<void, Map<string, number>> {
   const support = new Map<string, number>();
   for (const tags of [...positives, ...negatives]) {
@@ -74,7 +76,8 @@ function* fit(
   const n = rows.length;
   if (!nPos || nPos === n) return new Map();
   // "balanced": each class weighs n / 2 in total.
-  const cw = [n / (2 * (n - nPos)), n / (2 * nPos)];
+  const sum = (from: number, to: number) => (weights ? weights.slice(from, to).reduce((a, b) => a + b, 0) : to - from);
+  const cw = [n / (2 * sum(nPos, n)), n / (2 * sum(0, nPos))];
   const y = (i: number) => (i < nPos ? 1 : 0);
 
   const d = index.size;
@@ -91,7 +94,7 @@ function* fit(
       let z = w[d];
       for (const j of row) z += w[j];
       const p = 1 / (1 + Math.exp(-z));
-      const err = cw[y(i)] * (p - y(i));
+      const err = weights ? cw[y(i)] * weights[i] * (p - y(i)) : cw[y(i)] * (p - y(i));
       for (const j of row) g[j] += err;
       g[d] += err;
     }

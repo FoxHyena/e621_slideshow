@@ -54,6 +54,8 @@ export interface Rec {
   setAccount(creds: Credentials | null, user: CurrentUser | null): void;
   /** Re-read every favorite from scratch. */
   rebuild(): void;
+  /** What the last fit was made from: each favorite's features and the sample (Pred mode makes its own from them). */
+  learnedFrom(): Promise<{ favs?: FavFeatures; neg?: Negatives }>;
   /** Check for favorites given since the last sync (one or two requests, unless some were taken back). One running already counts. */
   resync(): void;
   /** Hearts given or taken back in the app since the last sync began: "added" when none were taken back. */
@@ -504,6 +506,12 @@ export function createRec(
       sync(false);
     },
     rebuild: () => sync(true),
+    async learnedFrom() {
+      const a = account;
+      if (!a) return {};
+      const [favs, neg] = await Promise.all([ownFeats ?? bigStorage.get<FavFeatures>(featKey(a.name)), bigStorage.get<Negatives>(NEG_KEY)]);
+      return account === a ? { favs, neg } : {};
+    },
     resync() {
       if (!running) sync(false);
       // one under way may have read the favorites already: another follows it, if hearts landed since it began

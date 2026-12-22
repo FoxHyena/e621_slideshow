@@ -10,8 +10,8 @@ const SURFACE: Record<Layer, Surface> = { feed: "feed", page: "page", viewer: "v
 /** Input that says someone is there. */
 const INPUT = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchmove"] as const;
 
-/** `emit`: a look has ended. `hidden`: the page was hidden, maybe for good, and every look so far has been emitted. */
-export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, now: () => number = Date.now): () => void {
+/** `emit`: a look has ended, or is told so far. `hidden`: the page was hidden, maybe for good, all of it told. `back`: it can be seen again. */
+export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, back: () => void, now: () => number = Date.now): () => void {
   const nav = getNav();
   /** posts by id, for the looks that end after their post has gone */
   let last: InFront | null = null;
@@ -67,25 +67,22 @@ export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, n
   };
   const onVisible = () => {
     clock.setVisible(document.visibilityState === "visible", now());
-    // hiding may be the last thing this page does: the look so far is written, and goes on as a new one if you come back
-    if (document.visibilityState !== "visible") {
-      clock.front(null, now());
-      last = null;
-    }
     settle();
-    if (document.visibilityState !== "visible") hidden();
+    // hiding may be the last thing this page does: the look so far is told, and goes on if you come back
+    if (document.visibilityState !== "visible") {
+      clock.soFar(now());
+      hidden();
+    } else back();
   };
   const onLeave = () => {
-    clock.close(now());
-    last = null;
+    clock.soFar(now());
     grid.inView([], now());
     hidden();
-    // (a page that comes back, from the back-forward cache, goes on with what is in front)
     settle();
   };
   const onInput = () => clock.touched(now());
 
-  listen({ changed: soon, did: (what, post) => siteOf(post.id) === "e6" && clock.did(what, now(), e6Number(post.id)) });
+  const unlisten = listen({ changed: soon, did: (what, post) => siteOf(post.id) === "e6" && clock.did(what, now(), e6Number(post.id)) });
   const unNav = nav.store.subscribe(onNav);
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("pagehide", onLeave);
@@ -94,7 +91,7 @@ export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, n
   settle();
   return () => {
     on = false;
-    listen(null);
+    unlisten();
     unNav();
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("pagehide", onLeave);

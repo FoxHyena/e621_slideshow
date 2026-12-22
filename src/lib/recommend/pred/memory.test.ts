@@ -32,7 +32,7 @@ describe("what pred mode keeps", () => {
   it("a seen post is done with, except after one glimpse", () => {
     let k = addNews(emptyKept(), news([look(1, 5000), look(2, 400)]), NOW);
     expect([isDone(k, 1), isDone(k, 2), isDone(k, 3)]).toEqual([true, false, false]);
-    k = addNews(k, news([look(2, 400)]), NOW);
+    k = addNews(k, news([look(2, 400, NOW)]), NOW);
     expect(isDone(k, 2)).toBe(true);
     // a grid tile has no time: it was in full view, so it was seen
     k = addNews(k, news([{ id: 4, at: NOW, s: "grid", m: "image" }]), NOW);
@@ -48,5 +48,24 @@ describe("what pred mode keeps", () => {
     for (const x of [undefined, null, 3, "x", [], { v: 2 }, { v: 1, looks: {}, seen: {}, no: {}, feats: {} }]) expect(readKept(x)).toEqual(emptyKept());
     const k = addNews(emptyKept(), news([look(1)]), NOW);
     expect(readKept(JSON.parse(JSON.stringify(k)))).toEqual(k);
+  });
+});
+
+describe("a look told twice", () => {
+  it("is one look, the later telling, in one lot of news or two", () => {
+    const [short, long] = [look(1, 200), look(1, 9000)];
+    const once = addNews(emptyKept(), news([short, long]), NOW);
+    const twice = addNews(addNews(emptyKept(), news([short]), NOW), news([long]), NOW);
+    for (const k of [once, twice]) {
+      expect(k.looks).toEqual([long]);
+      expect(k.seen[1][1]).toBe(1);
+    }
+  });
+  it("adding to a full log stays quick", () => {
+    const full = addNews(emptyKept(), news(Array.from({ length: LOOKS_MAX }, (_, i) => look(i + 1, 1000 + i, NOW - i))), NOW);
+    const t = performance.now();
+    for (let i = 0; i < 10; i++) addNews(full, news([look(900_000 + i)]), NOW);
+    // (about 5 ms each on a laptop; growing with the square it was 40)
+    expect((performance.now() - t) / 10).toBeLessThan(60);
   });
 });

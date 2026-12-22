@@ -66,13 +66,24 @@ const newest = <T>(rows: Record<string, T>, at: (t: T) => number, max: number): 
 export function addNews(kept: Kept, news: News, now: number): Kept {
   if (news.epoch !== kept.epoch) return kept;
   const from = now - LOOKS_DAYS * DAY;
-  const looks = [...kept.looks, ...news.looks].filter((l) => l.at >= from).sort((a, b) => a.at - b.at).slice(-LOOKS_MAX);
+  // a look told so far, and then again when it went on, is one: the later telling
+  const keyOf = (l: Look) => `${l.id}:${l.at}:${l.s}`;
+  const told = new Map(news.looks.map((l) => [keyOf(l), l]));
+  const again = new Set<string>();
+  const old = kept.looks.filter((l) => {
+    if (l.at < from) return false;
+    const k = keyOf(l);
+    if (told.has(k)) again.add(k);
+    return !told.has(k);
+  });
+  const fresh = [...told.values()].filter((l) => l.at >= from);
+  const looks = [...old, ...fresh].sort((a, b) => a.at - b.at).slice(-LOOKS_MAX);
   const limit = longLimits(looks);
   const seen = { ...kept.seen };
-  for (const l of news.looks) {
+  for (const [k, l] of told) {
     const old = seen[l.id];
     const share = Math.round(((lengthOf(l) ?? 0) / limit(l)) * 100) / 100;
-    seen[l.id] = [Math.max(l.at, old?.[0] ?? 0), (old?.[1] ?? 0) + 1, Math.max(share, old?.[2] ?? 0)];
+    seen[l.id] = [Math.max(l.at, old?.[0] ?? 0), (old?.[1] ?? 0) + (again.has(k) ? 0 : 1), Math.max(share, old?.[2] ?? 0)];
   }
   const no = { ...kept.no };
   for (const [id, n] of Object.entries(news.no)) {

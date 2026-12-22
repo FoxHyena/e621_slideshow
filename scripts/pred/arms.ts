@@ -35,7 +35,7 @@ const twins = (w: number, more: boolean, how: "share" | "rare" = "share"): Arm =
   const all = more ? [...x.pool.ranked, ...fromTwins(x)] : x.pool.ranked;
   const votes = twinVotes(x.twins, x.twinFavs);
   if (how === "rare") for (const r of all) votes.set(x.idOf(r.post), (votes.get(x.idOf(r.post)) ?? 0) / Math.log2(4 + r.post.stats.fav_count));
-  const v = blend(all.map((r) => r.post), (p) => learnedScore(p, x.learned(s)), votes, { quality: 1, twins: w });
+  const v = blend(all.map((r) => r.post), (p) => learnedScore(p, x.learned(s)), votes, { quality: 1, twins: w, long: 0, pass: 0 });
   return all
     .map((r, i) => ({ post: r.post, v: v[i] }))
     .sort((a, b) => b.v - a.v || x.idOf(b.post) - x.idOf(a.post))

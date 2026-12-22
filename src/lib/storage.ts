@@ -396,7 +396,7 @@ export const storage = {
 };
 
 /** Pred mode's records for an account: what's kept, what came since, and its taste twins. */
-export const predKeys = (username: string): [kept: string, news: string, twins: string] => [`pred:${username}`, `predNews:${username}`, `twins:${username}`];
+export const predKeys = (username: string): [kept: string, news: string, twins: string, taste: string] => [`pred:${username}`, `predNews:${username}`, `twins:${username}`, `predTaste:${username}`];
 
 /** Where each feed was scrolled to (FeedView), kept a day. */
 /** The sign-in sheet's username, for this tab (a convenience, never the key). */

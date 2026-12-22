@@ -136,6 +136,11 @@ export interface E621Mock {
   popularArtists: { name: string; post_count: number }[];
   /** page numbers of each GET /favorites.json request */
   favoritePages: number[];
+  /** who favorited a post (GET /posts/<id>/favorites.json), and other people's favorites by their number (Pred mode's taste twins) */
+  favoriters: Record<number, { id: number; favorite_count: number }[]>;
+  favsOf: Record<number, ReturnType<typeof mockPost>[]>;
+  /** each of those two asked for, in order */
+  twinReads: string[];
   /** when set, plain tags in /posts.json queries must match (off by default: older tests search freely) */
   filterPositive: boolean;
   /** artificial latency for a /posts.json request, in ms */
@@ -212,6 +217,9 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     tagAliases: {},
     aliasAuth: [],
     favoritePages: [],
+    favoriters: {},
+    favsOf: {},
+    twinReads: [],
     filterPositive: false,
     searchDelay: () => 0,
     favoritesDelay: 0,
@@ -437,6 +445,16 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
       return json(route, { id: 42, name: "tester", favorite_count: state.favPosts.length });
     }
 
+    const who = url.pathname.match(/^\/posts\/(\d+)\/favorites\.json$/);
+    if (who) {
+      state.twinReads.push(`who ${who[1]}`);
+      return json(route, state.favoriters[Number(who[1])] ?? []);
+    }
+    const theirs = Number(url.searchParams.get("user_id") ?? 42);
+    if (url.pathname === "/favorites.json" && req.method() === "GET" && theirs !== 42) {
+      state.twinReads.push(`favs ${theirs}`);
+      return state.favsOf[theirs] ? postList(state.favsOf[theirs]) : json(route, { success: false, reason: "Access denied" }, 403);
+    }
     if (url.pathname === "/favorites.json" && req.method() === "GET") {
       const n = Number(url.searchParams.get("page") ?? 1);
       const limit = Number(url.searchParams.get("limit") ?? 75);
