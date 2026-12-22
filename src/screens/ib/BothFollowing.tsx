@@ -25,7 +25,7 @@ import { paramId } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { ChipsRow } from "@/feed/Chips";
 import { onSiteTag } from "./tags";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useShownFeed } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, useRefresh, useShownFeed } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
 import { toast } from "@/shell/toast";
@@ -62,18 +62,6 @@ function toTop(visible: boolean) {
   if (!visible) return;
   if (isLocked()) setLockedY(0);
   else window.scrollTo(0, 0);
-}
-
-function scrollUpThen(then: () => void) {
-  if (isLocked() || window.scrollY <= 0) return then();
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
-  const started = performance.now();
-  const wait = () => {
-    if (window.scrollY <= 1 || performance.now() - started > 900) then();
-    else requestAnimationFrame(wait);
-  };
-  requestAnimationFrame(wait);
 }
 
 /** The pill's words, as each site's: "6 new posts", "30+ new posts", "New posts" before a count. */
@@ -386,24 +374,30 @@ function BothFeed({
     if (playedNew.current) attempt.current(false);
   }, [play, posts, fresh]);
 
-  const refresh = () => {
-    if (!feed) return;
+  const lateIb = q?.late.find((l) => l.site === "ib");
+  const { busy, offer, refresh: renew } = useRefresh(feed);
+  const pill = !busy && (offer || fs.newer || fs.stale || ibs.newer || !!newer || !!lateIb?.ready);
+  /** the list stays until the new one is in: that one starts from the marks, waits for Inkbunny, and not from the saved first page */
+  const refresh = async (up = true) => {
+    if (!env || ibSeen === null) return;
     following.clearNewer();
     fol.setNewer(false);
-    setCounted(null);
     lastCheck.current = 0;
     failedAt.current = null;
-    // the saved first page is now old: the new feed starts from e621, not from it
-    if (session.user) storage.saveFeedHead(session.user.name, null, session.remember);
-    setPatient(true);
-    restartFromMarks();
-    getFeeds().drop(feed.key);
-    toTop(visible);
+    const from: BothFollowingEnv = { ...env, e6Threshold: e6Seen, ibThreshold: ibSeen, patient: true, e6Head: null };
+    await renew(
+      pill,
+      up,
+      (r) => bothFollowing(r, from),
+      () => {
+        setPatient(true);
+        setStart({ e6T: e6Seen, ibT: ibSeen });
+      },
+    );
   };
-  const showNewer = () => scrollUpThen(refresh);
-  const pull = async () => {
+  const pull = () => {
     void following.reread();
-    refresh();
+    return refresh(false);
   };
   const change = (f: typeof filters) => {
     getPrefs().setFollowing(f);
@@ -412,7 +406,6 @@ function BothFeed({
   };
 
   const caughtNote = ibs.marked ? "Inkbunny still shows them as unread" : fs.marked === "e621" ? "Marked as seen on e621" : fs.marked === "local" ? "Marked as seen on this device" : ibs.olderNote ? "Older posts are below." : undefined;
-  const lateIb = q?.late.find((l) => l.site === "ib");
   // a site that has not answered yet, past the 1.5 s Both waits: its chip stands at the end of the status line
   const waiting = q?.late.find((l) => !l.ready);
   const followCount = fs.anchor?.tag_count ?? null;
@@ -437,7 +430,9 @@ function BothFeed({
       </Suspense>
       <div className="both-status" data-late={waiting ? "" : undefined}>
         <p className="screen-sub" aria-live="polite" data-testid="following-status">
-          {label && unseen > 0 ? (
+          {busy ? (
+            REFRESHING
+          ) : label && unseen > 0 ? (
             <>
               <b>{label}</b> since your last visit
             </>
@@ -453,9 +448,9 @@ function BothFeed({
         if (e6FailedAtStart && failures.some((f) => f.site === "e6")) onStartRetry();
         if (!e6FailedAtStart || failures.some((f) => f.site !== "e6")) q.retry();
       }} />}
-      {(fs.newer || fs.stale || ibs.newer || newer || lateIb?.ready) && (
+      {pill && (
         <div className="top-pill-row">
-          <button type="button" className="top-pill" onClick={showNewer} data-testid="new-posts-pill">
+          <button type="button" className="top-pill" onClick={() => void refresh()} data-testid="new-posts-pill">
             <ArrowUp aria-hidden /> {pillLabel(newer)}
           </button>
         </div>
@@ -473,6 +468,8 @@ function BothFeed({
         grid={grid}
         route={route}
         anchorKey={feed ? `following:${feed.key}` : undefined}
+        // (its key names the marks it started from, which a refresh moves)
+        viewKey={JSON.stringify([filters.media, filters.hideFaved, ratings])}
         empty={(stats) =>
           filtered || stats.blacklisted + stats.hidden + (stats.rated ?? 0) + (stats.snoozed ?? 0) > 0 ? (
             <StateBlock
@@ -517,7 +514,7 @@ function BothFeed({
       <PlayFab feed={feed} route={route} count={unseen} />
       {(sheet === "menu" || sheet === "mark-all") && (
         <Suspense fallback={null}>
-          <FollowingSheets sheet={sheet} count={{ n: newCount, more }} canMark={newCount > 0 && !seen} onRefresh={refresh} onMark={() => attempt.current(true)} where={live("e6") ? (live("ib") ? "on e621 and on this device" : "on e621") : "on this device"} />
+          <FollowingSheets sheet={sheet} count={{ n: newCount, more }} canMark={newCount > 0 && !seen} onRefresh={() => void refresh()} onMark={() => attempt.current(true)} where={live("e6") ? (live("ib") ? "on e621 and on this device" : "on e621") : "on this device"} />
         </Suspense>
       )}
       {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}

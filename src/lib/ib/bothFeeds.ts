@@ -9,6 +9,8 @@ import { PostQueue, type Hide, type SlideQueue } from "@/lib/slideshow/queue";
 import { storage, type FeedHead } from "@/lib/storage";
 import { feedKey, feedSearch, type Feed, type FeedSpec, type Registry } from "@/state/feeds";
 import { hideSnoozed } from "@/state/snoozes";
+import { toast } from "@/shell/toast";
+import { couldNotRefresh } from "@/lib/feed/format";
 import { ibCall } from "./client";
 import { ibQueue, type IbFeedEnv, type IbFeedSpec, type IbOrder } from "./feeds";
 import { isNewIb, normTime } from "./following";
@@ -59,6 +61,13 @@ function e621Queue(spec: FeedSpec, env: E6Side, rules: BlacklistRule[], onChange
   return new PostQueue(built, spec.filters.media, (tags, page, n, opts) => searchPosts(tags, page, n, creds, opts?.signal, opts?.lane), { username: env.e6.user?.name }, onChange, hide);
 }
 
+/** Retry (one side failed): both sides read again beside the list on show, which stays until then, and for good if neither answers. */
+function startOver(registry: Registry, key: string): void {
+  const feed = registry.peek(key);
+  if (!feed) return registry.drop(key);
+  void registry.renew(feed).then((r) => r.error && toast.error(couldNotRefresh(r.error)));
+}
+
 /** Your favorites on both sites in one list, newest uploaded first (UX §8). Not fetched until a screen asks. */
 export function bothFavorites(registry: Registry, env: BothEnv): Feed {
   const key = bothFeedKey("favorites", env);
@@ -72,7 +81,7 @@ export function bothFavorites(registry: Registry, env: BothEnv): Feed {
         { site: "e6", queue: e621Queue(e6Spec, env, rules, changed), key: (p: Post) => timeKey(p.created_at) },
         { site: "ib", queue: ibQueue(ibSpec, ibEnv, rules, changed), key: (p: Post) => timeKey(p.ib?.created) },
       ],
-      { onChange, restart: () => registry.drop(key) },
+      { onChange, restart: () => startOver(registry, key) },
     );
   });
 }
@@ -116,7 +125,7 @@ export function bothSearch(registry: Registry, env: BothSearchEnv): Feed {
           key: env.order === "pop" ? turns.ib : (p: Post) => timeKey(p.ib?.created),
         },
       ],
-      { onChange, restart: () => registry.drop(key) },
+      { onChange, restart: () => startOver(registry, key) },
     );
   });
 }
@@ -185,7 +194,7 @@ export function bothFollowing(registry: Registry, env: BothFollowingEnv): Feed {
           },
         ];
       },
-      { onChange, restart: () => registry.drop(key) },
+      { onChange, restart: () => startOver(registry, key) },
     );
   });
 }

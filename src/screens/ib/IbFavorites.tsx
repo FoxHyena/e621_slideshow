@@ -12,9 +12,8 @@ import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { openIbSignIn } from "@/screens/actions";
 import { onIbTag } from "./tags";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
+import { useReread } from "@/screens/reread";
 import { useScreen } from "@/shell/context";
-import { getFavs } from "@/state/favs";
-import { getFeeds } from "@/state/feeds";
 import { getIbFlags } from "@/state/ibFlags";
 import { getIbSession } from "@/state/ib";
 import { useStore } from "@/state/store";
@@ -23,24 +22,15 @@ import { ibFavCount } from "@/state/favTotals";
 import { IbChips } from "./IbChips";
 import { useIbFeed } from "./useIbFeed";
 
-/** The heart count this screen last saw, kept across its remounts: a heart given elsewhere since means the list is read again. */
-let seenChanged: number | null = null;
-
 export function IbFavoritesScreen({ banner }: { banner?: ReactNode }) {
-  const { entry, visible } = useScreen();
+  const { entry } = useScreen();
   const { sheet } = useScreen();
   const user = useStore(getIbFlags().store, (f) => f.user);
   const [media, onMedia] = useState(DEFAULT_FILTERS.media);
   const spec = useMemo(() => (user ? { kind: "favs" as const, name: user, id: getIbSession().store.get().userId ?? undefined } : null), [user]);
   const feed = useIbFeed(spec, media);
   const [grid, setGrid] = useState(false);
-  // Coming back after favoriting or unfavoriting anywhere: read the list again (as e621's does)
-  useEffect(() => {
-    if (!visible || !feed) return;
-    const changed = getFavs().store.get().changedIb;
-    if (seenChanged !== null && seenChanged !== changed) getFeeds().drop(feed.key);
-    seenChanged = changed;
-  }, [visible, feed]);
+  useReread(feed, (s) => s.changedIb);
   const route = entry.route;
   const total = feed?.queue instanceof IbQueue ? feed.queue.total : null;
   useEffect(() => {

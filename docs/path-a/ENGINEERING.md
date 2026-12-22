@@ -251,6 +251,11 @@ normalized params + ratings + username) to a `Feed { queue, filters, status, anc
 - A filter change creates a new key, so it is a new feed (replace history, UX).
 - **Instant first paint:** `feedHead` keeps the first page of Following and For You in IDB (10 min).
   A warm launch renders it at once and revalidates behind the new-posts pill rule ("nothing jumps").
+- **Reading a feed again is `renew(feed)`, not `drop(key)`** when the old list has posts worth keeping: the new feed loads beside
+  the old one and swaps in (bumping `generation`) once it has its first page and reaches `feed.here`, the place FeedView noted. It
+  waits while the scroll is locked. A failure disposes the new one and returns `error`; a second ask joins the first; a drop, an
+  account change or a removed blacklist line lets it go. `rehide` and `setRules` reach feeds being read too. `drop` is for when the
+  old list must not be seen again, or the new one is already in hand (the launch's page read behind the paint).
 
 **Paging.** Keep `PostQueue` cursor paging (`page=b<id>`, 100 per page) and `RecommendedQueue`. The feed
 asks for the next page when the reader passes **70% of the posts loaded so far** (index-based, not a

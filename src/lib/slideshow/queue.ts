@@ -93,6 +93,8 @@ export interface SlideQueue {
   readonly site?: "e6" | "ib";
   /** why `error` is set, or why it ended (`cap`), so the screen picks its words by site (ENGINEERING §7) */
   readonly cause?: QueueCause | null;
+  /** Both: the sites that stopped giving posts, and why (`lib/ib/merge.ts`) */
+  readonly failures?: { site: "e6" | "ib"; cause: QueueCause; message: string }[];
   /** busy: when the site's back-off ends (ms since the epoch), so the screen counts to it */
   readonly resumeAt?: number | null;
 }
@@ -252,7 +254,7 @@ export class PostQueue implements SlideQueue {
    * goes on below the last one. Only before anything loaded; the posts pass today's filters again.
    */
   seed(raw: Post[], rawMax = 0): boolean {
-    if (this.built.paging !== "cursor" || this.posts.length > 0 || this.inflight || raw.length === 0) return false;
+    if (this.built.paging !== "cursor" || this.posts.length > 0 || this.exhausted || this.inflight || raw.length === 0) return false;
     const ids = raw.map((p) => e6Number(p.id)); // P6: e621-only today
     // What e621 sent may top what was kept (a blacklisted newest post): "newer" starts above it.
     this.rawMax = Math.max(rawMax, ...ids);

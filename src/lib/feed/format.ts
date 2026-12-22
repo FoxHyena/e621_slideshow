@@ -62,3 +62,6 @@ export function skippedLine(names: string[]): string {
     .join(", ");
   return `${names.length} skipped: ${shown}${names.length > 2 ? ` and ${names.length - 2} more` : ""}`;
 }
+
+/** The toast when a list couldn't be read again: what was on show stays. */
+export const couldNotRefresh = (why: string): string => `Couldn't refresh: ${why}`;

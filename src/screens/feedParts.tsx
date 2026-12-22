@@ -16,13 +16,15 @@ import { FeedView, type FeedViewProps } from "@/feed/FeedView";
 import { getNav } from "@/nav/history";
 import type { Route } from "@/nav/routes";
 import { useScreen } from "@/shell/context";
-import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
+import { getFeeds, type Feed, type FeedSpec, type Registry } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { openSignIn } from "./actions";
 import { openPaused } from "@/player/intent";
-import { scrollY } from "@/nav/scroll";
+import { isLocked, scrollY } from "@/nav/scroll";
+import { toast } from "@/shell/toast";
+import { couldNotRefresh } from "@/lib/feed/format";
 import { PostMenuSheet } from "@/shell/lazy";
 import { idFrom, type PostId } from "@/lib/ib/ids";
 
@@ -50,6 +52,45 @@ export function useFeed(spec: FeedSpec | null, ratingsOverride: SearchSettings["
   );
   useShownFeed(feed);
   return feed;
+}
+
+/** Smooth-scroll to the top (instant with reduced motion). */
+export function scrollUp(): Promise<void> {
+  if (isLocked() || window.scrollY <= 0) return Promise.resolve();
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  const started = performance.now();
+  return new Promise((then) => {
+    const wait = () => {
+      if (window.scrollY <= 1 || performance.now() - started > 900) then();
+      else requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
+  });
+}
+
+/** What Following says while its list is read again. */
+export const REFRESHING = "Refreshing\u2026";
+
+/**
+ * Following's refresh, on each site: the list on show stays until the new one is in, and for good if it can't be read (a toast says
+ * why). `offer` says the new-posts pill should stand again after such a failure (it was up when this began).
+ */
+export function useRefresh(feed: Feed | null) {
+  const [at, setAt] = useState<{ feed: Feed; busy: boolean; offer: boolean } | null>(null);
+  const on = useRef(false);
+  const mine = at && at.feed === feed ? at : null;
+  const refresh = async (offered: boolean, up: boolean, build?: (reg: Registry) => Feed, swapped?: () => void) => {
+    if (!feed || on.current) return;
+    on.current = true;
+    setAt({ feed, busy: true, offer: offered });
+    if (up) await scrollUp();
+    const r = await getFeeds().renew(feed, { build, swapped });
+    on.current = false;
+    setAt({ feed, busy: false, offer: offered && !r.ok });
+    if (r.error) toast.error(couldNotRefresh(r.error));
+  };
+  return { busy: !!mine?.busy, offer: !!mine?.offer, refresh };
 }
 
 /** A pushed screen's header row: back, an optional middle (Results' search), the tools capsule. */
@@ -207,6 +248,7 @@ export function FeedBody({
   empty,
   onTag,
   anchorKey,
+  viewKey,
   recommended,
   ...following
 }: {
@@ -217,6 +259,8 @@ export function FeedBody({
   onTag: FeedViewProps["onTag"];
   /** where the reading place is kept; tab roots name the tab, since their entry changes per visit */
   anchorKey?: string;
+  /** when a refresh can change the feed's key: what names the same list across it, so the view (and the reader's place) carries over */
+  viewKey?: string;
   recommended?: boolean;
 } & Pick<FeedViewProps, "rowsFor" | "siteOut" | "suggest" | "fresh" | "caughtNote" | "onExpand" | "onView" | "follow" | "marks">) {
   const { entry } = useScreen();
@@ -226,7 +270,7 @@ export function FeedBody({
     <>
       <OfflineBanner />
       <FeedView
-      key={feed.key}
+      key={viewKey ?? feed.key}
       feed={feed}
       grid={grid}
       anchorKey={anchorKey ?? `${entry.key}:${feed.key}`}
