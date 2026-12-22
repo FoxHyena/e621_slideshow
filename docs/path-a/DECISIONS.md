@@ -3447,3 +3447,9 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **The grid switch is remembered by kind of screen, for the visit only**, not saved: a launch starts as a feed, as before.
 - **A page that failed asks again once the device is back online.** Failures while online still wait for Try again.
 - **"More from" is asked once a visit** for a post and set of ratings; the blacklist is applied to what came each time it shows.
+
+## 2026-12-21 — For You: posts of the same moment (audit slice 5)
+- A post's favorites are compared with those of posts uploaded around the same time. Posts with equal upload times were lined up by which
+  search brought them first, so the same posts could rank differently from one run to the next. They go by post number now.
+- **A stored taste that no longer fits the favorites** (Inkbunny turned off since, say) no longer ranks by plain tag match without a word:
+  the first ranking waits for the new one, by the rule above ("For You keeps its list"). Test: `rec-seeds.test.ts`.

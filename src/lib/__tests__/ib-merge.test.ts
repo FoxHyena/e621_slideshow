@@ -294,13 +294,26 @@ describe("O9.1–O9.3 in the feed: twins dropped by the P9 rule, nothing wrongly
     expect(q.twinOf(e6Id(10))?.ib?.sub).toBe(1);
   });
 
-  it("O9.1 · the Inkbunny copy comes first (newer) while its e621 twin waits in e621's buffer: still shown once", async () => {
+  it("O9.1 · the Inkbunny copy comes first (newer): it is the one shown, and its e621 twin goes when the merge reaches it", async () => {
     const e = new Fake([e6At(11, 2), e6At(10, 1, hex(100))]);
     const i = new Fake([ibAt(1, 9)]);
     const q = merged(e, i);
     await drain(q);
-    expect(q.posts.map((p) => p.id)).toEqual([e6Id(11), e6Id(10)]);
+    expect(q.posts.map((p) => p.id)).toEqual([ibKey(1, 0), e6Id(11)]);
     expect(q.dropped).toBe(1);
+  });
+
+  it("O9.1 · which copy shows, and where, doesn't depend on how many posts have loaded (audit 2026-12-21)", async () => {
+    const run = async (e6Page: number, ibPage: number) => {
+      // Inkbunny's 7 is e621's 3 (posted there earlier); e621's 5 is Inkbunny's 6 (posted there later)
+      const e = new Fake([e6At(5, 9, hex(600)), e6At(4, 6), e6At(3, 2, hex(700)), e6At(2, 1)], e6Page);
+      const i = new Fake([ibAt(9, 8), ibAt(7, 7), ibAt(6, 0)], ibPage);
+      const q = merged(e, i);
+      await drain(q);
+      return q.posts.map((p) => p.id);
+    };
+    const want = [e6Id(5), ibKey(9, 0), ibKey(7, 0), e6Id(4), e6Id(2)];
+    for (const a of [1, 2, 3, 50]) for (const b of [1, 2, 3, 50]) expect(await run(a, b), `pages of ${a} and ${b}`).toEqual(want);
   });
 
   const multiAt = (sub: number, pages: number, day: number) => {

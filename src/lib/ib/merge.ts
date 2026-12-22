@@ -423,10 +423,11 @@ export class MergedQueue implements SlideQueue {
       this.emit(post);
       return;
     }
-    const seen = this.seenWith(this.bucketOf(l, post));
-    if (isTwin(post, seen)) {
+    // Only e621 posts already emitted: one waiting in e621's buffer would make the copy that shows, and its place, depend on how much
+    // had loaded. It goes when the merge reaches it (`by`, above).
+    if (isTwin(post, this.shown)) {
       this.dropped++;
-      for (const e of e621Copies(post, seen)) {
+      for (const e of e621Copies(post, this.shown)) {
         this.twinsOf.set(e, post.id);
         // the e621 post may have been shown already: it learns of its twin now
         const i = this.posts.findIndex((p) => p.id === e);
@@ -501,34 +502,6 @@ export class MergedQueue implements SlideQueue {
     const twin = this.twinOf(post.id as E6Id);
     if (!twin?.ib) return post;
     return { ...post, both: { id: ibKey(twin.ib.sub, 0), faved: twin.stats.is_favorited, favs: twin.stats.fav_count } };
-  }
-
-  /**
-   * The e621 posts this feed has shown, and those it has loaded and will show next (older ones, in the e621
-   * child's buffer): an Inkbunny post arriving before its e621 twin is the twin's duplicate too. Both are posts that passed
-   * the child's blacklist and media filters.
-   */
-  private seenWith(bucket: string): { has(md5: string): boolean; get(md5: string): E6Id | undefined; citing(sub: number): E6Id | undefined } {
-    const l = this.lanes.find((x) => x.child.site === "e6");
-    const by = new Map<string, E6Id>();
-    const bySub = new Map<number, E6Id>();
-    if (l) {
-      // read afresh each time: the child's list is changed in place (a removal, a page), and a stale map would drop a post for a twin that is gone
-      const list = l.child.queue.posts;
-      this.head(l);
-      for (let i = l.at; i < list.length; i++) {
-        // a copy the merge reaches in another part of the order (Following's seen ones, for a New post) doesn't stand in for it
-        if (this.bucketOf(l, list[i]) !== bucket) continue;
-        const md5 = cleanMd5(list[i].files?.meta?.md5);
-        if (md5 && !by.has(md5)) by.set(md5, list[i].id as E6Id);
-        for (const sub of citedSubmissions(list[i])) if (!bySub.has(sub)) bySub.set(sub, list[i].id as E6Id);
-      }
-    }
-    return {
-      has: (md5) => this.shown.has(md5) || by.has(md5.toLowerCase()),
-      get: (md5) => this.shown.get(md5) ?? by.get(md5.toLowerCase()),
-      citing: (sub) => this.shown.citing(sub) ?? bySub.get(sub),
-    };
   }
 
   private async fill(want: number) {

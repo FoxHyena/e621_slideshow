@@ -1160,3 +1160,13 @@ The audit's P1–P8, highest impact first. Two earlier decisions change here, bo
 - **A late cross-post match is held until the page is pushed** (`IbQueue.landing`/`land()`), then adopted against the posts as they are. Adopted at once it could run in the same microtask turn as the cap, before the page's posts were in `posts`, and the twin was lost (a blacklisted twin stayed on screen). The cap (`BRIDGE_WAIT_MS`) is unchanged. Test: `ib-bridge-wiring.test.ts` › "a match that lands in the gap".
 - **`setSeeds` compares id, rating and tags**, not only ids (`sameSeeds`, `src/lib/recommend/seeds.ts`): changed tags or rating are a change, so Update ranking is offered and the profile follows. The same seeds in another order, or with their tags in another order, are not (the ranking counts tags, so order does not matter). Test: `rec-seeds.test.ts`.
 - **The Worker's exports** (`wrangler dev`): `worker/src/index.ts` already exports only the default handler. Checked with typecheck, the Worker's tests and `wrangler deploy --dry-run` (builds without an account); no code change, nothing deployed.
+
+## 2026-12-21 — On Both, the copy that shows no longer depends on what has loaded (audit slice 5)
+- **A single-page cross-post shows as the first copy the merge reaches, always** (UX §10's own words, and "the copy the feed reaches second
+  is dropped", 2026-12-01). S4a also dropped an Inkbunny post for an e621 copy still waiting in e621's buffer, so the same two lists gave
+  different feeds with pages of 1, 2 or 50. That look-ahead was there to stop doubles before the merge learned to drop an e621 copy that
+  comes second; it does since, so the look-ahead is gone.
+- **What you'd notice:** when art went up on Inkbunny after e621, Both now always shows the Inkbunny post, at its own time, with both hearts.
+  Before it was usually the e621 post, lower down.
+- **Not changed:** a multi-page submission still takes the place of an e621 copy when it has loaded, and both show when it hasn't (owner,
+  2026-12-01: nothing shown is taken back). Fixing that too would mean waiting for pages nobody has asked for.

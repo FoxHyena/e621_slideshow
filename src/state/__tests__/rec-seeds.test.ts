@@ -414,4 +414,26 @@ describe("a ranking waits for the sync, and hearts given in the app reach it (au
     await settle();
     expect(rec.behind()).toBeNull();
   });
+
+  it("a stored fit that no longer matches (Inkbunny's favorites gone since) is waited for, not ranked without", async () => {
+    big.on = true;
+    const first = await make();
+    first.rec.setAccount(CREDS, USER);
+    await first.settle();
+    first.rec.setSeeds([seed(50, { general: ["otter"] })]);
+    await first.settle();
+    const { settling, learnedOf } = await import("../rec");
+    expect(learnedOf(first.rec.store.get())).not.toBeNull();
+    // the next visit, with Inkbunny off: the profile is e621's alone, the stored fit was learned with the seed
+    const { rec, settle } = await make();
+    const bad: string[] = [];
+    rec.store.subscribe(() => {
+      const s = rec.store.get();
+      if (s.profile && !learnedOf(s) && s.syncing && !settling(s)) bad.push("ranked by plain match");
+    });
+    rec.setAccount(CREDS, USER);
+    await settle();
+    expect(bad).toEqual([]);
+    expect(learnedOf(rec.store.get())).not.toBeNull();
+  });
 });

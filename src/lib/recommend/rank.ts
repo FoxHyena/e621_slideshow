@@ -76,8 +76,9 @@ export function cohortQuality(posts: Post[]): number[] {
   const n = posts.length;
   if (n < 2) return posts.map(() => 0.5);
   const byTime = posts
-    .map((p, i) => ({ t: Date.parse(p.created_at), favs: p.stats.fav_count, i }))
-    .sort((a, b) => a.t - b.t || a.i - b.i);
+    .map((p, i) => ({ t: Date.parse(p.created_at), favs: p.stats.fav_count, id: e6Number(p.id), i }))
+    // the same moment: by number, not by which search brought it first
+    .sort((a, b) => a.t - b.t || a.id - b.id);
   const k = Math.min(COHORT, Math.max(5, Math.round(n / 20)));
   const width = Math.min(n, 2 * k + 1);
   const out = new Array<number>(n);
