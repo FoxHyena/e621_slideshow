@@ -1234,3 +1234,11 @@ A fresh reviewer with the diff and the spec. Nothing important. Taken:
 Not taken: e621's `order:` on the way to Both (Both's own line under the chips says it isn't used); an account changing during a look-up
 (signing in or out opens a sheet or another page, and that ends it); "the newest Yes may not be last" (it is: an answer is taken out and
 put back at the end). Left: Inkbunny shows its search only what your ratings there allow, so a guest can't find an Adult copy by its file.
+
+## The switch carries the page, round 2 (2026-12-21)
+A new reviewer, for round 1's fixes and the whole again. Nothing important. Taken:
+- A line that followed a failure kept its red mark and its Try again (Sonner writes over a toast and keeps what the new one doesn't name).
+- Finding a page's twin can ask both sites, and the line named the one you picked even when the other had failed. It names the one that did.
+- A No to "Also on e621?" counted from the Inkbunny page only; from the e621 artist the switch still went there by e621's link. Both ways now.
+
+Not taken: a page number past the end of a submission carrying its first page's copy. The post page puts the address right by itself first.

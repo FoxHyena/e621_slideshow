@@ -14,7 +14,7 @@ import { artistScreen, postScreen } from "@/nav/postLinks";
 import { isBothResults, isIbResults, screenKey, type Screen } from "@/nav/routes";
 import { decodeIbResults, encodeBothResults, encodeIbResults, type IbResultsView } from "@/screens/ib/params";
 import type { FeedSite } from "@/state/sources";
-import { artistLinkFor, saidIbNameOf } from "./artistLink";
+import { artistLinkFor, saidIbNameOf, saidOtherwise } from "./artistLink";
 import { lookupOnE621 } from "./bridge";
 import { ibCall } from "./client";
 import { cleanMd5, ibHashes } from "./hashes";
@@ -82,7 +82,7 @@ async function crossArtist(name: string, to: "e6" | "ib", d: CrossDeps): Promise
     const row = await getArtistByName(name, { signal: d.signal });
     const active = row?.urls.filter((u) => u.is_active !== false) ?? [];
     const ib = ibNameIn(active.flatMap((u) => [u.url, u.normalized_url ?? ""]));
-    return ib ? { kind: "to", screen: artistScreen("ib", ib) } : { kind: "none", why: `No Inkbunny page known for ${words(name)}` };
+    return ib && !saidOtherwise(ib, name) ? { kind: "to", screen: artistScreen("ib", ib) } : { kind: "none", why: `No Inkbunny page known for ${words(name)}` };
   }
   const link = await artistLinkFor(name, (pattern, opts) => getArtistsByUrl(pattern, { ...opts, lane: "user" }), { signal: d.signal, strict: true });
   if (link.kind === "match") return { kind: "to", screen: artistScreen("e6", link.name) };
@@ -188,6 +188,8 @@ export async function crossTo(screen: Screen, from: FeedSite, to: FeedSite, d: C
   if (known && (known.screen === origin || !("name" in known.screen))) return { kind: "to", ...known };
   const got = await cross(origin!, to, d);
   if (got.kind === "to" && trip === at) at[to] = { screen: got.screen, note: got.note };
+  // no link now, so the way that led here once is no link either
+  else if (trip === at && "name" in screen) resetCrossing();
   return got;
 }
 

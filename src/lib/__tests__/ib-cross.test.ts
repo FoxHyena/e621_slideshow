@@ -128,6 +128,9 @@ describe("an artist, there and back", () => {
     expect(await to({ kind: "artist", name: "fox" }, "e6", "ib")).toEqual({ kind: "to", screen: page });
     declineArtist("Fox");
     expect((await to(page, "ib", "e6")).kind).toBe("none");
+    // and from the e621 side too, though e621 links the two
+    vi.spyOn(artists, "getArtistByName").mockResolvedValue({ id: 1, name: "fox", urls: [{ url: "https://inkbunny.net/Fox", is_active: true }] });
+    expect((await to({ kind: "artist", name: "fox" }, "e6", "ib")).kind).toBe("none");
   });
 });
 

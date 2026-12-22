@@ -74,6 +74,13 @@ export function saidIbNameOf(e6Name: string): string | null {
   return Object.entries(answers()).findLast(([, e6]) => e6 !== null && lower(e6) === lower(e6Name))?.[0] ?? null;
 }
 
+/** You said this Inkbunny artist is not this e621 one: a No, or a Yes to another. */
+export function saidOtherwise(ibName: string, e6Name: string): boolean {
+  const a = answers();
+  const said = Object.hasOwn(a, lower(ibName)) ? a[lower(ibName)] : undefined;
+  return said !== undefined && (said === null || lower(said) !== lower(e6Name));
+}
+
 /** Tests: a clean device. */
 export function resetArtistLinks(): void {
   memory = {};

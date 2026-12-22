@@ -37,9 +37,11 @@ const here = () => {
   return { entry: e, at: `${e.key}:${screenKey(e.route.screen)}` };
 };
 
+/** Sonner writes a toast over the one with its id and keeps what the new one doesn't name: a failure's red mark and its Try again go here. */
+const PLAIN = { id: ID, type: "default", action: undefined, classNames: undefined } as const;
 const say = (text: string) => {
   saying = false;
-  toast(text, { id: ID, duration: TOAST_MS });
+  toast(text, { ...PLAIN, duration: TOAST_MS });
 };
 /** Whatever the last pick said goes. */
 const hush = () => {
@@ -91,18 +93,23 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
   });
   const slow = setTimeout(() => {
     saying = true;
-    toast(`Looking on ${NAME[next]}…`, { id: ID, duration: Infinity });
+    toast(`Looking on ${NAME[next]}…`, { ...PLAIN, duration: Infinity });
   }, LOOKING_MS);
   let late = false;
   const cap = setTimeout(() => {
     late = true;
     ctl.abort();
   }, GIVE_UP_MS);
+  // who didn't answer: finding a page's twin can ask both sites (Inkbunny's own code not coming is Inkbunny's)
+  let asked: FeedSite = "ib";
+  let paused = () => false;
   const gone = new Promise<never>((_, no) => ctl.signal.addEventListener("abort", () => no(new Error("left"))));
   try {
     const { creds, user } = getSession().store.get();
     const look = async () => {
       const ib = await ibCore();
+      asked = "e6";
+      paused = () => ib.ibPausedUntil() > Date.now();
       if (again) {
         // a tap on Try again asks now, as the busy panel's Try now does
         ib.skipIbBackOff();
@@ -117,12 +124,13 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
     // from here the commit has the last word on the line that shows
     saying = false;
     change(found.screen, found.note);
-  } catch {
+  } catch (e) {
     if (ctl.signal.aborted && !late) return;
     saying = false;
     // the toast can outlive the page: then there is nothing to try again
     const retry = () => void (here().at === at && switchTo(next, commit, true));
-    toast.error(`Couldn't look on ${NAME[next]}`, { ...actionLook(), id: ID, action: act("Try again", retry, RotateCw) });
+    const who = late ? (paused() ? "ib" : next) : e instanceof Error && e.name === "IbError" ? "ib" : asked;
+    toast.error(`Couldn't look on ${NAME[who]}`, { ...actionLook(), id: ID, action: act("Try again", retry, RotateCw) });
   } finally {
     clearTimeout(slow);
     clearTimeout(cap);

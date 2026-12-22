@@ -205,6 +205,21 @@ test.describe("on a phone", () => {
     await still(page, "/ib-post/77/2", 300);
   });
 
+  test("the site that failed is the one named, and the next line doesn't keep the failure's look", async ({ page }) => {
+    const { ib } = await setup(page, TWINS);
+    // Inkbunny is asked first, for the submission's own file; it failed on the page already and is given its 30 s
+    ib.override = (script) => (script === "submissions" ? { status: 500, body: undefined } : null);
+    await page.goto("/ib-comic/78");
+    await pickSite(page, "e6");
+    await expect(toast(page)).toContainText("Couldn't look on Inkbunny", { timeout: 20_000 });
+    await expect(toast(page)).toHaveAttribute("data-type", "error");
+    ib.override = null;
+    await toast(page).getByRole("button", { name: "Try again" }).click();
+    await expect(toast(page)).toContainText("No copy of this comic found on e621", { timeout: 15_000 });
+    await expect(toast(page)).toHaveAttribute("data-type", "default");
+    await expect(toast(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
+  });
+
   test("a site that never answers: after 15 s it says it couldn't look", async ({ page }) => {
     const { ib } = await setup(page, TWINS);
     ib.apiDelay = (script, f) => (script === "search" && f.md5 ? 60_000 : 0);
