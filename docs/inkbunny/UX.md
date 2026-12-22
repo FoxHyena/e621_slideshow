@@ -452,7 +452,7 @@ signed-in site's feed (navy and gold) with **one two-line banner** (the app's `n
 signed in" / Sign in, or "Only Inkbunny is showing" / "e621 isn't signed in" / Sign in. It scrolls with the feed, stays until you sign
 in (no "Not now"), and Sign in opens that site's sheet; it replaces the one-line rows ("Sign in to Inkbunny to see its new posts",
 "Sign in with e621 to add e621 posts") on Both, which stay on eLicks21 and stInkBunny respectively. The count line names only the
-site showing. No banner on Search or the second tab. Neither site signed in: e621's landing with "Or sign in to Inkbunny". With
+site showing. No banner on Search or For You. Neither site signed in: e621's landing with "Or sign in to Inkbunny". With
 Inkbunny off there is no switch and everything is e621's. This table is the only place a feed's site is decided.
 
 | e621 | Inkbunny | Following (default pick) | Favorites | Artists › Following |

@@ -1249,3 +1249,7 @@ Popular over whatever page you had gone to since (it is bound to its page now, a
 that button after leaving, and `/popular` and `/search?site=ib` with Inkbunny off.
 
 Not taken: one kept draft for two open Searches. Only the Search on show can be replaced by a pick, and typing there makes the draft its own.
+
+## For You and Popular each have a place, round 2 (2026-12-21)
+A new reviewer, for round 1's fixes and the whole again. Nothing important. Taken: the line with the Popular button left after 4 s while the
+button's ring counts 6 (it stays 6 now, as every line with a button); two stale lines in STATE and UX §16.

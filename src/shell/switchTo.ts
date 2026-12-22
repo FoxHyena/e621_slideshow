@@ -41,7 +41,7 @@ const here = () => {
 const PLAIN = { id: ID, type: "default", action: undefined, classNames: undefined } as const;
 const say = (text: string, more: object = {}) => {
   saying = false;
-  toast(text, { ...PLAIN, ...more, duration: TOAST_MS });
+  toast(text, { ...PLAIN, duration: TOAST_MS, ...more });
 };
 /** Whatever the last pick said goes. */
 const hush = () => {

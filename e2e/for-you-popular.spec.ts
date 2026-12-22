@@ -60,7 +60,9 @@ for (const [where, viewport] of [
       await at(page, "/for-you");
       await face(page, "eLicks21");
       expect(await saved(page)).toBe('"e6"');
-      await toast(page).getByRole("button", { name: "Popular on Inkbunny" }).click();
+      // it stays as long as every line with a button (6 s, the ring's), not a plain line's 4
+      await page.waitForTimeout(4600);
+      await toast(page).getByRole("button", { name: "Popular on Inkbunny" }).click({ timeout: 1000 });
       await at(page, "/popular");
       await expect(card(page).first()).toBeVisible();
       await face(page, "stInkBunny");
