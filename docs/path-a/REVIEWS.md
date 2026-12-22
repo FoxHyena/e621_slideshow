@@ -1185,3 +1185,17 @@ Not taken: the "More from" limit of 40 is for all accounts together (a sign-out 
 
 A new reviewer had the fixes above. Nothing important found. Known and harmless: a list that comes back after the device was briefly
 offline, and then fails for another reason, asks once by itself.
+
+
+## Scoring, round 1 (2026-12-21, audit slice 5)
+
+A fresh reviewer had the diff and the spec only. Nothing important. Taken: the test for a stored taste that no longer fits could never fail
+(it now checks every moment the favorites are there and the fit isn't), and the Inkbunny copy that shows is checked to carry both hearts.
+
+Not taken, as recorded on 2026-12-01: when the copy that shows leaves later (a new blacklist line, a picture that fails), the other one
+does not come back until the list starts over.
+
+### Round 2 (2026-12-21)
+
+A new reviewer had both commits. Nothing important found; one test comment still named the old look-ahead (fixed). Seen and left: two
+Inkbunny submissions of the same art both show when the first of them comes before the e621 copy, as before.

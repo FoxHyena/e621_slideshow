@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Post } from "../e621/types";
 import { addFavorites, emptyProfile, type Profile } from "../recommend/profile";
 import { cohortQuality, percentiles, rankAll, scorePost, type Ranked } from "../recommend/rank";
 import { IMPLICATIONS_PAGE } from "../e621/types";
@@ -400,6 +401,18 @@ function hourly(favs: number[]) {
 }
 
 describe("cohortQuality", () => {
+  it("doesn't depend on the order posts of the same moment came in", () => {
+    const at = "2026-11-01T00:00:00.000Z";
+    const posts = Array.from({ length: 60 }, (_, i) => makePost({ id: e6Id(i + 1), created_at: at, stats: { fav_count: (i * 37) % 61 } }));
+    const by = (list: Post[]) => {
+      const q = cohortQuality(list);
+      return new Map(list.map((p, i) => [p.id, q[i]]));
+    };
+    const a = by(posts);
+    const b = by(posts.map((_, i) => posts[(i * 7) % 60]));
+    for (const p of posts) expect(b.get(p.id)).toBe(a.get(p.id));
+  });
+
   it("compares a post's favorites with posts of the same age, not with older ones", () => {
     // 100 posts: favorites grow with age, so the newest posts have the fewest.
     const favs = Array.from({ length: 100 }, (_, i) => 1000 - i * 10);
