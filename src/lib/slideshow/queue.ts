@@ -54,12 +54,15 @@ export interface SlideQueue {
    * The furthest post the reader has had on screen (a card or tile in view, the player's slide), apart from `ensure`'s index,
    * which reaches ahead. A source that changes posts after they were shown (Inkbunny's late e621 match) leaves it and those before.
    */
-  reached?(index: number): void;
+  reached?(index: number, screen?: number): void;
   remove(id: PostId): void;
   /** Pred mode's For You: why a post is here when it isn't for its tags, which ones those are, and where the older posts begin */
   why?: (p: Post) => Why | null;
   kinds?: ReadonlyMap<number, Kind>;
   olderFrom?: number | null;
+  /** …the plain ranking's picks while the two are compared, and how often its far end changed order */
+  today?: ReadonlySet<number>;
+  moved?: number;
   /** …take a post out for "Not interested", and put it back where it was (Undo). A list without these isn't Pred mode's. */
   dismiss?(id: PostId): void;
   undismiss?(id: PostId): void;

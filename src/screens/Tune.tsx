@@ -19,7 +19,7 @@ import { allWeightsOf, coveredOf, getRec, impliedOf } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { countsOf } from "@/lib/recommend/sync";
-import { PredNote, PredSwitch } from "./PredMode";
+import { PredCompare, PredNote, PredSwitch } from "./PredMode";
 import { Pips, pipsOf, TunePicture, type TagShare } from "./TunePicture";
 
 /** Rows shown before Filter tags is needed. */
@@ -299,6 +299,7 @@ export function TuneScreen() {
             <SwitchRow title="Filter artists" line="Ranks without artist tags" on={!!overrides.noArtists} set={(on) => rec.setNoArtists(on)} testId="rec-no-artists" />
           </div>
           <PredNote />
+          <PredCompare />
 
           {tags.length > 0 ? (
             <section className="tune-tags" aria-labelledby="tune-profile">

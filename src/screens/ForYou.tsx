@@ -195,6 +195,7 @@ export function ForYouScreen() {
   const { pred: predMode, failed: predFailed } = useStore(predStore, (s) => s);
   const taste = useTaste(predMode);
   const pred = taste ? predMode : null;
+  const compare = useStore(prefs.store, (p) => !!p.search.predCompare);
   const predComing = predOn && !pred && !predFailed;
   const [predLate, setPredLate] = useState(false);
   useEffect(() => {
@@ -219,7 +220,7 @@ export function ForYouScreen() {
   // (one that isn't kept has a new one each visit, which says nothing)
   const predEpoch = useKept(pred?.log.durable ? pred.log : null, (k) => k?.epoch ?? null);
   // (off reads as before the switch, so a ranking saved then isn't offered as stale)
-  const inputs = inputsOf(r, [breadth, rounds, ...(pred ? ["pred", predEpoch] : [])]);
+  const inputs = inputsOf(r, [breadth, rounds, ...(pred ? [...(compare ? ["compare"] : []), "pred", predEpoch] : [])]);
   const canRank = ready && !!name && plan.length > 0;
   const inputsRef = useRef(inputs);
   useEffect(() => {
@@ -317,7 +318,7 @@ export function ForYouScreen() {
           const date = olderWindow(i, Date.now());
           return date && recQueries({ ...s, date }, plan, tagLimit).map((x) => ({ ...x, pages: Math.min(x.pages, OLDER_PAGES) }));
         };
-        const q = c.pred && pred ? pred.rank({ pinned: new Set(r.overrides.pinned), older }, ...args) : new RecommendedQueue(...args);
+        const q = c.pred && pred ? pred.rank({ pinned: new Set(r.overrides.pinned), older, compare }, ...args) : new RecommendedQueue(...args);
         holder.q = q;
         return q;
       },
@@ -368,7 +369,8 @@ export function ForYouScreen() {
     if (isLocked()) setLockedY(0);
     else window.scrollTo(0, 0);
   });
-  // (a Pred ranking is kept again once a post said no to has left it)
+  // (a Pred ranking is kept again once a post said no to has left it, or its far end was put in tonight's order)
+  const moved = (q as SlideQueue | undefined)?.moved ?? 0;
   const left = choice?.pred ? (q?.posts.length ?? 0) : 0;
   // Keep a finished ranking for a reload or a return (only where the sign-in itself is kept).
   useEffect(() => {
@@ -376,10 +378,10 @@ export function ForYouScreen() {
     const at = rankedAtOf(q);
     if (at === null) return;
     // (the older posts under a Pred ranking are looked for again)
-    const { olderFrom, kinds } = q as SlideQueue;
+    const { olderFrom, kinds, today } = q as SlideQueue;
     const ids = q.posts.slice(0, Math.min(RANKED_MAX, olderFrom ?? RANKED_MAX)).map((p) => e6Number(p.id));
-    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])) }) });
-  }, [done, q, choice, name, qw, left]);
+    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(today?.size && { today: ids.filter((id) => today.has(id)) }) }) });
+  }, [done, q, choice, name, qw, left, moved]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a
   // new ranking instead of handing back a stopped one.

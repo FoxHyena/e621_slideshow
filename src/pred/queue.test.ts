@@ -3,6 +3,7 @@ import { makePost } from "@/lib/__tests__/fixtures";
 import { e6Id, e6Number } from "@/lib/ib/ids";
 import { parseBlacklist } from "@/lib/query/blacklist";
 import { emptyKept, type Kept } from "@/lib/recommend/pred/memory";
+import { moodOf } from "@/lib/recommend/pred/mood";
 import { askFor, ASK_MAX, firstDay } from "@/lib/recommend/pred/twins";
 import { RecommendedQueue } from "@/lib/recommend/stream";
 import { PredListQueue, PredQueue, type PredOptions, type QueueArgs } from "./queue";
@@ -179,6 +180,43 @@ describe("the mix, the reasons and the older posts", () => {
     const q = make().pred();
     await q.ensure(2);
     expect([q.exhausted, q.olderFrom]).toEqual([true, null]);
+  });
+});
+
+describe("tonight's mood in the list, and the comparison", () => {
+  const found = Array.from({ length: 60 }, (_, i) => post(i + 1, ["fox"], { tags: { general: ["fox", i % 2 ? "scarf" : "hat"], artist: [`a${i}`] } }));
+  const scarf = moodOf(Array.from({ length: 12 }, () => ({ feats: ["scarf"], said: "long" as const, fav: false })));
+
+  it("moves nothing at or above two screens past the furthest seen, and loses nothing", async () => {
+    const q = make({ found }).pred();
+    await q.ensure();
+    const before = ids(q);
+    q.reached(6, 4);
+    q.reached(2, 4);
+    expect(q.feel(scarf)).toBe(true);
+    const after = ids(q);
+    expect(after.slice(0, 15)).toEqual(before.slice(0, 15));
+    expect(after).not.toEqual(before);
+    expect([...after].sort((a, b) => a - b)).toEqual([...before].sort((a, b) => a - b));
+    expect(q.moved).toBe(1);
+    // the same mood again has nothing to move
+    expect(q.feel(scarf)).toBe(false);
+    q.reached(59, 4);
+    expect(q.feel(moodOf([{ feats: ["hat"], said: "long", fav: true }]))).toBe(false);
+  });
+
+  it("weaves in plain For You's picks, says whose each is, and leaves the places alone", async () => {
+    const m = make({ found, votes: [[90, 6, today - 1]], twinPosts: [post(90, ["cat"])] });
+    const q = m.pred(undefined, { coin: (r) => r % 2 === 0 });
+    const plain = new RecommendedQueue(...make({ found }).args);
+    await Promise.all([q.ensure(), plain.ensure()]);
+    expect(ids(q)).toHaveLength(61);
+    // its picks come in its own order
+    const theirs = ids(q).filter((id) => q.today.has(id));
+    expect(theirs).toEqual(ids(plain).filter((id) => q.today.has(id)));
+    expect(theirs.length).toBeGreaterThan(20);
+    expect(q.today.has(90)).toBe(false);
+    expect(q.feel(scarf)).toBe(false);
   });
 });
 

@@ -214,7 +214,7 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, { id: 7, favorite_count: 300 }, { id: 8, favorite_count: 300 }, { id: 6, favorite_count: 300 }];
   // 6 and 7 agree on these: one with none of my tags, and one never let in. 8 hides theirs.
   const extra = [
-    { id: 5001, tags: ["clouds"], created_at: day(2) },
+    { id: 5001, tags: ["clouds"], artist: "cloud_maker", created_at: day(2) },
     { id: 5003, tags: ["clouds", "young"], created_at: day(2), rating: "e" as const },
   ];
   mock.favsOf[7] = extra.map(mockPost);
@@ -335,4 +335,57 @@ test("its own fit is made in a worker, and long looks move the next ranking", as
   await expect(page.getByTestId("update-ranking")).toHaveCount(0);
   const top = (await cardIds(page)).slice(0, 4);
   expect(top.every((id) => id % 2 === 1)).toBe(true);
+});
+
+test("what you stop at tonight moves only what's far below", async ({ page }) => {
+  const mock = await setup(page);
+  mock.setPosts(Array.from({ length: 60 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans", i % 2 ? "scarf" : "hat"], artist: `artist_${i}`, favs: 100 })));
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  const order = () => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!).ids as number[]);
+  const before = await order();
+  // stop at a scarf, pass a hat, a few times over
+  for (let i = 0; i < 9; i++) {
+    const card = page.locator(`[data-testid="post-card"][data-post-id="${before[i]}"]`);
+    await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(before[i] % 2 ? 1800 : 450);
+  }
+  await expect.poll(async () => (await order()).join() !== before.join(), { timeout: 15_000 }).toBe(true);
+  const after = await order();
+  // (the first time was at the fourth post: what was two screens below it then could move, what I've scrolled past never did)
+  expect(after.slice(0, 4 + 6)).toEqual(before.slice(0, 4 + 6));
+  expect([...after].sort()).toEqual([...before].sort());
+  // a reload has the order as it is now
+  await page.reload();
+  await firstRanked(page);
+  expect((await order()).join()).toBe(after.join());
+});
+
+test("compare: half the picks are plain For You's, counted by whose they were, and Tune says so", async ({ page }) => {
+  await setup(page);
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  await page.getByTestId("open-tune").click();
+  await expect(page.getByTestId("pred-score")).toHaveCount(0);
+  await page.getByTestId("pred-compare").click();
+  await expect(page.getByTestId("pred-score")).toHaveText("Counts start with the next ranking.");
+  await page.goBack();
+  await expect(page.getByTestId("update-ranking")).toContainText("Tune changed");
+  await page.getByTestId("update-ranking").click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!).today?.length ?? 0), { timeout: 15_000 }).toBeGreaterThan(10);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!) as { ids: number[]; today: number[] });
+  for (let i = 0; i < 6; i++) {
+    await page.locator(`[data-testid="post-card"][data-post-id="${saved.ids[i]}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(500);
+  }
+  await page.locator(`[data-testid="post-card"][data-post-id="${saved.ids[6]}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(500);
+  await page.locator(`[data-testid="post-card"][data-post-id="${saved.ids[6]}"]`).getByTestId("card-fav").click();
+  await page.waitForTimeout(300);
+  await page.getByTestId("open-tune").click();
+  const score = page.getByTestId("pred-score");
+  const theirs = saved.today.includes(saved.ids[6]);
+  await expect(score).toHaveText(theirs ? /favorited 0 of \d Pred mode picks, and 1 of \d from plain For You\. Too early to tell\./ : /favorited 1 of \d Pred mode picks, and 0 of \d from plain For You\. Too early to tell\./, { timeout: 10_000 });
 });

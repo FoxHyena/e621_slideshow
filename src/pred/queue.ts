@@ -4,12 +4,14 @@ import { e6Number, type PostId } from "@/lib/ib/ids";
 import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
 import { BLEND, blendParts } from "@/lib/recommend/pred/blend";
-import { familyOf, mix, TRY_NEAR, unsure } from "@/lib/recommend/pred/mix";
+import { teamDraft } from "@/lib/recommend/pred/interleave";
+import { familyOf, mix, STRETCH, TRY_NEAR, unsure } from "@/lib/recommend/pred/mix";
+import { inMood, type moodOf } from "@/lib/recommend/pred/mood";
 import { looksSay, type LooksFit } from "@/lib/recommend/pred/model";
 import { askFor } from "@/lib/recommend/pred/twins";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { IdListQueue } from "@/lib/recommend/restore";
-import { byRank, type Ranked } from "@/lib/recommend/rank";
+import { byRank, rankAll, type Ranked } from "@/lib/recommend/rank";
 import { RecommendedQueue, type RecFetch, type TagQuery } from "@/lib/recommend/stream";
 import { kindOf, whyOf, type Kind, type Why } from "@/lib/recommend/pred/why";
 import type { BlacklistRule } from "@/lib/query/blacklist";
@@ -48,11 +50,15 @@ export interface PredOptions {
   pinned: ReadonlySet<string>;
   /** the searches for the posts before the window, further back each time, or null when that was all; none when Date was set by hand */
   older?: (i: number) => TagQuery[] | null;
+  /** weave in the plain ranking's picks, to compare the two (interleave.ts): who picks first in each round */
+  coin?: (round: number) => boolean;
   /** posts, and families, shown in the lists before this one */
   shown?: ReadonlySet<PostId>;
   families?: ReadonlySet<number>;
 }
 
+/** The fewest posts a screen counts for: a tall picture can fill one alone, and pictures ahead are being fetched. */
+const NEAR_MIN = 3;
 /** Posts left below when the older ones are asked for: their search takes a while. */
 const AHEAD = 30;
 
@@ -95,13 +101,60 @@ export class PredQueue extends RecommendedQueue {
     const tries = this.fit ? unsure(posts.slice(0, TRY_NEAR), this.fit, order.map((x) => x.p.quality)) : [];
     const { posts: out, tried } = mix(posts, { pinned: this.o.pinned, tries, families: this.o.families });
     this.kinds.clear();
+    this.values = new Map(order.map((x) => [e6Number(x.r.post.id), x.p.value]));
     for (const { r, p } of order) {
       const id = e6Number(r.post.id);
       const kind = tried.has(id) ? "try" : r.score <= 0 && p.twins > 0 ? "twins" : kindOf(p);
       if (kind) this.kinds.set(id, kind);
     }
-    return out.map((p) => of.get(p)!);
+    if (!this.o.coin) return out.map((p) => of.get(p)!);
+    // today's own order, of what today's would have found
+    const plain = rankAll(found.filter((r) => r.score > 0), quality, taste).map((r) => e6Number(r.post.id));
+    const draft = teamDraft(out.map((p) => e6Number(p.id)), plain, this.o.coin);
+    this.today.clear();
+    for (const [id, team] of draft.by) {
+      if (team !== "today") continue;
+      this.today.add(id);
+      this.kinds.delete(id);
+    }
+    const byId = new Map(found.map((r) => [e6Number(r.post.id), r]));
+    return draft.order.map((id) => byId.get(id)!);
   }
+
+  /** The plain ranking's picks, while the two are compared. */
+  readonly today = new Set<number>();
+  get compares(): boolean {
+    return !!this.o.coin;
+  }
+  /** what each post was ranked by */
+  private values: ReadonlyMap<number, number> = new Map();
+  /** the first place nobody has come near: the furthest seen, and two screens more */
+  private near = 0;
+
+  reached(index: number, screen = NEAR_MIN) {
+    this.near = Math.max(this.near, index + 1 + 2 * Math.max(NEAR_MIN, screen));
+  }
+
+  /** Tonight's mood moves what's far below the reader, and nothing else. True when it did. Not while comparing: the places are the draft's. */
+  feel(mood: ReturnType<typeof moodOf>): boolean {
+    if (!this.complete || this.o.coin || this.disposed || this.near >= this.ranked.length - 1) return false;
+    const [head, rest] = [this.ranked.slice(0, this.near), this.ranked.slice(this.near)];
+    const of = new Map(rest.map((r) => [r.post, r]));
+    const posts = rest.map((r) => r.post);
+    const next = inMood(posts, (p) => this.values.get(e6Number(p.id)) ?? 0, mood, {
+      before: head.slice(-STRETCH).map((r) => r.post),
+      pinned: this.o.pinned,
+      tries: posts.filter((p) => this.kinds.get(e6Number(p.id)) === "try"),
+    });
+    // (nothing may be lost to a reorder)
+    if (next.length !== posts.length || next.every((p, i) => p === posts[i])) return false;
+    this.ranked = [...head, ...next.map((p) => of.get(p)!)];
+    this.moved++;
+    this.changed();
+    return true;
+  }
+  /** times the order changed under the same posts: the saved ranking follows it */
+  moved = 0;
 
   // (not the filter's `skip`: that counts as snoozed, and a snooze changing would drop the whole ranking)
   protected override add(batch: Post[]) {
@@ -155,6 +208,7 @@ export class PredQueue extends RecommendedQueue {
       if (!q.posts.length) continue;
       this.after.push(q);
       for (const [id, k] of q.kinds) this.kinds.set(id, k);
+      for (const id of q.today) this.today.add(id);
       break;
     }
     this.loading = false;
@@ -204,6 +258,7 @@ export class PredQueue extends RecommendedQueue {
   undismiss(id: PostId) {
     this.each((q) => q.undismiss(id));
     this.ranked = this.hidden.back(this.ranked, id);
+    this.near++;
     this.changed();
   }
 }
@@ -213,16 +268,20 @@ export class PredListQueue extends IdListQueue {
   private hidden = new Hidden<Post>((p) => p.id);
   readonly why: (p: Post) => Why | null;
 
-  constructor(kept: Kept, looks: LooksFit | null, { ids, by }: Pick<RankedList, "ids" | "by">, ...[fetch, ...rest]: ReplayArgs) {
+  constructor(kept: Kept, looks: LooksFit | null, { ids, by, today }: Pick<RankedList, "ids" | "by" | "today">, ...[fetch, ...rest]: ReplayArgs) {
     super(
       ids.filter((id) => !kept.no[id]),
       async (...a) => (await fetch(...a)).filter((p) => !isExcluded(p)),
       ...rest,
     );
     this.kinds = new Map(by);
+    this.today = new Set(today);
+    this.compares = !!today;
     this.why = whyOf(this.kinds, looks, (p) => e6Number(p.id));
   }
   readonly kinds: ReadonlyMap<number, Kind>;
+  readonly today: ReadonlySet<number>;
+  readonly compares: boolean;
 
   dismiss(id: PostId) {
     this.posts = this.hidden.take(this.posts, id);

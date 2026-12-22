@@ -21,6 +21,8 @@ export interface Loaded {
   twins: Twin[];
   /** each twin's newest favorites, §3's rule applied and the account's own favorite taken off each count */
   twinFavs: Map<number, Post[]>;
+  /** the same account with its last 30 days hidden */
+  month: () => Promise<Loaded>;
   placebo: () => Promise<{ twins: Twin[]; twinFavs: Map<number, Post[]> }>;
   idOf: (p: Post) => number;
   isArtist: (tag: string) => boolean;
@@ -61,7 +63,7 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
   };
 
   const { twins, twinFavs } = await twinsOf(x, pool);
-  return { placebo: () => placebo(account, at, pool), pool, at, learned, twins, twinFavs, idOf: (p) => e6Number(p.id), isArtist: (t) => !notTaste(t) };
+  return { month: () => load(account, at, 30), placebo: () => placebo(account, at, pool), pool, at, learned, twins, twinFavs, idOf: (p) => e6Number(p.id), isArtist: (t) => !notTaste(t) };
 }
 
 async function twinsOf(x: Prepared, pool: Pool): Promise<{ twins: Twin[]; twinFavs: Map<number, Post[]> }> {

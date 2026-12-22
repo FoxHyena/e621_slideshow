@@ -4,7 +4,12 @@ import { openLog, peekLog, type PredLog } from "./log";
 export { peekLog };
 import { openFitter } from "./fits";
 import { openTaste, type TasteKeeper } from "./taste";
+import { e6Number } from "@/lib/ib/ids";
+import { features } from "@/lib/recommend/learn";
+import type { Team } from "@/lib/recommend/pred/interleave";
+import { isExcluded } from "@/lib/recommend/pred/young";
 import { getRec } from "@/state/rec";
+import { openTonight } from "./tonight";
 import { openTwins, twinApi } from "./twinSync";
 import { watch } from "./watch";
 import type { RankedList } from "@/lib/storage";
@@ -22,9 +27,9 @@ export interface Pred {
   /** its own profile and fit: what For You ranks with (null until the first one is made) */
   taste: TasteKeeper;
   /** a new ranking, from the arguments today's queue takes */
-  rank(how: Pick<PredOptions, "pinned" | "older">, ...args: QueueArgs): PredQueue;
+  rank(how: Pick<PredOptions, "pinned" | "older"> & { compare?: boolean }, ...args: QueueArgs): PredQueue;
   /** a saved one, from the arguments the restored list takes */
-  replay(saved: Pick<RankedList, "ids" | "by">, ...rest: ReplayArgs): PredListQueue;
+  replay(saved: Pick<RankedList, "ids" | "by" | "today">, ...rest: ReplayArgs): PredListQueue;
   /** "Not interested": out of the list, remembered, and undone by the function it answers */
   notInterested(post: Post): () => void;
   stop(): Promise<void>;
@@ -40,7 +45,17 @@ export interface Account {
 export async function startPred({ name, id, creds, remember }: Account): Promise<Pred> {
   performance.mark(PRED_MARK);
   const log = await openLog(name, remember);
-  const unwatch = watch((l, post) => log.look(l, post), () => void log.flush(), () => void log.check());
+  const tonight = openTonight(log, (mood) => each((q) => q instanceof PredQueue && q.feel(mood)));
+  const unwatch = watch(
+    (look, post) => {
+      const by = teamOf(look.id);
+      const l = by ? { ...look, by } : look;
+      log.look(l, post);
+      if (!isExcluded(post)) tonight.felt(l, features(post));
+    },
+    () => void log.flush(),
+    () => void log.check(),
+  );
   // people with your taste: only with Remember, and only for a log that is kept
   const twins = log.durable && id !== null ? openTwins(name, id, () => log.store.get().epoch, twinApi(creds)) : null;
   await twins?.load();
@@ -55,26 +70,39 @@ export async function startPred({ name, id, creds, remember }: Account): Promise
     lists = [...lists.filter((r) => r.deref()), new WeakRef(q)];
     return q;
   };
+  /** who placed a post, while the two rankings are compared */
+  const teamOf = (id: number): Team | undefined => {
+    for (const r of lists) {
+      const q = r.deref();
+      if (q?.compares && q.posts.some((p) => e6Number(p.id) === id)) return q.today.has(id) ? "today" : "pred";
+    }
+  };
   const each = (f: (q: PredQueue | PredListQueue) => void) => lists.forEach((r) => r.deref() && f(r.deref()!));
   return {
     name,
     log,
     taste,
-    rank: (how, ...args) => {
+    rank: ({ compare, ...how }, ...args) => {
       log.settle();
-      return list(new PredQueue({ ...how, kept: log.store.get, votes: twins?.store.get()?.votes ?? [], looks: taste.store.get()?.looks ?? null }, ...args));
+      // the same coin through a ranking, so a re-sort weaves alike
+      const flips: boolean[] = [];
+      const coin = compare ? (round: number) => (flips[round] ??= Math.random() < 0.5) : undefined;
+      return list(new PredQueue({ ...how, coin, kept: log.store.get, votes: twins?.store.get()?.votes ?? [], looks: taste.store.get()?.looks ?? null }, ...args));
     },
     replay: (saved, ...rest) => list(new PredListQueue(log.store.get(), taste.store.get()?.looks ?? null, saved, ...rest)),
     notInterested(post) {
       log.no(post);
+      if (!isExcluded(post)) tonight.no(e6Number(post.id), features(post));
       each((q) => q.dismiss(post.id));
       return () => {
         log.no(post, true);
+        tonight.no(e6Number(post.id), null);
         each((q) => q.undismiss(post.id));
       };
     },
     stop() {
       unwatch();
+      tonight.stop();
       twins?.stop();
       taste.stop();
       if (again) clearInterval(again);

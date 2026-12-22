@@ -1,8 +1,9 @@
 "use client";
 
 /** Pred mode's switch, and what it has kept (docs/pred-mode/UX.md). In Tune and in Settings › For You. */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SwitchRow } from "@/components/v6";
+import { ahead, tally, type Tally } from "@/lib/recommend/pred/interleave";
 import { storage } from "@/lib/storage";
 import type { PredLog } from "@/pred/log";
 import { toast } from "@/shell/toast";
@@ -41,6 +42,49 @@ export function PredNote() {
   );
 }
 
+const AHEAD = {
+  early: "Too early to tell",
+  even: "About the same so far",
+  pred: "Pred mode is ahead",
+  today: "For You is ahead",
+};
+const picks = (t: Tally) => `${t.favs.toLocaleString("en")} of ${t.picks.toLocaleString("en")}`;
+
+/** The scoreboard: Pred mode against plain For You on your own favorites. In Tune, while Pred mode runs. */
+export function PredCompare() {
+  const prefs = getPrefs();
+  const on = useStore(prefs.store, (p) => !!p.search.predCompare);
+  const pred = useStore(predStore, (s) => s.pred);
+  const looks = useKept(pred?.log, (k) => k?.looks);
+  const t = useMemo(() => tally(looks ?? []), [looks]);
+  if (!pred) return null;
+  const any = t.pred.picks + t.today.picks > 0;
+  return (
+    <>
+      <div className="list-group tune-switches">
+        <SwitchRow
+          title="Compare with For You"
+          line="Half your posts come from plain For You, so you can see which you favorite more"
+          on={on}
+          set={(predCompare) => prefs.setSearch({ ...prefs.store.get().search, predCompare })}
+          testId="pred-compare"
+        />
+      </div>
+      {(on || any) && (
+        <p className="tune-note" data-testid="pred-score" role="status">
+          {any ? (
+            <>
+              You favorited {picks(t.pred)} Pred mode picks, and {picks(t.today)} from plain For You. <b>{AHEAD[ahead(t.pred, t.today)]}.</b>
+            </>
+          ) : (
+            "Counts start with the next ranking."
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
 const day = (at: number) => new Date(at).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" });
 
 /**
@@ -65,7 +109,7 @@ export function PredKept() {
   const kept = useKept(log, (k) => k);
   const [asking, setAsking] = useState(false);
   if (!log || !kept) return null;
-  const n = kept.looks.length;
+  const n = new Set(kept.looks.map((l) => l.id)).size;
   const hidden = Object.keys(kept.no).length;
   if (!on && n === 0 && hidden === 0) return null;
   return (

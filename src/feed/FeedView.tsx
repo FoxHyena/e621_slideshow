@@ -478,8 +478,8 @@ export function FeedView({
     if (!m) return;
     const at = (y: number) => (grid ? Math.floor(y / tiles.pitch) * tiles.cols : postAt(Math.min(indexAt(layout, y), rows.length - 1)));
     const last = Math.min(posts.length - 1, at(m.top + m.height) + (grid ? tiles.cols - 1 : 0));
-    q.reached?.(last);
     const first = Math.max(0, Math.min(last, at(m.top)));
+    q.reached?.(last, last - first + 1);
     const mid = Math.max(first, Math.min(last, at(m.top + m.height / 2) + (grid ? tiles.cols >> 1 : 0)));
     noteHere(feed, m.top > 0 ? { id: posts[first].id, index: last, span: last - first, mid: posts[mid].id } : null);
   });

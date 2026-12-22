@@ -1,11 +1,13 @@
 // The rankings the lab compares. Each takes an account's window and a comparison sample, and gives the order.
 import type { Post } from "../../src/lib/e621/types";
 import { mediaKind } from "../../src/lib/e621/types";
-import { learnedScore } from "../../src/lib/recommend/learn";
+import { features, learnedScore } from "../../src/lib/recommend/learn";
 import { cohortQuality, rankAll, type Ranked } from "../../src/lib/recommend/rank";
 import { AGREE_FULL, agreed, BLEND, blend } from "../../src/lib/recommend/pred/blend";
 import { MIN_AGREE, twinCounts } from "../../src/lib/recommend/pred/twins";
 import { mix, TRY_EVERY, TRY_NEAR, unsure } from "../../src/lib/recommend/pred/mix";
+import { fitLooks, looksSay } from "../../src/lib/recommend/pred/model";
+import { inMood, MOOD, moodOf, type Felt } from "../../src/lib/recommend/pred/mood";
 import { DAY } from "./data";
 import type { Loaded } from "./load";
 
@@ -49,11 +51,67 @@ const mixed = (arm: Arm, every = TRY_EVERY): Arm => async (x, s) => {
   return mix(order, { every, tries: every ? unsure(near, x.learned(s), cohortQuality(order)) : [] }).posts;
 };
 
+/** The same dice every run. */
+const dice = (seed: number) => () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+/**
+ * People to look at posts for the lab, which has no looks of anyone. "keen" stops at what they would go on to favorite (four times in
+ * five) and flings past most of the rest; "random" stops and flings with no taste at all; "asleep" leaves everything open as long.
+ */
+type Viewer = "keen" | "random" | "asleep";
+const looksAt = (who: Viewer, liked: boolean, roll: () => number): "long" | "pass" | null => {
+  const r = roll();
+  if (who === "asleep") return "long";
+  if (who === "random") return r < 0.15 ? "long" : r < 0.65 ? "pass" : null;
+  return liked ? (r < 0.8 ? "long" : null) : r < 0.08 ? "long" : r < 0.65 ? "pass" : null;
+};
+const MS = { long: 12_000, pass: 700, none: 3000 };
+
+/** C: ranks the week by what a viewer's looks at the three weeks before it taught, beside everything else. */
+const months = new WeakMap<Loaded, Promise<Loaded>>();
+const looks = (who: Viewer, w = BLEND.long, shown = 400): Arm => async (x, s) => {
+  if (x.pool.days !== 7) return agree()(x, s);
+  if (!months.has(x)) months.set(x, x.month());
+  const m = await months.get(x)!;
+  const roll = dice(1000 + s);
+  const past = (await today(m, s)).filter((p) => Date.parse(p.created_at) < x.at - 7 * DAY).slice(0, shown);
+  const seen = past.map((p, i) => ({ id: x.idOf(p), at: i, s: "feed" as const, m: "image" as const, ms: MS[looksAt(who, m.pool.hidden.has(x.idOf(p)), roll) ?? "none"] }));
+  const fit = fitLooks({ looks: seen, no: {}, feats: Object.fromEntries(past.map((p) => [x.idOf(p), features(p)])) });
+  const n = twinCounts(x.twins, x.twinFavs);
+  const all = [...x.pool.ranked, ...fromTwins(x, (id) => (n.get(id) ?? 0) >= MIN_AGREE)].map((r) => r.post);
+  const v = blend(all, (p) => learnedScore(p, x.learned(s)), n, { ...BLEND, quality: 1, long: w, pass: w }, looksSay(fit));
+  return all.map((post, i) => ({ post, v: v[i] })).sort((a, b) => b.v - a.v || x.idOf(b.post) - x.idOf(a.post)).map((r) => r.post);
+};
+
+/** E: the feed as someone scrolls it, five posts at a time, what's two screens ahead moving with what they stop at. */
+const mood = (who: Viewer, w = MOOD): Arm => async (x, s) => {
+  const roll = dice(2000 + s);
+  let order = await mixed(agree())(x, s);
+  const n = twinCounts(x.twins, x.twinFavs);
+  const v = blend(order, (p) => learnedScore(p, x.learned(s)), n, { ...BLEND, quality: 1 });
+  const value = new Map(order.map((p, i) => [p, v[i]]));
+  const felt: Felt[] = [];
+  for (let at = 0; at < 200 && at < order.length; at += 5) {
+    for (const p of order.slice(at, at + 5)) felt.push({ feats: features(p), said: looksAt(who, x.pool.hidden.has(x.idOf(p)), roll), fav: false });
+    const from = at + 5 + 4;
+    order = [...order.slice(0, from), ...inMood(order.slice(from), (p) => value.get(p)!, moodOf(felt), { before: order.slice(0, from), w })];
+  }
+  return order;
+};
+
 export const ARMS: Record<string, Arm> = {
   [BASELINE]: today,
   twins: agree(),
-  mix: mixed(agree(), 0),
   pred: mixed(agree()),
+  "looks-keen": looks("keen"),
+  "looks-keen-0.25": looks("keen", 0.25),
+  "looks-keen-1": looks("keen", 1),
+  "looks-random": looks("random"),
+  "looks-asleep": looks("asleep"),
+  "mood-keen": mood("keen"),
+  "mood-keen-0.25": mood("keen", 0.25),
+  "mood-keen-1": mood("keen", 1),
+  "mood-random": mood("random"),
+  "mood-asleep": mood("asleep"),
   // the control: someone else's twins, used the same way
   placebo: async (x, s) => agree()({ ...x, ...(await x.placebo()) }, s),
 };

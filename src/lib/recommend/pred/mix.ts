@@ -16,6 +16,8 @@ export interface MixOptions {
   every?: number;
   /** family keys of posts already shown before this list */
   families?: ReadonlySet<number>;
+  /** the posts just before this list: an artist's cap goes on across the join */
+  before?: readonly Post[];
 }
 
 /** Tags a post must have before "the fit doesn't know them" says anything. */
@@ -48,7 +50,7 @@ export function familyOf(p: Post): number {
  * The ranked list as it's shown: the same posts, best first, but no artist takes over a stretch and a picture's alternate versions
  * don't follow each other. A held-back post comes as soon as it fits; the rest of a family is left out (its best is in).
  */
-export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_EVERY, families }: MixOptions = {}): { posts: Post[]; tried: Set<number> } {
+export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_EVERY, families, before = [] }: MixOptions = {}): { posts: Post[]; tried: Set<number> } {
   const out: Post[] = [];
   const tried = new Set<number>();
   const family = new Set(families);
@@ -58,15 +60,19 @@ export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_E
   const recent: string[][] = [];
   const count = new Map<string, number>();
   const fits = (p: Post) => artistsOf(p).every((a) => pinned?.has(a) || (count.get(a) ?? 0) < ARTIST_MAX);
-  const put = (p: Post) => {
-    out.push(p);
-    used.add(e6Number(p.id));
-    family.add(familyOf(p));
+  const note = (p: Post) => {
     const names = artistsOf(p);
     recent.push(names);
     for (const a of names) count.set(a, (count.get(a) ?? 0) + 1);
     // the window the next post is judged in: the STRETCH - 1 before it
     if (recent.length >= STRETCH) for (const a of recent[recent.length - STRETCH]) count.set(a, count.get(a)! - 1);
+  };
+  before.slice(-STRETCH + 1).forEach(note);
+  const put = (p: Post) => {
+    out.push(p);
+    used.add(e6Number(p.id));
+    family.add(familyOf(p));
+    note(p);
   };
   const fresh = (p: Post) => !used.has(e6Number(p.id)) && !family.has(familyOf(p));
   let i = 0;
