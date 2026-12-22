@@ -3471,3 +3471,9 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **Data saver, or a connection the browser calls slow (2g, 3g): the slideshow loads one post ahead**, not your setting's number. Quality is
   still yours. Safari doesn't tell pages either thing, so nothing changes on an iPhone.
 - **Next's picture resizer is off** (nothing uses it).
+
+## 2026-12-21 — Next 16.4.6 (audit slice 4)
+- **From 16.3.8 to 16.4.6**, with its ESLint rules. 16.3.8 has nine published advisories (two critical); this app uses none of the
+  features they are in, but 16.4.5 and later have them all fixed. No code changed for it.
+- **Not 16.5.3**: it was four days old, and brings a newer line for nothing this needs. React stays 19.2.8.
+- The crawler list `htmlLimitedBots` copies is the same in 16.4.6 (`html-bots.js`).
