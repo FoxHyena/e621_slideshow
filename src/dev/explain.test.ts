@@ -96,6 +96,19 @@ describe("explain", () => {
     }
   });
 
+  it("scores an older post mixed in among the others that were, and its parts still make its score", async () => {
+    const olds = Array.from({ length: 60 }, (_, i) => post(500 + i, ["fox", ...(i % 2 ? ["hat"] : [])]));
+    const q = new PredQueue({ kept: () => emptyKept("e"), votes: [], looks: null, pinned: new Set(), old: { queries: ["old"], pages: 1 } }, args()[0], async (query) => (query === "old" ? olds : found), ...(args().slice(2) as [never, never, never]));
+    await q.ensure();
+    const all = q.posts.map((p) => explain(q, p)!);
+    const [mixed, fresh] = [all.filter((x) => x.mixed), all.filter((x) => !x.mixed)];
+    expect([mixed.length, fresh.length]).toEqual([60, 40]);
+    const sorted = (xs: number[]) => [...xs].sort((a, b) => a - b);
+    expect(sorted(mixed.map((x) => x.byValue))).toEqual(olds.map((_, i) => i + 1));
+    expect(sorted(fresh.map((x) => x.byValue))).toEqual(found.map((_, i) => i + 1));
+    expect(mixed.every((x) => x.byPlain === null && x.weight > fresh[0].weight)).toBe(true);
+    for (const x of mixed) expect(x.taste + x.popular + x.similar + x.looks).toBeCloseTo(x.value, 6);
+  });
   it("tells of an older post within its own list", async () => {
     const old = [post(101, ["fox"]), post(102, ["fox", "solo"])];
     const q = new PredQueue({ kept: () => emptyKept("e"), votes: [], looks: null, pinned: new Set(), older: (i) => (i ? null : [{ tag: "candidates", query: "older", pages: 1 }]) }, args()[0], async (query, ...a) => (query === "older" ? old : args()[1](query, ...a)), ...(args().slice(2) as [never, never, never]));

@@ -57,10 +57,9 @@ export interface SlideQueue {
    */
   reached?(index: number, screen?: number): void;
   remove(id: PostId): void;
-  /** Pred mode's For You: why a post is here when it isn't for its tags, which ones those are, and where the older posts begin */
+  /** Pred mode's For You: why a post is here when it isn't for its tags, and which ones those are */
   why?: (p: Post) => Why | null;
   kinds?: ReadonlyMap<number, Kind>;
-  olderFrom?: number | null;
   /** …whose pick each post is while the two rankings are compared, and how often its far end changed order */
   teams?: ReadonlyMap<number, Team>;
   moved?: number;

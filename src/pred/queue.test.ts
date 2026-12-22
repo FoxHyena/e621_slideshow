@@ -184,17 +184,16 @@ describe("the mix, the reasons and the older posts", () => {
     return { ...m, fetch };
   };
 
-  it("goes on into older posts at the end, each once, and says where they begin", async () => {
+  it("goes on into older posts at the end, each once", async () => {
     const m = long();
     const q = m.pred(undefined, { older: older() });
     await RecommendedQueue.prototype.ensure.call(q);
-    expect([ids(q).length, q.complete, q.exhausted, q.olderFrom]).toEqual([3, true, false, null]);
+    expect([ids(q).length, q.complete, q.exhausted]).toEqual([3, true, false]);
     expect(m.fetch.mock.calls.some((c) => c[0].includes("older"))).toBe(false);
     const first = ids(q);
     await q.ensure(2);
     expect(ids(q).slice(0, 3)).toEqual(first);
     expect(ids(q).slice(3).sort()).toEqual([20, 21]);
-    expect(q.olderFrom).toBe(3);
     await q.ensure(4);
     expect([q.exhausted, ids(q).length]).toEqual([true, 5]);
   });
@@ -226,7 +225,85 @@ describe("the mix, the reasons and the older posts", () => {
   it("without older posts to look for, it ends as today", async () => {
     const q = make().pred();
     await q.ensure(2);
-    expect([q.exhausted, q.olderFrom]).toEqual([true, null]);
+    expect(q.exhausted).toBe(true);
+  });
+});
+
+describe("older posts mixed in", () => {
+  const DAY = 86_400_000;
+  const at = (days: number) => ({ created_at: new Date(NOW - days * DAY).toISOString() });
+  const fresh = Array.from({ length: 80 }, (_, i) => post(i + 1, ["fox", "new"], { ...at(1), tags: { general: ["fox"], artist: [`n${i}`] } }));
+  const old = Array.from({ length: 60 }, (_, i) => post(100 + i, ["fox"], { ...at(900), tags: { general: i === 7 ? ["fox", "best"] : ["fox"], artist: [`o${i}`] } }));
+  const open = async (how: Partial<PredOptions> = {}, down = false, few?: number) => {
+    const fetch = vi.fn(async (q: string) => {
+      if (q.startsWith("OLD") && down) throw new Error("down");
+      return q === "OLD best" ? old.slice(0, few ?? 40) : q === "OLD artists" ? (few ? [] : old.slice(30)) : q.startsWith("~") ? fresh : [];
+    });
+    const { args } = make();
+    const q = new PredQueue({ kept: () => emptyKept("e"), votes: [], looks: null, pinned: new Set(), old: { queries: ["OLD best", "OLD artists"], pages: 1 }, ...how }, args[0], fetch, new Map([["fox", 1]]), args[3], args[4], undefined, new Map([["fox", 1], ["best", 2]]));
+    await q.ensure();
+    return q;
+  };
+  const isOld = (id: number) => id >= 100;
+
+  it("are three in ten, spread evenly, from the best of them on, and then whatever is left", async () => {
+    const q = await open();
+    const all = ids(q);
+    expect(all).toHaveLength(140);
+    for (let i = 0; i < 100; i += 10) expect(all.slice(i, i + 10).filter(isOld)).toHaveLength(3);
+    expect(isOld(all[0])).toBe(false);
+    expect(all.find(isOld)).toBe(107);
+  });
+  it("are fewer when only a few were found: the best of six isn't much", async () => {
+    const all = ids(await open({}, false, 6));
+    expect(all.slice(0, 30).some(isOld)).toBe(false);
+    expect(all.filter(isOld)).toHaveLength(6);
+  });
+  it("leave what popularity counts for this week alone, and have their own", async () => {
+    const q = await open();
+    expect(q.inside()).toMatchObject({ quality: POPULAR.week, pred: { old: { quality: POPULAR.older } } });
+  });
+  it("whose search fails are left out, and the ranking goes on", async () => {
+    const q = await open({}, true);
+    expect([q.error, ids(q).length, ids(q).some(isOld)]).toEqual([null, 80, false]);
+  });
+  it("are looked for further while most of them are known", async () => {
+    const page = (n: number) => Array.from({ length: 320 }, (_, i) => post(1000 * n + i, ["fox"], at(900)));
+    const asked: number[] = [];
+    const run = async (known: number) => {
+      asked.length = 0;
+      const { args } = make();
+      const fetch = vi.fn(async (q: string, n: number) => (q === "OLD best" ? (asked.push(n), page(n)) : q.startsWith("~") ? fresh : []));
+      const seen = Object.fromEntries(Array.from({ length: known }, (_, n) => page(n + 1).map((p) => [e6Number(p.id), [Date.now(), 5, 0]])).flat());
+      const q = new PredQueue({ kept: () => ({ ...emptyKept("e"), seen: seen as unknown as Kept["seen"] }), votes: [], looks: null, pinned: new Set(), old: { queries: ["OLD best"], pages: 6, enough: { pages: 2, posts: 150 } } }, args[0], fetch, new Map([["fox", 1]]), args[3], args[4]);
+      await q.ensure();
+      expect(q.error).toBeNull();
+      return [...asked];
+    };
+    expect(await run(0)).toEqual([1, 2]);
+    expect(await run(3)).toEqual([1, 2, 3, 4]);
+    expect(await run(6)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+  it("seen or said no to stay out", async () => {
+    const q = await open({ kept: () => ({ ...emptyKept("e"), no: { 107: 1 } as unknown as Kept["no"], seen: { 108: [Date.now(), 3, 1] } as Kept["seen"] }) });
+    expect(ids(q)).not.toContain(107);
+    expect(ids(q)).not.toContain(108);
+    expect(ids(q).filter(isOld)).toHaveLength(58);
+  });
+  it("aren't plain For You's picks when the two are compared", async () => {
+    const q = await open({ coin: () => false });
+    expect([...q.teams!].filter(([id, t]) => isOld(id) && t === "today")).toEqual([]);
+    expect(ids(q).some(isOld)).toBe(true);
+  });
+  it("keep their share when tonight's mood moves what's below", async () => {
+    const q = await open();
+    const before = ids(q);
+    expect(q.feel(moodOf(Array.from({ length: 12 }, (_, i) => ({ feats: ["n5", "o3"], said: i % 3 ? ("long" as const) : null, fav: false }))))).toBe(true);
+    expect(ids(q)).not.toEqual(before);
+    expect([...ids(q)].sort()).toEqual([...before].sort());
+    const there = ids(q).slice(40, 100).filter(isOld).length;
+    expect(there).toBeGreaterThanOrEqual(12);
+    expect(there).toBeLessThanOrEqual(24);
   });
 });
 

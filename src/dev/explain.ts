@@ -38,7 +38,9 @@ export interface Explained {
   /** its place by value alone: the artist limit, tries, tonight's mood and a comparison move it from there */
   byValue: number;
   /** as plain For You has it: by taste, and popularity in full */
-  byPlain: number;
+  byPlain: number | null;
+  /** mixed in from before the window, and scored among the others that were */
+  mixed: boolean;
   value: number;
   /** what adds up to `value` */
   taste: number;
@@ -139,7 +141,9 @@ function placesOf(q: object, x: Inside): Places {
     const shown = place(x.ranked.map((r) => e6Number(r.post.id)));
     const left = [...parts].filter(([id]) => shown.has(id));
     const plain = (v: Parts) => v.taste + (x.pred?.plain ?? x.quality) * v.quality;
-    p = { quality: x.quality, parts, shown, byValue: place(left.map(([id]) => id)), byPlain: place([...left].sort((a, b) => plain(b[1]) - plain(a[1])).map(([id]) => id)) };
+    // (the older ones mixed in are scored apart, so they have places of their own; plain For You would have none of them)
+    const old = new Set(x.pred ? x.ranked.filter((r) => x.pred!.old.has(r.post)).map((r) => e6Number(r.post.id)) : []);
+    p = { quality: x.quality, parts, shown, byValue: new Map([...place(left.filter(([id]) => !old.has(id)).map(([id]) => id)), ...place(left.filter(([id]) => old.has(id)).map(([id]) => id))]), byPlain: place(left.filter(([id]) => !old.has(id)).sort((a, b) => plain(b[1]) - plain(a[1])).map(([id]) => id)) };
     placed.set(x.ranked, p);
   }
   return p;
@@ -176,19 +180,22 @@ export function explain(q: Explains, post: Post): Explained | null {
   const pred = x.pred;
   const say = looksOf(pred?.looks ?? null);
   const tags = features(post);
+  const mixed = !!pred?.old.has(post);
+  const weight = mixed ? pred!.old.quality : x.quality;
   return {
     place,
     of: x.ranked.length,
     older: x.ranked[0]?.post.id !== q.posts[0]?.id,
     byValue: all!.byValue.get(id)!,
-    byPlain: all!.byPlain.get(id)!,
+    byPlain: all!.byPlain.get(id) ?? null,
+    mixed,
     value: p.value,
     taste: p.taste,
-    popular: x.quality * p.quality,
+    popular: weight * p.quality,
     similar: p.twins,
     looks: p.looks,
     quality: p.quality,
-    weight: x.quality,
+    weight,
     tags: x.learned ? tagsSay(features(x.taste(post)), x.learned, sharesOf(x.ranked, x.taste)) : matchSay(x.taste(post), x.weights, x.implied),
     learned: !!x.learned,
     from: x.from.get(post.id) ?? null,

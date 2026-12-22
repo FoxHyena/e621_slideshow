@@ -310,31 +310,33 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   expect(mock.twinReads).toHaveLength(reads);
 });
 
-test("when the week runs out, older posts follow a divider; with Date set by hand it ends as today", async ({ page }) => {
+test("good posts of any age are mixed in, and more follow when they run out; with Date set by hand there are none", async ({ page }) => {
   const mock = await setup(page);
-  mock.setPosts(Array.from({ length: 6 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans"], artist: `artist_${i}` })));
+  mock.setPosts(Array.from({ length: 12 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans"], artist: `artist_${i}` })));
+  mock.before = Array.from({ length: 60 }, (_, i) => mockPost({ id: 500 + i, tags: ["pawpads"], artist: `gem_${i}` }));
   mock.between = Array.from({ length: 5 }, (_, i) => mockPost({ id: 700 + i, tags: ["pawpads"], artist: `old_${i}` }));
   await page.goto("/for-you");
   await firstRanked(page);
   await predList(page);
+  const asked = mock.searches.filter((s) => /date:<\d/.test(s.tags)).map((s) => s.tags);
+  expect(asked.some((t) => t.includes("order:score"))).toBe(true);
+  await expect(page.getByTestId("chip-date")).toHaveText("New and older");
+  const top = await cardIds(page);
+  expect(top[0]).toBeGreaterThanOrEqual(1000);
   const end = () => page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const seen = new Set<number>(top);
   await expect
     .poll(async () => {
       await end();
-      return page.getByTestId("caught-up").count();
-    }, { timeout: 15_000 })
-    .toBe(1);
-  await page.getByTestId("caught-up").scrollIntoViewIfNeeded();
-  await expect(page.getByTestId("caught-up")).toHaveText("Older postsThat\u2019s all from the last 7 days");
-  await expect
-    .poll(async () => {
-      await end();
-      return (await cardIds(page)).some((id) => id >= 700 && id < 705);
+      for (const id of await cardIds(page)) seen.add(id);
+      return [...seen].some((id) => id >= 500 && id < 560) && [...seen].some((id) => id >= 700 && id < 705);
     }, { timeout: 15_000 })
     .toBe(true);
+  // one feed: no line between the new and the old
+  await expect(page.getByTestId("caught-up")).toHaveCount(0);
   await expect(page.getByTestId("feed-end")).toBeVisible();
-  const range = mock.searches.filter((s) => /date:\S+\.\./.test(s.tags));
-  expect(range.length).toBeGreaterThan(0);
+  await page.getByTestId("open-tune").click();
+  await expect(page.getByTestId("tg-search-text")).toContainText("Pred mode mixes in older posts too.");
   // set by hand: no older search at all
   await page.evaluate(() => {
     const k = "e6ss:v1:forYou";
@@ -351,7 +353,7 @@ test("when the week runs out, older posts follow a divider; with Date set by han
       return page.getByTestId("feed-end").count();
     }, { timeout: 15_000 })
     .toBe(1);
-  expect(mock.searches.filter((s) => /date:\S+\.\./.test(s.tags))).toEqual([]);
+  expect(mock.searches.filter((s) => /date:(\S+\.\.|<\d)/.test(s.tags))).toEqual([]);
 });
 
 test("its own fit is made in a worker, and long looks move the next ranking", async ({ page }) => {

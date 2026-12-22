@@ -143,8 +143,6 @@ export interface FeedViewProps {
   fresh?: (post: Post) => boolean;
   /** Following: the line under "You're caught up" */
   caughtNote?: string;
-  /** the divider's words when it isn't "You're caught up" (Pred mode's "Older posts") */
-  caughtTitle?: string;
   /** Following: a folded run's "+N more" was tapped (`run` is its first post's id) */
   onExpand?: (run: PostId) => void;
   /** Following: what a "suggest" row shows ("Artists you might like") */
@@ -177,7 +175,6 @@ export function FeedView({
   rowsFor,
   fresh,
   caughtNote,
-  caughtTitle,
   onExpand,
   onView,
   suggest,
@@ -580,7 +577,7 @@ export function FeedView({
                   <div key="divider" className="feed-slot feed-caught" style={at} data-testid="caught-up">
                     {/* a seed that draws in gold and pale blue, the caught-up colours of the approved mock */}
                     <AppMark className="feed-caught-mark" popInView={entryKey} themed />
-                    <b>{caughtTitle ?? <>You&rsquo;re caught up</>}</b>
+                    <b>You&rsquo;re caught up</b>
                     {caughtNote && <small data-testid="caught-note">{caughtNote}</small>}
                   </div>
                 );

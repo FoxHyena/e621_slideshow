@@ -6,7 +6,6 @@
  * order. Nothing re-ranks on its own: a changed profile (Tune, a sync) offers **Update ranking**, and
  * ⋯ › Refresh ranks again in the background, keeping the old list until you swap it in.
  */
-import { dividedRows } from "@/lib/feed/layout";
 import { ArrowUp, Eye, FlaskConical, MoreHorizontal, RotateCw, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader, recSteps } from "@/components/Loader";
@@ -54,9 +53,10 @@ const RANKED_MAX = 3000;
 const CHIPS: ChipId[] = ["media", "date", "score"];
 /** What an unset Date chip means here (build.ts `recommendedWindow`). */
 const DATE_ANY = "Last 7 days";
+/** …and in Pred mode, which mixes in older ones. */
+const DATE_MIXED = "New and older";
 /** Pages of the weeks before the window, best-scored first (Pred mode's older posts). */
 const OLDER_PAGES = 6;
-const olderRows = (from: number) => (posts: Post[]) => dividedRows(posts.length, from);
 const DEBOUNCE_MS = 600;
 
 /** The ranking on show (or being made): for these filters, from these profile inputs. */
@@ -207,6 +207,7 @@ export function ForYouScreen() {
   const { pred: predMode, failed: predFailed } = useStore(predStore, (s) => s);
   const taste = useTaste(predMode);
   const pred = taste ? predMode : null;
+  const dateAny = predOn ? DATE_MIXED : DATE_ANY;
   const compare = useStore(prefs.store, (p) => p.search.predCompare);
   const predComing = predOn && !pred && !predFailed;
   const [predLate, setPredLate] = useState(false);
@@ -326,11 +327,14 @@ export function ForYouScreen() {
           r.profile?.ib?.map(e6Id),
         ];
         // the window all read: the weeks before it, unless Date was set by hand (then it ends as today)
-        const older = recommendedWindow(applied.date) === applied.date ? undefined : (i: number) => {
+        const anyAge = recommendedWindow(applied.date) !== applied.date;
+        const older = !anyAge ? undefined : (i: number) => {
           const date = olderWindow(i, Date.now());
           return date && recQueries({ ...s, date }, plan, tagLimit).map((x) => ({ ...x, pages: Math.min(x.pages, OLDER_PAGES) }));
         };
-        const q = c.pred && pred ? pred.rank({ pinned: new Set(r.overrides.pinned), older, compare }, ...args) : new RecommendedQueue(...args);
+        // and good ones from any time before it, mixed in
+        const old = anyAge && mine.profile ? { s, tags: plan[0] ?? [], tagLimit, profile: mine.profile, overrides: r.overrides } : undefined;
+        const q = c.pred && pred ? pred.rank({ pinned: new Set(r.overrides.pinned), older, old, compare }, ...args) : new RecommendedQueue(...args);
         holder.q = q;
         return q;
       },
@@ -393,9 +397,8 @@ export function ForYouScreen() {
     if (choice.pred && predEpoch && !choice.inputs.includes(predEpoch)) return;
     const at = rankedAtOf(q);
     if (at === null) return;
-    // (the older posts under a Pred ranking are looked for again)
-    const { olderFrom, kinds, teams } = q as SlideQueue;
-    const ids = q.posts.slice(0, Math.min(RANKED_MAX, olderFrom ?? RANKED_MAX)).map((p) => e6Number(p.id));
+    const { kinds, teams } = q as SlideQueue;
+    const ids = q.posts.slice(0, RANKED_MAX).map((p) => e6Number(p.id));
     storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) }) });
   }, [done, q, choice, name, qw, left, moved, predEpoch]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
@@ -565,7 +568,7 @@ export function ForYouScreen() {
         <SignedOut grid={grid} />
       ) : (
         <>
-          <ChipsRow filters={draft} chips={CHIPS} onChange={change} dateAny={DATE_ANY} />
+          <ChipsRow filters={draft} chips={CHIPS} onChange={change} dateAny={dateAny} />
           {(nextReady ? !refresh?.auto : stale && !again) && !ranking && (
             <div className="top-pill-row">
               <button type="button" className="top-pill" onClick={update} data-testid="update-ranking">
@@ -575,7 +578,7 @@ export function ForYouScreen() {
             </div>
           )}
           <DevTop onRank={() => rerank(true)} />
-          <Body r={r} ready={ready} feed={feed} planEmpty={plan.length === 0} grid={grid} route={route} onTag={onTag} marks={marks} />
+          <Body r={r} ready={ready} feed={feed} planEmpty={plan.length === 0} anyAge={!!choice?.pred && recommendedWindow(applied.date) !== applied.date} grid={grid} route={route} onTag={onTag} marks={marks} />
           {!ranking && <PlayFab feed={feed} route={route} />}
           <FilterSheet
             sheet={sheet}
@@ -584,7 +587,7 @@ export function ForYouScreen() {
               change(f);
               if (openSheetName()) void getNav().back();
             }}
-            dateAny={DATE_ANY}
+            dateAny={dateAny}
           />
           {sheet === "menu" && (
             // a dropdown under the tools capsule (DESIGN.md "A screen's ⋯ menu")
@@ -618,6 +621,7 @@ function Body({
   ready,
   feed,
   planEmpty,
+  anyAge,
   grid,
   route,
   onTag,
@@ -628,6 +632,8 @@ function Body({
   ready: boolean;
   feed: Feed | null;
   planEmpty: boolean;
+  /** Pred mode with no Date set: it looked for posts of any age */
+  anyAge: boolean;
   grid: boolean;
   route: Route;
   onTag: (tag: string, action: TagAction) => void;
@@ -681,7 +687,6 @@ function Body({
   }
   if (!feed) return <div className="feed-list" data-testid="feed-waiting" />;
   const q = feed.queue;
-  const { olderFrom } = q as SlideQueue;
   if (q instanceof RecommendedQueue && !q.complete && !q.error) {
     const p = q.progress;
     return (
@@ -703,12 +708,11 @@ function Body({
       grid={grid}
       route={route}
       anchorKey={`for-you:${feed.key}`}
-      empty={quietEmpty("Nothing new for you", "Nothing in this date window yet. A wider Date finds more.", { screen: true, testId: "for-you-empty" })}
+      empty={quietEmpty("Nothing new for you", anyAge ? "You\u2019ve seen what it found. Check back later." : "Nothing in this date window yet. A wider Date finds more.", { screen: true, testId: "for-you-empty" })}
       onTag={onTag}
       recommended
       follow
       marks={marks}
-      {...(olderFrom != null && { rowsFor: olderRows(olderFrom), caughtTitle: "Older posts", caughtNote: `That\u2019s all from the ${DATE_ANY.toLowerCase()}` })}
     />
   );
 }

@@ -33,8 +33,8 @@ export function PredSwitch() {
 export function PredNote() {
   return (
     <p className="tune-note" data-testid="pred-note">
-      Starts out like For You and gets sharper as you scroll. Slideshows turning by themselves don&rsquo;t count. To find people with your taste, it asks e621, signed
-      in as you, who favorited some of your older favorites, and what else they favorited.
+      Mixes older posts in with the last week&rsquo;s, about three in ten, unless you set a Date. Gets sharper as you scroll; slideshows turning by themselves don&rsquo;t count.
+      To find people with your taste, it asks e621, signed in as you, who favorited some of your older favorites, and what else they favorited.
     </p>
   );
 }

@@ -62,6 +62,8 @@ export interface Pool {
   pages: number;
   /** e621's counts for the account's tags, which is what a card's named tags go by */
   cache: TagCache;
+  /** the tags For You's first round of searching goes by */
+  tags: string[];
 }
 
 /** For You's candidate search on what the account had favorited before the window, by the app's own queue and defaults. */
@@ -112,5 +114,5 @@ export async function candidates(x: Prepared, days: Days): Promise<Pool> {
   await q.ensure();
   if (q.error) throw new Error("the candidate search failed");
   const ranked = q.posts.map((post) => ({ post, ...q.matchFor(post.id)! }));
-  return { days, profile, train, hidden, ranked, pages, cache };
+  return { days, profile, train, hidden, ranked, pages, cache, tags: tiers[0] };
 }

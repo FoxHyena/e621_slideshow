@@ -294,7 +294,7 @@ export function FeedBody({
   /** when a refresh can change the feed's key: what names the same list across it, so the view (and the reader's place) carries over */
   viewKey?: string;
   recommended?: boolean;
-} & Pick<FeedViewProps, "rowsFor" | "siteOut" | "suggest" | "fresh" | "caughtNote" | "caughtTitle" | "onExpand" | "onView" | "follow" | "marks">) {
+} & Pick<FeedViewProps, "rowsFor" | "siteOut" | "suggest" | "fresh" | "caughtNote" | "onExpand" | "onView" | "follow" | "marks">) {
   const { entry } = useScreen();
   const setGrid = useContext(GridSet);
   if (!feed) return <div className="feed-list" data-testid="feed-waiting" />;

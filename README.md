@@ -150,17 +150,20 @@ An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn
 - **People with your taste.** It asks e621 who favorited some of your older, lesser-known favorites, and what those people favorited lately. Posts
   that several of them share get a lift, even without any of your tags, but only as far as they have been right about you before.
 - **Less of what's popular.** What everyone favorites counts a quarter as much beside your taste, half for older posts.
+- **Older posts too.** Unless you set a Date, about three in ten are from before the last week, of any age: the best with your tags, and good ones by the
+  artists you favorite most. Ones you've seen or favorited stay out.
 - **A better mix.** No artist gets more than 2 posts in any 20 (unless you pinned them), and one post in 20 further down is
   something new to try.
 - **Tonight's mood** nudges posts well below where you are. Nothing near you moves.
-- **Not interested** (a post's ⋯) hides it and shows less like it. **Post info** says why a post is there. When the week runs out, older
-  posts you haven't seen follow.
+- **Not interested** (a post's ⋯) hides it and shows less like it. **Post info** says why a post is there. When the list runs
+  out, more older posts follow.
 - **Compare with For You** (in Tune) weaves both rankings together and counts which one's posts you favorite more.
 - **Does looking time help?** (in Tune) does the same for Pred mode with and without what it learned from how long you look.
 - **Dev mode**, for working on the ranking: tap the app's mark in Settings seven times, and For You shows how it scored each post ([DEV.md](docs/pred-mode/DEV.md)).
 
 On public accounts it wasn't tuned on, Pred mode's first 20 posts of a week held 5.1 later favorites on average, against 3.8 for plain For You (23 people); of a month, 5.8 against 4.5 (30 people). The gain is
 uneven: about six in ten people gain, three in ten lose. It comes from popularity counting less, people with your taste, and the mix; what looks add isn't known yet.
+Older posts came later: on 33 other people, the first 200 posts of a week's list held 27 to 34 favorites with them, 20 without. The first 20 stayed about the same.
 
 Looks are kept on this device only, never sent anywhere, and deleted on sign-out or with **Clear what it learned**. Posts tagged `young` are left out
 unless rated safe; everything else follows your own blacklist, ratings and mutes. How it was measured, and what isn't proven yet:

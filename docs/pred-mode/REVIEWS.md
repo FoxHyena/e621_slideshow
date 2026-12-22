@@ -174,3 +174,13 @@ By a reviewer who hadn't seen the work. Pred mode's stored tastes, few or no fav
 2. **Fixed with it:** offline, or when the sample can't be read, the old fit goes on being used. It ranks better than none; the next sync that works makes it again.
 3. **No change:** a ranking saved in the last 30 minutes is still played back in its old order. It counts as out of date for the next one.
 4. **No change:** suggested artists are ordered by the new weights too. They keep to the same range (0.5 to 1.5 times).
+
+## Older posts mixed in, 2026-12-22
+By a reviewer who hadn't seen the work. Plain For You, Tune's settings for the older posts, the saved ranking and the comparisons were found sound.
+
+1. **Fixed:** dev mode's "By score alone" gave a post's place after the mixing. New and older posts are scored apart, so each now has its place among its own.
+2. **Fixed:** Tune's picture still said the search covers the last 7 days, and an empty list said a wider Date would help.
+3. **Fixed:** a handful of older posts took three places in ten whatever they were. Under 60 found, they get less.
+4. **Fixed:** docs that told of the old divider, and tests that would have passed with no older posts at all.
+5. **No change:** the search's progress counts all six pages an older search may take, then jumps when it needs two.
+6. **No change:** a pinned artist you never favorited isn't searched for older posts. For You's own search does ask for them.

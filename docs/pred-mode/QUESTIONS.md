@@ -10,5 +10,5 @@ Most important first. Each can be changed in one place; the reasons are in DECIS
 | How often are twins read? | Who they are weekly, what they favorited daily: 25 slow requests a day | Weekly: cheaper, but misses most of a 7-day window |
 | One version per picture, as GOAL.md asked? | No, people favorite several; at most two by one artist in the first 20 | Drop the others |
 | How many posts are tries at something new? | One in 20, never in the first 20 | One in ten: cost too much |
-| What if the week runs out? | Older posts follow, back to six months, unless you set Date | Stop, as For You does |
+| What if the week runs out? | Older posts are mixed in from the start (since 2026-12-22), and more follow, back to six months, unless you set Date | Stop, as For You does |
 | When does Compare name a winner? | From 100 posts each, at 20 to 1 | Sooner, and wrong more often |

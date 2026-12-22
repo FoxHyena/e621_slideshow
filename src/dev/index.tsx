@@ -21,7 +21,7 @@ const two = (x: number) => x.toFixed(2).replace("-", "\u2212");
 const signed = (x: number) => (Number(x.toFixed(2)) < 0 ? two(x) : `+${two(Math.abs(x))}`);
 const words = (t: string) => (t.startsWith("rating:") ? `rating ${t.slice(7)}` : t.replaceAll("_", " "));
 
-const FROM: Record<string, string> = { candidates: "your tags", popular: "popular posts", twins: "similar people" };
+const FROM: Record<string, string> = { candidates: "your tags", popular: "popular posts", twins: "similar people", "old 1": "the best of any age with your tags", "old 2": "older posts by artists you favorite" };
 const KIND = { twins: "Here because similar people favorited it", looks: "Here because of what you stop at", try: "A try: the model can\u2019t tell, so it asks" };
 const TEAM = { pred: "Pred mode\u2019s pick", today: "Plain For You\u2019s pick", looks: "Picked with looking time", blind: "Picked without looking time" };
 const WHERE = { feed: "in the feed", grid: "in the grid", viewer: "full screen", play: "in Play", page: "on its page" };
@@ -106,11 +106,11 @@ function Breakdown({ post, x, tags, look }: { post: Post; x: Explained | null; t
           <>
             <Row name="Place">
               {num(x.place)} of {num(x.of)}
-              {x.older && " older posts"}. By score alone {num(x.byValue)}; in plain For You {num(x.byPlain)}
+              {x.older && " older posts"}. By score alone {num(x.byValue)}{x.mixed && " of the older ones mixed in"}{x.byPlain === null ? ". Plain For You wouldn\u2019t have it: it\u2019s from before the week" : <>; in plain For You {num(x.byPlain)}</>}
             </Row>
             {(x.kind || x.team) && <Row name="Why">{[x.kind && KIND[x.kind], x.team && TEAM[x.team]].filter(Boolean).join(". ")}</Row>}
             <Row part="taste" name="Taste" v={x.taste}>
-              Fits you better than {pct(x.taste)} of the posts found (its tags&rsquo; weights add up to {signed(x.tags.sum)})
+              Fits you better than {pct(x.taste)} of the {x.mixed && "older "}posts found (its tags&rsquo; weights add up to {signed(x.tags.sum)})
             </Row>
             <Row part="popular" name="Popular" v={x.popular}>
               {num(post.stats.fav_count)} favorites, ahead of {pct(x.quality)} of posts its age{x.weight !== 1 && `, times ${two(x.weight)}`}

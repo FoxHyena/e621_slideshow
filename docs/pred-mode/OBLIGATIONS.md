@@ -20,7 +20,7 @@ Each has a test before its slice ships. `—` means not written yet.
 | 15 | You are never your own twin; twins come only from old favorites; at most 45 requests a week to find them and 25 a day for their lists, `bg` lane | `twins.test.ts`; `twinSync.test.ts` "asks at most 45 times…", "are kept…", "a round that fails waits…", "another tab…" |
 | 16 | At most 2 posts by one artist in any 20 (pinned aside) | `mix.test.ts`; `queue.test.ts` "no more than two in twenty…" |
 | 17 | Mood never moves a post at or above `reached + 2 screens` | `queue.test.ts` "moves nothing at or above two screens…"; `pred.spec` "what you stop at tonight…" |
-| 18 | The window running out goes on into older unseen posts, not when Date was set by hand | `queue.test.ts` "goes on into older posts…"; `pred.spec` "when the week runs out…" |
+| 18 | The window running out goes on into older unseen posts, not when Date was set by hand | `queue.test.ts` "goes on into older posts…"; `pred.spec` "good posts of any age are mixed in…" |
 | 19 | The scoreboard credits the ranker that placed the post, and says "too early" until the difference is real | `interleave.test.ts` (also "two alike are called ahead in fewer than 1 night in 20"); `queue.test.ts` "weaves in plain For You's picks…"; `pred.spec` "compare…" |
 | 20 | First load stays within budget | `budgets.spec.ts` |
 | 21 | A log write takes under 10 ms, and no Pred task runs over 50 ms on a phone | `memory.test.ts` "adding to a full log stays quick"; `mix.test.ts` "stays quick when a few artists…"; `pred.spec` "a long scroll…" (no task over 50 ms) |

@@ -33,6 +33,8 @@ export interface TagQuery {
    * the budget (`searchTiers`: the next tags by weight once the first ones are used up).
    */
   more?: string[];
+  /** After this many pages it ends as soon as it has brought this many posts, `pages` or not (Pred mode's older posts, most of which you may know). */
+  enough?: { pages: number; posts: number };
 }
 
 export type RecFetch = (query: string, page: number, limit: number) => Promise<Post[]>;
@@ -100,8 +102,8 @@ export interface Inside {
   taste: (p: Post) => Post;
   /** the search that found each post first */
   from: ReadonlyMap<PostId, string>;
-  /** Pred mode's: each post's parts, the highest value first, and what they were made from; `plain`: Taste ↔ Popular, whole */
-  pred?: { plain: number; parts: ReadonlyMap<number, Parts>; twins: ReadonlyMap<number, number>; trust: number; looks: LooksFit | null };
+  /** Pred mode's: each post's parts, in the order they gave, and what they were made from; `plain`: Taste ↔ Popular, whole; `old`: the older posts mixed in, and what popularity counts for among them */
+  pred?: { plain: number; parts: ReadonlyMap<number, Parts>; twins: ReadonlyMap<number, number>; trust: number; looks: LooksFit | null; old: { quality: number; has: (p: Post) => boolean } };
 }
 
 /**
@@ -275,6 +277,7 @@ export class RecommendedQueue implements SlideQueue {
           else this.done.add(next.tag);
         }
         this.add(batch, next.tag);
+        if (next.enough && this.round >= next.enough.pages && [...this.from.values()].filter((t) => t === next.tag).length >= next.enough.posts) this.done.add(next.tag);
         this.onChange(); // progress only; posts stay hidden until the end
       }
       this.complete = true;
@@ -334,6 +337,11 @@ export class RecommendedQueue implements SlideQueue {
   /** The list's order. */
   protected order(found: Ranked[], quality: number, taste?: (r: Ranked) => number): Ranked[] {
     return rankAll(found, quality, taste);
+  }
+
+  /** The search that found it first. */
+  protected foundBy(post: Post): string | undefined {
+    return this.from.get(post.id);
   }
 
   /** What a post's taste is scored on: all of it, or (Filter artists) all but who drew it. */

@@ -293,6 +293,41 @@ favorited before it). For You's default window is a week.
 
 (Both made once, by scripts that aren't kept.)
 
+## Y: older posts mixed in. 2026-12-22
+FEED.md step 1. Where do good old posts come from, and how many should there be? (`scripts/pred/old.ts`.) Half of someone's older favorites teach, the other half are looked for among posts over 30 days old, both ways round. Share of the
+posts shown that they had favorited, 14 tuning accounts:
+
+| Older posts from | Places 1-20 | 21-50 | 51-100 | 101-200 |
+|---|---|---|---|---|
+| (new ones, 30 days, for comparison) | 32.7% | 27.0% | 22.4% | 14.0% |
+| The best-scored with For You's tags | 29.8% | 21.9% | 16.1% | 11.2% |
+| The same tags, score 100 and up, at random | 20.6% | 9.9% | 6.5% | 3.6% |
+| The same tags, score 300 and up, at random | 19.3% | 9.8% | 6.5% | 4.8% |
+| The 30 artists they favorite most, score 50 and up, at random | 33.6% | 17.8% | 16.9% | 7.9% |
+| Anything, score 300 and up, at random | 2.4% | 2.1% | 0.7% | 0.2% |
+| **The best-scored and the artists, together** | 29.9% | 25.6% | 22.8% | 15.7% |
+
+Every share from 1 to 5 in ten did about as well as the next in the first 100; more was better further down. **3 in 10 was kept**, the plan's guess, because a feed should stay mostly new and these numbers flatter old posts (below).
+
+**The rule, written before looking:** it ships if the first 200 gain with the whole 90% range above zero on the 30-day list, and the first 20 don't clearly lose on 30 or 7 days. **One look**, at 40 people no old post had been searched for.
+Favorites among the first so many, without the mix → with it:
+
+| | People | First 20 | First 50 | First 100 | First 200 |
+|---|---|---|---|---|---|
+| 30-day list | 40 | 5.6 → 6.0 (−0.0 to +0.9) | 12.6 → 14.1 | 21.8 → 25.7 | 35.2 → **44.4** (+7.0 to +11.4), better for 32, worse for 8 |
+| 7-day list (the default) | 33 | 4.1 → 4.7 (+0.2 to +1.0) | 9.3 → 11.6 | 14.9 → 20.7 | 20.1 → **33.8** (+11.5 to +15.9), 32 / 1 |
+
+**Then a leak was found in the test.** The searches were made from all of someone's favorites, the looked-for half too, so artists they liked only in that half were asked for. Also, each old find counted twice, for the half taken out to
+teach. Scored again the strictest way (the artists' search leaves out posts by anyone the teaching half wouldn't have picked, and each find counts once):
+
+| | First 20 | First 50 | First 100 | First 200 |
+|---|---|---|---|---|
+| 30-day list | 5.6 → 5.4 (−0.6 to +0.3) | 12.6 → 12.5 | 21.8 → 22.2 (−0.7 to +1.7) | 35.2 → **38.0** (+1.1 to +4.5), 25 / 12 |
+| 7-day list | 4.1 → 4.2 (−0.3 to +0.4) | 9.3 → 10.0 | 14.9 → 17.2 (+1.5 to +3.2) | 20.1 → **27.5** (+5.9 to +8.9), 32 / 1 |
+
+**Verdict: it ships, at 3 in 10.** The truth is between the two tables. The first screens are about as good as before, no better for certain; further down, a week's list has much more to give. The strict count still passes the rule.
+Not covered: the tags of the best-scored search came from all favorites in both tables; the lab's old posts were over 30 days old and the app's are over 7; the app gives fewer than 3 in 10 when under 60 old posts were found, added after the look and not measured; and someone may have seen an old post years ago and passed on it, which nobody can know.
+
 ## Can "Does looking time help?" tell? 2026-12-22
 Tuning accounts 1 to 9, 7 days, one sample, the first 300 posts, 200 coin tosses each. Hidden favorites credited to each side:
 

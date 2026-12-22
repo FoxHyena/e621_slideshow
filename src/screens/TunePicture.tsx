@@ -316,7 +316,7 @@ export function TunePicture({
               note={`Breadth · ${breadth} ${breadth === 1 ? "tag" : "tags"}`}
               text={
                 <span data-testid="tg-search-text">
-                  It looks through {span} for your top {breadth === 1 ? "tag" : `${breadth} tags`}, and adds {whose} most popular.
+                  It looks through {span} for your top {breadth === 1 ? "tag" : `${breadth} tags`}, and adds {whose} most popular.{search.pred && recommendedWindow(date) !== date && " Pred mode mixes in older posts too."}
                 </span>
               }
             >

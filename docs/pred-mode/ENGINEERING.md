@@ -65,11 +65,14 @@ favorites' features and the comparison sample, both without what `isExcludedFeat
    of them has, full at six (LAB.md D). **And only as far as they've been right about you** (`twinTrust`): the share of what they agree on that is already a favorite of
    yours, from before the last week, the favorites they were found by left out: 5% or less, nothing (and nothing is asked for); 25%, all. **Looks have to earn it**: their weight grows with how many there are, times how
    well the fit from one half of them foretells the other half (AUC 0.52: nothing, 0.6: all). Someone who stops at anything teaches nothing. A "Not interested" always counts.
+   **Older posts are scored apart** (LAB.md Y). Two more searches (`old.ts`), for posts from before the last 7 days: the best-scored with For You's tags, and others at random by the artists favorited most. Two pages each, up to six while
+   fewer than 150 of what a search brought are new to you. One that fails brings nothing. They have their own ranks for taste and popularity, then `weave` puts three in every ten (fewer when under 60 were found). Not when Date was set by hand, and never in For You's
+   side of a comparison. Mood moves an older post by the value of the new one before it, so the share holds.
 4. `mix.ts` arranges the order: two posts by one artist in any 20 (which holds a picture's versions to two as well), and one post in 20 a try from the first 500, none in the first 20. The list is published whole,
    once. After that only `mood.ts` may reorder, past `reached + 2 screens`; `reached(index, screen)` says how much a screen holds and the queue keeps the
    maximum. A reorder raises `moved`, so the saved ranking follows it.
 5. **Older posts.** `RecommendedQueue` gets `complete` (the search ended and is in order; the same as `exhausted` there). ForYou.tsx asks `complete` whether
-   there's a list to show, so a `PredQueue` can be ranked and still have more to come. Each older stretch of weeks is a `PredQueue` of its own inside the first.
+   there's a list to show, so a `PredQueue` can be ranked and still have more to come. Each older stretch of weeks is a `PredQueue` of its own inside the first. No line marks where they begin: old and new are mixed from the start.
 6. **Reasons** (`why.ts`): a post is marked as brought by twins, as a try, or by what you stop at, when that added most to its value. No mark means its tags.
 
 **When it's ready.** `Choice` carries `pred`, so the switch moves nothing until Update ranking. With it on, `canRank` waits for the chunk and the log, at most

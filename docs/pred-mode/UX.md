@@ -8,10 +8,10 @@ Above Tune's switches, in a group of its own with its note right under it, and i
 > **Pred mode**
 > Learns from how long you look at posts. That stays on this device.
 
-The line wraps: its second half is the promise. Under it, a note, the same on or off: "Starts out like For You and gets sharper as you scroll.
-Slideshows turning by themselves don't count. To find people with your taste, it asks e621, signed in as you, who favorited some of your older
+The line wraps: its second half is the promise. Under it, a note, the same on or off: "Mixes older posts in with the last week's, about three in ten, unless you set a Date.
+Gets sharper as you scroll; slideshows turning by themselves don't count. To find people with your taste, it asks e621, signed in as you, who favorited some of your older
 favorites, and what else they favorited."
-Without Remember the row's line ends "That goes when you close this tab." Turning it off stops the noting; what it kept stays until Clear or sign-out.
+Without Remember the row's line ends "That goes when you close this tab." While it is on, an unset Date chip says "New and older" in place of "Last 7 days". Turning it off stops the noting; what it kept stays until Clear or sign-out.
 It belongs to who turned it on: a sign-out, or signing in as someone else, turns it off.
 
 Turning it on or off: For You offers **Update ranking · Pred mode on** (or off); nothing moves until it's tapped.
@@ -35,7 +35,7 @@ No time, rate or per-day figure anywhere.
   where it was.
 - **Seen posts** leave at the next ranking, never from the list you're in, and never from one restored on a reload or Back. In the grid
   a tile must have been fully in view for a second.
-- **When the window has nothing left:** older posts you haven't seen follow a divider, "Older posts". Not when Date was set by hand: then it ends as today.
+- **When the window has nothing left:** further older ones you haven't seen follow, with no line between: old and new are mixed from the start. Not when Date was set by hand: then it ends as today.
 - **Why a post is here** (Post info's line), by what really counted most: "For you because you fav X and Y a lot", "For you because you keep stopping at X and
   Y", "People with your taste favorited this", "Trying something new". Never who, or how many. Cards mark tags only for the first two.
 - **Tonight's mood** moves only posts more than two screens below the furthest you've been. It isn't shown, and is off while comparing.

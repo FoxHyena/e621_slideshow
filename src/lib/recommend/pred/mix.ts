@@ -18,6 +18,28 @@ export interface MixOptions {
   before?: readonly Post[];
 }
 
+/** How much of Pred mode's list is from before the window (docs/pred-mode/LAB.md, Y). */
+export const OLD_SHARE = 0.3;
+/** …when this many were found. Of fewer the best isn't much, so they get less of it. */
+export const OLD_MANY = 60;
+export const oldShare = (found: number) => OLD_SHARE * Math.min(1, found / OLD_MANY);
+
+/**
+ * Two ranked lists as one, each in its own order: `share` of any stretch from `old`, spread evenly, the first of them after one of `fresh`'s.
+ * When one runs out the other goes on.
+ */
+export function weave<T>(fresh: readonly T[], old: readonly T[], share: number): T[] {
+  const out: T[] = [];
+  let [i, j] = [0, 0];
+  while (i < fresh.length || j < old.length) {
+    // (how many of the first n + 1 are old ones, by now)
+    const due = Math.floor((out.length + 1) * share + 1e-9) > j;
+    if (j < old.length && (due || i >= fresh.length)) out.push(old[j++]);
+    else out.push(fresh[i++]);
+  }
+  return out;
+}
+
 /** Tags a post must have before "the fit doesn't know them" says anything. */
 const KNOWN_MIN = 5;
 /**

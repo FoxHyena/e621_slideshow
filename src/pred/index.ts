@@ -7,11 +7,15 @@ import { openTaste, type TasteKeeper } from "./taste";
 import { e6Number } from "@/lib/ib/ids";
 import { features } from "@/lib/recommend/learn";
 import { looksSay } from "@/lib/recommend/pred/model";
+import { OLD_DEEP, OLD_ENOUGH, OLD_PAGES, oldQueries, topArtists } from "@/lib/recommend/pred/old";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { getRec, shownTeamOf } from "@/state/rec";
 import { openTonight } from "./tonight";
 import { openTwins, sayOf, twinApi } from "./twinSync";
 import { watch } from "./watch";
+import type { Profile } from "@/lib/recommend/profile";
+import type { Overrides } from "@/lib/recommend/weights";
+import type { SearchSettings } from "@/lib/settings";
 import type { RankedList } from "@/lib/storage";
 import type { Credentials } from "@/lib/e621/client";
 import { PredListQueue, PredQueue, type PredOptions, type QueueArgs, type ReplayArgs } from "./queue";
@@ -21,6 +25,16 @@ export const PRED_MARK = "pred-mode-chunk";
 
 const TWINS_CHECK_MS = 30 * 60_000;
 
+/** what the search for older posts to mix in is made from (old.ts) */
+export interface OldFrom {
+  s: SearchSettings;
+  /** the tags For You searches first */
+  tags: readonly string[];
+  tagLimit: number;
+  profile: Profile;
+  overrides: Overrides;
+}
+
 export interface Pred {
   name: string;
   log: PredLog;
@@ -29,7 +43,7 @@ export interface Pred {
   /** whether what your looks taught weighs on a ranking yet */
   knowsLooks(): boolean;
   /** a new ranking, from the arguments today's queue takes */
-  rank(how: Pick<PredOptions, "pinned" | "older"> & { compare?: boolean | "looks" }, ...args: QueueArgs): PredQueue;
+  rank(how: Pick<PredOptions, "pinned" | "older"> & { compare?: boolean | "looks"; old?: OldFrom }, ...args: QueueArgs): PredQueue;
   /** a saved one, from the arguments the restored list takes */
   replay(saved: Pick<RankedList, "ids" | "by" | "teams">, ...rest: ReplayArgs): PredListQueue;
   /** "Not interested": out of the list, remembered, and undone by the function it answers */
@@ -85,12 +99,13 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
       const say = looksSay(taste.store.get()?.looks ?? null);
       return !!say && say.trust.long + say.trust.pass > 0;
     },
-    rank: ({ compare, ...how }, ...args) => {
+    rank: ({ compare, old: from, ...how }, ...args) => {
       log.settle();
+      const old = from && { queries: oldQueries(from.s, from.tags, topArtists(from.profile, from.overrides), from.tagLimit, Date.now(), 1 + Math.floor(Math.random() * 1e6)), pages: OLD_DEEP, enough: { pages: OLD_PAGES, posts: OLD_ENOUGH } };
       // the same coin through a ranking, so a re-sort weaves alike
       const flips: boolean[] = [];
       const coin = compare ? (round: number) => (flips[round] ??= Math.random() < 0.5) : undefined;
-      return list(new PredQueue({ ...how, coin, against: compare === "looks" ? compare : undefined, kept: log.store.get, ...byTwins(), looks: taste.store.get()?.looks ?? null }, ...args));
+      return list(new PredQueue({ ...how, old, coin, against: compare === "looks" ? compare : undefined, kept: log.store.get, ...byTwins(), looks: taste.store.get()?.looks ?? null }, ...args));
     },
     replay: (saved, ...rest) => list(new PredListQueue(log.store.get, taste.store.get()?.looks ?? null, saved, ...rest)),
     notInterested(post) {

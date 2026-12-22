@@ -19,7 +19,7 @@ It works on plain For You and on Pred mode. It changes no ranking and asks e621 
 - **A tag's number is what it adds beside the average post found:** its weight, times the share of posts that don't have it. `rating e` on 9 posts in 10 reads near zero, because it moves none of them past
   another. **Without** is the same for what a post lacks: not having a tag you skip raises it. All of them, small ones too, add up to how far the post is from the average one. (What looking time taught is still in plain weights.)
 - **"97% fit" is not a chance.** It means the post's tags fit you better than 97% of the posts found. The model's order means something; its number was never set against how often you do favorite.
-- Score = fit + popularity × its weight (Tune's slider; in Pred mode a quarter of it when every post found is from the last week, else half) + similar people (at most 0.5) ± looking time (at most 0.5). The last two are multiplied by how far they're trusted.
+- Score = fit + popularity × its weight (Tune's slider; in Pred mode a quarter of it when every post found but the older ones mixed in is from the last week, else half; half for those older ones, which are scored among themselves) + similar people (at most 0.5) ± looking time (at most 0.5). The last two are multiplied by how far they're trusted.
 - A place that differs from "by score alone" was moved by the artist limit, a try, tonight's mood, or a comparison.
 - While **Compare** or **Does looking time help?** is on, the score is Pred mode's own, also on the other side's picks.
 - After a reload the list comes back in its order without its scores: **Rank again**.
