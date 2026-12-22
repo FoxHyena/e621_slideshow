@@ -301,6 +301,7 @@ describe("O9.1–O9.3 in the feed: twins dropped by the P9 rule, nothing wrongly
     await drain(q);
     expect(q.posts.map((p) => p.id)).toEqual([ibKey(1, 0), e6Id(11)]);
     expect(q.dropped).toBe(1);
+    expect(q.posts[0].both?.id).toBe(e6Id(10)); // one heart for both, and "Also on e621"
   });
 
   it("O9.1 · which copy shows, and where, doesn't depend on how many posts have loaded (audit 2026-12-21)", async () => {

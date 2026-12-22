@@ -426,14 +426,16 @@ describe("a ranking waits for the sync, and hearts given in the app reach it (au
     expect(learnedOf(first.rec.store.get())).not.toBeNull();
     // the next visit, with Inkbunny off: the profile is e621's alone, the stored fit was learned with the seed
     const { rec, settle } = await make();
-    const bad: string[] = [];
+    // the moments the favorites are there and the fit isn't: For You may rank only when nothing is settling
+    const waits: boolean[] = [];
     rec.store.subscribe(() => {
       const s = rec.store.get();
-      if (s.profile && !learnedOf(s) && s.syncing && !settling(s)) bad.push("ranked by plain match");
+      if (s.profile && !learnedOf(s)) waits.push(settling(s));
     });
     rec.setAccount(CREDS, USER);
     await settle();
-    expect(bad).toEqual([]);
+    expect(waits.length).toBeGreaterThan(0);
+    expect(waits).not.toContain(false);
     expect(learnedOf(rec.store.get())).not.toBeNull();
   });
 });
