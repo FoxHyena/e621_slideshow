@@ -9,6 +9,7 @@ import { features } from "@/lib/recommend/learn";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { getRec, shownTeamOf } from "@/state/rec";
 import { openTonight } from "./tonight";
+import { twinTrust } from "@/lib/recommend/pred/twins";
 import { openTwins, twinApi } from "./twinSync";
 import { watch } from "./watch";
 import type { RankedList } from "@/lib/storage";
@@ -71,10 +72,13 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
     lists = [...lists.filter((r) => r.deref()), new WeakRef(q)];
     return q;
   };
-  /** (nothing from before a Clear: twins found since come at their next round) */
-  const votes = () => {
+  /** What your twins agree on, and how far that goes (nothing from before a Clear: twins found since come at their next round). */
+  const byTwins = () => {
     const t = twins?.store.get();
-    return t && t.epoch === log.store.get().epoch ? t.votes : [];
+    const all = t && t.epoch === log.store.get().epoch ? t.votes : [];
+    const trust = twinTrust(all, new Set(getRec().store.get().profile?.favIds));
+    // (none earned: nothing of theirs is even asked for)
+    return { votes: trust ? all : [], trust };
   };
   const each = (f: (q: PredQueue | PredListQueue) => void) => lists.forEach((r) => r.deref() && f(r.deref()!));
   return {
@@ -86,7 +90,7 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
       // the same coin through a ranking, so a re-sort weaves alike
       const flips: boolean[] = [];
       const coin = compare ? (round: number) => (flips[round] ??= Math.random() < 0.5) : undefined;
-      return list(new PredQueue({ ...how, coin, kept: log.store.get, votes: votes(), looks: taste.store.get()?.looks ?? null }, ...args));
+      return list(new PredQueue({ ...how, coin, kept: log.store.get, ...byTwins(), looks: taste.store.get()?.looks ?? null }, ...args));
     },
     replay: (saved, ...rest) => list(new PredListQueue(log.store.get, taste.store.get()?.looks ?? null, saved, ...rest)),
     notInterested(post) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Post } from "../../e621/types";
 import { e6Id, e6Number } from "../../ib/ids";
 import { makePost } from "../../__tests__/fixtures";
-import { ARTIST_MAX, familyOf, mix, STRETCH } from "./mix";
+import { ARTIST_MAX, mix, STRETCH } from "./mix";
 import { seeded } from "./stats";
 
 const p = (id: number, artist?: string, parent?: number) =>
@@ -30,10 +30,6 @@ describe("a good mix", () => {
     const anon = [...Array.from({ length: 5 }, (_, i) => p(i + 1, "unknown_artist")), p(9, "x")];
     expect(ids(mix(anon, { every: 0 }).posts)).toEqual(ids(anon));
   });
-  it("shows a family's best one only, whether the parent or a child ranks first", () => {
-    expect(ids(mix([p(5, "a", 4), p(4, "a"), p(6, "a", 4), p(7, "b")], { every: 0 }).posts)).toEqual([5, 7]);
-    expect(ids(mix([p(4, "a"), p(5, "a", 4)], { every: 0, families: new Set([4]) }).posts)).toEqual([]);
-  });
   it("still shows everything when one artist is all there is", () => {
     const posts = Array.from({ length: 6 }, (_, i) => p(i + 1, "solo"));
     expect(ids(mix(posts, { every: 0 }).posts)).toEqual(ids(posts));
@@ -52,17 +48,10 @@ describe("a good mix", () => {
   const plainly = (ranked: Post[], pinned = new Set<string>()) => {
     const left = [...ranked];
     const out: Post[] = [];
-    const families = new Set<number>();
     while (left.length) {
-      const gone = left.findIndex((x) => families.has(familyOf(x)));
-      if (gone >= 0) {
-        left.splice(gone, 1);
-        continue;
-      }
       const last = out.slice(-STRETCH + 1);
       const ok = (x: Post) => x.tags.artist!.every((a) => pinned.has(a) || last.filter((o) => o.tags.artist!.includes(a)).length < ARTIST_MAX);
       const at = Math.max(0, left.findIndex(ok));
-      families.add(familyOf(left[at]));
       out.push(left.splice(at, 1)[0]);
     }
     return out;
@@ -74,8 +63,7 @@ describe("a good mix", () => {
       const name = () => `a${Math.floor(rnd() ** 2 * artists)}`;
       const list = Array.from({ length: 120 }, (_, i) => {
         const names = rnd() < 0.2 ? [...new Set([name(), name()])] : [name()];
-        const parent = rnd() < 0.1 ? 1 + Math.floor(rnd() * 120) : null;
-        return makePost({ id: e6Id(i + 1), tags: { artist: names }, relationships: { parent_id: parent } } as never);
+        return makePost({ id: e6Id(i + 1), tags: { artist: names } } as never);
       });
       const pinned = new Set(k % 3 ? [] : ["a1"]);
       expect(ids(mix(list, { every: 0, pinned }).posts)).toEqual(ids(plainly(list, pinned)));

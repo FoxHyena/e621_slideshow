@@ -37,6 +37,8 @@ export interface Twins {
   lists: number;
   twins: { id: number; sim: number }[];
   votes: Vote[];
+  /** the favorites they were found by: that they have those says nothing new (twins.ts `twinTrust`) */
+  seeds?: number[];
   /** a round that isn't done */
   part?: Part;
 }
@@ -175,11 +177,12 @@ export function openTwins(name: string, me: number, epoch: () => string, ask: Tw
     if (now() - t.at > TWINS_MS) {
       const twins = await findTwins(api, me, now(), left("seeds"), save);
       // (the old votes stay in use until the new lists are in)
-      if (!twins || !(await keep((t = { ...t, part: undefined, at: now(), lists: 0, twins })))) return;
+      if (!twins || !(await keep((t = { ...t, part: undefined, at: now(), lists: 0, twins, seeds: t.part?.seeds?.map(([id]) => id) })))) return;
     }
     if (now() - t.lists > LISTS_MS) {
       const votes = await readLists(api, t.twins, now(), left("read"), save);
-      if (votes) await keep({ ...t, part: undefined, lists: now(), votes });
+      const seeds = new Set(t.seeds);
+      if (votes) await keep({ ...t, part: undefined, lists: now(), votes: votes.filter(([id]) => !seeds.has(id)) });
     }
   };
   /** after a failure it waits longer each time, up to half a day */

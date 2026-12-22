@@ -4,7 +4,7 @@ import { mediaKind } from "../../src/lib/e621/types";
 import { features, learnedScore } from "../../src/lib/recommend/learn";
 import { cohortQuality, rankAll, type Ranked } from "../../src/lib/recommend/rank";
 import { AGREE_FULL, agreed, BLEND, blend } from "../../src/lib/recommend/pred/blend";
-import { ASK_MAX, MIN_AGREE, twinCounts } from "../../src/lib/recommend/pred/twins";
+import { ASK_MAX, MIN_AGREE, twinCounts, twinTrust } from "../../src/lib/recommend/pred/twins";
 import { mix, TRY_EVERY, TRY_NEAR, unsure, STRETCH } from "../../src/lib/recommend/pred/mix";
 import { fitLooks, looksSay } from "../../src/lib/recommend/pred/model";
 import { inMood, MOOD, moodOf, type Felt } from "../../src/lib/recommend/pred/mood";
@@ -41,6 +41,17 @@ function asked(x: Loaded, n: Map<number, number>): (id: number) => boolean {
   return (id) => ok.has(id);
 }
 
+/** Twins, as far as they've earned it by what they agreed on before the window (the app also has the window itself to go by). */
+function trusted(x: Loaded): number {
+  const born = new Map([...x.twinFavs.values()].flat().map((p) => [x.idOf(p), Date.parse(p.created_at)]));
+  const before = [...twinCounts(x.twins, x.twinFavs)].filter(([id]) => !x.seeds.has(id) && born.get(id)! < x.at - x.pool.days * DAY && born.get(id)! >= x.at - 60 * DAY);
+  return twinTrust(before, new Set(x.pool.train.map(x.idOf)));
+}
+const earned = (): Arm => (x, s) => {
+  const trust = trusted(x);
+  return trust ? agree(BLEND.twins * trust)(x, s) : today(x, s);
+};
+
 /** Only twins who agree count: nothing for one, the whole weight at `full` of them. Their finds need MIN_AGREE. As the app does it. */
 const agree = (w: number = BLEND.twins, full = AGREE_FULL): Arm => (x, s) => {
   const n = twinCounts(x.twins, x.twinFavs);
@@ -52,7 +63,7 @@ const agree = (w: number = BLEND.twins, full = AGREE_FULL): Arm => (x, s) => {
     .map((r) => r.post);
 };
 
-/** An order, as it is shown: artists and families held apart, and tries, as the app does it. */
+/** An order, as it is shown: artists held apart, and tries, as the app does it. */
 const mixed = (arm: Arm, every = TRY_EVERY): Arm => async (x, s) => {
   const order = await arm(x, s);
   const near = order.slice(0, TRY_NEAR);
@@ -92,12 +103,13 @@ async function looksFit(x: Loaded, s: number, who: Viewer, shown = 400) {
 
 /** C: ranks the week by those looks, beside everything else. */
 const looks = (who: Viewer, w = BLEND.long): Arm => async (x, s) => {
-  if (x.pool.days !== 7) return agree()(x, s);
+  if (x.pool.days !== 7) return earned()(x, s);
   const fit = await looksFit(x, s, who);
   if (process.env.LAB_SURE) process.stderr.write(`${who} long ${fit.sure.long.toFixed(2)} pass ${fit.sure.pass.toFixed(2)}\n`);
   const n = twinCounts(x.twins, x.twinFavs);
-  const all = [...x.pool.ranked, ...fromTwins(x, asked(x, n))].map((r) => r.post);
-  const v = blend(all, (p) => learnedScore(p, x.learned(s)), n, { ...BLEND, quality: 1, long: w, pass: w }, looksSay(fit));
+  const trust = trusted(x);
+  const all = [...x.pool.ranked, ...(trust ? fromTwins(x, asked(x, n)) : [])].map((r) => r.post);
+  const v = blend(all, (p) => learnedScore(p, x.learned(s)), n, { ...BLEND, twins: BLEND.twins * trust, quality: 1, long: w, pass: w }, looksSay(fit));
   return all.map((post, i) => ({ post, v: v[i] })).sort((a, b) => b.v - a.v || x.idOf(b.post) - x.idOf(a.post)).map((r) => r.post);
 };
 
@@ -106,9 +118,9 @@ const mood = (who: Viewer, w = MOOD, known = false): Arm => async (x, s) => {
   // someone whose looks are known by now: what the three weeks before were worth
   const sure = known && x.pool.days === 7 ? (await looksFit(x, s, who)).sure.long : 1;
   const roll = dice(2000 + s);
-  let order = await mixed(agree())(x, s);
+  let order = await mixed(earned())(x, s);
   const n = twinCounts(x.twins, x.twinFavs);
-  const v = blend(order, (p) => learnedScore(p, x.learned(s)), n, { ...BLEND, quality: 1 });
+  const v = blend(order, (p) => learnedScore(p, x.learned(s)), n, { ...BLEND, twins: BLEND.twins * trusted(x), quality: 1 });
   const value = new Map(order.map((p, i) => [p, v[i]]));
   const felt: Felt[] = [];
   for (let at = 0; at < 200 && at < order.length; at += 5) {
@@ -121,8 +133,9 @@ const mood = (who: Viewer, w = MOOD, known = false): Arm => async (x, s) => {
 
 export const ARMS: Record<string, Arm> = {
   [BASELINE]: today,
-  twins: agree(),
-  pred: mixed(agree()),
+  twins: earned(),
+  pred: mixed(earned()),
+
   "looks-keen": looks("keen"),
   "looks-random": looks("random"),
   "looks-asleep": looks("asleep"),
@@ -130,5 +143,6 @@ export const ARMS: Record<string, Arm> = {
   "mood-random": mood("random", MOOD, true),
   "mood-asleep": mood("asleep", MOOD, true),
   // the control: someone else's twins, used the same way
-  placebo: async (x, s) => agree()({ ...x, ...(await x.placebo()) }, s),
+  "twins-all": agree(),
+  placebo: async (x, s) => earned()({ ...x, ...(await x.placebo()) }, s),
 };

@@ -22,7 +22,7 @@ export const NEG_POPULAR = "date:<30_days_ago date:>=210_days_ago order:score";
 export interface Account {
   n: number;
   id: number;
-  set: "tune" | "held";
+  set: "tune" | "held" | "fresh";
 }
 export interface Prepared {
   account: Account;

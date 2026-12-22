@@ -94,6 +94,17 @@ describe("Pred mode's queue", () => {
     expect(ids(q)).toEqual([3]);
   });
 
+  it("gives twins who have earned less a smaller lift", async () => {
+    const found = Array.from({ length: 30 }, (_, i) => post(i + 1, ["fox"], { stats: { score: { up: 1, down: 0, total: 1 }, fav_count: 10 + i, is_favorited: false } }));
+    const known = { stats: { score: { up: 1, down: 0, total: 1 }, fav_count: 900, is_favorited: false } };
+    const place = async (trust: number) => {
+      const q = make({ found, votes: [[90, 6, today - 1]], twinPosts: [post(90, ["cat"], known)] }).pred(undefined, { trust });
+      await q.ensure();
+      return ids(q).indexOf(90);
+    };
+    expect(await place(0.1)).toBeGreaterThan(await place(1));
+  });
+
   it("Undo doesn't put back what a blacklist line added since hides", async () => {
     const m = make({ found: [post(1), post(2, ["fox", "mud"]), post(3)] });
     const q = m.pred();

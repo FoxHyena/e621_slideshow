@@ -1,3 +1,4 @@
+import { agreed } from "./blend";
 import type { Post } from "../../e621/types";
 import { e6Number } from "@/lib/ib/ids";
 
@@ -67,6 +68,26 @@ export function twinCounts(twins: readonly { id: number }[], favs: ReadonlyMap<n
 
 /** Twins who must have a post before it's worth asking for: one alone says nothing (blend.ts). */
 export const MIN_AGREE = 2;
+/** Nothing below the first, everything from the second: the share of what your twins agreed on that is a favorite of yours. */
+const WORTH = [0.05, 0.25];
+/** Misses it starts with, so a hit or two prove nothing. */
+const WORTH_PRIOR = 3;
+
+/**
+ * How far your twins have earned a say in your feed, 0 to 1: how often what several of them have turned out to be a favorite of yours,
+ * the more of them the more it counts. The favorites they were found by must not be among `votes`. In the lab (LAB.md, D) a stranger's
+ * twins get 0, and so did most people whose feed real ones made worse.
+ */
+export function twinTrust(votes: Iterable<readonly [id: number, twins: number, ...unknown[]]>, mine: ReadonlySet<number>): number {
+  let [yes, all] = [0, WORTH_PRIOR];
+  for (const [id, n] of votes) {
+    if (n < MIN_AGREE) continue;
+    all += agreed(n);
+    if (mine.has(id)) yes += agreed(n);
+  }
+  return Math.min(1, Math.max(0, (yes / all - WORTH[0]) / (WORTH[1] - WORTH[0])));
+}
+
 /** The most of them asked for, 100 to a search. */
 export const ASK_MAX = 300;
 const UNIT: Record<string, number> = { day: 1, week: 7, month: 31, year: 366 };

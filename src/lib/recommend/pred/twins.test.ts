@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { e6Id } from "../../ib/ids";
-import { MIN_SHARED, pickSeeds, pickTwins, twinCounts, type Favoriter } from "./twins";
+import { MIN_SHARED, pickSeeds, pickTwins, twinCounts, type Favoriter, twinTrust } from "./twins";
 
 const p = (id: number, favs: number) => ({ id: e6Id(id), stats: { fav_count: favs, is_favorited: false, score: { up: 0, down: 0, total: 0 } } });
 const who = (...ids: number[]): Favoriter[] => ids.map((id) => ({ id, favorites: 1000 }));
@@ -34,5 +34,20 @@ describe("taste twins", () => {
   it("counts how many have a post, each of them once", () => {
     const favs = new Map([[7, [{ id: e6Id(1) }, { id: e6Id(1) }, { id: e6Id(2) }]], [8, [{ id: e6Id(1) }]], [99, [{ id: e6Id(3) }]]]);
     expect([...twinCounts([{ id: 7 }, { id: 8 }, { id: 9 }], favs)]).toEqual([[1, 2], [2, 1]]);
+  });
+
+  it("have a say only once what they agree on turns out to be yours", () => {
+    const votes = (n: number, agree: number, from = 0) => Array.from({ length: n }, (_, i) => [from + i, agree] as const);
+    const mine = (n: number) => new Set(Array.from({ length: n }, (_, i) => i));
+    // strangers: a hundred posts, three of them yours
+    expect(twinTrust(votes(100, 4), mine(3))).toBe(0);
+    expect(twinTrust(votes(100, 4), mine(50))).toBe(1);
+    const some = twinTrust(votes(100, 4), mine(15));
+    expect(some).toBeGreaterThan(0.3);
+    expect(some).toBeLessThan(0.7);
+    // a hit or two prove little, and what one has alone nothing
+    expect(twinTrust(votes(2, 2), mine(2))).toBeLessThan(0.5);
+    expect(twinTrust(votes(100, 1), mine(100))).toBe(0);
+    expect(twinTrust([], mine(9))).toBe(0);
   });
 });

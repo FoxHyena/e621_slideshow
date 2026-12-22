@@ -5,7 +5,7 @@ import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
 import { BLEND, blendParts } from "@/lib/recommend/pred/blend";
 import { teamDraft, type Team } from "@/lib/recommend/pred/interleave";
-import { familyOf, mix, STRETCH, TRY_NEAR, unsure } from "@/lib/recommend/pred/mix";
+import { mix, STRETCH, TRY_NEAR, unsure } from "@/lib/recommend/pred/mix";
 import { inMood, type moodOf } from "@/lib/recommend/pred/mood";
 import { looksSay, type LooksFit } from "@/lib/recommend/pred/model";
 import { askFor } from "@/lib/recommend/pred/twins";
@@ -44,6 +44,8 @@ export interface PredOptions {
   /** what's kept, now */
   kept: () => Kept;
   votes: readonly Vote[];
+  /** how far your twins have earned a say, 0 to 1 (twins.ts `twinTrust`) */
+  trust?: number;
   /** what your looks taught */
   looks: LooksFit | null;
   /** tags pinned in Tune: an artist among them isn't held back */
@@ -52,9 +54,8 @@ export interface PredOptions {
   older?: (i: number) => TagQuery[] | null;
   /** weave in the plain ranking's picks, to compare the two (interleave.ts): who picks first in each round */
   coin?: (round: number) => boolean;
-  /** posts, and families, shown in the lists before this one */
+  /** posts shown in the lists before this one */
   shown?: ReadonlySet<PostId>;
-  families?: ReadonlySet<number>;
 }
 
 /** The fewest posts a screen counts for: a tall picture can fill one alone, and pictures ahead are being fetched. */
@@ -96,11 +97,11 @@ export class PredQueue extends RecommendedQueue {
 
   protected override order(found: Ranked[], quality: number, taste: (r: Ranked) => number = (r) => r.score): Ranked[] {
     const of = new Map(found.map((r) => [r.post, r]));
-    const parts = blendParts(found.map((r) => r.post), (p) => taste(of.get(p)!), this.twins, { ...BLEND, quality }, looksSay(this.o.looks));
+    const parts = blendParts(found.map((r) => r.post), (p) => taste(of.get(p)!), this.twins, { ...BLEND, twins: BLEND.twins * (this.o.trust ?? 1), quality }, looksSay(this.o.looks));
     const order = found.map((r, i) => ({ r, p: parts[i] })).sort((a, b) => b.p.value - a.p.value || byRank(a.r, b.r));
     const posts = order.map((x) => x.r.post);
     const tries = this.fit ? unsure(posts.slice(0, TRY_NEAR), this.fit, order.map((x) => x.p.quality)) : [];
-    const { posts: out, tried } = mix(posts, { pinned: this.o.pinned, tries, families: this.o.families });
+    const { posts: out, tried } = mix(posts, { pinned: this.o.pinned, tries });
     this.kinds.clear();
     this.values = new Map(order.map((x) => [e6Number(x.r.post.id), x.p.value]));
     for (const { r, p } of order) {
@@ -212,9 +213,8 @@ export class PredQueue extends RecommendedQueue {
         this.exhausted = true;
         break;
       }
-      const families = new Set([...(this.o.families ?? []), ...this.posts.map(familyOf)]);
       const [fetch, weights, filter, muted, , ...more] = this.rest;
-      const q = new PredQueue({ ...this.o, older: undefined, shown: new Set(this.posts.map((p) => p.id)), families }, queries, fetch, weights, { ...filter, rules: this.rules ?? filter.rules }, muted, undefined, ...more);
+      const q = new PredQueue({ ...this.o, older: undefined, shown: new Set(this.posts.map((p) => p.id)) }, queries, fetch, weights, { ...filter, rules: this.rules ?? filter.rules }, muted, undefined, ...more);
       this.now = q;
       await q.ensure();
       this.now = null;

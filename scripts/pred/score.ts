@@ -4,6 +4,7 @@
 //   node scripts/pred/run.mjs score --against twins     gains over that arm instead of over today's For You
 //   node scripts/pred/run.mjs score --saved             from .lab-cache/one-<n>.jsonl, made with `score --one <n>`
 //   node scripts/pred/run.mjs score --held "D: ship?"   the held-out accounts; every look is written down
+//   node scripts/pred/run.mjs score --fresh "D: ship?"  the people added after D failed (collect --fresh), under the same rule
 // Reads .lab-cache/ only. Prints totals and "account N", never a name or an id.
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -37,7 +38,7 @@ export interface Row {
 async function one(n: number) {
   const { accounts, at } = JSON.parse(readFileSync(join(PRIVATE, "accounts.json"), "utf8")) as { accounts: Account[]; at: number };
   const account = accounts.find((a) => a.n === n)!;
-  if (account.set === "held" && !process.env.LAB_HELD) throw new Error("A held-out account: only through --held");
+  if (account.set !== "tune" && !process.env.LAB_HELD) throw new Error("A held-out account: only through --held or --fresh");
   for (const days of WINDOWS) {
     const x = await load(account, at, days);
     if (x.pool.hidden.size < 5) continue;
@@ -56,7 +57,7 @@ async function one(n: number) {
 
 function child(n: number): Promise<Row[]> {
   return new Promise((resolve) => {
-    const p = spawn(process.execPath, ["scripts/pred/run.mjs", "score", "--one", String(n), "--arms", names.join(",")], { env: { ...process.env, ...(arg("--held") && { LAB_HELD: "1" }) }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, ["scripts/pred/run.mjs", "score", "--one", String(n), "--arms", names.join(",")], { env: { ...process.env, ...((arg("--held") ?? arg("--fresh")) && { LAB_HELD: "1" }) }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     let err = "";
     p.stdout.on("data", (d) => (out += d));
@@ -69,16 +70,17 @@ function child(n: number): Promise<Row[]> {
 }
 
 async function all() {
-  const why = arg("--held");
+  const set = arg("--fresh") ? "fresh" : arg("--held") ? "held" : "tune";
+  const why = arg("--held") ?? arg("--fresh");
   const { accounts } = JSON.parse(readFileSync(join(PRIVATE, "accounts.json"), "utf8")) as { accounts: Account[] };
-  const mine = accounts.filter((a) => a.set === (why ? "held" : "tune"));
+  const mine = accounts.filter((a) => a.set === set);
   if (why) {
     const part = /^(\w+): .{5,}/.exec(why)?.[1];
     if (!part) throw new Error('Say which part this decides, and what: "D: does it ship?"');
     const looks = join(PRIVATE, "looks.md");
-    if (existsSync(looks) && new RegExp(`Z ${part}: `).test(readFileSync(looks, "utf8"))) throw new Error(`${part} has had its one look`);
+    if (existsSync(looks) && new RegExp(`Z ${set === "fresh" ? "fresh " : ""}${part}: `).test(readFileSync(looks, "utf8"))) throw new Error(`${part} has had its one look`);
     if (!existsSync(".lab-cache/collected")) throw new Error("Collection hasn't finished");
-    appendFileSync(join(PRIVATE, "looks.md"), `- ${new Date().toISOString()} ${why} (${names.join(", ")})\n`);
+    appendFileSync(join(PRIVATE, "looks.md"), `- ${new Date().toISOString()} ${set === "fresh" ? "fresh " : ""}${why} (${names.join(", ")})\n`);
   }
   const t = Date.now();
   const todo = [...mine];
@@ -90,7 +92,7 @@ async function all() {
     for (let a = todo.shift(); a; a = todo.shift()) rows.push(...(await child(a.n)));
   }));
   mkdirSync(PRIVATE, { recursive: true });
-  writeFileSync(join(PRIVATE, `last-${why ? "held" : "tune"}.json`), JSON.stringify(rows));
+  writeFileSync(join(PRIVATE, `last-${set}.json`), JSON.stringify(rows));
 
   type Key = "top20" | "top200" | "found" | "artist";
   const value = (r: Row, k: Key) => (k === "top200" || k === "found" ? (100 * r[k]) / r.hidden : r[k]);
@@ -111,7 +113,7 @@ async function all() {
   for (const days of [30, 7] as const) {
     const n = per(BASELINE, days, "top20").length;
     const hidden = mean([...new Map(rows.filter((r) => r.days === days).map((r) => [r.n, r.hidden])).values()]);
-    console.log(`\n${days} days, ${n} ${why ? "held-out" : "tuning"} accounts, ${f(hidden, 0)} hidden favorites each. Noise: ${f(noise(days, "top20"))} in the top 20, ${f(noise(days, "top200"))} points in the top 200.`);
+    console.log(`\n${days} days, ${n} ${{ tune: "tuning", held: "held-out", fresh: "fresh" }[set]} accounts, ${f(hidden, 0)} hidden favorites each. Noise: ${f(noise(days, "top20"))} in the top 20, ${f(noise(days, "top200"))} points in the top 200.`);
     console.table(Object.fromEntries(names.map((arm) => {
       const g = gain(arm, days, "top20").gains;
       const [lo, hi] = bootstrap90(g);

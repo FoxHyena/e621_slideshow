@@ -1,5 +1,5 @@
 // Pred mode's lab, step 1: read what scoring needs from e621, into .lab-cache/ (gitignored).
-//   node scripts/pred/run.mjs collect
+//   node scripts/pred/run.mjs collect [--fresh]
 // Safe to stop and start again: every answer is kept. Accounts are numbers in everything it prints.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +15,7 @@ mkdirSync(PRIVATE, { recursive: true });
 const FILE = join(PRIVATE, "accounts.json");
 const WANT = 24;
 const TUNE = 14;
+const FRESH = 10;
 const log = (m: string) => process.stderr.write(`${new Date().toTimeString().slice(0, 8)} ${m} (${net.sent} sent)\n`);
 
 const shuffle = <T>(xs: T[]): T[] => {
@@ -24,6 +25,30 @@ const shuffle = <T>(xs: T[]): T[] => {
   }
   return xs;
 };
+
+/** People who favorited last week's lesser-known posts, with 500 to 10,000 favorites: active, and not only fans of what's popular. */
+async function people(seed: number): Promise<number[]> {
+  const pool = new Map<number, number>();
+  for (let page = 1; page <= 2; page++) {
+    const posts = await searchPosts(`date:7_days_ago..2_days_ago favcount:20..100 order:random randseed:${seed}`, page, 40);
+    for (const p of posts.slice(0, 12)) for (const f of await favoriters(e6Number(p.id))) pool.set(f.id, f.favorites);
+  }
+  const able = shuffle([...pool].filter(([, n]) => n >= 500 && n <= 10_000).map(([id]) => id));
+  log(`${pool.size} people seen, ${able.length} with 500 to 10,000 favorites`);
+  return able;
+}
+
+/** The first `want` of them with ten of last week's uploads among their newest favorites, none of them in `not`. */
+async function active(from: number[], at: number, want: number, not: ReadonlySet<number>): Promise<number[]> {
+  const out: number[] = [];
+  for (const id of from) {
+    if (out.length >= want) break;
+    if (not.has(id)) continue;
+    const first = await getFavorites(id, 1).catch(() => []);
+    if (first.filter((p) => !isExcluded(p) && Date.parse(p.created_at) >= at - 7 * DAY).length >= 10) out.push(id);
+  }
+  return out;
+}
 
 async function chooseAccounts(): Promise<{ at: number; accounts: Account[] }> {
   if (existsSync(FILE)) return JSON.parse(readFileSync(FILE, "utf8"));
@@ -36,20 +61,7 @@ async function chooseAccounts(): Promise<{ at: number; accounts: Account[] }> {
     else log("one name in BACKTEST_USERS wasn't found");
   }
   const invited = ids.length;
-  // People who favorited last week's lesser-known posts: active, and not only fans of what's popular.
-  const pool = new Map<number, number>();
-  for (let page = 1; page <= 2; page++) {
-    const posts = await searchPosts("date:7_days_ago..2_days_ago favcount:20..100 order:random randseed:21", page, 40);
-    for (const p of posts.slice(0, 12)) for (const f of await favoriters(e6Number(p.id))) pool.set(f.id, f.favorites);
-  }
-  const able = shuffle([...pool].filter(([, n]) => n >= 500 && n <= 10_000).map(([id]) => id));
-  log(`${pool.size} people seen, ${able.length} with 500 to 10,000 favorites`);
-  for (const id of able) {
-    if (ids.length >= WANT) break;
-    if (ids.includes(id)) continue;
-    const first = await getFavorites(id, 1).catch(() => []);
-    if (first.filter((p) => !isExcluded(p) && Date.parse(p.created_at) >= at - 7 * DAY).length >= 10) ids.push(id);
-  }
+  ids.push(...(await active(await people(21), at, WANT - ids.length, new Set(ids))));
   // the owner (first in BACKTEST_USERS) is always tuned on; the rest are split by chance
   const owner = invited ? ids.slice(0, 1) : [];
   const rest = shuffle(ids.slice(owner.length));
@@ -59,8 +71,19 @@ async function chooseAccounts(): Promise<{ at: number; accounts: Account[] }> {
   return out;
 }
 
-const { at, accounts } = await chooseAccounts();
-log(`${accounts.length} accounts: ${accounts.filter((a) => a.set === "tune").length} to tune on, ${accounts.filter((a) => a.set === "held").length} held out`);
+/** `--fresh`: ten more people, found the same way among other posts, for what failed on the held-out ones and was changed since. */
+async function chooseFresh(kept: { at: number; accounts: Account[] }): Promise<{ at: number; accounts: Account[] }> {
+  if (kept.accounts.some((a) => a.set === "fresh")) return kept;
+  const known = new Set(kept.accounts.map((a) => a.id));
+  const ids = await active(await people(22), kept.at, FRESH, known);
+  const out = { ...kept, accounts: [...kept.accounts, ...ids.map((id, i): Account => ({ n: kept.accounts.length + i + 1, id, set: "fresh" }))] };
+  writeFileSync(FILE, JSON.stringify(out, null, 1));
+  return out;
+}
+
+const chosen = await chooseAccounts();
+const { at, accounts } = process.argv.includes("--fresh") ? await chooseFresh(chosen) : chosen;
+log(`${accounts.length} accounts: ${accounts.filter((a) => a.set === "tune").length} to tune on, ${accounts.filter((a) => a.set === "held").length} held out, ${accounts.filter((a) => a.set === "fresh").length} fresh`);
 
 for (let p = 1; p <= NEG_RANDOM_PAGES; p++) await searchPosts(NEG_RANDOM, p, 320);
 for (let p = 1; p <= 5; p++) await searchPosts(NEG_POPULAR, p, 320);

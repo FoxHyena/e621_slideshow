@@ -14,8 +14,6 @@ export interface MixOptions {
   /** posts to try, best first: they take every TRY_EVERY-th slot */
   tries?: readonly Post[];
   every?: number;
-  /** family keys of posts already shown before this list */
-  families?: ReadonlySet<number>;
   /** the posts just before this list: an artist's cap goes on across the join */
   before?: readonly Post[];
 }
@@ -41,19 +39,13 @@ export function unsure(posts: readonly Post[], fit: ReadonlyMap<string, number>,
 
 const artistsOf = (p: Post) => (p.tags.artist ?? []).filter((a) => !NOBODY.has(a) && !NOT_ARTISTS.has(a));
 
-/** The post a family goes by: its parent, or itself when it is one. e621 sends `relationships`; without it, the post alone. */
-export function familyOf(p: Post): number {
-  return p.relationships?.parent_id ?? e6Number(p.id);
-}
-
 /**
- * The ranked list as it's shown: the same posts, best first, but no artist takes over a stretch and a picture's alternate versions
- * don't follow each other. A held-back post comes as soon as it fits; the rest of a family is left out (its best is in).
+ * The ranked list as it's shown: the same posts, best first, but no artist takes over a stretch. A held-back post comes as soon as it fits.
+ * (A picture's other versions are its artist's too. A rule of their own only cost favorites: people favorite several. LAB.md, F.)
  */
-export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_EVERY, families, before = [] }: MixOptions = {}): { posts: Post[]; tried: Set<number> } {
+export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_EVERY, before = [] }: MixOptions = {}): { posts: Post[]; tried: Set<number> } {
   const out: Post[] = [];
   const tried = new Set<number>();
-  const family = new Set(families);
   const used = new Set<number>();
   const names = new Map<Post, string[]>();
   /** who can hold it back */
@@ -98,10 +90,9 @@ export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_E
   const put = (p: Post) => {
     out.push(p);
     used.add(e6Number(p.id));
-    family.add(familyOf(p));
     note(p);
   };
-  const fresh = (p: Post) => !used.has(e6Number(p.id)) && !family.has(familyOf(p));
+  const fresh = (p: Post) => !used.has(e6Number(p.id));
   /** The best held post of `from`'s lots that can go in; `any`: that is there at all. */
   const best = (from: Iterable<string>, any = false): Post | null => {
     let top: { a: string; i: number } | null = null;
