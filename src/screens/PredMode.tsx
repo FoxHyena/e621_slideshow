@@ -114,7 +114,9 @@ export function PredKept() {
   /** Keep it: the focus goes back to where the question was asked */
   const ask = useRef<HTMLButtonElement>(null);
   const keeping = useRef(false);
+  const no = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    if (asking) no.current?.focus();
     if (asking || !keeping.current) return;
     keeping.current = false;
     ask.current?.focus();
@@ -161,7 +163,7 @@ export function PredKept() {
                 <small>Posts you&rsquo;ve seen or hidden can show up again. Your favorites stay.</small>
               </span>
               <span className="row-answers">
-                <button type="button" className="btn-tonal" onClick={keep} data-testid="pred-keep">
+                <button ref={no} type="button" className="btn-tonal" onClick={keep} data-testid="pred-keep">
                   Keep it
                 </button>
                 <button

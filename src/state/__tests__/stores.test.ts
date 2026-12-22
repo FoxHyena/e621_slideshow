@@ -211,7 +211,18 @@ describe("session", () => {
     await s.signIn({ username: "otter", apiKey: "k" }, true);
     expect(prefs.store.get().search).not.toHaveProperty("pred");
     expect(prefs.store.get().search).not.toHaveProperty("predCompare");
+    // someone who didn't choose Remember closed the tab; the next to sign in didn't turn it on
     on();
+    const later = createSession("", prefs);
+    later.store.set((x) => ({ ...x, creds: null, user: null }));
+    await later.signIn({ username: "otter", apiKey: "k" }, true);
+    expect(prefs.store.get().search).not.toHaveProperty("pred");
+    // the same person after a key e621 refused: their looks are still here, and so is the switch
+    on();
+    ls.set("e6ss:v1:pred-owner", JSON.stringify("Otter"));
+    later.store.set((x) => ({ ...x, creds: null, user: null }));
+    await later.signIn({ username: "otter", apiKey: "k2" }, true);
+    expect(prefs.store.get().search.pred).toBe(true);
     s.signOut();
     expect(prefs.store.get().search).not.toHaveProperty("pred");
     expect((saved("search") as { pred?: boolean } | null)?.pred).toBeUndefined();

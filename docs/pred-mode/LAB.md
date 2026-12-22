@@ -18,6 +18,8 @@ Totals only. Accounts are numbers; who they are stays in `private/`.
 - The accounts all come from people who favorited last week's lesser-known posts, and some share those posts, so they aren't fully independent. What holds here holds for
   **active people who favorite a lot, and not only what's popular**, and nobody else yet.
 - "Noise" is only how much a score moves with the comparison sample. How much it moves with the people is what the 90% range says, and that is far wider.
+- How far twins are trusted is judged on what they agreed on before the window: from 60 days ago to 7 in the 7-day scores, as in the app, but only to 30 in the 30-day ones,
+  so those trust them on less. In use, posts twins bring can be favorited because they were shown, which adds to their trust; the lab can't see that.
 - No one's looks are in here at all. Whether looking time helps is for Compare with For You to say.
 
 ## Baseline checks before any app change, 2026-12-22
@@ -26,6 +28,9 @@ Totals only. Accounts are numbers; who they are stays in `private/`.
   Chromium (build 1248) isn't the one Playwright 1.63 pins (1243) and nothing was downloaded; most are a 15 px scrollbar:
   `back-to-top:14`, `comics:149`, `comics:339`, `desktop:130`, `screens-v6:166`, `screens-v6:476`, `toast:36`, `viewer:188`, `viewer:215`.
   These nine are the known set to compare later runs with.
+
+**After the work, 2026-12-22:** 920 pass, 10 fail. Six are of the nine above. Three are in `ib-mixed-search` (59, 83, 121 and 276 take turns), whose posts come in just after the
+5 seconds the test waits; a clean copy of `main` failed the same ones the same morning. One, `seo:75`, counted 11 rows on the features page, which has 12 now; the test was updated.
 
 ## D: taste twins, on the tuning accounts
 Gains are against today's For You on the same account and sample, averaged over accounts. Top 20 in posts, top 200 in points of the hidden favorites.

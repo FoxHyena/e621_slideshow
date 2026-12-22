@@ -9,8 +9,7 @@ import { features } from "@/lib/recommend/learn";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { getRec, shownTeamOf } from "@/state/rec";
 import { openTonight } from "./tonight";
-import { twinTrust } from "@/lib/recommend/pred/twins";
-import { openTwins, twinApi } from "./twinSync";
+import { openTwins, sayOf, twinApi } from "./twinSync";
 import { watch } from "./watch";
 import type { RankedList } from "@/lib/storage";
 import type { Credentials } from "@/lib/e621/client";
@@ -72,14 +71,8 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
     lists = [...lists.filter((r) => r.deref()), new WeakRef(q)];
     return q;
   };
-  /** What your twins agree on, and how far that goes (nothing from before a Clear: twins found since come at their next round). */
-  const byTwins = () => {
-    const t = twins?.store.get();
-    const all = t && t.epoch === log.store.get().epoch ? t.votes : [];
-    const trust = twinTrust(all, new Set(getRec().store.get().profile?.favIds));
-    // (none earned: nothing of theirs is even asked for)
-    return { votes: trust ? all : [], trust };
-  };
+  /** (nothing from before a Clear: twins found since come at their next round) */
+  const byTwins = () => sayOf(twins?.store.get() ?? null, log.store.get().epoch, new Set(getRec().store.get().profile?.favIds), Date.now());
   const each = (f: (q: PredQueue | PredListQueue) => void) => lists.forEach((r) => r.deref() && f(r.deref()!));
   return {
     name,

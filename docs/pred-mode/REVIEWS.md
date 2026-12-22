@@ -112,3 +112,15 @@ Settings are the only signs); and Update ranking is by hand (the owner's rule: n
 **A tie.** It leaned to plain For You for 2 and 12 and to Pred mode for 7, about 60 to 40 each time. The two shared 54 of 60 posts for each of them: with no looks yet, Pred mode is
 For You with another order at the top. It checked out that no artist has more than two in Pred mode's first 20. Both lists had posts far from the stated taste (13 to 19 of 60) and
 many versions of a picture, in about equal numbers. So on the first night nobody should expect to see a difference; what looks add is still unknown.
+
+## Final code review (2026-12-22, fresh reviewer, on 36812e3)
+No crash, no leak, no request with the switch off. Six findings, all taken:
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | A one-time look could be spent while accounts were missing | Refused unless every account of the set is in, whole |
+| 2 | Twins saved by an earlier version still counted the favorites they were found by, which inflates their trust | Those records are dropped; tested, also when only the lists are read again |
+| 3 | Someone without Remember closes the tab, the next person signs in: Pred mode was still on | On only for who turned it on; kept through a key e621 refused |
+| 4 | The app judged twins on this week's posts too, the lab only on earlier ones | The app leaves the last week out as well; what still differs is in LAB.md |
+| 5 | Escape on Clear's question did nothing until Tab was pressed | The focus starts on Keep it |
+| 6 | No test that twins without trust are never asked for; the browser test passed by a hair | Tested; the browser test has twice the evidence |

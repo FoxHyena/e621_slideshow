@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeIdb, fakeLocal } from "@/lib/__tests__/fakeIdb";
 import { makePost } from "@/lib/__tests__/fixtures";
 import { e6Id } from "@/lib/ib/ids";
-import { RETRY_MS, type TwinApi } from "./twinSync";
+import { RETRY_MS, sayOf, type TwinApi, type Twins } from "./twinSync";
 
 const DAY = 86_400_000;
 const NOW = 20_000 * DAY + 5000;
@@ -59,6 +59,31 @@ describe("taste twins", () => {
     expect(asked).not.toContain("who 5");
     // one page of favorites, ten seeds, three lists: one of them hidden by its owner, and skipped
     expect(asked).toHaveLength(14);
+  });
+
+  it("the favorites they were found by never count, today or when the lists are read again", async () => {
+    // both have two of the ten seeds, 45 days old, beside something else of mine
+    const old = (n: number) => ({ ...api(), favorites: async (user: number) => (user === ME ? Array.from({ length: 10 }, (_, i) => post(100 + i, 45)) : [post(100, 45), post(101, 45), post(700 + n, 45)]) });
+    const { twins } = await tab(old(0));
+    await twins.run();
+    expect(twins.store.get()!.seeds).toHaveLength(10);
+    expect(twins.store.get()!.votes.map(([id]) => id)).toEqual([700]);
+    const next = await tab(old(1), () => NOW + 1.5 * DAY);
+    await next.twins.run();
+    expect(next.twins.store.get()!.votes.map(([id]) => id)).toEqual([701]);
+  });
+
+  it("have no say, and nothing to ask for, until what they agreed on before this week is yours", () => {
+    const day = Math.floor(NOW / DAY);
+    const votes = Array.from({ length: 40 }, (_, i) => [i, 4, i < 20 ? day - 20 : day - 1] as [number, number, number]);
+    const t: Twins = { v: 2, epoch: "e", at: NOW, lists: NOW, twins: [], seeds: [], votes };
+    expect(sayOf(t, "e", new Set(), NOW)).toEqual({ votes: [], trust: 0 });
+    // this week's alone don't judge it
+    expect(sayOf(t, "e", new Set(Array.from({ length: 20 }, (_, i) => 20 + i)), NOW)).toEqual({ votes: [], trust: 0 });
+    expect(sayOf(t, "e", new Set(Array.from({ length: 10 }, (_, i) => i)), NOW)).toEqual({ votes, trust: 1 });
+    // from before a Clear, or none yet
+    expect(sayOf(t, "other", new Set([1, 2, 3]), NOW).votes).toEqual([]);
+    expect(sayOf(null, "e", new Set([1]), NOW)).toEqual({ votes: [], trust: 0 });
   });
 
   it("are kept: a new visit asks nothing, the next day only their lists, the next week everything", async () => {

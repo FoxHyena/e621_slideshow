@@ -218,7 +218,7 @@ test("a sign-out deletes it all, Clear asks first, and no request ever carries i
   await page.getByTestId("pred-keep").click();
   await expect(page.getByTestId("pred-clear")).toBeFocused();
   await page.keyboard.press("Enter");
-  await page.getByTestId("pred-keep").focus();
+  await expect(page.getByTestId("pred-keep")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("pred-clear")).toBeFocused();
   await page.getByTestId("pred-clear").click();
@@ -243,8 +243,8 @@ test("a sign-out deletes it all, Clear asks first, and no request ever carries i
 test("people with your taste bring posts your tags wouldn't, through your own filters, and only once a week", async ({ page }) => {
   const mock = await setup(page);
   const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
-  // …and six newer ones too well known to find anyone by: that my twins have them too is what earns them a say
-  const ours = Array.from({ length: 6 }, (_, i) => ({ id: 2100 + i, tags: ["pawpads", "toebeans", "solo"], favs: 900, created_at: day(40) }));
+  // …and a dozen newer ones too well known to find anyone by: that my twins have them too is what earns them a say
+  const ours = Array.from({ length: 12 }, (_, i) => ({ id: 2100 + i, tags: ["pawpads", "toebeans", "solo"], favs: 900, created_at: day(40) }));
   mock.setFavorites([...ours, ...Array.from({ length: 10 }, (_, i) => ({ id: 2000 + i, tags: ["pawpads", "toebeans", "solo"], favs: 40, created_at: day(90) }))]);
   for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, { id: 7, favorite_count: 300 }, { id: 8, favorite_count: 300 }, { id: 6, favorite_count: 300 }];
   // 6 and 7 agree on these: one with none of my tags, and one never let in. 8 hides theirs.

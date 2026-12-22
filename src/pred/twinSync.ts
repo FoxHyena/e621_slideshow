@@ -7,7 +7,7 @@ import { bigStorage } from "@/lib/bigStorage";
 import { getFavorites, postFavoriters, type Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { e6Number } from "@/lib/ib/ids";
-import { MIN_AGREE, pickSeeds, pickTwins, type Favoriter } from "@/lib/recommend/pred/twins";
+import { MIN_AGREE, pickSeeds, pickTwins, twinTrust, type Favoriter } from "@/lib/recommend/pred/twins";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { predKeys } from "@/lib/storage";
 import { createStore, type Store } from "@/state/store";
@@ -29,7 +29,7 @@ export const RETRY_MS = 15 * 60_000;
 /** A post twins agree on: its number, how many of them have it, and the day it was posted. */
 export type Vote = [id: number, twins: number, day: number];
 export interface Twins {
-  v: 1;
+  v: 2;
   /** the log's own, so twins of before a Clear or a sign-out never come back (log.ts) */
   epoch: string;
   /** when they were found, and when their lists were read */
@@ -37,8 +37,8 @@ export interface Twins {
   lists: number;
   twins: { id: number; sim: number }[];
   votes: Vote[];
-  /** the favorites they were found by: that they have those says nothing new (twins.ts `twinTrust`) */
-  seeds?: number[];
+  /** the favorites they were found by, never among `votes`: that they have those says nothing new (twins.ts `twinTrust`) */
+  seeds: number[];
   /** a round that isn't done */
   part?: Part;
 }
@@ -54,8 +54,16 @@ export const twinApi = (creds: Credentials): TwinApi => ({
 
 export const readTwins = (raw: unknown, epoch: string): Twins | null => {
   const t = raw as Twins | undefined;
-  return t && t.v === 1 && t.epoch === epoch && Array.isArray(t.twins) && Array.isArray(t.votes) ? t : null;
+  return t && t.v === 2 && t.epoch === epoch && Array.isArray(t.twins) && Array.isArray(t.votes) ? t : null;
 };
+
+/** What they agree on, and how far that goes: judged on posts from before the last week, as the lab did (LAB.md, D), so the week being ranked doesn't judge itself. */
+export function sayOf(t: Twins | null, epoch: string, mine: ReadonlySet<number>, now: number): { votes: Vote[]; trust: number } {
+  const all = t && t.epoch === epoch ? t.votes : [];
+  const trust = twinTrust(all.filter(([, , day]) => (day + 1) * DAY <= now - 7 * DAY), mine);
+  // (none earned: nothing of theirs is even asked for)
+  return { votes: trust ? all : [], trust };
+}
 
 /** Refused or gone, as a list its owner hides: that one is skipped. Anything else (offline, busy, a dead key) stops the round for later. */
 const skippable = (e: unknown) => {
@@ -170,14 +178,14 @@ export function openTwins(name: string, me: number, epoch: () => string, ask: Tw
     const mine = epoch();
     await load();
     if (stopped || epoch() !== mine) return;
-    let t: Twins = store.get() ?? { v: 1, epoch: mine, at: 0, lists: 0, twins: [], votes: [] };
+    let t: Twins = store.get() ?? { v: 2, epoch: mine, at: 0, lists: 0, twins: [], seeds: [], votes: [] };
     /** what was left of a round of this kind */
     const left = (kind: "seeds" | "read"): Part => (t.part?.[kind] !== undefined && now() - t.part.since < PART_MS ? t.part : { since: now() });
     const save: Save = (part) => keep((t = { ...t, part }));
     if (now() - t.at > TWINS_MS) {
       const twins = await findTwins(api, me, now(), left("seeds"), save);
       // (the old votes stay in use until the new lists are in)
-      if (!twins || !(await keep((t = { ...t, part: undefined, at: now(), lists: 0, twins, seeds: t.part?.seeds?.map(([id]) => id) })))) return;
+      if (!twins || !(await keep((t = { ...t, part: undefined, at: now(), lists: 0, twins, seeds: t.part?.seeds?.map(([id]) => id) ?? [] })))) return;
     }
     if (now() - t.lists > LISTS_MS) {
       const votes = await readLists(api, t.twins, now(), left("read"), save);
