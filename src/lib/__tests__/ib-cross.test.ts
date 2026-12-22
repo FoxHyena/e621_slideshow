@@ -74,7 +74,9 @@ describe("Results", () => {
     expect(crossSearch("tags=wolf+-gore", "both")).toEqual({ kind: "to", screen: { kind: "results", params: "site=both&text=wolf+-gore" } });
   });
   it("say what couldn't come: words, and e621's own filters", () => {
-    expect(crossSearch("tags=wolf+-gore&order=score", "ib")).toMatchObject({ kind: "to", note: "Left out: -gore, e621 filters" });
+    expect(crossSearch("tags=wolf+-gore&order=score", "ib")).toMatchObject({ kind: "to", note: "Left out: \u2011gore, e621 filters" });
+    // a phone's toast is two lines: the first two, and how many more
+    expect(crossSearch("tags=wolf+-gore+-comic+-human+score%3A%3E5&order=score", "ib")).toMatchObject({ note: "Left out: \u2011gore, \u2011comic and 3 more" });
     expect(crossSearch("tags=wolf&order=score", "both")).toMatchObject({ kind: "to", note: "Left out: e621 filters" });
   });
   it("a share link's ratings don't come along, and that is said", () => {

@@ -503,7 +503,7 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
   shows that site on the switch, whatever you picked: an artist, a post, a comic, Tune, Results. A page of one site is part of Both, so on
   Both it stays Both; Results are of exactly the side they were searched on. **A pick there takes you to the same thing on that side:**
   - **Results:** the same words, the Media chip and Most favorited. Inkbunny gets the plain words only (`red_fox` as "red fox"); what it can't
-    take is said: "Left out: -gore, e621 filters".
+    take is said: "Left out: -gore, e621 filters" (past three, the first two "and 3 more").
   - **Search with something typed:** the text comes along the same way, and the note under the field names what was left out. Untouched, it is
     as you typed it when you come back.
   - **An artist:** by the link e621 keeps, or your own "Yes, same artist" (§17). A matching name alone is never enough.

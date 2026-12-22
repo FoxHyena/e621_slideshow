@@ -53,7 +53,7 @@ test.describe("on a phone", () => {
     await pickSite(page, "ib");
     await at(page, "/search?site=ib&text=red+fox");
     await face(page, "stInkBunny");
-    await expect(toast(page)).toContainText("Left out: -gore, e621 filters");
+    await expect(toast(page)).toContainText("Left out: \u2011gore, e621 filters");
     await expect(page.getByTestId("query-pill")).toContainText("red fox");
     await pickSite(page, "both");
     await at(page, "/search?site=both&text=red_fox+-gore");

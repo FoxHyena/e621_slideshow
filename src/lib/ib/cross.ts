@@ -58,7 +58,13 @@ export function crossSearch(params: string, to: FeedSite): Crossing {
   const out = to === "ib" ? encodeIbResults(next) : to === "both" ? encodeBothResults(next) : encodeResults({ tags: text, filters: { ...DEFAULT_FILTERS, media: view.media, order: view.order === "pop" ? "favcount" : "newest" }, link: null });
   // said, never dropped in silence
   const left = [...leftBehind(view.text, site, to), ...(more ? ["e621 filters"] : []), ...(link ? ["the link’s ratings"] : [])];
-  return { kind: "to", screen: { kind: "results", params: out }, ...(left.length ? { note: `Left out: ${left.join(", ")}` } : {}) };
+  return { kind: "to", screen: { kind: "results", params: out }, ...(left.length ? { note: leftNote(left) } : {}) };
+}
+
+/** "Left out: -gore, -comic and 3 more": two lines of a phone's toast. A minus that never ends a line (as "signed‑in"). */
+export function leftNote(left: string[]): string {
+  const say = left.map((w) => w.replace(/^-/, "\u2011"));
+  return `Left out: ${say.length > 3 ? `${say.slice(0, 2).join(", ")} and ${say.length - 2} more` : say.join(", ")}`;
 }
 
 // ---- artists --------------------------------------------------------------------------------------------------
