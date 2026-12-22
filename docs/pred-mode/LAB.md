@@ -32,6 +32,9 @@ Totals only. Accounts are numbers; who they are stays in `private/`.
 **After the work, 2026-12-22:** 920 pass, 10 fail. Six are of the nine above. Three are in `ib-mixed-search` (59, 83, 121 and 276 take turns), whose posts come in just after the
 5 seconds the test waits; a clean copy of `main` failed the same ones the same morning. One, `seo:75`, counted 11 rows on the features page, which has 12 now; the test was updated.
 
+On the production build: `pred.spec` 14 of 14 and the budgets pass. The sign-in, feed and settings tests, meant for the dev server, were tried on it too: ten or so in `keep-list`, `for-you-popular` and
+`following` fail there with the Mac busy, some of the same ones on a production build of `main`. Alone, all but one (`keep-list:278` on Both, which fails on `main` too) passed.
+
 ## D: taste twins, on the tuning accounts
 Gains are against today's For You on the same account and sample, averaged over accounts. Top 20 in posts, top 200 in points of the hidden favorites.
 The control ("placebo") uses another tuning account's twins the same way.
