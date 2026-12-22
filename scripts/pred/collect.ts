@@ -1,0 +1,89 @@
+// Pred mode's lab, step 1: read what scoring needs from e621, into .lab-cache/ (gitignored).
+//   node scripts/pred/run.mjs collect
+// Safe to stop and start again: every answer is kept. Accounts are numbers in everything it prints.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Post } from "../../src/lib/e621/types";
+import { e6Number } from "../../src/lib/ib/ids";
+import { pickSeeds, pickTwins, type Favoriter } from "../../src/lib/recommend/pred/twins";
+import { isExcluded } from "../../src/lib/recommend/pred/young";
+import { DAY, WINDOWS, NEG_POPULAR, NEG_RANDOM, NEG_RANDOM_PAGES, candidates, prepare, type Account } from "./data";
+import { CACHE, favoriters, findUser, getFavorites, net, searchPosts } from "./net";
+
+const PRIVATE = "docs/pred-mode/private";
+mkdirSync(PRIVATE, { recursive: true });
+const FILE = join(PRIVATE, "accounts.json");
+const WANT = 24;
+const TUNE = 14;
+const log = (m: string) => process.stderr.write(`${new Date().toTimeString().slice(0, 8)} ${m} (${net.sent} sent)\n`);
+
+const shuffle = <T>(xs: T[]): T[] => {
+  for (let i = xs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [xs[i], xs[j]] = [xs[j], xs[i]];
+  }
+  return xs;
+};
+
+async function chooseAccounts(): Promise<{ at: number; accounts: Account[] }> {
+  if (existsSync(FILE)) return JSON.parse(readFileSync(FILE, "utf8"));
+  if (existsSync(".env.backtest")) process.loadEnvFile(".env.backtest");
+  const at = Date.now();
+  const ids: number[] = [];
+  for (const name of (process.env.BACKTEST_USERS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+    const id = await findUser(name);
+    if (id) ids.push(id);
+    else log("one name in BACKTEST_USERS wasn't found");
+  }
+  const invited = ids.length;
+  // People who favorited last week's lesser-known posts: active, and not only fans of what's popular.
+  const pool = new Map<number, number>();
+  for (let page = 1; page <= 2; page++) {
+    const posts = await searchPosts("date:7_days_ago..2_days_ago favcount:20..100 order:random randseed:21", page, 40);
+    for (const p of posts.slice(0, 12)) for (const f of await favoriters(e6Number(p.id))) pool.set(f.id, f.favorites);
+  }
+  const able = shuffle([...pool].filter(([, n]) => n >= 500 && n <= 10_000).map(([id]) => id));
+  log(`${pool.size} people seen, ${able.length} with 500 to 10,000 favorites`);
+  for (const id of able) {
+    if (ids.length >= WANT) break;
+    if (ids.includes(id)) continue;
+    const first = await getFavorites(id, 1).catch(() => []);
+    if (first.filter((p) => !isExcluded(p) && Date.parse(p.created_at) >= at - 7 * DAY).length >= 10) ids.push(id);
+  }
+  // the owner (first in BACKTEST_USERS) is always tuned on; the rest are split by chance
+  const owner = invited ? ids.slice(0, 1) : [];
+  const rest = shuffle(ids.slice(owner.length));
+  const accounts = [...owner, ...rest].map((id, i): Account => ({ n: i + 1, id, set: i < TUNE ? "tune" : "held" }));
+  const out = { at, accounts };
+  writeFileSync(FILE, JSON.stringify(out, null, 1));
+  return out;
+}
+
+const { at, accounts } = await chooseAccounts();
+log(`${accounts.length} accounts: ${accounts.filter((a) => a.set === "tune").length} to tune on, ${accounts.filter((a) => a.set === "held").length} held out`);
+
+for (let p = 1; p <= NEG_RANDOM_PAGES; p++) await searchPosts(NEG_RANDOM, p, 320);
+for (let p = 1; p <= 5; p++) await searchPosts(NEG_POPULAR, p, 320);
+log("comparison posts read");
+
+for (const a of accounts) {
+  try {
+    const x = await prepare(a, at);
+    for (const days of WINDOWS) await candidates(x, days);
+    // seeds come from before the longer window, so they suit both
+    const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < at - 30 * DAY && !isExcluded(p)));
+    const by: { favCount: number; by: Favoriter[] }[] = [];
+    for (const s of seeds) by.push({ favCount: s.stats.fav_count, by: await favoriters(e6Number(s.id)) });
+    const twins = pickTwins(by, a.id);
+    let read = 0;
+    for (const t of twins) {
+      const posts: Post[] = await getFavorites(t.id, 1).catch(() => []);
+      if (posts.length) read++;
+    }
+    log(`account ${a.n} (${a.set}): ${x.favs.length} favorites, ${seeds.length} seeds, ${twins.length} twins, ${read} readable`);
+  } catch (e) {
+    log(`account ${a.n}: failed, ${e instanceof Error ? e.message : "unknown"}`);
+  }
+}
+writeFileSync(join(CACHE, "collected"), new Date().toISOString());
+log("collected");

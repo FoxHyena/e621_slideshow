@@ -1,0 +1,120 @@
+// Pred mode's lab, step 2: rank each account's window with every arm and count the hidden favorites found.
+//   node scripts/pred/run.mjs score                     the tuning accounts
+//   node scripts/pred/run.mjs score --arms a,b          only these arms (today's For You always runs)
+//   node scripts/pred/run.mjs score --held "D: ship?"   the held-out accounts; every look is written down
+// Reads .lab-cache/ only. Prints totals and "account N", never a name or an id.
+import { spawn } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { bootstrap90, mean, sd, verdict, type Gain } from "../../src/lib/recommend/pred/stats";
+import { ARMS, BASELINE } from "./arms";
+import { load, SAMPLES } from "./load";
+import { WINDOWS, type Account, type Days } from "./data";
+
+process.env.LAB_OFFLINE = "1";
+const PRIVATE = "docs/pred-mode/private";
+const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
+const names = [BASELINE, ...(arg("--arms")?.split(",") ?? Object.keys(ARMS)).filter((a) => a !== BASELINE)];
+for (const n of names) if (!ARMS[n]) throw new Error(`No arm called ${n}`);
+
+export interface Row {
+  n: number;
+  days: Days;
+  arm: string;
+  sample: number;
+  hidden: number;
+  top20: number;
+  top200: number;
+  found: number;
+  artist: number;
+}
+
+/** One account in its own process: a line of JSON per result. */
+async function one(n: number) {
+  const { accounts, at } = JSON.parse(readFileSync(join(PRIVATE, "accounts.json"), "utf8")) as { accounts: Account[]; at: number };
+  for (const days of WINDOWS) {
+    const x = await load(accounts.find((a) => a.n === n)!, at, days);
+    if (x.pool.hidden.size < 5) continue;
+    for (let sample = 0; sample < SAMPLES; sample++) {
+      for (const arm of names) {
+        const order = ARMS[arm](x, sample);
+        const hit = (k: number) => order.slice(0, k).filter((p) => x.pool.hidden.has(x.idOf(p))).length;
+        const by = new Map<string, number>();
+        for (const p of order.slice(0, 20)) for (const a of p.tags.artist ?? []) if (x.isArtist(a)) by.set(a, (by.get(a) ?? 0) + 1);
+        const row: Row = { n, days, arm, sample, hidden: x.pool.hidden.size, top20: hit(20), top200: hit(200), found: hit(Infinity), artist: Math.max(0, ...by.values()) };
+        process.stdout.write(JSON.stringify(row) + "\n");
+      }
+    }
+  }
+}
+
+function child(n: number): Promise<Row[]> {
+  return new Promise((resolve) => {
+    const p = spawn(process.execPath, ["scripts/pred/run.mjs", "score", "--one", String(n), "--arms", names.join(",")], { stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    let err = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.stderr.on("data", (d) => (err += d));
+    p.on("exit", (code) => {
+      if (code) process.stderr.write(`account ${n}: ${/Not collected yet/.test(err) ? "not collected yet" : `failed\n${err.slice(0, 600)}`}\n`);
+      resolve(code ? [] : out.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)));
+    });
+  });
+}
+
+async function all() {
+  const why = arg("--held");
+  const { accounts } = JSON.parse(readFileSync(join(PRIVATE, "accounts.json"), "utf8")) as { accounts: Account[] };
+  const mine = accounts.filter((a) => a.set === (why ? "held" : "tune"));
+  if (why) {
+    if (why.length < 5) throw new Error("Say what this look at the held-out accounts decides");
+    if (!existsSync(".lab-cache/collected")) throw new Error("Collection hasn't finished");
+    appendFileSync(join(PRIVATE, "looks.md"), `- ${new Date().toISOString()} ${why} (${names.join(", ")})\n`);
+  }
+  const t = Date.now();
+  const todo = [...mine];
+  const rows: Row[] = [];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let a = todo.shift(); a; a = todo.shift()) rows.push(...(await child(a.n)));
+  }));
+  mkdirSync(PRIVATE, { recursive: true });
+  writeFileSync(join(PRIVATE, `last-${why ? "held" : "tune"}.json`), JSON.stringify(rows));
+
+  type Key = "top20" | "top200" | "found" | "artist";
+  const value = (r: Row, k: Key) => (k === "top200" || k === "found" ? (100 * r[k]) / r.hidden : r[k]);
+  const per = (arm: string, days: Days, k: Key) =>
+    mine.flatMap((a) => {
+      const rs = rows.filter((r) => r.n === a.n && r.arm === arm && r.days === days);
+      return rs.length ? [mean(rs.map((r) => value(r, k)))] : [];
+    });
+  /** the spread of today's For You between comparison samples, averaged over the accounts as every score is */
+  const noise = (days: Days, k: Key) =>
+    sd(Array.from({ length: SAMPLES }, (_, s) => mean(rows.filter((r) => r.arm === BASELINE && r.days === days && r.sample === s).map((r) => value(r, k)))));
+  const gain = (arm: string, days: Days, k: Key): Gain => {
+    const b = per(BASELINE, days, k);
+    return { gains: per(arm, days, k).map((v, i) => v - b[i]), noise: noise(days, k) };
+  };
+  const f = (x: number, d = 2) => x.toFixed(d);
+  for (const days of [30, 7] as const) {
+    const n = per(BASELINE, days, "top20").length;
+    const hidden = mean([...new Map(rows.filter((r) => r.days === days).map((r) => [r.n, r.hidden])).values()]);
+    console.log(`\n${days} days, ${n} ${why ? "held-out" : "tuning"} accounts, ${f(hidden, 0)} hidden favorites each. Noise: ${f(noise(days, "top20"))} in the top 20, ${f(noise(days, "top200"))} points in the top 200.`);
+    console.table(Object.fromEntries(names.map((arm) => {
+      const g = gain(arm, days, "top20").gains;
+      const [lo, hi] = bootstrap90(g);
+      return [arm, {
+        "hits in top 20": f(mean(per(arm, days, "top20"))),
+        gain: arm === BASELINE ? "" : `${f(mean(g))} (${f(lo)} to ${f(hi)})`,
+        "better/worse": arm === BASELINE ? "" : `${g.filter((x) => x > 0).length}/${g.filter((x) => x < 0).length}`,
+        "top 200 %": f(mean(per(arm, days, "top200")), 1),
+        "found %": f(mean(per(arm, days, "found")), 1),
+        "one artist": f(mean(per(arm, days, "artist")), 1),
+      }];
+    })));
+  }
+  for (const arm of names.slice(1)) console.log(`${arm}: ${verdict(gain(arm, 30, "top20"), [gain(arm, 7, "top20"), gain(arm, 30, "top200"), gain(arm, 7, "top200")])}`);
+  console.log(`${((Date.now() - t) / 1000).toFixed(0)} s`);
+}
+
+const n = arg("--one");
+await (n ? one(Number(n)) : all());
