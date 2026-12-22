@@ -2,7 +2,7 @@
 
 ## By hand, five minutes, signed in
 1. **Tune** (or Settings › For You) → turn on **Pred mode**. Nothing moves; For You offers **Update ranking · Pred mode on**. Tap it.
-2. Scroll. Stop on what you like, fling past the rest. Open a post, then its info: the last line says why it's there.
+2. Scroll. Stop on what you like, fling past the rest. Open a post, then its info: a line under the numbers says why it's there.
 3. On a post you don't want: ⋯ › **Not interested**. It goes, what you're reading stays put, **Undo** brings it back.
 4. **Settings › For You**: "N posts remembered on this device". **Clear what it learned** asks first.
 5. **Tune** → **Compare with For You**, then Update ranking. Favorite as usual; Tune counts whose posts you favorited.

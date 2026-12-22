@@ -1,0 +1,36 @@
+# Good morning
+
+**Pred mode works, and it's off until you turn it on.** The draft PR is open. Nothing is merged or deployed.
+
+## Does it beat For You?
+Measured by hiding public accounts' latest favorites and counting how many show up in the first 20 posts, over 30 days.
+
+| Accounts nothing was tuned on | For You | Pred mode | |
+|---|---|---|---|
+| 10 new ones, looked at once | 5.3 | **7.7** | proven: 7 better, 1 worse |
+| The 10 held out | 6.0 | 5.8 | no clear difference: 2 better, 3 worse |
+
+- **The gain is uneven.** Of the 20 people, two gained 9 posts each, about half barely changed, and one lost 3.5.
+- **It took two tries.** The first version made the held-out ten worse. Now it trusts people with your taste only as far as they've been right about you.
+
+## Not proven yet
+- **Learning from how long you look.** The lab has only made-up looks. They did no harm, and no clear good. Only real use can tell: that's what **Compare with For You** is for.
+- **Tonight's mood.** It never moves the first 20. Someone stopping at random loses a little far down the list.
+- **A signed-in account and a real phone.** I had neither, and your own favorites weren't in the lab.
+
+## Try it, five minutes
+Here: <http://localhost:3640>. On a phone on the same Wi-Fi: <http://192.168.1.21:3640>. Sign in first; it's a separate sign-in from the real site.
+1. Tune → turn on **Pred mode**, then tap **Update ranking**.
+2. Scroll. Stop on what you like, fling past the rest.
+3. Open a post's info: a line under the numbers says why it's there.
+4. On one you don't want: ⋯ → **Not interested**.
+5. Tune → turn on **Compare with For You**, and use it for a few days.
+
+The first night feels much like For You. It asks for a tap on Update ranking before anything it learned shows.
+
+## Decided without you
+The eight choices are in [QUESTIONS.md](QUESTIONS.md). The one to look at first: twins failed once and got a second try, instead of being cut.
+
+## Cut or off
+- The rule of one version per picture, because people favorite several.
+- Nothing else: all seven parts are in, behind the one switch.

@@ -32,8 +32,10 @@ Totals only. Accounts are numbers; who they are stays in `private/`.
 **After the work, 2026-12-22:** 920 pass, 10 fail. Six are of the nine above. Three are in `ib-mixed-search` (59, 83, 121 and 276 take turns), whose posts come in just after the
 5 seconds the test waits; a clean copy of `main` failed the same ones the same morning. One, `seo:75`, counted 11 rows on the features page, which has 12 now; the test was updated.
 
-On the production build: `pred.spec` 14 of 14 and the budgets pass. The sign-in, feed and settings tests, meant for the dev server, were tried on it too: ten or so in `keep-list`, `for-you-popular` and
-`following` fail there with the Mac busy, some of the same ones on a production build of `main`. Alone, all but one (`keep-list:278` on Both, which fails on `main` too) passed.
+On the production build: `pred.spec` 14 of 14 and the budgets pass. The sign-in, feed and settings tests, meant for the dev server, were tried on it too, but that run hit its time limit partway, so
+the rest of them only ran on the dev server. Of the nine it had trouble with (in `keep-list`, `for-you-popular` and `following`), all pass on the dev server. On production builds side by side, three rounds
+each, `main` failed 10 of 27 and this branch 16 of 27, with the same errors. In `keep-list` the heart sits still, at full frame rate, and takes a new click at once while the test waits for it; that
+happened on `main` as often (4 of 6 against 3 of 6). The other two weren't looked into further; both fail on `main`. `following:299` failed on this branch only, in two runs on a busy Mac, and passed in the other four.
 
 ## D: taste twins, on the tuning accounts
 Gains are against today's For You on the same account and sample, averaged over accounts. Top 20 in posts, top 200 in points of the hidden favorites.
