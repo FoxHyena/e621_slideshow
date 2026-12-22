@@ -4,7 +4,7 @@
  * Search (`/search`, UX §5): the tag box with autocomplete, recent and saved searches, and a way to
  * your favorites. Submitting opens Results.
  */
-import { ChevronRight, ExternalLink, Flame, Heart, Star, Trash2 } from "lucide-react";
+import { ChevronRight, ExternalLink, Heart, Star, Trash2 } from "lucide-react";
 import { Suspense, useState } from "react";
 import { SiteMark } from "@/components/SiteMark";
 import { bothResultsScreen } from "@/nav/siteLinks";
@@ -186,28 +186,6 @@ export function SearchScreen({ site }: { site?: "ib" }) {
             <ChevronRight aria-hidden className="row-chev" />
           </a>
         </li>
-        {both && (
-          <li>
-            <a
-              href="/popular"
-              className="list-row"
-              onClick={(e) => {
-                if (!plain(e)) return;
-                e.preventDefault();
-                nav.push({ screen: { kind: "popular" }, play: null });
-              }}
-              data-testid="ib-open-popular"
-            >
-              <span className="row-well" aria-hidden>
-                <Flame />
-              </span>
-              <span className="row-text">
-                <b>Popular on Inkbunny</b>
-              </span>
-              <ChevronRight aria-hidden className="row-chev" />
-            </a>
-          </li>
-        )}
       </ul>
       <a href="https://e621.net/help/cheatsheet" target="_blank" rel="noopener" className="link-row">
         {both ? "e621 search cheatsheet" : "Search cheatsheet"} <ExternalLink aria-hidden />

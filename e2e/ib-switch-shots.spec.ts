@@ -34,7 +34,7 @@ for (const [w, h, tag] of [[375, 812, "375"], [1280, 800, "1280"]] as const) {
     await page.waitForTimeout(900);
     await page.waitForTimeout(500);
     await shot(page, `${tag}-3-stinkbunny-following`);
-    await page.goto("/popular");
+    await page.getByTestId("tab-popular").click();
     await page.getByTestId("ib-popular").waitFor();
     await expect(page.getByTestId("post-card").first()).toBeVisible();
     await page.waitForTimeout(500);

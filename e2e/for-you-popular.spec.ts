@@ -3,8 +3,9 @@ import { expect, ibOn, mockInkbunny, pickSite, switchTold, test } from "./ib-moc
 import { mockE621 } from "./mock";
 
 /**
- * For You and Popular each have a place (audit slice 3, step 3; docs/inkbunny/DECISIONS.md 2026-12-21): the second tab is For You on every
- * side, Popular is /popular, and Inkbunny's Search opened from one of its pages leaves your pick alone.
+ * For You and Popular each have a place (audit slice 3, step 3; docs/inkbunny/DECISIONS.md 2026-12-21): the second tab is Popular, /popular, on
+ * stInkBunny and For You, /for-you, on eLicks21 and Both; neither ever shows at the other's address. Inkbunny's Search opened from one of
+ * its pages leaves your pick alone.
  */
 const PHONE = { width: 375, height: 812 };
 const DESK = { width: 1280, height: 800 };
@@ -29,6 +30,12 @@ async function setup(page: Page, site: "e6" | "ib" | "both") {
   return ib;
 }
 
+/** the names in the bar, in order */
+const tabs = (page: Page) => page.locator('[data-testid^="tab-"]:not([data-testid="tab-goo"])').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!.slice(4)).join(" "));
+const WITH_POPULAR = "following popular artists settings";
+const WITH_FOR_YOU = "following for-you artists settings";
+const lit = (page: Page, tab: string) => expect(page.getByTestId(`tab-${tab}`)).toHaveAttribute("aria-current", "page");
+
 for (const [where, viewport] of [
   ["on a phone", PHONE],
   ["on a computer", DESK],
@@ -36,82 +43,115 @@ for (const [where, viewport] of [
   test.describe(where, () => {
     test.use({ viewport });
 
-    test("with stInkBunny picked the second tab is For You, and the switch names the side it is of", async ({ page }) => {
+    test("the second tab is Popular on stInkBunny, at its own address, and For You on eLicks21 and Both", async ({ page }) => {
       await setup(page, "ib");
       await page.goto("/following");
       await face(page, "stInkBunny");
-      await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
+      expect(await tabs(page)).toBe(WITH_POPULAR);
+      await expect(page.getByTestId("tab-popular")).toHaveText("Popular");
+      await page.getByTestId("tab-popular").click();
+      await at(page, "/popular");
+      await lit(page, "popular");
+      await expect(page.getByRole("heading", { name: "Popular", level: 1 })).toBeVisible();
+      await expect(card(page).first()).toBeVisible();
+      await face(page, "stInkBunny");
+      await page.getByTestId("tab-following").click();
+      await at(page, "/following");
+      for (const site of ["both", "e6"] as const) {
+        await pickSite(page, site);
+        await expect.poll(() => tabs(page)).toBe(WITH_FOR_YOU);
+      }
       await page.getByTestId("tab-for-you").click();
       await at(page, "/for-you");
-      await expect(page.getByRole("heading", { name: "For You", level: 1 })).toBeVisible();
-      await expect(popular(page)).toHaveCount(0);
-      await face(page, "eLicks21");
-      // your pick is kept for the tabs that follow it
-      await page.getByTestId("tab-following").click();
-      await face(page, "stInkBunny");
-      expect(await saved(page)).toBe('"ib"');
+      await lit(page, "for-you");
     });
 
-    test("stInkBunny picked on For You: a line says it is e621's and offers Popular; nothing else changes", async ({ page }) => {
+    test("a pick on For You or on Popular opens the other: the same tab, on the side you picked", async ({ page }) => {
       await setup(page, "e6");
       await page.goto("/for-you");
-      await pickSite(page, "ib");
-      await expect(toast(page)).toContainText("For You is only for e621");
-      await at(page, "/for-you");
       await face(page, "eLicks21");
-      expect(await saved(page)).toBe('"e6"');
-      // it stays as long as every line with a button (6 s, the ring's), not a plain line's 4
-      await page.waitForTimeout(4600);
-      await toast(page).getByRole("button", { name: "Popular on Inkbunny" }).click({ timeout: 1000 });
+      await pickSite(page, "ib");
       await at(page, "/popular");
       await expect(card(page).first()).toBeVisible();
+      await lit(page, "popular");
+      expect(await tabs(page)).toBe(WITH_POPULAR);
       await face(page, "stInkBunny");
       await expect(page.locator(".shell")).toHaveAttribute("data-site", "ib");
-      await popular(page).getByRole("button", { name: "Back" }).click();
-      await at(page, "/for-you");
-      await face(page, "eLicks21");
-      expect(await saved(page)).toBe('"e6"');
-    });
-
-    test("Popular is in Search on stInkBunny and on Both, not on eLicks21", async ({ page }) => {
-      await setup(page, "ib");
-      await page.goto("/search");
-      const row = page.getByTestId("ib-open-popular");
-      await expect(row).toHaveText("Popular on Inkbunny");
-      await pickSite(page, "both");
-      await expect(page.getByTestId("both-search-text")).toBeVisible();
-      await expect(row).toBeVisible();
-      await pickSite(page, "e6");
-      await expect(row).toHaveCount(0);
-      await pickSite(page, "ib");
-      await row.click();
-      await at(page, "/popular");
-      await expect(card(page).first()).toBeVisible();
-      await page.goBack();
-      await at(page, "/search");
+      expect(await saved(page)).toBe('"ib"');
+      for (const [site, name] of [["both", "Both"], ["e6", "eLicks21"]] as const) {
+        await pickSite(page, site);
+        await at(page, "/for-you");
+        await lit(page, "for-you");
+        await expect(popular(page)).toBeHidden();
+        await face(page, name);
+        await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
+        expect(await saved(page)).toBe(`"${site}"`);
+        await pickSite(page, "ib");
+        await at(page, "/popular");
+      }
+      // each took the other's place: nothing was said, and Back is not a walk through the picks
+      await expect(toast(page)).toHaveCount(0);
     });
   });
 
-test("a link to Popular opens it on any side; it is part of Both, and e621 has none", async ({ page }) => {
-  await setup(page, "e6");
+test("a link to Popular or to For You opens that page whatever side is picked, with its own tab lit; your pick is kept for the rest", async ({ page }) => {
+  await setup(page, "both");
   await page.goto("/popular");
   await expect(card(page).first()).toBeVisible();
   await face(page, "stInkBunny");
-  await pickSite(page, "both");
-  await face(page, "Both");
-  await at(page, "/popular");
-  await pickSite(page, "e6");
-  await expect(toast(page)).toContainText("This Popular is only for Inkbunny");
-  await at(page, "/popular");
-  await face(page, "Both");
+  await lit(page, "popular");
+  expect(await tabs(page)).toBe(WITH_POPULAR);
   expect(await saved(page)).toBe('"both"');
+  await page.getByTestId("tab-following").click();
+  await face(page, "Both");
+  await expect.poll(() => tabs(page)).toBe(WITH_FOR_YOU);
+
+  await pickSite(page, "ib");
+  await page.goto("/for-you");
+  await expect(page.getByRole("heading", { name: "For You", level: 1 })).toBeVisible();
+  await face(page, "eLicks21");
+  await lit(page, "for-you");
+  expect(await tabs(page)).toBe(WITH_FOR_YOU);
+  expect(await saved(page)).toBe('"ib"');
+  await page.getByTestId("tab-artists").click();
+  await face(page, "stInkBunny");
+  await expect.poll(() => tabs(page)).toBe(WITH_POPULAR);
 });
 
-test("Popular keeps the reader's place under a post, and starts from the top when opened anew", async ({ page }) => {
+test("a post opened from Popular keeps Popular lit, and Popular's tab goes back to it", async ({ page }) => {
+  await setup(page, "ib");
+  await page.goto("/popular");
+  await card(page).first().getByTestId("card-open").click();
+  await expect.poll(() => page.evaluate(() => location.pathname)).toMatch(/^\/ib-post\//);
+  await lit(page, "popular");
+  await page.getByTestId("tab-popular").click();
+  await at(page, "/popular");
+  await expect(card(page).first()).toBeVisible();
+});
+
+test("a pick with Inkbunny's posts slow to come still opens Popular at once; a double pick lands on the last", async ({ page }) => {
+  await setup(page, "e6");
+  await page.goto("/for-you");
+  await face(page, "eLicks21");
+  await page.route("https://ib-worker.test/**", async (r) => {
+    await new Promise((ok) => setTimeout(ok, 2500));
+    await r.fallback();
+  });
+  await pickSite(page, "ib");
+  await expect(page.getByRole("heading", { name: "Popular", level: 1 })).toBeVisible({ timeout: 2000 });
+  await at(page, "/popular");
+  await pickSite(page, "e6");
+  await at(page, "/for-you");
+  await page.waitForTimeout(3000);
+  await at(page, "/for-you");
+  await face(page, "eLicks21");
+});
+
+test("Popular keeps the reader's place under a post, and its tab goes to the top", async ({ page }) => {
   await setup(page, "ib");
   await page.setViewportSize(PHONE);
-  await page.goto("/search");
-  await page.getByTestId("ib-open-popular").click();
+  await page.goto("/following");
+  await page.getByTestId("tab-popular").click();
   await expect(card(page).first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 2400));
   await page.waitForTimeout(400);
@@ -125,9 +165,8 @@ test("Popular keeps the reader's place under a post, and starts from the top whe
   await page.goBack();
   await at(page, "/popular");
   await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - y)).toBeLessThan(80);
-  await page.goBack();
-  await page.getByTestId("ib-open-popular").click();
-  await expect(card(page).first()).toBeVisible();
+  // tapped again, the tab goes to its top
+  await page.getByTestId("tab-popular").click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(10);
 });
 
@@ -156,29 +195,6 @@ test("a reload of Inkbunny's own Search is still Inkbunny's", async ({ page }) =
   await expect(page.getByTestId("ib-search-text")).toBeVisible();
   await face(page, "stInkBunny");
   expect(await saved(page)).toBe('"e6"');
-});
-
-test("signed out of Inkbunny, its Following has a way to Popular", async ({ page }) => {
-  await setup(page, "ib");
-  await page.goto("/following");
-  await page.getByTestId("ib-following-popular").click();
-  await at(page, "/popular");
-  await expect(card(page).first()).toBeVisible();
-  await popular(page).getByRole("button", { name: "Back" }).click();
-  await at(page, "/following");
-});
-
-test("the line's button does nothing once you have left the page it was about", async ({ page }) => {
-  await setup(page, "e6");
-  await page.goto("/for-you");
-  await pickSite(page, "ib");
-  const go = toast(page).getByRole("button", { name: "Popular on Inkbunny" });
-  await expect(go).toBeVisible();
-  await page.getByTestId("tab-artists").click();
-  await at(page, "/artists");
-  await go.click();
-  await page.waitForTimeout(400);
-  await at(page, "/artists");
 });
 
 test("with Inkbunny off, links to Popular and to Inkbunny's Search open in Inkbunny's colours, as its other links do, and there is no switch", async ({ page }) => {

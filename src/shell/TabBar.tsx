@@ -1,8 +1,9 @@
 "use client";
 
-import { Droplets, Rss, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
+import { Droplets, Flame, Rss, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Tab } from "@/nav/routes";
+import { barTabs } from "@/nav/theme";
 import { calm } from "@/feed/motion";
 import { getGoo } from "@/state/goo";
 import { useSwitch } from "@/state/site";
@@ -12,12 +13,13 @@ import { LazyCapInk, LazySiteSwitch } from "./LazySiteSwitch";
 import { useRail } from "./rail";
 import { CAP, CAP_GAP, TAB_COUNT, capAngle, tabAngle, tabTransform, trackPath, tubeGeo, type TubeGeo } from "./tube";
 
-const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
-  { tab: "following", label: "Following", Icon: Rss },
-  { tab: "for-you", label: "For You", Icon: Sparkle },
-  { tab: "artists", label: "Artists", Icon: Users },
-  { tab: "settings", label: "Settings", Icon: Settings },
-];
+const LOOK: Record<Tab, { label: string; Icon: LucideIcon }> = {
+  following: { label: "Following", Icon: Rss },
+  "for-you": { label: "For You", Icon: Sparkle },
+  popular: { label: "Popular", Icon: Flame },
+  artists: { label: "Artists", Icon: Users },
+  settings: { label: "Settings", Icon: Settings },
+};
 
 
 /** On a computer: the sidebar, its own chunk (a phone never loads it). */
@@ -98,7 +100,8 @@ interface Scroll {
 function Tube({ current, onTab, hidden, face }: Props) {
   const W = tubeWidth(useViewportWidth());
   // the switch stands at the right end while Inkbunny is on (S5); the four tabs share what is left
-  const { shown: sw } = useSwitch();
+  const { shown: sw, choice } = useSwitch();
+  const tabs = barTabs(current, choice).map((tab) => ({ tab, ...LOOK[tab] }));
   const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? CAP + CAP_GAP : 0), [W, sw]);
   const uid = useId().replace(/:/g, "");
   const nav = useRef<HTMLElement>(null);
@@ -107,7 +110,7 @@ function Tube({ current, onTab, hidden, face }: Props) {
   const gleam = useRef<HTMLSpanElement>(null);
   const secret = useRef<HTMLButtonElement>(null);
   const sc = useRef<Scroll>({ s: 0, v: 0, to: 0, raf: 0, last: 0, raw: 0, wheel: 0 });
-  const idx = Math.max(0, TABS.findIndex((t) => t.tab === current));
+  const idx = Math.max(0, tabs.findIndex((t) => t.tab === current));
   // The new tab's icon hops; the first paint doesn't.
   const [hop, setHop] = useState({ tab: current, n: 0 });
   if (hop.tab !== current) setHop({ tab: current, n: hop.n + 1 });
@@ -296,7 +299,7 @@ function Tube({ current, onTab, hidden, face }: Props) {
   const box = { width: W, height: g.H, viewBox: `0 0 ${W} ${g.H}`, "aria-hidden": true } as const;
   const cy = 32 + g.R;
   const rot = (k: number) => `rotate(${((tabAngle(g, k) * 180) / Math.PI).toFixed(3)} ${W / 2} ${cy.toFixed(2)})`;
-  const copies = [...TABS.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), { key: "goo", label: "Goo", Icon: Droplets }];
+  const copies = [...tabs.map((t) => ({ key: t.tab as string, label: t.label, Icon: t.Icon })), { key: "goo", label: "Goo", Icon: Droplets }];
 
   return (
     <nav
@@ -333,7 +336,7 @@ function Tube({ current, onTab, hidden, face }: Props) {
       </svg>
       <span className="tube-clip">
         <span className="tube-rail">
-          {TABS.map(({ tab, label, Icon }, k) => {
+          {tabs.map(({ tab, label, Icon }, k) => {
             const on = tab === current;
             return (
               <a

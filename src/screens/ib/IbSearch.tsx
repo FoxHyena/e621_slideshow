@@ -2,9 +2,10 @@
 
 /**
  * Search on Inkbunny (docs/inkbunny/UX.md §5), under the site switch: the keyword field with
- * autocomplete, the footnote, "Recent on Inkbunny", and the ways to Popular (IbPopular, `/popular`) and your favorites. Lazily loaded with Inkbunny's other screens.
+ * autocomplete, the footnote and "Recent on Inkbunny". (Popular, once its empty state, is the second tab on stInkBunny:
+ * IbPopular.) Lazily loaded with Inkbunny's other screens.
  */
-import { ChevronLeft, ChevronRight, Flame, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import { useState } from "react";
 import { getNav } from "@/nav/history";
 import { getIbFlags } from "@/state/ibFlags";
@@ -72,50 +73,28 @@ export function IbSearchPane({ initial = "", onText, left = [] }: { initial?: st
       )}
 
       {/* as on e621's side: the way to your favorites (Inkbunny's; Both's Search is its own, BothSearch.tsx) */}
-      {!typing && (
+      {signedIn && !typing && (
         <ul className="list-group">
           <li>
             <a
-              href="/popular"
+              href="/favorites"
               className="list-row"
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
-                getNav().push({ screen: { kind: "popular" }, play: null });
+                getNav().push({ screen: { kind: "favorites", params: "" }, play: null });
               }}
-              data-testid="ib-open-popular"
+              data-testid="ib-open-favorites"
             >
-              <span className="row-well" aria-hidden>
-                <Flame />
+              <span className="row-well" data-tone="pink" aria-hidden>
+                <Heart />
               </span>
               <span className="row-text">
-                <b>Popular on Inkbunny</b>
+                <b>Your Inkbunny favorites</b>
               </span>
               <ChevronRight aria-hidden className="row-chev" />
             </a>
           </li>
-          {signedIn && (
-            <li>
-              <a
-                href="/favorites"
-                className="list-row"
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  e.preventDefault();
-                  getNav().push({ screen: { kind: "favorites", params: "" }, play: null });
-                }}
-                data-testid="ib-open-favorites"
-              >
-                <span className="row-well" data-tone="pink" aria-hidden>
-                  <Heart />
-                </span>
-                <span className="row-text">
-                  <b>Your Inkbunny favorites</b>
-                </span>
-                <ChevronRight aria-hidden className="row-chev" />
-              </a>
-            </li>
-          )}
         </ul>
       )}
     </>

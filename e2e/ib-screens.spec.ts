@@ -279,7 +279,7 @@ test("Results with no match: No submissions match", async ({ page }) => {
   await expect(page.getByTestId("ib-results-empty")).toContainText("Inkbunny matched no keywords for “zzzzzz”.");
 });
 
-test("Popular (/popular): by favorites, with Today · Week · Month (UX §5)", async ({ page }) => {
+test("Popular, stInkBunny's second tab: by favorites, with Today · Week · Month (UX §5)", async ({ page }) => {
   const mock = await setup(page);
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
   await page.goto("/popular");
@@ -297,11 +297,11 @@ test("Popular (/popular): by favorites, with Today · Week · Month (UX §5)", a
   await expect(pop.getByTestId("ib-popular-note")).toHaveText("Most favorited on Inkbunny today.");
   await expect.poll(() => searches(mock).at(-1)).toMatchObject({ orderby: "favs", dayslimit: "1" });
   await expect(page.locator('[data-post-id="7001"]')).toHaveCount(0);
-  // the span is kept while the app is open, not in the address
+  // a tab's address has no parameters: the span is kept while the app is open, not in the address
   await expect(page).toHaveURL(/\/popular$/);
-  // Search has a way to it, not a list of its own
+  // and Search has no Popular of its own
   await page.goto("/search");
-  await expect(page.getByTestId("ib-open-popular")).toBeVisible();
+  await expect(page.getByTestId("ib-search-text")).toBeVisible();
   await expect(page.getByTestId("ib-popular")).toHaveCount(0);
 });
 
@@ -429,7 +429,7 @@ test("the end of a feed says what the ratings left out", async ({ page }) => {
   await expect(page.getByTestId("feed-end")).toContainText("1 left out by your ratings");
 });
 
-test("a span tap changes Popular in place: the menu closes and the page stays (no new address, no new screen)", async ({ page }) => {
+test("a span tap changes Popular in place: the menu closes and the tab stays (no new address, no new screen)", async ({ page }) => {
   await setup(page, Array.from({ length: 40 }, (_, i) => ({ id: 5000 - i, artist: "Pop_Artist", favs: 100 - i })));
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
   await page.goto("/popular");

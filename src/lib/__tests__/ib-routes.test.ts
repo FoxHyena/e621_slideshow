@@ -57,8 +57,8 @@ describe("Inkbunny routes (ENGINEERING §5, O6.4)", () => {
   });
 
   it("Popular has its own address, and only in a build with Inkbunny", () => {
-    expect(ib("/popular").screen).toEqual({ kind: "popular" });
-    expect(screenPath({ kind: "popular" })).toBe("/popular");
+    expect(ib("/popular").screen).toEqual({ kind: "tab", tab: "popular" });
+    expect(screenPath({ kind: "tab", tab: "popular" })).toBe("/popular");
     expect(ib("/popular/x").screen.kind).toBe("notFound");
     expect(off("/popular").screen.kind).toBe("notFound");
   });

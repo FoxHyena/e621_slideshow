@@ -1189,13 +1189,19 @@ The audit's P1–P8, highest impact first. Two earlier decisions change here, bo
   search result.
 
 ## 2026-12-21 — For You and Popular each have a place (owner; audit slice 3, step 3)
-- **Replaced:** "stInkBunny's second tab is Popular, confirmed" (2026-12-01) and "the second tab keeps the route `/for-you`". The owner
-  approved step 3: the tab never changes meaning. It is For You on every side, and Popular is `/popular`.
+- **Owner, 2026-12-21:** "we should probably just have a popular button on inkbunny for now on the bottom row […] since we're not tackling
+  for you yet on inkbunny". So stInkBunny's second tab is Popular, as it was confirmed on 2026-12-01. "For now": it goes when Inkbunny has a
+  For You of its own.
+- **Replaced:** "the second tab keeps the route `/for-you`". Popular is `/popular`, a tab with its own place, so an address always opens the
+  same thing: `/for-you` is For You whatever is picked, and it is e621's. That was the bug in step 3.
 - **The builder's, to tell the owner:**
-  - Popular is two taps away on stInkBunny now (Search, then its row), where it was one. A fifth tab doesn't fit the bar beside the switch.
-  - With stInkBunny picked, For You shows eLicks21 on the switch and wears navy and gold: it is e621's. The other tabs stay Inkbunny's.
+  - A pick on For You or Popular opens the other one: stInkBunny on For You is Popular, eLicks21 or Both on Popular is For You. Both has no
+    Popular, as before.
+  - While you are on one of the two (a link, a reload), or on a page opened from it, that one is the second tab: the lit tab is where you are.
   - "Find more artists" and an unknown artist's "Search" used to move the whole app to stInkBunny. They open Inkbunny's Search as a page of
     its own (`/search?site=ib`) and leave your pick alone.
+- **Tried and dropped the same day, before it was merged:** For You as the second tab on every side, with Popular behind Search; and a flame in
+  the title row of Inkbunny's Following.
 - **Left as they are, on purpose:** Back can land on a tab that shows the side you picked since: tabs follow the pick, and the switch says so.
   A second browser tab keeps its side until it is reloaded: each tab's switch matches its own page, and changing the page under a reader
   in another tab would be worse.

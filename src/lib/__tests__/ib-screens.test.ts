@@ -101,7 +101,7 @@ describe("the address: blank text (S1f round 1)", () => {
     expect(parseRoute("/search", "?site=ib&text=", true).screen).toEqual({ kind: "search", site: "ib" });
     expect(parseRoute("/search", "?site=ib&text=%20%20", true).screen).toEqual({ kind: "search", site: "ib" });
     expect(parseRoute("/search", "?site=ib&text=fox", true).screen.kind).toBe("results");
-    // Popular's span is no longer in the address (kept while the app is open)
+    // Popular's span is no longer in the address (Popular is a tab, whose address has no parameters)
     expect(parseRoute("/search", "?span=day", true).screen).toEqual({ kind: "search" });
     expect(screenPath({ kind: "search" })).toBe("/search");
   });

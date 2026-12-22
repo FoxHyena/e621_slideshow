@@ -175,10 +175,6 @@ describe("a post and a comic", () => {
     await expect(to({ kind: "ibPost", sub: 77, page: 0 }, "ib", "e6")).rejects.toThrow();
     await expect(to({ kind: "post", id: 5 }, "e6", "ib")).rejects.toThrow();
   });
-  it("For You has no Inkbunny side, and offers Popular; Popular has no e621 side", async () => {
-    expect(await to({ kind: "tab", tab: "for-you" }, "e6", "ib")).toMatchObject({ kind: "none", near: { screen: { kind: "popular" } } });
-    expect((await to({ kind: "popular" }, "ib", "e6")).kind).toBe("none");
-  });
   it("Inkbunny's own Search becomes the plain one, which follows the pick", async () => {
     for (const s of ["e6", "both"] as const) expect(await to({ kind: "search", site: "ib" }, "ib", s)).toEqual({ kind: "to", screen: { kind: "search" } });
   });
