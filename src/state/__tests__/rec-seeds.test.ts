@@ -427,11 +427,14 @@ describe("a ranking waits for the sync, and hearts given in the app reach it (au
     // the next visit, with Inkbunny off: the profile is e621's alone, the stored fit was learned with the seed
     const { rec, settle } = await make();
     // the moments the favorites are there and the fit isn't: For You may rank only when nothing is settling
+    // (looked at once the change is whole, as a screen does)
     const waits: boolean[] = [];
-    rec.store.subscribe(() => {
-      const s = rec.store.get();
-      if (s.profile && !learnedOf(s)) waits.push(settling(s));
-    });
+    rec.store.subscribe(() =>
+      queueMicrotask(() => {
+        const s = rec.store.get();
+        if (s.profile && !learnedOf(s)) waits.push(settling(s));
+      }),
+    );
     rec.setAccount(CREDS, USER);
     await settle();
     expect(waits.length).toBeGreaterThan(0);

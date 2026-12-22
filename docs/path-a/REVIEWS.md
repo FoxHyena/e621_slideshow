@@ -1194,3 +1194,8 @@ A fresh reviewer had the diff and the spec only. Nothing important. Taken: the t
 
 Not taken, as recorded on 2026-12-01: when the copy that shows leaves later (a new blacklist line, a picture that fails), the other one
 does not come back until the list starts over.
+
+### Round 2 (2026-12-21)
+
+A new reviewer had both commits. Nothing important found; one test comment still named the old look-ahead (fixed). Seen and left: two
+Inkbunny submissions of the same art both show when the first of them comes before the e621 copy, as before.

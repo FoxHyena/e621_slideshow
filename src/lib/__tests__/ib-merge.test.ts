@@ -360,7 +360,7 @@ describe("O9.1–O9.3 in the feed: twins dropped by the P9 rule, nothing wrongly
   it("O9.3 · the Inkbunny post went out before its e621 copy by source link was loaded: the copy is dropped, and the survivor carries its heart", async () => {
     const e6 = cites(10, 1, "https://inkbunny.net/s/1");
     e6.stats = { ...e6.stats, is_favorited: true, fav_count: 7 };
-    // e621 a post at a time: the copy isn't in its buffer when the Inkbunny post is taken
+    // e621 a post at a time: the copy comes in after the Inkbunny post went out
     const q = merged(new Fake([e6At(11, 2), e6], 1), new Fake([ibAt(1, 9)]));
     await drain(q);
     expect(q.posts.map((p) => p.id)).toEqual([ibKey(1, 0), e6Id(11)]);
