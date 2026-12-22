@@ -1,5 +1,5 @@
 import type { Post } from "../e621/types";
-import { features, learnWeightsAsync } from "./learn";
+import { features, learnWeightsAsync, type LearnOptions } from "./learn";
 import type { Profile } from "./profile";
 import { seedKey } from "./seeds";
 import type { Progress } from "./sync";
@@ -35,7 +35,32 @@ export interface Learned {
   /** when the negatives they were fit against were sampled */
   negAt: number;
   weights: [string, number][];
+  /** weighed by TELLING; missing on one from before, which is made again */
+  telling?: true;
 }
+
+/**
+ * Tags of the upload, not of what's in it: its year, which with favorites set against posts of other months says only when they were made,
+ * and its resolution. In the fit, to take what is theirs, and out of what it says.
+ */
+export const isUpload = (t: string): boolean => /^(19|20)\d\d$|^(low|hi|absurd|superabsurd)_res$/.test(t);
+
+/**
+ * How a tag is weighed: as freely as it tells favorites from other posts, the log of how much commoner it is on one side (NBSVM,
+ * Wang & Manning 2012). Weighed all alike, the tags nearly every post has came out on top, and one on nine favorites and no other post
+ * at all got a quarter of what "rated explicit" did (docs/pred-mode/RESEARCH.md). And a tag you favorite more than most never counts
+ * against a post: related tags share their credit, and one that takes it all leaves the others below zero. On 30 people it was never
+ * tried on, it found more of the favorites they made later (docs/pred-mode/LAB.md U).
+ */
+export const TELLING: LearnOptions = { sign: true, room: (pos, neg) => Math.min(3, Math.abs(Math.log(pos / neg))) };
+
+/** A fit by TELLING, as it's kept. */
+export const learnedAs = (key: string, negAt: number, w: Map<string, number>): Learned => ({
+  favKey: key,
+  negAt,
+  telling: true,
+  weights: [...w].filter(([t]) => !isUpload(t)),
+});
 
 /**
  * The sample: 5 pages of random posts and 5 of the best-scored posts from 30 to
@@ -128,14 +153,14 @@ export async function fitLearned(
   onProgress: Progress = () => {},
 ): Promise<Learned | null> {
   const key = favKey(profile);
-  if (stored && stored.favKey === key && stored.negAt === negatives.at) return stored;
+  if (stored?.telling && stored.favKey === key && stored.negAt === negatives.at) return stored;
   const positives = profile.favIds.flatMap((id) => (favs.feats[id] ? [favs.feats[id]] : []));
   const mine = new Set(profile.favIds);
   const others = negatives.feats.filter((_, i) => !mine.has(negatives.ids[i]));
-  const w = await learnWeightsAsync(positives, others, {}, isCancelled, (done, total) =>
+  const w = await learnWeightsAsync(positives, others, TELLING, isCancelled, (done, total) =>
     onProgress({ phase: "learn", done, total }),
   );
-  return w && { favKey: key, negAt: negatives.at, weights: [...w] };
+  return w && learnedAs(key, negatives.at, w);
 }
 
 /**

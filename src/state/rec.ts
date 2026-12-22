@@ -120,11 +120,11 @@ export function learnedOf(s: RecState): Map<string, number> | null {
 
 /**
  * Whether the running sync may still change what a ranking is made from: the favorites aren't checked yet, new ones' tags aren't
- * looked up, or the fit for them isn't learned (a ranking then would fall back to plain tag match). With nothing new it is over
- * as soon as the favorites are checked.
+ * looked up, or the fit for them isn't learned (a ranking then would fall back to plain tag match), or the one kept
+ * is from before tags were weighed as now (model.ts TELLING). With nothing new it is over as soon as the favorites are checked.
  */
 export function settling(s: RecState): boolean {
-  return s.syncing && !(s.checked && learnedOf(s) !== null && lookingUp(s) === 0);
+  return s.syncing && !(s.checked && learnedOf(s) !== null && !!s.fit?.telling && lookingUp(s) === 0);
 }
 
 /**
@@ -150,7 +150,7 @@ export function inputsOf(s: RecState, tune: readonly unknown[] = []): string {
     overrides: s.overrides,
     tune: [...tune],
     looking: lookingUp(s) > 0,
-    quiet: [fit?.negAt ?? null, impliedKey(s)],
+    quiet: [fit?.negAt ?? null, impliedKey(s), !!fit?.telling],
   };
   return JSON.stringify(asked);
 }

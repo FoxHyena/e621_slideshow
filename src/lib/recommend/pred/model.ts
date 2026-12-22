@@ -3,8 +3,8 @@
  * Pure: the app runs it in a worker, the lab in a process.
  */
 import type { Post } from "../../e621/types";
-import { features, learnWeights, type LearnOptions } from "../learn";
-import { favKey, type FavFeatures, type Learned, type Negatives } from "../model";
+import { features, learnWeights } from "../learn";
+import { favKey, learnedAs, TELLING, type FavFeatures, type Learned, type Negatives } from "../model";
 import type { Profile } from "../profile";
 import type { LooksSay } from "./blend";
 import { longLimits, saysOf } from "./looks";
@@ -27,29 +27,12 @@ export function cleanProfile(p: Profile, favs: FavFeatures): Profile {
   return { ...p, tags, favIds: p.favIds.filter((id) => !gone.has(id)), ...(ib && { ib }) };
 }
 
-/**
- * Tags of the upload, not of what's in it: its year, which with favorites set against posts of other months says only when they were made,
- * and its resolution.
- */
-export const isUpload = (t: string): boolean => /^(19|20)\d\d$|^(low|hi|absurd|superabsurd)_res$/.test(t);
-
-/**
- * Another way to weigh a tag: as freely as it tells favorites from other posts, the log of how much commoner it is on one side (NBSVM,
- * Wang & Manning 2012). Weighed all alike, the tags nearly every post has come out on top, and one on nine favorites and no other post
- * at all gets a quarter of what "rated explicit" does (docs/pred-mode/RESEARCH.md). And a tag you favorite more than most never counts
- * against a post: related tags share their credit, and one that takes it all leaves the others below zero.
- */
-export const TELLING: LearnOptions = { sign: true, room: (pos, neg) => Math.min(3, Math.abs(Math.log(pos / neg))) };
-/** Whether Pred mode weighs them so. On ten new people it ranked no better in a week's posts, and better in a month's (LAB.md T). */
-export const WEIGH_TELLING = false;
-
-/** For You's fit (model.ts `fitLearned`) on the clean profile and a sample as clean; `telling`: weighed by TELLING, upload tags in the fit, to take what is theirs, and out of what it says. */
-export function fitFavorites(clean: Profile, favs: FavFeatures, neg: Negatives, telling: boolean = WEIGH_TELLING): Learned {
+/** For You's fit (model.ts `fitLearned`) on the clean profile and a sample as clean. */
+export function fitFavorites(clean: Profile, favs: FavFeatures, neg: Negatives): Learned {
   const mine = new Set(clean.favIds);
   const positives = clean.favIds.flatMap((id) => (favs.feats[id] ? [favs.feats[id]] : []));
   const others = neg.feats.filter((f, i) => !mine.has(neg.ids[i]) && !isExcludedFeatures(f));
-  const weights = [...learnWeights(positives, others, telling ? TELLING : {})];
-  return { favKey: favKey(clean), negAt: neg.at, weights: telling ? weights.filter(([t]) => !isUpload(t)) : weights };
+  return learnedAs(favKey(clean), neg.at, learnWeights(positives, others, TELLING));
 }
 
 /** What the looks taught. `n`: how many posts said something. */

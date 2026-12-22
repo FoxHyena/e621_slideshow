@@ -53,21 +53,21 @@ describe("Pred mode's own profile and fit", () => {
     expect(fit.favKey).toBe(favKey(clean));
     expect(fit.weights.map(([t]) => t).filter((t) => t !== E).sort()).toEqual(["dog", "fox"]);
   });
-  it("can weigh a tag by how telling it is, not by how common, and its year and resolution not at all", () => {
+  it("weigh a tag by how telling it is, not by how common, and its year and resolution not at all", () => {
     // everyone's posts have sky; hat is on a few favorites and nothing else
     const favs = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, ["fox", "2025", "hi_res", ...(i < 99 ? ["sky"] : []), ...(i % 12 ? [] : ["hat"]), `n${i % 9}`, E]]));
     const other = Array.from({ length: 300 }, (_, i) => ["2026", ...(i % 5 ? ["sky"] : []), ...(i % 4 ? [] : ["fox"]), `n${i % 9}`, E]);
-    const fit = new Map(fitFavorites(profile(favs), { username: "u", feats: favs }, { at: 7, ids: other.map((_, i) => 1000 + i), feats: other }, true).weights);
+    const fit = new Map(fitFavorites(profile(favs), { username: "u", feats: favs }, { at: 7, ids: other.map((_, i) => 1000 + i), feats: other }).weights);
     expect(fit.get("hat")!).toBeGreaterThan(3 * fit.get("sky")!);
     expect(fit.get("fox")!).toBeGreaterThan(fit.get("sky")!);
     expect(["2025", "2026", "hi_res"].filter((t) => fit.has(t))).toEqual([]);
   });
-  it("then never count a tag you favorite more than most against a post, though its siblings took the credit", () => {
+  it("never count a tag you favorite more than most against a post, though its siblings took the credit", () => {
     // bow comes only with hat, and with it more often elsewhere: alone it would be held against a post
     const favs = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, [...(i < 60 ? ["hat"] : []), ...(i < 12 ? ["bow"] : []), `n${i % 9}`, E]]));
     const other = Array.from({ length: 300 }, (_, i) => [...(i < 30 ? ["hat"] : []), ...(i < 20 ? ["bow"] : []), `n${i % 9}`, E]);
     const plain = learnWeights(Object.values(favs), other);
-    const fit = new Map(fitFavorites(profile(favs), { username: "u", feats: favs }, { at: 7, ids: other.map((_, i) => 1000 + i), feats: other }, true).weights);
+    const fit = new Map(fitFavorites(profile(favs), { username: "u", feats: favs }, { at: 7, ids: other.map((_, i) => 1000 + i), feats: other }).weights);
     expect(plain.get("bow")!).toBeLessThan(0);
     expect(fit.get("bow") ?? 0).toBeGreaterThanOrEqual(0);
     expect(fit.get("hat")!).toBeGreaterThan(0);

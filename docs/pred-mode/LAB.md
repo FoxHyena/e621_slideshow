@@ -245,15 +245,53 @@ with its whole range above zero and 30 days isn't clearly worse.
 | **Weighed by how telling, a favored tag never against** | 4.52: +0.10 (−0.32 to 0.50) | 48.9%: **−0.1 (−3.3 to 2.8)** | 5.78: −0.07 (−0.42 to 0.28) | 28.2%: +1.8 (0.7 to 3.1) |
 | The same without the rule on favored tags | +0.10 | −0.2 | +0.08 | +1.6 (0.6 to 2.7) |
 
-In the code the two are `pred-plain` and `pred-telling`; `pred` is whichever ships.
+In the code the two are `pred-plain` and `pred-telling`; `pred` is what ships.
 
-**So it fails its rule, and is off** (`WEIGH_TELLING` in `model.ts`). The gain on the tuning accounts was partly their luck: it was the best of 20 tried. The gain on 30 days wasn't what was asked, so it
+**So it failed its rule, and stayed off until U.** The gain on the tuning accounts was partly their luck: it was the best of 20 tried. The gain on 30 days wasn't what was asked, so it
 is a hint and no proof. It isn't clearly worse anywhere, and what it says of a post is what people expect to read; whether that is reason enough is the owner's choice, not the lab's.
 
 **For the two named people it makes next to no difference:** account 43 has 87.5% in the top 200 on 7 days either way (8 hidden), 21.7% and 22.0% on 30, 12.0% and 12.8% on 90, with 4.67 and 3.83
 in the top 20 there; account 35, on 90 days only, 6.7% and 9.3%.
 
 (The look was started three times. The first was cut off by a time limit and the second stopped when names were changed under it, both before any score was shown.)
+
+## U: the same weights for plain For You, 2026-12-22
+The owner: a better idea of someone's taste belongs in For You too, and Pred mode should differ in how it behaves. So the question was asked of For You, and of more people than T's ten.
+
+**The rule, written before looking:** they go in if the top 200 gains in at least one window with its whole 90% range above zero, and nothing (top 20 or top 200, either window) has its whole range below. **One look**, at
+the 30 people held out, fresh and similar, all together. They had been looked at for D, F and W, and never for how tags are weighed.
+
+| | People | Top 20, before → telling | Better / worse | Top 200, before → telling | Better / worse |
+|---|---|---|---|---|---|
+| For You, 7 days | 23 | 3.8 → 4.1, +0.31 (0.02 to 0.62) | 11 / 5 | 33.3% → 34.0%, +0.7 (−0.1 to 1.6) | 14 / 7 |
+| For You, 30 days | 30 | 4.5 → **5.4**, +0.82 (0.44 to 1.23) | 18 / 6 | 24.8% → **26.3%**, +1.5 (0.8 to 2.1) | 24 / 4 |
+| Pred mode, 7 days | 23 | 5.1 → **5.4**, +0.35 (0.09 to 0.62) | 13 / 5 | 50.5% → **53.0%**, +2.5 (1.3 to 3.8) | 15 / 5 |
+| Pred mode, 30 days | 30 | 5.8 → **6.5**, +0.72 (0.39 to 1.07) | 20 / 6 | 27.1% → **29.0%**, +1.9 (0.9 to 2.9) | 24 / 4 |
+
+**Verdict: they ship, in both** (`TELLING` in `model.ts`). Every group gained in the top 200 in both feeds and both windows but one: For You on 7 days for the three "similar" people who had enough to count, 39.5% → 37.6%.
+T's ten were level on 7 days, so a week's gain is less sure than a month's. With both feeds on the new weights, Pred mode still finds more than For You: 4.1 → 5.4 on 7 days (−0.1 to 2.7), 5.4 → 6.5 on 30 (0.3 to 2.0).
+
+`today` in the lab stays For You as it was, so that all these tables compare; `today-telling` is what ships.
+
+**How different are the two feeds?** On the tuning accounts, before U, they shared 41% of the first 20 posts on 7 days and 58% on 30; 44% and 67% of the first 100.
+
+## X: should the feed chase what you just favorited? 2026-12-22
+Until now "tonight's mood" (E) had only made-up viewers. The order of real favorites is real, so: on 30 days, tuning accounts, after each favorite lean Pred mode's order toward the last ones (up to 20, newer ones
+counting more), and see where the *next* one stands. Those by an artist of the last five are left out: a gallery isn't a mood. 1,114 favorites of 14 people. Without leaning, the next one is in the first 20 9.8% of the time, in the first 100 28.9%.
+
+| Lean | First 20, points | First 100, points |
+|---|---|---|
+| 0.25 of the range, half after 15 (as in the app, without its caution) | −1.0 (−2.9 to 0.5) | +0.2 (−1.6 to 2.2) |
+| 0.5, half after 5 | −1.2 (−3.9 to 0.9) | −0.5 (−2.5 to 1.9) |
+| 1, half after 5 | −1.9 (−4.4 to 0.2) | −3.0 (−6.0 to 0.3) |
+
+**No sign it helps, and leaning hard probably hurts.** Shuffling the favorites gives about the same. Favorites do come in runs: one is 2.2 times as like the next as like one 300 later, other artists only. But both are small (0.057 and 0.026 of 1),
+and people were searching for a theme then, not scrolling a feed. What someone lingers on in the feed itself is still unmeasured.
+
+**Old posts matter:** at least 52% of favorites were of posts over a week old when favorited, 46% over a month, 28% over a year (tuning accounts; a favorite's date isn't public, so its age is counted from the newest post
+favorited before it). For You's default window is a week.
+
+(Both made once, by scripts that aren't kept.)
 
 ## Can "Does looking time help?" tell? 2026-12-22
 Tuning accounts 1 to 9, 7 days, one sample, the first 300 posts, 200 coin tosses each. Hidden favorites credited to each side:

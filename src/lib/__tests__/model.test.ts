@@ -98,6 +98,22 @@ describe("fitLearned", () => {
     expect(await fitLearned(l, profile, feats, { ...neg, at: NOW + 1 })).not.toBe(l);
   });
 
+  it("makes one from before tags were weighed by how telling they are again", async () => {
+    const l = (await fitLearned(undefined, profile, feats, neg))!;
+    const { telling, ...old } = l;
+    expect(telling).toBe(true);
+    expect(await fitLearned({ ...old, weights: [["old", 1]] }, profile, feats, neg)).toEqual(l);
+  });
+
+  it("weighs a tag by how telling it is, and not by the post's year or size", async () => {
+    const mine = Array.from({ length: 60 }, (_, i) => makePost({ id: e6Id(i + 1), tagList: ["2025", "hi_res", ...(i < 59 ? ["sky"] : []), ...(i % 10 ? [] : ["hat"])] }));
+    const p = profileOf(mine);
+    const others: Negatives = { at: NOW, ids: Array.from({ length: 200 }, (_, i) => 1000 + i), feats: Array.from({ length: 200 }, (_, i) => ["2026", ...(i % 5 ? ["sky"] : []), "rating:s"]) };
+    const w = new Map((await fitLearned(undefined, p, mergeFeatures(undefined, p, mine), others))!.weights);
+    expect(w.get("hat")!).toBeGreaterThan(3 * w.get("sky")!);
+    expect(["2025", "2026", "hi_res"].filter((t) => w.has(t))).toEqual([]);
+  });
+
   it("leaves the user's own favorites out of the sample", async () => {
     // Every sampled post is a favorite: nothing left to compare against, so no weights.
     const own: Negatives = { at: NOW, ids: favs.map((p) => e6Number(p.id)), feats: Object.values(feats.feats) };

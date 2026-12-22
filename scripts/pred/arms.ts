@@ -6,7 +6,8 @@ import { cohortQuality, percentiles, rankAll, type Ranked } from "../../src/lib/
 import { AGREE_FULL, agreed, BLEND, blend, POPULAR } from "../../src/lib/recommend/pred/blend";
 import { ASK_MAX, MIN_AGREE, twinCounts, twinTrust } from "../../src/lib/recommend/pred/twins";
 import { mix, TRY_EVERY, TRY_NEAR, unsure, STRETCH } from "../../src/lib/recommend/pred/mix";
-import { fitLooks, isUpload, looksSay, TELLING, WEIGH_TELLING } from "../../src/lib/recommend/pred/model";
+import { isUpload, TELLING } from "../../src/lib/recommend/model";
+import { fitLooks, looksSay } from "../../src/lib/recommend/pred/model";
 import { inMood, MOOD, moodOf, type Felt } from "../../src/lib/recommend/pred/mood";
 import { DAY } from "./data";
 import { type Against, type LabFit, type Loaded } from "./load";
@@ -177,7 +178,7 @@ export const FITS: Record<string, LabFit> = {
   "rare-50-sign": { drop, room: rare(0.5), sign: true },
   "telling-sign": { drop, room: telling, sign: true },
 };
-/** Pred mode before T: tags weighed as For You weighs them. */
+/** Pred mode before U: tags weighed as For You weighed them until then. */
 const plain: Arm = (x, s) => mixed(earned(x.pool.days === 7 ? POPULAR.week : POPULAR.older))(x, s);
 /** Pred mode with its tags weighed another way. */
 const fit = (name: string, how: LabFit, against?: Against): Arm => (x, s) => plain({ ...x, learned: (k) => x.weighed(k, name, how, against) }, s);
@@ -210,11 +211,14 @@ const fitted: Record<string, Arm> = {
 
 export const ARMS: Record<string, Arm> = {
   ...fitted,
+  // For You as it was before U: what every result is set against, so that they can be compared
   [BASELINE]: today,
+  // For You as it ships: its tags weighed by how telling they are (U)
+  "today-telling": (x, s) => today({ ...x, learned: (k) => new Map([...x.weighed(k, "late telling sign", TELLING)].filter(([t]) => !isUpload(t))) }, s),
   twins: earned(),
-  // what ships: popularity at a share of its weight (W, 2026-12-22), and tags weighed as the app does now
-  pred: WEIGH_TELLING ? byTelling : plain,
-  // both ways of weighing them, whichever ships (T). All below weigh them as For You does
+  // what ships: popularity at a share of its weight (W, 2026-12-22), and tags weighed by how telling they are (U)
+  pred: byTelling,
+  // both ways of weighing them (T). All below weigh them as `today` does
   "pred-plain": plain,
   "pred-telling": byTelling,
   // what every result before W calls "pred". Looks and mood below still count popularity whole: set them against this one

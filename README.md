@@ -471,6 +471,10 @@ Settings go in a gitignored `.env.backtest`; the header of the script lists the 
 4. **Popular posts in the sample.** Comparing favorites against random posts *and* popular posts the
    user passed on teaches the model what they skip, not just what's rare: 65.4% on 7 days and 32.3% on
    30, with 10 of 11 accounts better and none worse.
+5. **Telling tags count more.** Tags nearly every post has used to weigh most, and a rare favorite of yours
+   little. Now each tag weighs as freely as it tells your favorites from other posts, and one you favorite
+   more than most never counts against a post. On 30 other public accounts: 24.8% to 26.3% on 30 days (24
+   better, 4 worse), 33.3% to 34.0% on 7, which could be luck ([LAB.md](docs/pred-mode/LAB.md), U).
 
 Already-favorited posts are left out of the results too: the user has seen them.
 

@@ -7,7 +7,6 @@ import type { Profile } from "@/lib/recommend/profile";
 import type { RecState } from "@/state/rec";
 import type { Fitter } from "./fits";
 import type { PredLog } from "./log";
-import { WEIGH_TELLING } from "@/lib/recommend/pred/model";
 import { openTaste, REFIT_EVERY, type Taste } from "./taste";
 
 const store = new Map<string, unknown>();
@@ -37,7 +36,7 @@ function open({ durable = true, feats = { 1: ["fox"], 2: ["wolf"] } as Record<nu
   const fitter = {
     fit: vi.fn(async (j: { what: string }) => {
       asked.push(j.what);
-      return j.what === "favs" ? { profile, fit: { favKey: key, negAt: 5, weights: [["fox", 1]] } } : { n: 1, nos: 0, long: [], pass: [] };
+      return j.what === "favs" ? { profile, fit: { favKey: key, negAt: 5, telling: true, weights: [["fox", 1]] } } : { n: 1, nos: 0, long: [], pass: [] };
     }),
     stop: vi.fn(),
   } as unknown as Fitter;
@@ -57,17 +56,17 @@ describe("Pred mode's own taste", () => {
     expect(keeper.fresh(rec.store.get())).toBe(true);
     keeper.stop();
   });
-  it("made with tags weighed the other way is made again", async () => {
+  it("made with tags weighed the old way is made again", async () => {
     const { keeper, rec } = open();
     await keeper.load();
     await settled();
     keeper.stop();
-    store.set("predTaste:tester", { ...(store.get("predTaste:tester") as Taste), telling: !WEIGH_TELLING, fit: { favKey: "", negAt: 0, weights: [["old", 1]] } });
+    store.set("predTaste:tester", { ...(store.get("predTaste:tester") as Taste), fit: { favKey: "", negAt: 0, weights: [["old", 1]] } });
     const next = openTaste("tester", open().log, rec, open().fitter);
     await next.load();
     await settled();
     expect(next.store.get()?.fit.weights).toEqual([["fox", 1]]);
-    expect((store.get("predTaste:tester") as Taste).telling).toBe(WEIGH_TELLING);
+    expect((store.get("predTaste:tester") as Taste).fit.weights).toEqual([["fox", 1]]);
     next.stop();
   });
   it("waits for a favorite whose tags aren't in yet: it could be one that isn't learned from", async () => {

@@ -273,7 +273,8 @@ const UNKNOWN_BREADTH = 0.5;
  * The learned weights as reasons (the marked tags, Post info's "For you because"): each scaled by how
  * specific the tag is on e621, the site-breadth damping `computeWeights` gives tag match (SITE_HALF).
  * The learned ranking compares the favorites against a sample of all of e621, so the everyday tags
- * of someone's favorites (male/male, male, mammal) weigh most there and named almost every card,
+ * of someone's favorites (male/male, male, mammal) weighed most there and named almost every card
+ * (before model.ts TELLING),
  * though nearly every post For You searched carries them too. Owner, 2026-12-07, on a card marked
  * "male/male" and "male": "really generic tags... confusing why they showed up versus others". The
  * ranking itself is unchanged; only which of its tags are named. A pin is named as it weighs.

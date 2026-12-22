@@ -29,7 +29,8 @@ export interface LearnOptions {
  * tagmodel): favorites against a sample of other posts, each class weighted to count
  * equally. Unlike lift, which judges each tag alone, the fit shares credit
  * between tags that come together (an artist and their usual character) and
- * gives negative weights to tags the user's favorites avoid.
+ * gives negative weights to tags the user's favorites avoid. For You and Pred mode
+ * both fit with model.ts TELLING.
  *
  * Minimizes ½‖w‖² + C · Σ classWeight · logloss, by full-batch Adam. Returns
  * the feature weights (no intercept: it doesn't change the order).

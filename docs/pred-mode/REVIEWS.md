@@ -166,3 +166,11 @@ By a reviewer who hadn't seen the work. The learner without the new options, the
 2. **Fixed:** with Filter artists on, who drew a post counted among what it has or lacks, though the score had left them out.
 3. **Fixed:** LAB.md said "not worse on either" of a result whose range spans zero, and gave counts without saying they were made once by a script that isn't kept.
 4. **No change:** the test that upload tags are left out can't also tell whether tags are weighed right. Its other two lines do: they were seen to fail with the weighing taken out.
+
+## The same tag weights in For You, 2026-12-22
+By a reviewer who hadn't seen the work. Pred mode's stored tastes, few or no favorites, pins, reasons on cards and cancelling were found sound.
+
+1. **Fixed:** on the first visit after the update, For You ranked by the fit kept from before, and its cards gave the new one's reasons. It now waits for the new fit, for as long as it already waits for one after new favorites, and then ranks by the old.
+2. **Fixed with it:** offline, or when the sample can't be read, the old fit goes on being used. It ranks better than none; the next sync that works makes it again.
+3. **No change:** a ranking saved in the last 30 minutes is still played back in its old order. It counts as out of date for the next one.
+4. **No change:** suggested artists are ordered by the new weights too. They keep to the same range (0.5 to 1.5 times).

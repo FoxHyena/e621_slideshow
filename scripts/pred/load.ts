@@ -8,7 +8,7 @@ import { notTaste } from "../../src/lib/recommend/weights";
 import { features, learnWeights, type LearnOptions } from "../../src/lib/recommend/learn";
 import { pickSeeds, pickTwins, type Favoriter, type Twin } from "../../src/lib/recommend/pred/twins";
 import { isExcluded } from "../../src/lib/recommend/pred/young";
-import { isUpload } from "../../src/lib/recommend/pred/model";
+import { isUpload } from "../../src/lib/recommend/model";
 import { nearness } from "./near";
 import { candidates, NEG_POPULAR, NEG_RANDOM, prepare, seedsBefore, type Account, type Days, type Pool, type Prepared } from "./data";
 import { CACHE, favoriters, getFavorites, searchPosts } from "./net";
@@ -27,7 +27,7 @@ export type LabFit = LearnOptions & { drop?: (tag: string) => boolean };
 export interface Loaded {
   pool: Pool;
   at: number;
-  /** For You's learned weights against comparison sample `s` */
+  /** For You's learned weights (as before U) against comparison sample `s` */
   learned: (s: number) => Map<string, number>;
   /** the same, weighed another way (`name` keeps its fits apart) */
   weighed: (s: number, name: string, how: LabFit, against?: Against) => Map<string, number>;
