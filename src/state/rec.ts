@@ -206,7 +206,7 @@ function parseLegacy(s: string, now: Inputs): Inputs | null {
 export type Stale =
   | { why: "favs"; n: number }
   | { why: "ib"; n: number }
-  | { why: "pins" | "mutes" | "tune" | "learned" };
+  | { why: "pins" | "mutes" | "tune" | "learned" | "predOn" | "predOff" | "predCleared" };
 
 /**
  * How the inputs a ranking was made from (`was`) differ from the profile's now (`now`), both
@@ -228,6 +228,10 @@ export function staleOf(was: string, now: string): Stale | "quiet" | null {
   const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
   if (!same(a.overrides.pinned, b.overrides.pinned)) return { why: "pins" };
   if (!same(a.overrides.muted, b.overrides.muted)) return { why: "mutes" };
+  // Pred mode's part of `tune` (ForYou.tsx) is its name and what it had learned from: an id, new after Clear
+  const [was1, now1] = [a.tune.includes("pred"), b.tune.includes("pred")];
+  if (was1 !== now1) return { why: now1 ? "predOn" : "predOff" };
+  if (now1 && !same(a.tune.slice(-1), b.tune.slice(-1))) return { why: "predCleared" };
   if (!same(a.overrides, b.overrides) || !same(a.tune, b.tune)) return { why: "tune" };
   // ranked while new favorites' tags were being looked up: those tags weighed nothing in it
   if (a.looking && !b.looking) return { why: "learned" };
@@ -250,6 +254,12 @@ export function staleWords(s: Stale): string {
       return "Tune changed";
     case "learned":
       return "Taste updated";
+    case "predOn":
+      return "Pred mode on";
+    case "predOff":
+      return "Pred mode off";
+    case "predCleared":
+      return "Pred mode cleared";
   }
 }
 

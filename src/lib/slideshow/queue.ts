@@ -55,6 +55,9 @@ export interface SlideQueue {
    */
   reached?(index: number): void;
   remove(id: PostId): void;
+  /** Pred mode's For You: take a post out for "Not interested", and put it back where it was (Undo). A list without these isn't Pred mode's. */
+  dismiss?(id: PostId): void;
+  undismiss?(id: PostId): void;
   patch(id: PostId, patch: Partial<Post>): void;
   retry(): void;
   /** "Try now": lift the site's own back-off, then retry (a site with one; e621's is lifted by its lane) */

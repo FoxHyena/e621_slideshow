@@ -5,11 +5,12 @@
 import { useEffect } from "react";
 import type { Post } from "@/lib/e621/types";
 import type { Did } from "@/lib/recommend/pred/looks";
+import type { Kept } from "@/lib/recommend/pred/memory";
 import type { Pred } from "@/pred";
 import { afterFirstPictures } from "@/shell/lazy";
 import { getPrefs } from "./prefs";
 import { getSession } from "./session";
-import { createStore } from "./store";
+import { createStore, useStore, type Store } from "./store";
 
 /** Where a post can be in front. `auto`: the comic reader turning its own pages, which says as little as Play does. */
 export type Layer = "feed" | "page" | "viewer" | "auto" | "play";
@@ -70,6 +71,14 @@ export interface PredState {
 }
 export const predStore = createStore<PredState>({ on: false, pred: null, failed: false });
 
+const NOTHING = createStore<Kept | null>(null);
+/** A part of what Pred mode has kept; `select` gets null while there is no log. */
+export const useKept = <T,>(log: { store: Store<Kept> } | null | undefined, select: (k: Kept | null) => T): T => useStore((log?.store ?? NOTHING) as Store<Kept | null>, select);
+
+/** For You is waiting for it: fetch it now, not after the first pictures. */
+let hurry = () => {};
+export const needPred = (): void => hurry();
+
 /** Whose Pred mode should be running, or null: the switch on, signed in to e621, and not by a share link. */
 function wanted(): { key: string; name: string; remember: boolean } | null {
   const { user, creds, link, remember } = getSession().store.get();
@@ -90,14 +99,19 @@ export function runPred(): () => void {
     predStore.set({ on: !!w, pred: null, failed: false });
     if (!w) return;
     let off = false;
-    const stop = afterFirstPictures(() => {
+    let asked = false;
+    const start = () => {
+      if (asked || off) return;
+      asked = true;
       import("@/pred")
         .then((m) => m.startPred(w.name, w.remember))
         .then(
           (pred) => (off ? void pred.stop() : predStore.set({ on: true, pred, failed: false })),
           () => off || predStore.set({ on: true, pred: null, failed: true }),
         );
-    });
+    };
+    const stop = afterFirstPictures(start);
+    hurry = start;
     cancel = () => {
       off = true;
       stop();

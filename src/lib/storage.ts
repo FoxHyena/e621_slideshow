@@ -93,6 +93,8 @@ export interface RankedList {
   at: number;
   /** Tune's Taste ↔ Popular it was ordered by (missing: the even 1); another offers Update ranking */
   qw?: number;
+  /** Pred mode's (missing: today's) */
+  pred?: boolean;
 }
 
 /** Following's "new since" threshold for a session (UX §5), so a reload shows the same dots. */

@@ -103,7 +103,7 @@ export class RecommendedQueue implements SlideQueue {
   error: string | null = null;
   stats: QueueStats = { hidden: 0, blacklisted: 0 };
 
-  private ranked: Ranked[] = [];
+  protected ranked: Ranked[] = [];
   private matches = new Map<PostId, { score: number; reasons: string[] }>();
   private filter: PostFilter;
   /** tags whose results ran out before their budget */
@@ -259,7 +259,7 @@ export class RecommendedQueue implements SlideQueue {
     }
   }
 
-  private add(batch: Post[]) {
+  protected add(batch: Post[]) {
     for (const post of batch) {
       if (!acceptPost(post, this.filter)) continue;
       // Already a favorite: seen, and it's part of the profile that ranks everything else.
@@ -303,7 +303,7 @@ export class RecommendedQueue implements SlideQueue {
   }
 
   /** Publish posts, but only once the search is over (or failed, so what was found still plays). */
-  private changed() {
+  protected changed() {
     this.posts = this.exhausted || this.error ? this.ranked.map((r) => r.post) : [];
     this.wake();
     this.onChange();

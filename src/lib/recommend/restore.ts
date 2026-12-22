@@ -66,6 +66,10 @@ export class IdListQueue implements SlideQueue {
     this.onChange();
   }
 
+  protected changed() {
+    this.onChange();
+  }
+
   setRules(rules: BlacklistRule[]) {
     this.filter.rules = rules;
     const kept = this.posts.filter((p) => !blacklistedBy(rules, p, this.filter.ctx));

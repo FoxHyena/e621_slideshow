@@ -6,7 +6,7 @@
  * order. Nothing re-ranks on its own: a changed profile (Tune, a sync) offers **Update ranking**, and
  * ⋯ › Refresh ranks again in the background, keeping the old list until you swap it in.
  */
-import { ArrowUp, MoreHorizontal, RotateCw, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, Eye, MoreHorizontal, RotateCw, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader, recSteps } from "@/components/Loader";
 import { searchPosts } from "@/lib/e621/client";
@@ -30,6 +30,7 @@ import { Dropdown } from "@/shell/Dropdown";
 import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
+import { needPred, predStore, useKept } from "@/state/pred";
 import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
@@ -60,6 +61,8 @@ interface Choice {
   nonce: number;
   /** a saved ranking played back by id */
   restore: RankedList | null;
+  /** Pred mode's (docs/pred-mode): decided when it's made, so the switch moves nothing until Update ranking */
+  pred: boolean;
 }
 
 /** A ranking made beside the list on show, to take its place. */
@@ -76,6 +79,8 @@ const keyOf = (c: Choice): string => JSON.stringify(c.restore ? ["for-you:saved"
 /** How long a ranking waits for the favorites check, and for what new ones teach once it's in, before it goes without. */
 const CHECK_MS = 8_000;
 const LEARN_MS = 25_000;
+/** How long a ranking waits for Pred mode's code and what it kept, before it goes as if the switch were off. */
+const PRED_MS = 3_000;
 /** The rankings of other filters kept, so a chip undone brings its list back. */
 const PAST_KEPT = 2;
 /** Within this much of the top, a ranking asked for swaps in by itself. */
@@ -186,8 +191,23 @@ export function ForYouScreen() {
     [weights, r.profile, r.cache, r.overrides, breadth, rounds], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const filterKey = JSON.stringify([name, applied.media, applied.date, applied.minScore, ratings]);
+  // Pred mode: null while it's off or on its way
+  const { on: predOn, pred, failed: predFailed } = useStore(predStore, (s) => s);
+  const predComing = predOn && !pred && !predFailed;
+  const [predLate, setPredLate] = useState(false);
+  useEffect(() => {
+    if (!predComing) return;
+    needPred();
+    const t = setTimeout(() => setPredLate(true), PRED_MS);
+    return () => {
+      clearTimeout(t);
+      setPredLate(false);
+    };
+  }, [predComing]);
+  const predWait = predComing && !predLate;
+  const predEpoch = useKept(pred?.log, (k) => k?.epoch ?? null);
   // (off reads as before the switch, so a ranking saved then isn't offered as stale)
-  const inputs = inputsOf(r, [breadth, rounds]);
+  const inputs = inputsOf(r, [breadth, rounds, ...(pred ? ["pred", predEpoch] : [])]);
   const canRank = ready && !!name && plan.length > 0;
   const inputsRef = useRef(inputs);
   useEffect(() => {
@@ -219,7 +239,7 @@ export function ForYouScreen() {
   const holdFirst = wait && (!r.fit || (late !== "learn" && !(late === "check" && !r.checked)));
   // A new account or new filters: show the ranking kept for them (this visit's, else the saved one) if it's fresh, else rank now
   // (the first one once the profile has settled).
-  if (canRank && choice?.filterKey !== filterKey) {
+  if (canRank && !predWait && choice?.filterKey !== filterKey) {
     // eslint-disable-next-line react-hooks/purity -- read once, when the choice is made
     const recent = (at: number | null) => at !== null && Date.now() - at < RANKED_TTL;
     const finished = (c: Choice) => {
@@ -231,13 +251,13 @@ export function ForYouScreen() {
     const fresh = saved && saved.key === filterKey && recent(saved.at) ? saved : null;
     const kept = past.find((c) => c.filterKey === filterKey && finished(c));
     if (kept || fresh || choice || !holdFirst) {
-      setChoice(kept ?? { filterKey, inputs: fresh ? fresh.inputs : inputs, nonce: nextNonce(), restore: fresh });
+      setChoice(kept ?? { filterKey, inputs: fresh ? fresh.inputs : inputs, nonce: nextNonce(), restore: fresh, pred: fresh ? !!fresh.pred && !!pred : !!pred });
       setPast([...(choice && finished(choice) ? [choice] : []), ...past.filter((c) => c.filterKey !== filterKey)].slice(0, PAST_KEPT));
       setRefresh(null);
     }
   }
   // ranking again starts once the favorites are checked, with what the profile holds by then (there is a list to look at: it can wait longer)
-  if (refresh?.wait && canRank && !(wait && late !== "learn")) setRefresh({ ...refresh, inputs, wait: false });
+  if (refresh?.wait && canRank && !predWait && !(wait && late !== "learn")) setRefresh({ ...refresh, inputs, wait: false, pred: !!pred });
 
   const make = (c: (Choice & { wait?: boolean }) | null): Feed | null => {
     if (!c || c.wait || !canRank || c.filterKey !== filterKey || !session.creds) return null;
@@ -250,7 +270,10 @@ export function ForYouScreen() {
       const saved = c.restore;
       return reg.custom(
         keyOf(c),
-        (onChange, rules) => new IdListQueue(saved.ids, fetch, { media: applied.media, rules, ctx }, onChange, saved.at),
+        (onChange, rules) => {
+          const args = [fetch, { media: applied.media, rules, ctx }, onChange, saved.at] as const;
+          return c.pred && pred ? pred.replay(saved.ids, ...args) : new IdListQueue(saved.ids, ...args);
+        },
         { keep: true },
       );
     }
@@ -260,7 +283,7 @@ export function ForYouScreen() {
         const s: SearchSettings = { ...DEFAULT_SEARCH, ratings, media: applied.media, date: applied.date, minScore: applied.minScore, breadth };
         const tagLimit = session.user?.tag_query_limit ?? DEFAULT_TAG_LIMIT;
         const holder: { q?: RecommendedQueue } = {};
-        const q = new RecommendedQueue(
+        const args: ConstructorParameters<typeof RecommendedQueue> = [
           recQueries(s, plan, tagLimit),
           rankFetch,
           weights,
@@ -276,7 +299,8 @@ export function ForYouScreen() {
           qw,
           exceptPinned(impliedOf(r), r.overrides.pinned),
           r.profile?.ib?.map(e6Id),
-        );
+        ];
+        const q = c.pred && pred ? pred.rank(...args) : new RecommendedQueue(...args);
         holder.q = q;
         return q;
       },
@@ -323,7 +347,7 @@ export function ForYouScreen() {
     if (!done || !choice || !name || !getSession().store.get().remember) return;
     const at = rankedAtOf(q);
     if (at === null) return;
-    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids: q.posts.slice(0, RANKED_MAX).map((p) => e6Number(p.id)), at, qw: q.weight });
+    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids: q.posts.slice(0, RANKED_MAX).map((p) => e6Number(p.id)), at, qw: q.weight, ...(choice.pred && { pred: true }) });
   }, [done, q, choice, name, qw]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a
@@ -344,7 +368,7 @@ export function ForYouScreen() {
   useEffect(() => {
     if (!restoreFailed || !choice?.restore || !name) return;
     storage.saveRanked(name, null);
-    setChoice({ ...choice, inputs: inputsRef.current, nonce: nextNonce(), restore: null });
+    setChoice({ ...choice, inputs: inputsRef.current, nonce: nextNonce(), restore: null, pred: !!pred });
   }, [restoreFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextReady = !!next && next.queue.exhausted && !next.queue.error;
@@ -353,7 +377,8 @@ export function ForYouScreen() {
   const otherWeight = !!choice?.restore && (choice.restore.qw ?? QUALITY_WEIGHT) !== qw;
   // what you changed since this list was ranked offers the pill, saying what; what only the model
   // changed (`staleOf` "quiet") is taken by the next ranking without asking (rec.ts `inputsOf`)
-  const changed = choice && canRank ? staleOf(choice.inputs, inputs) : null;
+  // (while Pred mode is on its way nothing is known to have changed)
+  const changed = choice && canRank && !predComing ? staleOf(choice.inputs, inputs) : null;
   // offered once the sync has settled: favorites join the profile before their tags are looked up and the fit
   // is learned again, so a tap mid-sync ranked without them and needed a second pill (the quiet part) after
   const stale = !!choice && canRank && ((changed !== null && changed !== "quiet" && !r.syncing) || otherWeight);
@@ -363,21 +388,21 @@ export function ForYouScreen() {
   const at = q ? rankedAtOf(q) : null;
 
   const swap = () => {
-    if (refresh) setChoice({ filterKey: refresh.filterKey, inputs: refresh.inputs, nonce: refresh.nonce, restore: null });
+    if (refresh) setChoice({ filterKey: refresh.filterKey, inputs: refresh.inputs, nonce: refresh.nonce, restore: null, pred: refresh.pred });
     setRefresh(null);
   };
   /** Rank again beside the list on show, with any favorites given since the last sync. */
   const rerank = (auto: boolean) => {
     if (!choice) return;
     if (!auto || rec.behind()) rec.resync();
-    setRefresh({ filterKey: choice.filterKey, inputs: inputsRef.current, nonce: nextNonce(), restore: null, wait: true, auto });
+    setRefresh({ filterKey: choice.filterKey, inputs: inputsRef.current, nonce: nextNonce(), restore: null, pred: !!pred, wait: true, auto });
   };
   const update = () => {
     if (nextReady) swap();
     // the list stays until the new one is ready; with none to keep, the new one shows itself being made
     else if (q?.posts.length || rec.behind()) rerank(true);
     else if (choice) {
-      setChoice({ ...choice, inputs, nonce: nextNonce(), restore: null });
+      setChoice({ ...choice, inputs, nonce: nextNonce(), restore: null, pred: !!pred });
       setRefresh(null);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -512,6 +537,12 @@ export function ForYouScreen() {
             // a dropdown under the tools capsule (DESIGN.md "A screen's ⋯ menu")
             <Dropdown anchor="menu" label="For You" width={260} testId="sheet-for-you-menu">
               <div className="sheet-rows" data-wells>
+                <SheetAction
+                  icon={Eye}
+                  label="Pred mode"
+                  onClick={() => void getNav().back().then(() => getNav().push({ screen: { kind: "tune" }, play: null }, { from: "for-you" }))}
+                  data-testid="for-you-pred"
+                />
                 <SheetAction icon={RotateCw} label="Refresh" onClick={() => void doRefresh()} disabled={!choice || busy} data-testid="for-you-refresh" />
               </div>
             </Dropdown>

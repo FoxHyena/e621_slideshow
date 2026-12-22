@@ -80,6 +80,8 @@ export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, n
     last = null;
     grid.inView([], now());
     hidden();
+    // (a page that comes back, from the back-forward cache, goes on with what is in front)
+    settle();
   };
   const onInput = () => clock.touched(now());
 

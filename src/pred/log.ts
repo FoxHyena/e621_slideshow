@@ -40,23 +40,33 @@ export interface PredLog {
   stop(): Promise<void>;
 }
 
-export async function openLog(name: string, remember: boolean, now: () => number = Date.now): Promise<PredLog> {
+/** What is kept on this device while Pred mode isn't running, for Settings to count and clear. */
+export async function peekLog(): Promise<PredLog | null> {
+  const owner = storage.loadPredOwner();
+  if (!owner) return null;
+  const log = await openLog(owner, true, Date.now, true);
+  return log.durable ? log : null;
+}
+
+/** `peek`: whoever is signed in; it's only there to be read and cleared. */
+export async function openLog(name: string, remember: boolean, now: () => number = Date.now, peek = false): Promise<PredLog> {
   const [KEPT, NEWS, TWINS] = predKeys(name);
   let kept = emptyKept(newEpoch());
   let durable = false;
-  if (remember && signedInHere(name)) {
+  const allowed = () => (peek ? storage.loadPredOwner() === name : signedInHere(name));
+  if (remember && allowed()) {
     await storage.purgePred(name);
     await storage.finishPredPurge();
     durable = await bigStorage.update([KEPT, NEWS], ([k, n]) => {
       // signed out while this waited its turn
-      if (!signedInHere(name)) return null;
+      if (!allowed()) return null;
       const old = readKept(k);
       const news = readNews(n);
       kept = old.epoch ? (news ? addNews(old, news, now()) : old) : kept;
       storage.savePredOwner(name);
       return { [KEPT]: kept, [NEWS]: emptyNews(kept.epoch) };
     });
-    if (!signedInHere(name)) durable = false;
+    if (!allowed()) durable = false;
   }
   const store = createStore<Kept>(kept);
   let pending = emptyNews(kept.epoch);

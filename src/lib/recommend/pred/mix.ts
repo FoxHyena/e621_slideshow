@@ -21,7 +21,7 @@ const artistsOf = (p: Post) => (p.tags.artist ?? []).filter((a) => !NOBODY.has(a
 
 /** The post a family goes by: its parent, or itself when it is one. e621 sends `relationships`; without it, the post alone. */
 export function familyOf(p: Post): number {
-  return (p as Post & { relationships?: { parent_id?: number | null } }).relationships?.parent_id ?? e6Number(p.id);
+  return p.relationships?.parent_id ?? e6Number(p.id);
 }
 
 /**
