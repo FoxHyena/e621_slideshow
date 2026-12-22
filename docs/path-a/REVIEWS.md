@@ -1262,3 +1262,7 @@ the switch says stInkBunny (it is Inkbunny's now).
 
 Not taken: a page still ahead of you (Forward) after a pick lights the tab it was opened from; a tap on that tab puts it right. What's inside's
 "For You" opens For You on stInkBunny too: it is what the row names. The two bars keep a table of labels each: the sidebar is its own chunk.
+
+### Round 2 (2026-12-21)
+A new reviewer, for the fixes and the whole again. Nothing important, no code changed. UX §5 now says which Search follows the pick (the sidebar's
+and "/", everywhere) and what a pick on Inkbunny's own Search does. Left: a pick opens the other tab as grid or feed, as the one you were on.
