@@ -1124,3 +1124,8 @@ Not taken, with why:
   only the divider stands where the refresh began.
 - **An account switched during the scroll to the top (under a second) sends one read with the old key.** Nothing of it is shown.
 - **An empty answer empties the list.** Meant: it is the site's answer, not a failure.
+
+### Round 2 (2026-12-21)
+
+A new reviewer had the fixes above. Nothing important found. Not taken: a refresh asked for while the first page is still loading says
+"ok" even if that load then fails. The screen already shows that load's own error with Try again, so a second message would repeat it.
