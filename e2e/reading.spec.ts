@@ -142,3 +142,54 @@ test("More from is asked once a visit: Back shows it as it was", async ({ page }
   await page.waitForTimeout(500);
   expect(asked()).toBe(n);
 });
+
+test("another account's copy of a post isn't used: signed out, the page asks e621", async ({ page }) => {
+  const mock = await setup(page, true);
+  await page.goto("/search?tags=wolf");
+  await expect(cards(page).first()).toBeVisible();
+  const id = await cards(page).nth(1).getAttribute("data-post-id");
+  const to = (path: string) =>
+    page.evaluate((p) => {
+      history.pushState(null, "", p);
+      dispatchEvent(new PopStateEvent("popstate"));
+    }, path);
+  await to("/settings/account");
+  await page.getByTestId("sign-out").click();
+  await page.getByTestId("sign-out-confirm-e6").click();
+  await expect(page.getByTestId("sign-out")).toHaveCount(0);
+  await to(`/post/${id}`);
+  await expect.poll(() => mock.searches.filter((s) => s.tags === `id:${id}`).length).toBeGreaterThan(0);
+});
+
+test("a list that failed offline asks again on coming back to it, once the device is online", async ({ page, context }) => {
+  const mock = await setup(page);
+  await page.goto("/search?tags=wolf");
+  await expect(cards(page).first()).toBeVisible();
+  mock.searchFails = () => true;
+  await context.setOffline(true);
+  await page.mouse.move(180, 400);
+  const failed = page.locator("[data-testid=feed-more-failed]:visible");
+  await expect(async () => {
+    await page.mouse.wheel(0, 4000);
+    await expect(failed).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 20_000 });
+  await cards(page).last().getByTestId("card-open").evaluate((e: HTMLElement) => e.click());
+  await expect(page).toHaveURL(/\/post\//);
+  mock.searchFails = () => false;
+  await context.setOffline(false);
+  await page.goBack();
+  await expect(page).toHaveURL(/tags=wolf/);
+  await expect(failed).toHaveCount(0);
+});
+
+test("Following's Play says what it plays: the new posts at the top, from here once scrolled", async ({ page }) => {
+  const mock = await setup(page, true);
+  mock.subscriptions = ["mock_artist", "wolf"];
+  await page.goto("/following");
+  const play = page.getByTestId("play-fab");
+  await expect(play).toHaveAttribute("aria-label", /^Play \d+ new posts$/);
+  await scroll(page, 2500);
+  await expect(play).toHaveAttribute("aria-label", "Play from here");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(play).toHaveAttribute("aria-label", /^Play \d+ new posts$/);
+});

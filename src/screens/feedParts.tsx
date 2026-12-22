@@ -213,9 +213,18 @@ function useGated(gate: RefObject<HTMLElement | null> | undefined): boolean {
   return on;
 }
 
+/** Once the scroll rests: the list notes where the reader is a frame after it moves. */
 const onScrolled = (fn: () => void) => {
-  window.addEventListener("scroll", fn, { passive: true });
-  return () => window.removeEventListener("scroll", fn);
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const on = () => {
+    clearTimeout(t);
+    t = setTimeout(fn, 100);
+  };
+  window.addEventListener("scroll", on, { passive: true });
+  return () => {
+    clearTimeout(t);
+    window.removeEventListener("scroll", on);
+  };
 };
 
 export function PlayFab({ feed, route, count = 0, gate }: { feed: Feed | null; route: Route; count?: number; gate?: RefObject<HTMLElement | null> }) {

@@ -42,6 +42,8 @@ import { useAskAgain } from "./useAskAgain";
 /** Start the next page this far before the end (UX §5). */
 const PREFETCH_PX = 1500;
 /** Rate limited: try again after this long. */
+/** lists whose last load failed with the device offline */
+const failedOffline = new WeakSet<object>();
 const RETRY_MS = 5000;
 /** A place names the account's feed: on the device only with Remember (or signed out). */
 function anchorStore(): Storage {
@@ -299,13 +301,15 @@ export function FeedView({
     const t = setTimeout(retry, resumeAt ? Math.max(0, resumeAt - Date.now()) : waitMs);
     return () => clearTimeout(t);
   }, [limited, retry, waitMs, resumeAt]);
-  // any other failure asks again once the device is back online
+  // any other failure asks again once the device is back online, or on coming back to a list that failed while it was off
   const failed = q.error !== null && !limited;
   useEffect(() => {
     if (!failed) return;
+    if (!navigator.onLine) failedOffline.add(q);
+    else if (failedOffline.delete(q)) return retry();
     window.addEventListener("online", retry);
     return () => window.removeEventListener("online", retry);
-  }, [failed, retry]);
+  }, [failed, retry, q]);
   // the hour's limit lifts by itself while the screen is open (O12.4)
   // (only while this screen shows: a hidden one waits, and goes on as it comes back if the time has passed)
   const capped = ib && q.cause === "cap" && q.exhausted;

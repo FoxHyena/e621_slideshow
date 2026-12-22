@@ -57,6 +57,8 @@ export interface Feed {
   keep: boolean;
   /** makes its queue, for `renew` to make another */
   make: (onChange: () => void) => SlideQueue;
+  /** which sign-in it was made under (counted up at each change): its posts carry that account's hearts */
+  era: number;
   /** where the reader is in it: the first post in view, how many are, and the one in the middle (null: at the top). FeedView writes it. */
   here?: { id: PostId; index: number; span: number; mid: PostId } | null;
 }
@@ -120,10 +122,10 @@ export interface Registry {
    * feed matched, since a screen may hold one the registry evicted.
    */
   dropWhere(prefix: string): void;
-  /** Let go of every read under way (`renew`): the account they were made with has left. */
-  stopRenewals(): void;
+  /** The account feeds were made with has left: every read under way (`renew`) is let go, and `post` no longer finds their posts. */
+  accountLeft(): void;
   peek(key: string): Feed | undefined;
-  /** A post some feed has loaded: its own page needn't ask for it. */
+  /** A post some feed of the account signed in now has loaded: its own page needn't ask for it. */
   post(id: PostId): Post | undefined;
   size(): number;
   /** Apply a new blacklist to every live feed. */
@@ -167,6 +169,7 @@ export function createRegistry(
     renewals.delete(f);
     r?.next.queue.dispose?.();
   };
+  const stopAll = () => [...renewals.keys()].forEach(stopRenewal);
   /** every feed a change to what is hidden must reach: those in the registry, and those about to be */
   const everyFeed = () => [...feeds.values(), ...[...renewals.values()].map((r) => r.next)];
 
@@ -189,9 +192,10 @@ export function createRegistry(
     }
     if (any) generation.set((g) => g + 1);
   };
-  const create = (key: string, spec: FeedSpec | null, make: (onChange: () => void) => SlideQueue, keep = false): Feed => {
+  let era = 0;
+  const create = (key: string, spec: FeedSpec | null, make: (onChange: () => void) => SlideQueue, keep = false, by = era): Feed => {
     const version = createStore(0);
-    return { key, spec, queue: make(() => version.set((v) => v + 1)), version, refs: 0, lastUsed: now(), keep, make };
+    return { key, spec, queue: make(() => version.set((v) => v + 1)), version, refs: 0, lastUsed: now(), keep, make, era: by };
   };
   const add = (key: string, spec: FeedSpec | null, make: (onChange: () => void) => SlideQueue, keep = false): Feed => {
     let f = feeds.get(key);
@@ -281,7 +285,7 @@ export function createRegistry(
       const q = f.queue;
       // still on its first page: that is the fresh list, as of when it began (so not `swapped`: a heart since may not be in it)
       if (q.loading && q.posts.length === 0) return q.ensure(0).then(() => ({ ok: true }));
-      const next = build ? build({ ...api, custom: (key, make, opts) => create(key, null, (onChange) => make(onChange, rules), opts?.keep) }) : create(f.key, f.spec, f.make, f.keep);
+      const next = build ? build({ ...api, custom: (key, make, opts) => create(key, null, (onChange) => make(onChange, rules), opts?.keep) }) : create(f.key, f.spec, f.make, f.keep, f.era);
       const r = { next, done: Promise.resolve<Renewed>({ ok: false }) };
       renewals.set(f, r);
       return (r.done = renew(f, next, swapped));
@@ -321,11 +325,14 @@ export function createRegistry(
     dropKept: () => dropMatching((f) => f.keep),
     // always says so: a feed evicted earlier is no longer here to match, yet a hidden screen still holds it (and its queue of the old account)
     dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix), true),
-    stopRenewals: () => [...renewals.keys()].forEach(stopRenewal),
+    accountLeft() {
+      era++;
+      stopAll();
+    },
     peek: (key) => feeds.get(key),
     post(id) {
       for (const f of feeds.values()) {
-        const p = f.queue.posts.find((x) => x.id === id);
+        const p = f.era === era && f.queue.posts.find((x) => x.id === id);
         if (p) return p;
       }
     },
@@ -337,7 +344,7 @@ export function createRegistry(
       const has = lines(next);
       rules = next;
       if ([...had].some((l) => !has.has(l))) {
-        api.stopRenewals();
+        stopAll();
         feeds.clear();
         generation.set((g) => g + 1);
         return;
@@ -403,7 +410,7 @@ export function getFeeds(): Registry {
       if (next === account) return;
       const had = account;
       account = next;
-      reg.stopRenewals();
+      reg.accountLeft();
       if (had !== null) reg.dropKept();
       // Both holds this account too (its e621 child was made with the old key)
       reg.dropWhere("both:");

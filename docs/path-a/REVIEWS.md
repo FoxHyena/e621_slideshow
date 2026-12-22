@@ -1156,3 +1156,16 @@ A new reviewer had the fixes above. Nothing important found. Not taken: Update r
 has to be empty with the pill showing, which takes a contrived order of replies), and an empty list that is still ranking may rank twice;
 hearts given during a favorites read that is cancelled and then fails can wait for the next read; and a first read that fails right after
 an account switch can offer a pill that ranks the same list. None loses a post or a favorite.
+
+
+## Small jank, round 1 (2026-12-21, audit slice 2)
+
+A fresh reviewer had the diff and the spec only. Taken:
+
+1. **Important: a post's page could open on another account's copy.** Lists outlive a sign-out by up to 5 minutes, and `Registry.post`
+   looked in all of them. Each feed is stamped with the sign-in it was made under, and only the current one's are used. Test: `reading.spec.ts`.
+2. **A list that failed offline, left, and came back to once online still said it couldn't load.** It asks again on coming back. Test there.
+3. **Play's label lagged one scroll behind** on landing at the top. It is read once the scroll rests. Test there.
+4. **"More from" answers were kept without a limit.** The last 40 are.
+
+Not taken: a post opened from a list shows that list's score until the next visit. The card you tapped shows the same one.

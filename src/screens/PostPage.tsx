@@ -552,6 +552,7 @@ const MORE_ASKED = 24;
 
 /** Each "More from" search this visit, by who asked, so Back doesn't ask again. An account's go when its sign-in ends. */
 const moreAsked = new Map<string, Post[]>();
+const MORE_KEPT = 40;
 onAccountLeft((name) => {
   for (const k of moreAsked.keys()) if (k.startsWith(`${name}:`)) moreAsked.delete(k);
 });
@@ -576,6 +577,7 @@ function MoreFrom({ post }: { post: Post }) {
       .then((ps) => {
         // (not kept if the account that asked has left since)
         if ((getSession().store.get().creds?.username ?? "") === user) moreAsked.set(key, ps);
+        if (moreAsked.size > MORE_KEPT) moreAsked.delete(moreAsked.keys().next().value!);
         if (live) setAnswer({ key, posts: ps });
       })
       .catch(() => live && setAnswer({ key, posts: [] }));
