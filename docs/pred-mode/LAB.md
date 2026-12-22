@@ -79,3 +79,14 @@ Noise: 0.22 posts (30 days) and 0.18 (7 days) in the top 20; 0.17 and 0.40 point
 | Mood, keen (E) | all of it | 0.00 | 0.00 | +0.6 (0.2 to 1.1) | +0.8 (0.0 to 1.7) | unproven |
 | Mood, random / asleep | all of it | 0.00 | 0.00 | −0.2 / −0.2 | +0.1 / −0.1 | a trace, on the first nights only |
 | Control: someone else's twins | today's | +0.08 (−0.20 to 0.45) | −0.04 (−0.12 to 0.06) | −1.1 (−1.9 to −0.4) | +0.1 (−0.2 to 0.5) | nothing, as it should be |
+
+## D on the 10 held-out accounts: it fails, 2026-12-22 06:01
+The one look at people it wasn't tuned on. Noise: 0.22 and 0.24 posts in the top 20; 0.22 and 0.25 points in the top 200.
+
+| Arm | Top 20, 30 days | Better / worse | Top 20, 7 days | Better / worse | Top 200, 30 / 7 days |
+|---|---|---|---|---|---|
+| Twins | **−1.23** (−2.85 to 0.22) | 2 / 5 | **−0.67** (−1.40 to 0.02) | 2 / 5 | −0.9 / −1.0 |
+| Control: someone else's twins | +0.20 (−0.12 to 0.67) | 4 / 3 | −0.08 (−0.43 to 0.23) | 2 / 4 | +0.1 / +0.4 |
+
+**Verdict: worse.** The +1.37 on the tuning accounts was partly luck and partly settings picked on them. The held-out accounts also favorite more than twice as much. By the bar,
+twins as they stood can't ship on.
