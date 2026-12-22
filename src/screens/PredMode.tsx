@@ -1,7 +1,7 @@
 "use client";
 
 /** Pred mode's switch, and what it has kept (docs/pred-mode/UX.md). In Tune and in Settings › For You. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SwitchRow } from "@/components/v6";
 import { ahead, tally, type Tally } from "@/lib/recommend/pred/interleave";
 import { storage } from "@/lib/storage";
@@ -21,6 +21,7 @@ export function PredSwitch() {
     <SwitchRow
       title="Pred mode"
       line={`Learns from how long you look at posts. ${remember ? "That stays on this device." : "That goes when you close this tab."}`}
+      wrap
       on={on}
       set={(pred) => prefs.setSearch({ ...prefs.store.get().search, pred })}
       testId="pred-mode"
@@ -28,16 +29,12 @@ export function PredSwitch() {
   );
 }
 
-/** What it does and asks for, under the switch. */
+/** What it does and asks for, under the switch: the same on or off, so nothing moves and what it asks e621 is always said. */
 export function PredNote() {
-  const on = useStore(getPrefs().store, (p) => !!p.search.pred);
-  const pred = useStore(predStore, (s) => s.pred);
-  const looks = useKept(pred?.log, (k) => k?.looks.length ?? 0);
   return (
     <p className="tune-note" data-testid="pred-note">
-      {on && looks === 0
-        ? "Starts out like For You. Gets sharper as you scroll."
-        : "Slideshows turning by themselves don\u2019t count. To find people with your taste, it asks e621 who favorited some of your older favorites."}
+      Starts out like For You and gets sharper as you scroll. Slideshows turning by themselves don&rsquo;t count. To find people with your taste, it asks e621 who
+      favorited some of your older favorites.
     </p>
   );
 }
@@ -48,22 +45,25 @@ const AHEAD = {
   pred: "Pred mode is ahead",
   today: "For You is ahead",
 };
-const picks = (t: Tally) => `${t.favs.toLocaleString("en")} of ${t.picks.toLocaleString("en")}`;
+const of = (t: Tally) => `${t.favs.toLocaleString("en")} of ${t.picks.toLocaleString("en")}`;
 
 /** The scoreboard: Pred mode against plain For You on your own favorites. In Tune, while Pred mode runs. */
 export function PredCompare() {
   const prefs = getPrefs();
   const on = useStore(prefs.store, (p) => !!p.search.predCompare);
+  // (there from the start: it may take a moment to load what it kept)
+  const running = useStore(predStore, (s) => s.on);
   const pred = useStore(predStore, (s) => s.pred);
   const looks = useKept(pred?.log, (k) => k?.looks);
   const t = useMemo(() => tally(looks ?? []), [looks]);
-  if (!pred) return null;
+  if (!running) return null;
   const any = t.pred.picks + t.today.picks > 0;
   return (
     <>
       <div className="list-group tune-switches">
         <SwitchRow
           title="Compare with For You"
+          wrap
           line="Half your posts come from plain For You, so you can see which you favorite more"
           on={on}
           set={(predCompare) => prefs.setSearch({ ...prefs.store.get().search, predCompare })}
@@ -74,10 +74,10 @@ export function PredCompare() {
         <p className="tune-note" data-testid="pred-score" role="status">
           {any ? (
             <>
-              You favorited {picks(t.pred)} Pred mode picks, and {picks(t.today)} from plain For You. <b>{AHEAD[ahead(t.pred, t.today)]}.</b>
+              You favorited {of(t.pred)} posts from Pred mode, and {of(t.today)} from plain For You. <b>{AHEAD[ahead(t.pred, t.today)]}.</b>
             </>
           ) : (
-            "Counts start with the next ranking."
+            pred ? "Counts start with the next ranking." : "Counting\u2026"
           )}
         </p>
       )}
@@ -108,14 +108,17 @@ export function PredKept() {
   const log = pred?.log ?? (on ? null : other);
   const kept = useKept(log, (k) => k);
   const [asking, setAsking] = useState(false);
+  /** the row that says how much there is: where the focus goes once Clear is gone, so it stays until the screen is left */
+  const count = useRef<HTMLLIElement>(null);
+  const [cleared, setCleared] = useState(false);
   if (!log || !kept) return null;
   const n = new Set(kept.looks.map((l) => l.id)).size;
   const hidden = Object.keys(kept.no).length;
-  if (!on && n === 0 && hidden === 0) return null;
+  if (!on && n === 0 && hidden === 0 && !cleared) return null;
   return (
     <>
       <ul className="list-group" data-testid="pred-kept">
-        <li className="list-row">
+        <li className="list-row" ref={count} tabIndex={-1}>
           <span className="row-text">
             <b data-testid="pred-count">{n === 0 ? "Nothing remembered yet" : `${n.toLocaleString("en")} ${n === 1 ? "post" : "posts"} remembered on this device`}</b>
             {(n > 0 || (on && !log.durable)) && (
@@ -138,33 +141,42 @@ export function PredKept() {
             </button>
           </li>
         )}
-        {(n > 0 || hidden > 0) && (
-          <li className="list-row">
-            <span className="row-text">
-              <b>{asking ? "Clear what Pred mode learned?" : "What it learned"}</b>
-              {asking && <small>Posts you&rsquo;ve seen or hidden can show up again. Your favorites stay.</small>}
-            </span>
-            {asking && (
-              <button type="button" className="btn-tonal" data-size="compact" onClick={() => setAsking(false)} data-testid="pred-keep">
-                Keep
+        {(n > 0 || hidden > 0) &&
+          (asking ? (
+            <li className="list-row row-ask">
+              <span className="row-text" data-wrap role="alert">
+                <b>Clear what Pred mode learned?</b>
+                <small>Posts you&rsquo;ve seen or hidden can show up again. Your favorites stay.</small>
+              </span>
+              <span className="row-answers">
+                <button type="button" className="btn-tonal" onClick={() => setAsking(false)} data-testid="pred-keep">
+                  Keep it
+                </button>
+                <button
+                  type="button"
+                  className="btn-tonal"
+                  onClick={async () => {
+                    setCleared(true);
+                    setAsking(false);
+                    count.current?.focus();
+                    if (await log.clear()) toast("Cleared");
+                    else toast.error("Couldn\u2019t clear it. Try again.");
+                  }}
+                  data-testid="pred-clear-yes"
+                >
+                  Clear it
+                </button>
+              </span>
+            </li>
+          ) : (
+            <li>
+              <button type="button" className="list-row" onClick={() => setAsking(true)} data-testid="pred-clear">
+                <span className="row-text">
+                  <b>Clear what it learned</b>
+                </span>
               </button>
-            )}
-            <button
-              type="button"
-              className="btn-tonal"
-              data-size="compact"
-              onClick={async () => {
-                if (!asking) return setAsking(true);
-                setAsking(false);
-                if (await log.clear()) toast("Cleared");
-                else toast.error("Couldn\u2019t clear it. Try again.");
-              }}
-              data-testid="pred-clear"
-            >
-              Clear
-            </button>
-          </li>
-        )}
+            </li>
+          ))}
       </ul>
     </>
   );

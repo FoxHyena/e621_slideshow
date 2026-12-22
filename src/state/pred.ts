@@ -113,7 +113,7 @@ export function runPred(): () => void {
       if (asked || off) return;
       asked = true;
       import("@/pred")
-        .then((m) => m.startPred(w.account))
+        .then((m) => m.startPred(w.account, () => !off))
         .then(
           (pred) => (off ? void pred.stop() : predStore.set({ on: true, pred, failed: false })),
           () => off || predStore.set({ on: true, pred: null, failed: true }),

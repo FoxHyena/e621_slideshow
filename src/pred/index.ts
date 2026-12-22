@@ -6,9 +6,8 @@ import { openFitter } from "./fits";
 import { openTaste, type TasteKeeper } from "./taste";
 import { e6Number } from "@/lib/ib/ids";
 import { features } from "@/lib/recommend/learn";
-import type { Team } from "@/lib/recommend/pred/interleave";
 import { isExcluded } from "@/lib/recommend/pred/young";
-import { getRec } from "@/state/rec";
+import { getRec, shownTeamOf } from "@/state/rec";
 import { openTonight } from "./tonight";
 import { openTwins, twinApi } from "./twinSync";
 import { watch } from "./watch";
@@ -29,7 +28,7 @@ export interface Pred {
   /** a new ranking, from the arguments today's queue takes */
   rank(how: Pick<PredOptions, "pinned" | "older"> & { compare?: boolean }, ...args: QueueArgs): PredQueue;
   /** a saved one, from the arguments the restored list takes */
-  replay(saved: Pick<RankedList, "ids" | "by" | "today">, ...rest: ReplayArgs): PredListQueue;
+  replay(saved: Pick<RankedList, "ids" | "by" | "teams">, ...rest: ReplayArgs): PredListQueue;
   /** "Not interested": out of the list, remembered, and undone by the function it answers */
   notInterested(post: Post): () => void;
   stop(): Promise<void>;
@@ -42,13 +41,15 @@ export interface Account {
   remember: boolean;
 }
 
-export async function startPred({ name, id, creds, remember }: Account): Promise<Pred> {
+/** `wanted`: still to be started; a sign-out or the switch while it loads sends nothing more. */
+export async function startPred({ name, id, creds, remember }: Account, wanted: () => boolean = () => true): Promise<Pred> {
   performance.mark(PRED_MARK);
   const log = await openLog(name, remember);
   const tonight = openTonight(log, (mood) => each((q) => q instanceof PredQueue && q.feel(mood)), () => taste.store.get()?.looks ?? null);
   const unwatch = watch(
     (look, post) => {
-      const by = teamOf(look.id);
+      // (by the list on show: a ranking waiting for Update ranking, or the one before, may have placed it otherwise)
+      const by = shownTeamOf(look.id);
       const l = by ? { ...look, by } : look;
       log.look(l, post);
       if (!isExcluded(post)) tonight.felt(l, features(post));
@@ -59,10 +60,10 @@ export async function startPred({ name, id, creds, remember }: Account): Promise
   // people with your taste: only with Remember, and only for a log that is kept
   const twins = log.durable && id !== null ? openTwins(name, id, () => log.store.get().epoch, twinApi(creds)) : null;
   await twins?.load();
-  // behind the page's own requests (the `bg` lane), and looked at again as often as a list could be due
-  void twins?.run();
   const taste = openTaste(name, log, getRec(), openFitter());
   await taste.load();
+  // behind the page's own requests (the `bg` lane), and looked at again as often as a list could be due
+  if (wanted()) void twins?.run();
   const again = twins && setInterval(() => void twins.run(), TWINS_CHECK_MS);
   // every list of this visit still in use: a "no" leaves the one being made beside the one on show, too
   let lists: WeakRef<PredQueue | PredListQueue>[] = [];
@@ -70,12 +71,10 @@ export async function startPred({ name, id, creds, remember }: Account): Promise
     lists = [...lists.filter((r) => r.deref()), new WeakRef(q)];
     return q;
   };
-  /** who placed a post, while the two rankings are compared */
-  const teamOf = (id: number): Team | undefined => {
-    for (const r of lists) {
-      const q = r.deref();
-      if (q?.compares && q.posts.some((p) => e6Number(p.id) === id)) return q.today.has(id) ? "today" : "pred";
-    }
+  /** (nothing from before a Clear: twins found since come at their next round) */
+  const votes = () => {
+    const t = twins?.store.get();
+    return t && t.epoch === log.store.get().epoch ? t.votes : [];
   };
   const each = (f: (q: PredQueue | PredListQueue) => void) => lists.forEach((r) => r.deref() && f(r.deref()!));
   return {
@@ -87,9 +86,9 @@ export async function startPred({ name, id, creds, remember }: Account): Promise
       // the same coin through a ranking, so a re-sort weaves alike
       const flips: boolean[] = [];
       const coin = compare ? (round: number) => (flips[round] ??= Math.random() < 0.5) : undefined;
-      return list(new PredQueue({ ...how, coin, kept: log.store.get, votes: twins?.store.get()?.votes ?? [], looks: taste.store.get()?.looks ?? null }, ...args));
+      return list(new PredQueue({ ...how, coin, kept: log.store.get, votes: votes(), looks: taste.store.get()?.looks ?? null }, ...args));
     },
-    replay: (saved, ...rest) => list(new PredListQueue(log.store.get(), taste.store.get()?.looks ?? null, saved, ...rest)),
+    replay: (saved, ...rest) => list(new PredListQueue(log.store.get, taste.store.get()?.looks ?? null, saved, ...rest)),
     notInterested(post) {
       log.no(post);
       if (!isExcluded(post)) tonight.no(e6Number(post.id), features(post));

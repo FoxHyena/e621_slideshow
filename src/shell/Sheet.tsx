@@ -31,7 +31,7 @@ export function SheetClose({ disabled }: { disabled?: boolean } = {}) {
 }
 
 /** A row of a titled sheet's actions: an icon well and the label, straight on the sheet. */
-export function SheetAction({ icon: Icon, label, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string }) {
+export function SheetAction({ icon: Icon, label, line, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string; line?: string }) {
   return (
     <button type="button" className="list-row" {...rest}>
       <span className="row-well" aria-hidden>
@@ -39,6 +39,7 @@ export function SheetAction({ icon: Icon, label, ...rest }: ButtonHTMLAttributes
       </span>
       <span className="row-text">
         <b>{label}</b>
+        {line && <small>{line}</small>}
       </span>
     </button>
   );

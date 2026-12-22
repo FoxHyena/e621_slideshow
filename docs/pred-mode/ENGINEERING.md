@@ -89,7 +89,7 @@ artist cap goes on across the join. The first 20 posts never move, and someone w
 
 ## The scoreboard (`interleave.ts`)
 `search.predCompare`, off. A ranking is then a team draft of Pred mode's order and plain For You's: each round a coin says who picks first, each adds its best
-post not in yet. Each look keeps who placed its post (`Look.by`), and `RankedList.today` keeps it over a reload. A post counts once, for whoever placed it when
+post not in yet. Each look keeps who placed its post (`Look.by`), and `RankedList.teams` keeps it over a reload. A post counts once, for whoever placed it when
 it was first seen. Nothing is said before 100 picks each and 12 favorites, then only at z ≥ 2.58, because it is looked at again and again.
 
 ## Which posts were in front

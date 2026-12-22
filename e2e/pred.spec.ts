@@ -157,6 +157,29 @@ test("Not interested takes the post out, Undo puts it back in its place, and it 
   await expect(page.getByTestId("pred-kept")).toContainText("1 post hidden");
 });
 
+test("Not interested is in Post info too: over the viewer it leads back to the feed, in Play to the next post", async ({ page }) => {
+  await setup(page);
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  const [a, b, c] = await cardIds(page);
+  await page.getByTestId("post-card").first().getByTestId("card-image").click();
+  await page.getByTestId("viewer-pic").waitFor();
+  await page.keyboard.press("i");
+  await page.getByTestId("sheet-info").getByTestId("not-interested").click();
+  await expect(page.locator("[data-sonner-toast]")).toContainText("Hidden. Less like this");
+  await expect(page.getByTestId("viewer-pic")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/for-you$/);
+  await expect.poll(async () => (await cardIds(page))[0]).toBe(b);
+  expect(await cardIds(page)).not.toContain(a);
+  await page.getByTestId("card-menu").first().click();
+  await page.getByRole("button", { name: "Play from this post" }).click();
+  await expect(page).toHaveURL(new RegExp(`play=${b}`));
+  await page.keyboard.press("i");
+  await page.getByTestId("sheet-info").getByTestId("not-interested").click();
+  await expect(page).toHaveURL(new RegExp(`play=${c}`));
+});
+
 test("Play turning by itself keeps nothing; pausing does", async ({ page }) => {
   await setup(page);
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:playback", JSON.stringify({ intervalSec: 1 })));
@@ -191,7 +214,7 @@ test("a sign-out deletes it all, Clear asks first, and no request ever carries i
   await page.getByTestId("pred-clear").click();
   await expect(page.getByTestId("pred-kept")).toContainText("Posts you’ve seen or hidden can show up again");
   expect((await looks(page)).length).toBeGreaterThan(0);
-  await page.getByTestId("pred-clear").click();
+  await page.getByTestId("pred-clear-yes").click();
   await expect(page.getByTestId("pred-count")).toHaveText("Nothing remembered yet");
   expect(await looks(page)).toEqual([]);
   await page.goto("/for-you");
@@ -374,8 +397,8 @@ test("compare: half the picks are plain For You's, counted by whose they were, a
   await page.goBack();
   await expect(page.getByTestId("update-ranking")).toContainText("Tune changed");
   await page.getByTestId("update-ranking").click();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!).today?.length ?? 0), { timeout: 15_000 }).toBeGreaterThan(10);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!) as { ids: number[]; today: number[] });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!).teams?.today.length ?? 0), { timeout: 15_000 }).toBeGreaterThan(10);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!) as { ids: number[]; teams: { today: number[] } });
   for (let i = 0; i < 6; i++) {
     await page.locator(`[data-testid="post-card"][data-post-id="${saved.ids[i]}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(500);
@@ -386,8 +409,8 @@ test("compare: half the picks are plain For You's, counted by whose they were, a
   await page.waitForTimeout(300);
   await page.getByTestId("open-tune").click();
   const score = page.getByTestId("pred-score");
-  const theirs = saved.today.includes(saved.ids[6]);
-  await expect(score).toHaveText(theirs ? /favorited 0 of \d Pred mode picks, and 1 of \d from plain For You\. Too early to tell\./ : /favorited 1 of \d Pred mode picks, and 0 of \d from plain For You\. Too early to tell\./, { timeout: 10_000 });
+  const theirs = saved.teams.today.includes(saved.ids[6]);
+  await expect(score).toHaveText(theirs ? /favorited 0 of \d posts from Pred mode, and 1 of \d from plain For You\. Too early to tell\./ : /favorited 1 of \d posts from Pred mode, and 0 of \d from plain For You\. Too early to tell\./, { timeout: 10_000 });
 });
 
 test("a visit by share link has no Pred mode, records nothing, and a link never carries it", async ({ page }) => {

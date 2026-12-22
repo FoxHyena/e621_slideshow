@@ -6,7 +6,7 @@
  * e621). Moved out of feedParts.tsx so it loads after the first load, in the filter sheets' chunk.
  */
 import { postParam } from "@/nav/routes";
-import { EyeOff, Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
+import { Heart, Image as ImageIcon, Play, Share, User, UserX } from "lucide-react";
 import { PostIdWords, SiteWord } from "@/components/PostFoot";
 import { OnE621, SheetContext } from "@/components/SheetParts";
 import { artistLabel, artists } from "@/lib/feed/format";
@@ -23,8 +23,7 @@ import type { Post } from "@/lib/e621/types";
 import type { Feed } from "@/state/feeds";
 import { getGoo } from "@/state/goo";
 import { useStore } from "@/state/store";
-import { predStore } from "@/state/pred";
-import { notInterested } from "./notInterested";
+import { NotInterested } from "./notInterested";
 import { siteOf, type PostId, type Site } from "@/lib/ib/ids";
 
 /** `page`: the post page's own ⋯ (no Open post, no Play: the page has none), given its `post`. */
@@ -92,7 +91,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             <span>Play from here</span>
           </button>
           {onSite}
-          <NotInterested post={post} feed={feed} close={close} />
+          <NotInterested post={post} queue={feed?.queue} close={close} />
         </div>
       ) : (
       <div className="well-group">
@@ -114,7 +113,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           <span>Share post</span>
         </button>
         {onSite}
-        <NotInterested post={post} feed={feed} close={close} />
+        <NotInterested post={post} queue={feed?.queue} close={close} />
         {artist && <PostSnooze site={site} post={post} photo={post.ib?.icon} close={close} />}
         {artist && (
           <button
@@ -159,21 +158,6 @@ function OpenPost({ post, close }: { post: Post; close: () => Promise<unknown> }
     >
       <ImageIcon aria-hidden />
       <span>Open post</span>
-    </button>
-  );
-}
-
-/** "Not interested": only in Pred mode's For You (UX.md "In For You"). */
-function NotInterested({ post, feed, close }: { post: Post; feed: Feed | null; close: () => Promise<unknown> }) {
-  const pred = useStore(predStore, (s) => s.pred);
-  if (!pred || !feed?.queue.dismiss) return null;
-  return (
-    <button type="button" className="well-row" onClick={() => void close().then(() => notInterested(post))} data-testid="not-interested">
-      <EyeOff aria-hidden />
-      <span className="row-text">
-        <b>Not interested</b>
-        <small>Hide this post, show less like it</small>
-      </span>
     </button>
   );
 }

@@ -287,6 +287,10 @@ export function TuneScreen() {
 
           <div className="list-group tune-switches">
             <PredSwitch />
+          </div>
+          <PredNote />
+          <PredCompare />
+          <div className="list-group tune-switches">
             {/* the owner's ask (2026-11-27): the wider search made the feed less tuned; off by default */}
             <SwitchRow
               title="Search further"
@@ -298,8 +302,6 @@ export function TuneScreen() {
             {/* the owner's ask (2026-11-26): taste without who drew it; a pinned artist still counts */}
             <SwitchRow title="Filter artists" line="Ranks without artist tags" on={!!overrides.noArtists} set={(on) => rec.setNoArtists(on)} testId="rec-no-artists" />
           </div>
-          <PredNote />
-          <PredCompare />
 
           {tags.length > 0 ? (
             <section className="tune-tags" aria-labelledby="tune-profile">

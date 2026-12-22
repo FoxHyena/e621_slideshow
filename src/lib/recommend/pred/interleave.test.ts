@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ahead, EVEN_AT, tally, teamDraft } from "./interleave";
+import { ahead, evidence, EVEN_AT, tally, teamDraft } from "./interleave";
+import { seeded } from "./stats";
 
 describe("the scoreboard", () => {
   it("weaves both lists, each post once, each side one pick a round", () => {
@@ -19,8 +20,10 @@ describe("the scoreboard", () => {
     }
     expect(Math.abs(pred - 200)).toBeLessThan(45);
   });
-  it("goes on with the longer list when one runs out", () => {
-    expect(teamDraft([1], [2, 3, 4], () => true).order).toEqual([1, 2, 3, 4]);
+  it("goes on with the longer list when one runs out, for neither side's count", () => {
+    const { order, by } = teamDraft([1], [2, 3, 4], () => true);
+    expect(order).toEqual([1, 2, 3, 4]);
+    expect([...by]).toEqual([[1, "pred"], [2, "today"]]);
     expect(teamDraft([], [], () => true).order).toEqual([]);
   });
   it("says it's early until the difference is real", () => {
@@ -29,6 +32,23 @@ describe("the scoreboard", () => {
     expect(ahead({ picks: 400, favs: 60 }, { picks: 400, favs: 20 })).toBe("pred");
     expect(ahead({ picks: 400, favs: 20 }, { picks: 400, favs: 60 })).toBe("today");
     expect(ahead({ picks: EVEN_AT, favs: 50 }, { picks: EVEN_AT, favs: 52 })).toBe("even");
+  });
+  it("two alike are called ahead in fewer than 1 night in 20, even looked at after every favorite", () => {
+    expect(evidence(1, 1)).toBeCloseTo(4 / 6);
+    const rnd = seeded(11);
+    let wrong = 0;
+    for (let k = 0; k < 1000; k++) {
+      let [a, b] = [0, 0];
+      for (let i = 0; i < 400; i++) {
+        if (rnd() < 0.5) a++;
+        else b++;
+        if (evidence(a, b) >= 20) {
+          wrong++;
+          break;
+        }
+      }
+    }
+    expect(wrong / 1000).toBeLessThan(0.05);
   });
   it("counts a post once, for whoever placed it first, and only what was seen", () => {
     expect(

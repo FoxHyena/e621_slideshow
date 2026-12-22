@@ -55,17 +55,44 @@ export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_E
   const tried = new Set<number>();
   const family = new Set(families);
   const used = new Set<number>();
-  /** posts passed over for now, best first */
-  let held: Post[] = [];
-  const recent: string[][] = [];
+  const names = new Map<Post, string[]>();
+  /** who can hold it back */
+  const by = (p: Post): string[] => {
+    let a = names.get(p);
+    if (!a) names.set(p, (a = artistsOf(p).filter((x) => !pinned?.has(x))));
+    return a;
+  };
   const count = new Map<string, number>();
-  const fits = (p: Post) => artistsOf(p).every((a) => pinned?.has(a) || (count.get(a) ?? 0) < ARTIST_MAX);
+  const full = (a: string) => (count.get(a) ?? 0) >= ARTIST_MAX;
+  const blocks = (p: Post) => by(p).find(full);
+  /**
+   * Posts passed over for now, by the artist who holds them back, each lot by rank; and the artists of those who have room again. Every
+   * step looks only at these few, so a list one artist fills costs no more than another.
+   */
+  const held = new Map<string, number[]>();
+  const open = new Set<string>();
+  const hold = (i: number, a: string) => {
+    const lot = held.get(a) ?? [];
+    if (!lot.length) held.set(a, lot);
+    let at = lot.length;
+    while (at > 0 && lot[at - 1] < i) at--;
+    // (best last, so taking it is a pop)
+    lot.splice(at, 0, i);
+  };
+  const recent: string[][] = [];
   const note = (p: Post) => {
-    const names = artistsOf(p);
-    recent.push(names);
-    for (const a of names) count.set(a, (count.get(a) ?? 0) + 1);
+    const a = by(p);
+    recent.push(a);
+    for (const x of a) {
+      count.set(x, (count.get(x) ?? 0) + 1);
+      if (full(x)) open.delete(x);
+    }
     // the window the next post is judged in: the STRETCH - 1 before it
-    if (recent.length >= STRETCH) for (const a of recent[recent.length - STRETCH]) count.set(a, count.get(a)! - 1);
+    if (recent.length >= STRETCH)
+      for (const x of recent[recent.length - STRETCH]) {
+        count.set(x, count.get(x)! - 1);
+        if (!full(x) && held.get(x)?.length) open.add(x);
+      }
   };
   before.slice(-STRETCH + 1).forEach(note);
   const put = (p: Post) => {
@@ -75,30 +102,60 @@ export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_E
     note(p);
   };
   const fresh = (p: Post) => !used.has(e6Number(p.id)) && !family.has(familyOf(p));
+  /** The best held post of `from`'s lots that can go in; `any`: that is there at all. */
+  const best = (from: Iterable<string>, any = false): Post | null => {
+    let top: { a: string; i: number } | null = null;
+    for (const a of [...from]) {
+      const lot = held.get(a)!;
+      for (;;) {
+        const i = lot.at(-1);
+        if (i === undefined) {
+          open.delete(a);
+          break;
+        }
+        const other = fresh(ranked[i]) ? (any ? undefined : blocks(ranked[i])) : null;
+        if (other === undefined) {
+          if (!top || i < top.i) top = { a, i };
+          break;
+        }
+        // gone in as another, or held back by its second artist now
+        lot.pop();
+        if (other !== null) hold(i, other);
+      }
+    }
+    if (!top) return null;
+    held.get(top.a)!.pop();
+    return ranked[top.i];
+  };
   let i = 0;
   let t = 0;
   for (;;) {
     if (every > 0 && recent.length >= STRETCH && (out.length + 1) % every === 0) {
-      while (t < tries.length && !(fresh(tries[t]) && fits(tries[t]))) t++;
+      while (t < tries.length && !(fresh(tries[t]) && !blocks(tries[t]))) t++;
       if (t < tries.length) {
         tried.add(e6Number(tries[t].id));
         put(tries[t++]);
         continue;
       }
     }
-    held = held.filter(fresh);
-    const k = held.findIndex(fits);
-    if (k >= 0) {
-      put(held.splice(k, 1)[0]);
+    const back = open.size ? best(open) : null;
+    if (back) {
+      put(back);
       continue;
     }
-    while (i < ranked.length && !(fresh(ranked[i]) && fits(ranked[i]))) {
-      if (fresh(ranked[i])) held.push(ranked[i]);
-      i++;
+    for (; i < ranked.length; i++) {
+      if (!fresh(ranked[i])) continue;
+      const a = blocks(ranked[i]);
+      if (a === undefined) break;
+      hold(i, a);
     }
-    if (i < ranked.length) put(ranked[i++]);
+    if (i < ranked.length) {
+      put(ranked[i++]);
+      continue;
+    }
     // only one artist's posts are left: the cap would end the feed early, so the best of them goes in
-    else if (held.length) put(held.shift()!);
-    else return { posts: out, tried };
+    const last = best(held.keys(), true);
+    if (!last) return { posts: out, tried };
+    put(last);
   }
 }

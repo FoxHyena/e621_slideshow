@@ -38,3 +38,37 @@ Nine findings, none with the switch off; all taken.
 | 9 | Grid tiles told once a visit; without storage, "cleared" on every load | Told again once the grid went; no epoch when nothing is kept |
 
 Found by our own tests on the way: "long" was strictly above the limit, so someone who replays most videos to the cap never had a long look.
+
+## Code review 2: the whole feature (2026-12-22, fresh reviewer, on 52f4a59)
+Ten findings; all taken.
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | The mix looked at every held post at every step: seconds when a few artists fill the list | Held posts wait by artist, and only heads are looked at. The same order as the plain rule on 60 random lists; 8,000 posts in under 0.4 s |
+| 2 | The scoreboard credited by the oldest list holding the post | By the list on show, remembered for the look that leaving ends |
+| 3 | Moving Taste or popular wiped older chapters' marks, and never reached them | They are taken in again, and re-sorted too |
+| 4 | A twins round started over after any failure, every 30 min | Kept every 5 requests, goes on where it stopped, waits longer after each failure; another tab's round isn't repeated |
+| 5 | After Clear the next ranking still had the twins' votes | Votes count only from the same epoch |
+| 6 | The scoreboard's test was looked at again and again, so luck would cross it | A running Bayes factor of 20 to 1; posts with no counterpart on the other side are nobody's |
+| 7 | Undo could bring back what a newer blacklist line hides | The rules are asked again |
+| 8 | One request could go out after a switch-off during start | Twins start only if still wanted |
+| 9 | A restored list knew only the "no"s from when it was made | Asked at every batch |
+| 10 | `goOn` could stay loading after an error; mood cost over the whole list | It always ends; mood judges the next 500 |
+
+"Plain For You" on the scoreboard is today's formula on Pred mode's own fit, which leaves out `young` posts not rated safe. That is the fair comparison: same posts, two orders.
+
+## UX review 2: on screen, 375 and 1280 (2026-12-22, fresh reviewer, 27 screenshots)
+Ten findings; nine taken.
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | The privacy promise was cut off on phones | The line wraps; Compare's too |
+| 2 | Clear's question was cut off, and its yes sat under the first tap | A row of its own, over Keep it and Clear it |
+| 3 | No "Not interested" in Post info | Added, for the viewer and Play |
+| 4 | Compare came in late and pushed the page down | There from the start |
+| 5 | The note was far from its switch, and stopped saying what is asked of e621 once on | Own group, one note for both |
+| 6 | Clear said nothing to a screen reader and dropped the focus | An alert; the focus goes to the count |
+| 7 | Clear and Keep were 36 px tall | 44 |
+| 8 | ⋯ › Pred mode didn't say what it is | "On, in Tune" |
+| 9 | "Picks" was never explained | "posts from Pred mode" |
+| 10 | The toast wraps to two lines | Left: the reviewer agreed |

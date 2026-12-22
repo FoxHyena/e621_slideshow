@@ -96,8 +96,8 @@ export interface RankedList {
   /** Pred mode's (missing: today's) */
   /** (Pred mode's) why the posts that aren't here for their tags are (src/lib/recommend/pred/why.ts) */
   by?: [id: number, kind: "twins" | "try" | "looks"][];
-  /** (Pred mode's, while it's compared with plain For You) the plain ranking's picks */
-  today?: number[];
+  /** (Pred mode's, while it's compared with plain For You) whose pick each post is */
+  teams?: { pred: number[]; today: number[] };
   pred?: boolean;
 }
 

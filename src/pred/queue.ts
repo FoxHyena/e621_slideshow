@@ -4,7 +4,7 @@ import { e6Number, type PostId } from "@/lib/ib/ids";
 import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
 import { BLEND, blendParts } from "@/lib/recommend/pred/blend";
-import { teamDraft } from "@/lib/recommend/pred/interleave";
+import { teamDraft, type Team } from "@/lib/recommend/pred/interleave";
 import { familyOf, mix, STRETCH, TRY_NEAR, unsure } from "@/lib/recommend/pred/mix";
 import { inMood, type moodOf } from "@/lib/recommend/pred/mood";
 import { looksSay, type LooksFit } from "@/lib/recommend/pred/model";
@@ -14,7 +14,7 @@ import { IdListQueue } from "@/lib/recommend/restore";
 import { byRank, rankAll, type Ranked } from "@/lib/recommend/rank";
 import { RecommendedQueue, type RecFetch, type TagQuery } from "@/lib/recommend/stream";
 import { kindOf, whyOf, type Kind, type Why } from "@/lib/recommend/pred/why";
-import type { BlacklistRule } from "@/lib/query/blacklist";
+import { blacklistedBy, type BlacklistRule } from "@/lib/query/blacklist";
 import type { RankedList } from "@/lib/storage";
 import type { Vote } from "./twinSync";
 
@@ -85,6 +85,7 @@ export class PredQueue extends RecommendedQueue {
     const all = withTwins(queries, o.votes);
     super(all, softly(all, fetch), ...more);
     this.rest = rest;
+    if (o.coin) this.teams = new Map();
     this.why = whyOf(this.kinds, o.looks, (p) => e6Number(p.id));
     this.kept = o.kept();
     this.twins = new Map(o.votes.map(([id, n]) => [id, n]));
@@ -107,24 +108,31 @@ export class PredQueue extends RecommendedQueue {
       const kind = tried.has(id) ? "try" : r.score <= 0 && p.twins > 0 ? "twins" : kindOf(p);
       if (kind) this.kinds.set(id, kind);
     }
-    if (!this.o.coin) return out.map((p) => of.get(p)!);
+    if (!this.o.coin) {
+      this.take(this.after);
+      return out.map((p) => of.get(p)!);
+    }
     // today's own order, of what today's would have found
     const plain = rankAll(found.filter((r) => r.score > 0), quality, taste).map((r) => e6Number(r.post.id));
     const draft = teamDraft(out.map((p) => e6Number(p.id)), plain, this.o.coin);
-    this.today.clear();
+    this.teams?.clear();
     for (const [id, team] of draft.by) {
-      if (team !== "today") continue;
-      this.today.add(id);
-      this.kinds.delete(id);
+      this.teams?.set(id, team);
+      if (team === "today") this.kinds.delete(id);
     }
+    this.take(this.after);
     const byId = new Map(found.map((r) => [e6Number(r.post.id), r]));
     return draft.order.map((id) => byId.get(id)!);
   }
 
-  /** The plain ranking's picks, while the two are compared. */
-  readonly today = new Set<number>();
-  get compares(): boolean {
-    return !!this.o.coin;
+  /** Whose each post is, while the two rankings are compared. */
+  readonly teams?: Map<number, Team>;
+  /** What the older lists say of their own posts. */
+  private take(from: PredQueue[]) {
+    for (const q of from) {
+      for (const [id, k] of q.kinds) this.kinds.set(id, k);
+      for (const [id, t] of q.teams ?? []) this.teams?.set(id, t);
+    }
   }
   /** what each post was ranked by */
   private values: ReadonlyMap<number, number> = new Map();
@@ -188,6 +196,16 @@ export class PredQueue extends RecommendedQueue {
   private async goOn(): Promise<void> {
     this.loading = true;
     this.changed();
+    try {
+      await this.lookOlder();
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    }
+    this.now = null;
+    this.loading = false;
+    if (!this.disposed) this.changed();
+  }
+  private async lookOlder(): Promise<void> {
     while (!this.disposed) {
       const queries = this.o.older?.(this.asked) ?? null;
       if (!queries) {
@@ -207,12 +225,14 @@ export class PredQueue extends RecommendedQueue {
       this.asked++;
       if (!q.posts.length) continue;
       this.after.push(q);
-      for (const [id, k] of q.kinds) this.kinds.set(id, k);
-      for (const id of q.today) this.today.add(id);
+      this.take([q]);
       break;
     }
-    this.loading = false;
-    if (!this.disposed) this.changed();
+  }
+  /** Taste ↔ Popular: the older lists too, each within itself. */
+  override reweigh(w: number): boolean {
+    this.each((q) => q.reweigh(w));
+    return super.reweigh(w);
   }
   /** the older search on its way */
   private now: PredQueue | null = null;
@@ -257,7 +277,8 @@ export class PredQueue extends RecommendedQueue {
 
   undismiss(id: PostId) {
     this.each((q) => q.undismiss(id));
-    this.ranked = this.hidden.back(this.ranked, id);
+    const [, , filter] = this.rest;
+    this.ranked = this.hidden.back(this.ranked, id, (r) => !blacklistedBy(this.rules ?? filter.rules, r.post, filter.ctx));
     this.near++;
     this.changed();
   }
@@ -268,20 +289,28 @@ export class PredListQueue extends IdListQueue {
   private hidden = new Hidden<Post>((p) => p.id);
   readonly why: (p: Post) => Why | null;
 
-  constructor(kept: Kept, looks: LooksFit | null, { ids, by, today }: Pick<RankedList, "ids" | "by" | "today">, ...[fetch, ...rest]: ReplayArgs) {
+  constructor(kept: () => Kept, looks: LooksFit | null, { ids, by, teams }: Pick<RankedList, "ids" | "by" | "teams">, ...[fetch, ...rest]: ReplayArgs) {
     super(
-      ids.filter((id) => !kept.no[id]),
-      async (...a) => (await fetch(...a)).filter((p) => !isExcluded(p)),
+      ids.filter((id) => !kept().no[id]),
+      // (a "no" said since, in another list or tab, counts for what is still to come)
+      async (...a) => (await fetch(...a)).filter((p) => !isExcluded(p) && !kept().no[e6Number(p.id)]),
       ...rest,
     );
     this.kinds = new Map(by);
-    this.today = new Set(today);
-    this.compares = !!today;
+    if (teams) this.teams = new Map([...teams.pred.map((id) => [id, "pred"] as const), ...teams.today.map((id) => [id, "today"] as const)]);
+    this.rules = rest[0].rules;
+    this.ctx = rest[0].ctx;
     this.why = whyOf(this.kinds, looks, (p) => e6Number(p.id));
   }
   readonly kinds: ReadonlyMap<number, Kind>;
-  readonly today: ReadonlySet<number>;
-  readonly compares: boolean;
+  readonly teams?: ReadonlyMap<number, Team>;
+  private rules: BlacklistRule[];
+  private ctx: ReplayArgs[1]["ctx"];
+
+  override setRules(rules: BlacklistRule[]) {
+    this.rules = rules;
+    super.setRules(rules);
+  }
 
   dismiss(id: PostId) {
     this.posts = this.hidden.take(this.posts, id);
@@ -289,7 +318,7 @@ export class PredListQueue extends IdListQueue {
   }
 
   undismiss(id: PostId) {
-    this.posts = this.hidden.back(this.posts, id);
+    this.posts = this.hidden.back(this.posts, id, (p) => !blacklistedBy(this.rules, p, this.ctx));
     this.changed();
   }
 }

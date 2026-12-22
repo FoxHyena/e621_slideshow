@@ -23,6 +23,8 @@ export const SEED_AGE = 30 * DAY;
 /** Twins' favorites of posts older than this are left out: For You looks no further back by itself. */
 export const VOTE_AGE = 60 * DAY;
 const PAGE = 320;
+/** The first wait after a failed round. */
+export const RETRY_MS = 15 * 60_000;
 
 /** A post twins agree on: its number, how many of them have it, and the day it was posted. */
 export type Vote = [id: number, twins: number, day: number];
@@ -35,6 +37,8 @@ export interface Twins {
   lists: number;
   twins: { id: number; sim: number }[];
   votes: Vote[];
+  /** a round that isn't done */
+  part?: Part;
 }
 
 export interface TwinApi {
@@ -57,37 +61,57 @@ const skippable = (e: unknown) => {
   return s === 403 || s === 404 || s === 422;
 };
 
-export async function findTwins(api: TwinApi, me: number, now: number, going: () => boolean): Promise<Twins["twins"] | null> {
-  const favs: Post[] = [];
-  for (let page = 1; page <= SEED_PAGES; page++) {
-    const got = await api.favorites(me, page);
-    if (!going()) return null;
-    favs.push(...got);
-    if (got.length < PAGE) break;
+/** How far a round got, kept every few requests: a visit may be shorter than a round. */
+export interface Part {
+  since: number;
+  /** finding them: the seeds (post, how many favorited it), and who favorited those asked about so far */
+  seeds?: [id: number, favs: number][];
+  by?: { favCount: number; by: Favoriter[] }[];
+  /** reading their lists: how many are read, and every post in them, also what only one has so far */
+  read?: number;
+  votes?: Vote[];
+}
+/** A round left this long ago starts over. */
+const PART_MS = DAY;
+const SAVE_EVERY = 5;
+/** Keeps how far it got; false once it should stop. */
+type Save = (p: Part) => Promise<boolean>;
+
+export async function findTwins(api: TwinApi, me: number, now: number, part: Part, save: Save): Promise<Twins["twins"] | null> {
+  let { seeds, by = [] } = part;
+  if (!seeds) {
+    const favs: Post[] = [];
+    for (let page = 1; page <= SEED_PAGES; page++) {
+      const got = await api.favorites(me, page);
+      favs.push(...got);
+      if (got.length < PAGE) break;
+    }
+    seeds = pickSeeds(favs.filter((p) => !isExcluded(p) && Date.parse(p.created_at) < now - SEED_AGE)).map((s) => [e6Number(s.id), s.stats.fav_count]);
+    if (!(await save({ since: part.since, seeds, by }))) return null;
   }
-  const seeds = pickSeeds(favs.filter((p) => !isExcluded(p) && Date.parse(p.created_at) < now - SEED_AGE));
-  const by: { favCount: number; by: Favoriter[] }[] = [];
-  for (const s of seeds) {
+  for (let i = by.length; i < seeds.length; i++) {
+    const [id, favCount] = seeds[i];
+    let who: Favoriter[] = [];
     try {
-      by.push({ favCount: s.stats.fav_count, by: await api.favoriters(e6Number(s.id)) });
+      who = await api.favoriters(id);
     } catch (e) {
       if (!skippable(e)) throw e;
     }
-    if (!going()) return null;
+    by = [...by, { favCount, by: who }];
+    if (((i + 1) % SAVE_EVERY === 0 || i === seeds.length - 1) && !(await save({ since: part.since, seeds, by }))) return null;
   }
   return pickTwins(by, me).map(({ id, sim }) => ({ id, sim: Math.round(sim * 1000) / 1000 }));
 }
 
-export async function readLists(api: TwinApi, twins: Twins["twins"], now: number, going: () => boolean): Promise<Vote[] | null> {
-  const votes = new Map<number, Vote>();
-  for (const t of twins) {
+export async function readLists(api: TwinApi, twins: Twins["twins"], now: number, part: Part, save: Save): Promise<Vote[] | null> {
+  const votes = new Map<number, Vote>(part.votes?.map(([id, n, day]) => [id, [id, n, day]]));
+  for (let i = part.read ?? 0; i < twins.length; i++) {
     let got: Post[] = [];
     try {
-      got = await api.favorites(t.id, 1);
+      got = await api.favorites(twins[i].id, 1);
     } catch (e) {
       if (!skippable(e)) throw e;
     }
-    if (!going()) return null;
     for (const p of new Map(got.map((p) => [p.id, p])).values()) {
       const day = Math.floor(Date.parse(p.created_at) / DAY);
       if (isExcluded(p) || !(day * DAY > now - VOTE_AGE)) continue;
@@ -96,6 +120,7 @@ export async function readLists(api: TwinApi, twins: Twins["twins"], now: number
       v[1]++;
       votes.set(id, v);
     }
+    if (((i + 1) % SAVE_EVERY === 0 || i === twins.length - 1) && !(await save({ since: part.since, read: i + 1, votes: [...votes.values()] }))) return null;
   }
   return [...votes.values()].filter((v) => v[1] >= MIN_AGREE).sort((a, b) => b[1] - a[1] || b[0] - a[0]);
 }
@@ -133,27 +158,40 @@ export function openTwins(name: string, me: number, epoch: () => string, api: Tw
   };
 
   const go = async () => {
+    // (another tab may have done it, or some of it)
     const mine = epoch();
-    const going = () => !stopped && epoch() === mine;
-    if (store.get()?.epoch !== mine) await load();
-    let t = store.get();
-    if (!t || now() - t.at > TWINS_MS) {
-      const twins = await findTwins(api, me, now(), going);
-      if (!twins) return;
-      // the old lists stay in use until the new ones are in
-      t = { v: 1, epoch: mine, at: now(), lists: 0, twins, votes: t?.votes ?? [] };
-      if (!(await keep(t))) return;
+    await load();
+    if (stopped || epoch() !== mine) return;
+    let t: Twins = store.get() ?? { v: 1, epoch: mine, at: 0, lists: 0, twins: [], votes: [] };
+    /** what was left of a round of this kind */
+    const left = (kind: "seeds" | "read"): Part => (t.part?.[kind] !== undefined && now() - t.part.since < PART_MS ? t.part : { since: now() });
+    const save: Save = (part) => keep((t = { ...t, part }));
+    if (now() - t.at > TWINS_MS) {
+      const twins = await findTwins(api, me, now(), left("seeds"), save);
+      // (the old votes stay in use until the new lists are in)
+      if (!twins || !(await keep((t = { ...t, part: undefined, at: now(), lists: 0, twins })))) return;
     }
     if (now() - t.lists > LISTS_MS) {
-      const votes = await readLists(api, t.twins, now(), going);
-      if (votes) await keep({ ...t, lists: now(), votes });
+      const votes = await readLists(api, t.twins, now(), left("read"), save);
+      if (votes) await keep({ ...t, part: undefined, lists: now(), votes });
     }
   };
+  /** after a failure it waits longer each time, up to half a day */
+  let fails = 0;
+  let wait = 0;
 
   return {
     store,
     load,
-    run: () => (round ??= go().catch(() => {}).finally(() => (round = null))),
+    run: () =>
+      now() < wait
+        ? Promise.resolve()
+        : (round ??= go()
+            .then(
+              () => void (fails = 0),
+              () => void (wait = now() + Math.min(12 * 3_600_000, RETRY_MS * 2 ** fails++)),
+            )
+            .finally(() => (round = null))),
     stop() {
       stopped = true;
     },

@@ -5,7 +5,7 @@
  *
  * A borrowed sign-in (a share link's) never reads or stores the sharer's profile.
  */
-import type { Why } from "@/lib/recommend/pred/why";
+import type { SlideQueue } from "@/lib/slideshow/queue";
 import { bigStorage } from "@/lib/bigStorage";
 import { getFavorites, getImplications, getTags, getUser, newestPostId, searchPosts, type Credentials } from "@/lib/e621/client";
 import type { CurrentUser, Post } from "@/lib/e621/types";
@@ -295,10 +295,16 @@ export function reasonTags(post: Pick<Post, "tags">, r: Reasons, n = 2): string[
  * "For you because" names the same ones; null when For You hasn't made one. For You sets it.
  */
 let shownMarks: ((post: Post) => string[]) | null = null;
-/** Pred mode's list on show says why a post is there when it isn't for the tags you favorite. */
-let shownWhy: ((post: Post) => Why | null) | null = null;
-export const setShownWhy = (w: typeof shownWhy) => void (shownWhy = w);
-export const shownWhyOf = () => shownWhy;
+/** The list For You has on show: Pred mode's says why a post is there, and whose pick it is while the two rankings are compared. */
+let shownList: SlideQueue | null = null;
+/** …whose picks outlive it: the look that leaving For You ends is told of after the list has gone */
+let shownTeams: SlideQueue["teams"];
+export function setShownList(q: SlideQueue | null): void {
+  shownList = q;
+  if (q) shownTeams = q.teams;
+}
+export const shownListOf = () => shownList;
+export const shownTeamOf = (id: number) => shownTeams?.get(id);
 export const setShownMarks = (m: ((post: Post) => string[]) | null) => void (shownMarks = m);
 export const shownMarksOf = () => shownMarks;
 

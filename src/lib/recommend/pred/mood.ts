@@ -14,6 +14,8 @@ export const MOOD = 0.25;
 export const HALF = 15;
 /** Looks that said something before it counts in full. */
 export const MOOD_FULL = 10;
+/** Only this many posts ahead are judged by it: nobody gets further before it's looked at again. */
+export const MOOD_FAR = 500;
 /** Looks older than this are another mood. */
 export const MOOD_MS = 45 * 60_000;
 const SAYS = { fav: 2, long: 1, pass: -0.3, no: -2 };
@@ -51,18 +53,17 @@ export function inMood(
   { before = [], pinned, tries = [], w = MOOD }: { before?: readonly Post[]; pinned?: ReadonlySet<string>; tries?: readonly Post[]; w?: number } = {},
 ): Post[] {
   if (!mood.n || !mood.sure || rest.length < 2) return [...rest];
-  const feats = rest.map(features);
+  const ahead = rest.slice(0, MOOD_FAR);
+  const feats = ahead.map(features);
   const df = new Map<string, number>();
   for (const f of feats) for (const t of f) if (mood.tags.has(t)) df.set(t, (df.get(t) ?? 0) + 1);
   // a tag most of the list has says nothing about which of it
-  const rare = (t: string) => Math.log(rest.length / df.get(t)!);
+  const rare = (t: string) => Math.log(ahead.length / df.get(t)!);
   const score = percentiles(feats.map((f) => f.reduce((s, t) => s + (mood.tags.has(t) ? mood.tags.get(t)! * rare(t) : 0), 0) / Math.sqrt(f.length || 1)));
   const full = mood.sure * Math.min(1, mood.n / MOOD_FULL);
-  const asked = new Set(tries);
-  const order = rest
+  const order = ahead
     .map((p, i) => ({ p, v: value(p) + w * full * (score[i] - 0.5), i }))
-    .filter((x) => !asked.has(x.p))
     .sort((a, b) => b.v - a.v || a.i - b.i)
     .map((x) => x.p);
-  return mix(order, { pinned, tries, before }).posts;
+  return mix([...order, ...rest.slice(MOOD_FAR)], { pinned, tries, before }).posts;
 }

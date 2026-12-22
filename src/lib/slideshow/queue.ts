@@ -1,3 +1,4 @@
+import type { Team } from "../recommend/pred/interleave";
 import type { Kind, Why } from "@/lib/recommend/pred/why";
 import { isAbort, type Lane } from "../e621/client";
 import { mediaKind, type Post } from "../e621/types";
@@ -60,8 +61,8 @@ export interface SlideQueue {
   why?: (p: Post) => Why | null;
   kinds?: ReadonlyMap<number, Kind>;
   olderFrom?: number | null;
-  /** …the plain ranking's picks while the two are compared, and how often its far end changed order */
-  today?: ReadonlySet<number>;
+  /** …whose pick each post is while the two rankings are compared, and how often its far end changed order */
+  teams?: ReadonlyMap<number, Team>;
   moved?: number;
   /** …take a post out for "Not interested", and put it back where it was (Undo). A list without these isn't Pred mode's. */
   dismiss?(id: PostId): void;

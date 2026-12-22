@@ -13,11 +13,12 @@ export class Hidden<T> {
     return rows.filter((_, i) => i !== at);
   }
 
-  /** After the nearest post before it that is still there; the front, when none is. */
-  back(rows: readonly T[], id: PostId): T[] {
+  /** After the nearest post before it that is still there; the front, when none is. Not when `ok` says no: the blacklist may have changed since. */
+  back(rows: readonly T[], id: PostId, ok: (row: T) => boolean = () => true): T[] {
     const h = this.out.get(id);
     if (!h || rows.some((r) => this.idOf(r) === id)) return [...rows];
     this.out.delete(id);
+    if (!ok(h.row)) return [...rows];
     const place = new Map(rows.map((r, i) => [this.idOf(r), i]));
     const after = h.before.find((b) => place.has(b));
     const at = after === undefined ? 0 : place.get(after)! + 1;

@@ -4,6 +4,7 @@
  * The player's sheets (DESIGN.md "Player sheets"): Quick settings (the sliders button) and Post info
  * (ⓘ). Both are the app's Panel sheet, not glass; opening one pauses the slideshow.
  */
+import { NotInterested } from "@/feed/notInterested";
 import { ArrowUp, ChevronDown, ChevronRight, ExternalLink, Heart, Sparkles } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
@@ -29,7 +30,7 @@ import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
 import { getPrefs } from "@/state/prefs";
-import { getRec, reasonsOf, reasonTags, shownMarksOf, shownWhyOf } from "@/state/rec";
+import { getRec, reasonsOf, reasonTags, shownMarksOf, shownListOf } from "@/state/rec";
 import type { Why as PredWhy } from "@/lib/recommend/pred/why";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
@@ -236,7 +237,7 @@ function useWhy(post: Post, forYou: boolean): Why {
   const shown = forYou ? shownMarksOf() : null;
   const reasons = useMemo(() => (forYou && !shown ? reasonsOf(rec) : null), [forYou, shown, rec]);
   // Pred mode's list says when it's for something else
-  const other = forYou ? shownWhyOf()?.(post) : null;
+  const other = forYou ? shownListOf()?.why?.(post) : null;
   if (other) return other;
   return { kind: "favs", tags: shown ? shown(post) : reasons ? reasonTags(post, reasons) : [] };
 }
@@ -392,6 +393,18 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
             {why.kind === "looks" ? "." : " a lot."}
           </span>
         </p>
+      )}
+      {forYou && (
+        <NotInterested
+          post={post}
+          queue={shownListOf()}
+          close={async () => {
+            // the sheet, and the viewer it's over: back in the feed, where the post was. Play goes on with the next one.
+            const { view } = getNav().current().route;
+            await getNav().back();
+            if (view) await getNav().back();
+          }}
+        />
       )}
       {/* the description, as on the post's page (owner, 2026-11-27: "hitting I on a post doesn't show
           its description") */}

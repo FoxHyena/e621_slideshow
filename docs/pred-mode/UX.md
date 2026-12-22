@@ -4,12 +4,12 @@ Follows PRODUCT.md, DESIGN.md and docs/path-a/UX.md. No new visual language: row
 Voice: a playful name, plain words after it. "Pred mode" everywhere it's shown. The app says "favorited", never "hearts".
 
 ## The switch
-First of Tune's switches, and in **Settings › For You** under Tune. Same row, same state. For You's ⋯ has a **Pred mode** row that opens Tune.
+Above Tune's switches, in a group of its own with its note right under it, and in **Settings › For You** under Tune. Same row, same state. For You's ⋯ has a **Pred mode** row ("On, in Tune" or "Off, in Tune") that opens Tune.
 > **Pred mode**
 > Learns from how long you look at posts. That stays on this device.
 
-Under it, a note, while it's off: "Slideshows turning by themselves don't count. To find people with your taste, it asks e621 who favorited
-some of your older favorites." While on, with nothing learned: "Starts out like For You. Gets sharper as you scroll."
+The line wraps: its second half is the promise. Under it, a note, the same on or off: "Starts out like For You and gets sharper as you scroll.
+Slideshows turning by themselves don't count. To find people with your taste, it asks e621 who favorited some of your older favorites."
 Without Remember the row's line ends "That goes when you close this tab." Turning it off stops the noting; what it kept stays until Clear or sign-out.
 
 Turning it on or off: For You offers **Update ranking · Pred mode on** (or off); nothing moves until it's tapped.
@@ -21,13 +21,15 @@ Signed out, or on a share link's sign-in: no row, as with the rest of Tune.
 > **12 posts hidden** · Show them again
 > **Clear what it learned**
 
-Clear asks first: "Clear what Pred mode learned? Posts you've seen or hidden can show up again. Your favorites stay." **Clear** / **Keep**. Then the
-toast "Cleared", and For You offers Update ranking. Storage unavailable: "This browser won't keep it, so it starts fresh each visit."
+Clear asks first: "Clear what Pred mode learned? Posts you've seen or hidden can show up again. Your favorites stay." The question takes
+the row's place, whole, over **Keep it** and **Clear it**, so a double tap on Clear never lands on its yes. Then the toast "Cleared", the focus on the
+count above it, and For You offers Update ranking. Storage unavailable: "This browser won't keep it, so it starts fresh each visit."
 No time, rate or per-day figure anywhere.
 
 ## In For You
 - **⋯ › Not interested** ("Hide this post, show less like it") on any post in Pred mode's For You, above Blacklist, on a held tile, and in Post info from
-  the viewer and Play. It hides as a blacklisted post does: the first card in view stays put. Toast: "Hidden. Less like this" with **Undo**, which puts it back
+  the viewer and Play. From the viewer it leads back to the feed, in Play
+  to the next post. It hides as a blacklisted post does: the first card in view stays put. Toast: "Hidden. Less like this" with **Undo**, which puts it back
   where it was.
 - **Seen posts** leave at the next ranking, never from the list you're in, and never from one restored on a reload or Back. In the grid
   a tile must have been fully in view for a second.
@@ -41,7 +43,7 @@ No time, rate or per-day figure anywhere.
 > **Compare with For You** (switch, off)
 > Half your posts come from plain For You, so you can see which you favorite more
 
-It starts with the next ranking: "Counts start with the next ranking." Then "You favorited 14 of 120 Pred mode picks, and 6 of 118 from plain For You.", and in bold
+It starts with the next ranking: "Counts start with the next ranking." Then "You favorited 14 of 120 posts from Pred mode, and 6 of 118 from plain For You.", and in bold
 "Too early to tell", "About the same so far", "Pred mode is ahead" or "For You is ahead".
 
 ## Never

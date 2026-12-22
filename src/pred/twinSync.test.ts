@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeIdb, fakeLocal } from "@/lib/__tests__/fakeIdb";
 import { makePost } from "@/lib/__tests__/fixtures";
 import { e6Id } from "@/lib/ib/ids";
-import type { TwinApi } from "./twinSync";
+import { RETRY_MS, type TwinApi } from "./twinSync";
 
 const DAY = 86_400_000;
 const NOW = 20_000 * DAY + 5000;
@@ -89,19 +89,41 @@ describe("taste twins", () => {
     expect(asked).toHaveLength(70);
   });
 
-  it("a round that fails keeps what was there and goes on next time", async () => {
+  it("a round that fails waits, longer each time, then goes on where it stopped", async () => {
     let down = true;
+    let t = NOW;
     const base = api();
-    const a = api({ favorites: async (u, p) => { if (u === 7 && down) throw status(0); return base.favorites(u, p); } });
-    const { twins } = await tab(a);
+    const a = api({ favoriters: async (id) => { if (id === 107 && down) throw status(500); return base.favoriters(id); } });
+    const { twins } = await tab(a, () => t);
     await twins.run();
-    expect(twins.store.get()?.twins).toHaveLength(3);
-    expect(twins.store.get()?.votes).toEqual([]);
+    expect(asked).toHaveLength(1 + 7);
+    await twins.run();
+    expect(asked).toHaveLength(1 + 7);
+    t += RETRY_MS;
+    await twins.run();
+    // from the last lot kept, not from the start
+    expect(asked.slice(8)).toEqual(["who 105", "who 106"]);
+    t += RETRY_MS;
+    await twins.run();
+    expect(asked).toHaveLength(10);
+    // another visit takes it up too
     down = false;
     asked = [];
-    await twins.run();
-    expect(asked).toEqual(["favs 7", "favs 8", "favs 6"]);
-    expect(twins.store.get()?.votes).toHaveLength(1);
+    const next = await tab(a, () => t);
+    await next.twins.run();
+    expect(asked).toEqual(["who 105", "who 106", "who 107", "who 108", "who 109", "favs 7", "favs 8", "favs 6"]);
+    expect(next.twins.store.get()?.votes).toHaveLength(1);
+    expect(next.twins.store.get()?.part).toBeUndefined();
+  });
+
+  it("another tab that has just done it isn't repeated", async () => {
+    const one = await tab();
+    const two = await tab();
+    await one.twins.run();
+    asked = [];
+    await two.twins.run();
+    expect(asked).toEqual([]);
+    expect(two.twins.store.get()?.votes).toHaveLength(1);
   });
 
   it("a sign-out or Clear while it asks leaves nothing behind", async () => {
@@ -118,7 +140,7 @@ describe("taste twins", () => {
       release();
       await round;
       expect(idb.data.get("twins:foxy") ?? idb.data.get("twins:Foxy"), how).toBeUndefined();
-      expect(t.twins.store.get(), how).toBeNull();
+      expect(t.twins.store.get()?.votes ?? [], how).toEqual([]);
       localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "foxy", apiKey: "k" }));
     }
   });

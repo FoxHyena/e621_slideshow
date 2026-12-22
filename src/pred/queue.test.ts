@@ -86,9 +86,23 @@ describe("Pred mode's queue", () => {
   it("played back from its ids, leaves out what became young, and the no's", async () => {
     const kept = { ...emptyKept("e"), no: { 1: { at: NOW, feats: [] } } };
     const filter = { media: { image: true, gif: true, video: true }, rules: [], ctx: {} } as never;
-    const q = new PredListQueue(kept, null, { ids: [1, 2, 3] }, async () => [post(1), post(2, ["fox", "young"], { rating: "e" }), post(3)], filter);
+    let now: Kept = kept;
+    const q = new PredListQueue(() => now, null, { ids: [1, 2, 3, 4] }, async () => [post(1), post(2, ["fox", "young"], { rating: "e" }), post(3), post(4)], filter);
+    // said in another tab before this batch came
+    now = { ...kept, no: { ...kept.no, 4: { at: NOW, feats: [] } } };
     await q.ensure(0);
     expect(ids(q)).toEqual([3]);
+  });
+
+  it("Undo doesn't put back what a blacklist line added since hides", async () => {
+    const m = make({ found: [post(1), post(2, ["fox", "mud"]), post(3)] });
+    const q = m.pred();
+    await q.ensure();
+    const id = e6Id(2);
+    q.dismiss(id);
+    q.setRules(parseBlacklist("mud"));
+    q.undismiss(id);
+    expect(ids(q)).not.toContain(2);
   });
 
   it("takes a post out and puts it back in its place", async () => {
@@ -212,10 +226,13 @@ describe("tonight's mood in the list, and the comparison", () => {
     await Promise.all([q.ensure(), plain.ensure()]);
     expect(ids(q)).toHaveLength(61);
     // its picks come in its own order
-    const theirs = ids(q).filter((id) => q.today.has(id));
-    expect(theirs).toEqual(ids(plain).filter((id) => q.today.has(id)));
+    const its = (id: number) => q.teams!.get(id) === "today";
+    const theirs = ids(q).filter(its);
+    expect(theirs).toEqual(ids(plain).filter(its));
     expect(theirs.length).toBeGreaterThan(20);
-    expect(q.today.has(90)).toBe(false);
+    expect(its(90)).toBe(false);
+    // as many places each
+    expect([...q.teams!.values()].filter((t) => t === "pred")).toHaveLength(theirs.length);
     expect(q.feel(scarf)).toBe(false);
   });
 });

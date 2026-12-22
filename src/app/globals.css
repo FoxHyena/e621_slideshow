@@ -5591,6 +5591,21 @@ img[data-pic-in] {
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--ls-footnote);
 }
+.row-text[data-wrap] > small {
+  white-space: normal;
+}
+/* a question asked in a row's place: its words whole, its answers under them */
+.list-row.row-ask {
+  flex-direction: column;
+  align-items: stretch;
+}
+.row-ask > .row-answers {
+  display: flex;
+  gap: 8px;
+}
+.row-ask > .row-answers > button {
+  flex: 1;
+}
 .row-value {
   flex: none;
   font-size: var(--text-footnote);

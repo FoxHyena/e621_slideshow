@@ -32,7 +32,7 @@ import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { needPred, predStore, useKept, useTaste } from "@/state/pred";
-import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, setShownWhy, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
+import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, setShownList, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
@@ -343,12 +343,12 @@ export function ForYouScreen() {
   // Post info's "For you because" names what the card marks (player/sheets.tsx)
   useEffect(() => {
     setShownMarks(marks);
-    setShownWhy(why ?? null);
+    setShownList(feed?.queue ?? null);
     return () => {
       setShownMarks(null);
-      setShownWhy(null);
+      setShownList(null);
     };
-  }, [marks, why]);
+  }, [marks, feed]);
   useEffect(() => (next ? reg.retain(next) : undefined), [reg, next]);
   useStore(feed?.version ?? reg.generation, (v) => v);
   useStore(next?.version ?? reg.generation, (v) => v);
@@ -380,9 +380,9 @@ export function ForYouScreen() {
     const at = rankedAtOf(q);
     if (at === null) return;
     // (the older posts under a Pred ranking are looked for again)
-    const { olderFrom, kinds, today } = q as SlideQueue;
+    const { olderFrom, kinds, teams } = q as SlideQueue;
     const ids = q.posts.slice(0, Math.min(RANKED_MAX, olderFrom ?? RANKED_MAX)).map((p) => e6Number(p.id));
-    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(today?.size && { today: ids.filter((id) => today.has(id)) }) }) });
+    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: { pred: ids.filter((id) => teams.get(id) === "pred"), today: ids.filter((id) => teams.get(id) === "today") } }) }) });
   }, [done, q, choice, name, qw, left, moved]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a
@@ -577,6 +577,7 @@ export function ForYouScreen() {
                 <SheetAction
                   icon={Eye}
                   label="Pred mode"
+                  line={predOn ? "On, in Tune" : "Off, in Tune"}
                   onClick={() => void getNav().back().then(() => getNav().push({ screen: { kind: "tune" }, play: null }, { from: "for-you" }))}
                   data-testid="for-you-pred"
                 />

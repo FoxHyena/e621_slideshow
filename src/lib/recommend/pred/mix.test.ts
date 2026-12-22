@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../../e621/types";
 import { e6Id, e6Number } from "../../ib/ids";
-import { ARTIST_MAX, mix, STRETCH } from "./mix";
+import { makePost } from "../../__tests__/fixtures";
+import { ARTIST_MAX, familyOf, mix, STRETCH } from "./mix";
+import { seeded } from "./stats";
 
 const p = (id: number, artist?: string, parent?: number) =>
   ({ id: e6Id(id), tags: { artist: artist ? [artist] : [] }, relationships: { parent_id: parent ?? null } }) as unknown as Post;
@@ -44,5 +46,45 @@ describe("a good mix", () => {
     expect([...tried]).toEqual([100, 101]);
     expect(ids(out).slice(0, 20)).toEqual(ids(posts).slice(0, 20));
     expect(new Set(ids(out)).size).toBe(42);
+  });
+
+  /** the rule said plainly: always the best post left that fits, and the best of all when none does */
+  const plainly = (ranked: Post[], pinned = new Set<string>()) => {
+    const left = [...ranked];
+    const out: Post[] = [];
+    const families = new Set<number>();
+    while (left.length) {
+      const gone = left.findIndex((x) => families.has(familyOf(x)));
+      if (gone >= 0) {
+        left.splice(gone, 1);
+        continue;
+      }
+      const last = out.slice(-STRETCH + 1);
+      const ok = (x: Post) => x.tags.artist!.every((a) => pinned.has(a) || last.filter((o) => o.tags.artist!.includes(a)).length < ARTIST_MAX);
+      const at = Math.max(0, left.findIndex(ok));
+      families.add(familyOf(left[at]));
+      out.push(left.splice(at, 1)[0]);
+    }
+    return out;
+  };
+  it("is that rule exactly, on lists of every kind", () => {
+    const rnd = seeded(5);
+    for (let k = 0; k < 60; k++) {
+      const artists = 1 + Math.floor(rnd() * 12);
+      const name = () => `a${Math.floor(rnd() ** 2 * artists)}`;
+      const list = Array.from({ length: 120 }, (_, i) => {
+        const names = rnd() < 0.2 ? [...new Set([name(), name()])] : [name()];
+        const parent = rnd() < 0.1 ? 1 + Math.floor(rnd() * 120) : null;
+        return makePost({ id: e6Id(i + 1), tags: { artist: names }, relationships: { parent_id: parent } } as never);
+      });
+      const pinned = new Set(k % 3 ? [] : ["a1"]);
+      expect(ids(mix(list, { every: 0, pinned }).posts)).toEqual(ids(plainly(list, pinned)));
+    }
+  });
+  it("stays quick when a few artists are most of the list", () => {
+    const list = Array.from({ length: 8000 }, (_, i) => p(i + 1, i % 5 ? `big${i % 3}` : `a${i}`));
+    const t = performance.now();
+    expect(mix(list).posts).toHaveLength(8000);
+    expect(performance.now() - t).toBeLessThan(400);
   });
 });

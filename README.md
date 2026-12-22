@@ -141,6 +141,25 @@ well liked they are for their age. Posts you've already favorited are left out.
 Every part of this was tested against real favorites first: see
 [Recommendation research](#recommendation-research).
 
+### Pred mode
+
+An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn it on). It also learns from what you look at:
+
+- **How long you look.** A long look counts for a post's tags, a quick scroll past counts a little against them. Leaving the page open,
+  a sheet over the post, or a slideshow turning by itself doesn't count. Looks count only once they've shown that they foretell something.
+- **People with your taste.** It asks e621 who favorited some of your older, lesser-known favorites, and what those people favorited lately. Posts
+  that several of them share get a lift, even without any of your tags.
+- **A better mix.** No artist gets more than 2 posts in any 20, a picture's alternate versions don't follow each other, and one post in 20 further down is
+  something new to try.
+- **Tonight's mood** nudges posts well below where you are. Nothing near you moves.
+- **Not interested** (a post's ⋯) hides it and shows less like it. **Post info** says why a post is there. When the week runs out, older
+  posts you haven't seen follow.
+- **Compare with For You** (in Tune) weaves both rankings together and counts which one's posts you favorite more.
+
+Looks are kept on this device only, never sent anywhere, and deleted on sign-out or with **Clear what it learned**. Posts tagged `young` are left out
+unless rated safe; everything else follows your own blacklist, ratings and mutes. How it was measured, and what isn't proven yet:
+[`docs/pred-mode/LAB.md`](docs/pred-mode/LAB.md).
+
 ### e621 account
 
 - Sign in with your username and API key. **Remember** keeps the key on this device; without it,
@@ -385,6 +404,8 @@ Bump `@version` whenever you change it, or installed copies won't update. The bu
 | `src/screens/` | Following, For You, Artists, the artist page, Search and Results, Settings, sign-in |
 | `src/feed/` | Feed and grid, post cards, chips and their menus, pull to refresh |
 | `src/player/` | The slideshow player and its sheets |
+| `src/pred/`, `src/lib/recommend/pred/` | Pred mode: a chunk of its own, loaded only while it's on; the pure logic is shared with its lab |
+| `docs/pred-mode/`, `scripts/pred/` | Pred mode's goal, notes, decisions, reviews and lab |
 | `src/state/` | Stores (session, follows, Following, favorites, For You, prefs, goo) |
 | `src/components/` | Shared parts (v6 parts, Goo, states, tag targets) and the classic app (`App.tsx`, `stages/`) |
 | `src/lib/e621/` | API client and response types |

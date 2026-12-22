@@ -4,24 +4,27 @@ export type Team = "pred" | "today";
 
 /**
  * Team-draft interleaving (Radlinski and others, 2008): in each round a coin says who picks first, then each side adds its best post not
- * in the list yet. Neither gets better places than the other, so favorites can be counted against each other.
+ * in the list yet. Neither gets better places than the other, so favorites can be counted against each other. Posts left when one side
+ * has run out are nobody's: they have no counterpart.
  */
 export function teamDraft(pred: readonly number[], today: readonly number[], coin: (round: number) => boolean): { order: number[]; by: Map<number, Team> } {
   const by = new Map<number, Team>();
   const order: number[] = [];
+  const used = new Set<number>();
   const at = { pred: 0, today: 0 };
   const lists = { pred, today };
-  const pick = (t: Team) => {
+  const pick = (t: Team): number | null => {
     const l = lists[t];
-    while (at[t] < l.length && by.has(l[at[t]])) at[t]++;
-    if (at[t] >= l.length) return;
-    by.set(l[at[t]], t);
+    while (at[t] < l.length && used.has(l[at[t]])) at[t]++;
+    if (at[t] >= l.length) return null;
+    used.add(l[at[t]]);
     order.push(l[at[t]]);
+    return l[at[t]];
   };
   for (let round = 0; at.pred < pred.length || at.today < today.length; round++) {
-    const first = coin(round);
-    pick(first ? "pred" : "today");
-    pick(first ? "today" : "pred");
+    const teams: Team[] = coin(round) ? ["pred", "today"] : ["today", "pred"];
+    const got = teams.map(pick);
+    if (got[0] !== null && got[1] !== null) teams.forEach((t, i) => by.set(got[i]!, t));
   }
   return { order, by };
 }
@@ -37,15 +40,24 @@ export const MIN_PICKS = 100;
 export const MIN_FAVS = 12;
 /** Picks each after which no clear difference means there isn't much of one. */
 export const EVEN_AT = 1000;
-/** (stricter than the usual 1.96: it is looked at again and again, and one of the looks would cross that by luck) */
-const Z = 2.58;
+/** How many times likelier the favorites must be under "one is ahead" than under "they're alike". */
+const EVIDENCE = 20;
+
+/**
+ * Both sides had as many places, so if they were alike each favorite would be a coin's toss whose it was. The evidence against that is a
+ * running one (a beta-binomial Bayes factor): it stays honest however often it is looked at, and a wrong "ahead" comes at most 1 time in
+ * EVIDENCE, ever.
+ */
+export function evidence(a: number, b: number): number {
+  let log = (a + b) * Math.LN2 - Math.log(a + b + 1);
+  // ÷ C(a + b, a)
+  for (let i = 1; i <= Math.min(a, b); i++) log -= Math.log(a + b - i + 1) - Math.log(i);
+  return Math.exp(log);
+}
 
 export function ahead(pred: Tally, today: Tally): Ahead {
-  const favs = pred.favs + today.favs;
-  if (Math.min(pred.picks, today.picks) < MIN_PICKS || favs < MIN_FAVS) return "early";
-  const p = favs / (pred.picks + today.picks);
-  const z = (pred.favs / pred.picks - today.favs / today.picks) / Math.sqrt(p * (1 - p) * (1 / pred.picks + 1 / today.picks) || 1);
-  if (Math.abs(z) >= Z) return z > 0 ? "pred" : "today";
+  if (Math.min(pred.picks, today.picks) < MIN_PICKS || pred.favs + today.favs < MIN_FAVS) return "early";
+  if (evidence(pred.favs, today.favs) >= EVIDENCE) return pred.favs > today.favs ? "pred" : "today";
   return Math.min(pred.picks, today.picks) >= EVEN_AT ? "even" : "early";
 }
 

@@ -14,4 +14,4 @@ Most important first. Each can be changed in one place.
 - **Looks count only once they've shown they foretell something** about each other, so leaving the phone on or scrolling at random can't spoil the feed (LAB.md C).
 - **Older posts follow when the week runs out**, up to six stretches back to six months, unless Date was set by hand.
 - **Where the browser keeps nothing** (no IndexedDB, or Remember off) it works from memory for the visit, without twins.
-- **The scoreboard waits for 100 picks each and a strict test.** It would rather say "Too early to tell" than flip back and forth.
+- **The scoreboard waits for 100 posts each and 20 to 1 evidence.** Looked at after every favorite, it still names a wrong winner less than 1 time in 20.
