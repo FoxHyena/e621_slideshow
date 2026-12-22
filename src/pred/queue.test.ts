@@ -7,6 +7,7 @@ import type { LooksFit } from "@/lib/recommend/pred/model";
 import { moodOf } from "@/lib/recommend/pred/mood";
 import { askFor, ASK_MAX, firstDay } from "@/lib/recommend/pred/twins";
 import { RecommendedQueue } from "@/lib/recommend/stream";
+import { POPULAR } from "@/lib/recommend/pred/blend";
 import { PredListQueue, PredQueue, type PredOptions, type QueueArgs } from "./queue";
 import type { Vote } from "./twinSync";
 
@@ -35,15 +36,35 @@ function make({ kept = emptyKept("e"), votes = [] as Vote[], muted = [] as strin
 }
 
 describe("Pred mode's queue", () => {
-  it("with nothing kept and no twins, asks the same and orders the same as today's", async () => {
+  it("with nothing kept and no twins, asks the same as today's and orders the same but for popularity, which counts less", async () => {
     const found = Array.from({ length: 40 }, (_, i) => post(i + 1, i % 3 ? ["fox"] : ["fox", "solo"], { created_at: new Date(NOW - i * 7e6).toISOString() }));
     const [a, b] = [make({ found }), make({ found })];
-    const [today, pred] = [new RecommendedQueue(...a.args), b.pred()];
+    const [fetch, w, filter, muted] = a.args.slice(1) as [QueueArgs[1], QueueArgs[2], QueueArgs[3], QueueArgs[4]];
+    const [today, pred] = [new RecommendedQueue(a.args[0], fetch, w, filter, muted, undefined, null, null, POPULAR.week), b.pred()];
     await Promise.all([today.ensure(), pred.ensure()]);
     expect([today.error, pred.error]).toEqual([null, null]);
     expect(ids(today)).toHaveLength(40);
     expect(ids(pred)).toEqual(ids(today));
     expect(b.fetch.mock.calls).toEqual(a.fetch.mock.calls);
+  });
+
+  it("puts what fits you over what everyone favorites, where plain For You doesn't, and says so in its working", async () => {
+    // the best fit is nobody's favorite; the most favorited fits about half as well as the rest
+    const found = Array.from({ length: 21 }, (_, i) => post(i + 1, [`t${i}`, "fox"], { stats: { ...post(1).stats, fav_count: 10 * i }, created_at: new Date(NOW - 3600_000).toISOString() } as never));
+    const learned = new Map(found.map((_, i) => [`t${i}`, i === 0 ? 5 : i === 20 ? 2.5 : 4 - i * 0.15]));
+    const { args } = make({ found });
+    const today = new RecommendedQueue(args[0], args[1], args[2], args[3], args[4], undefined, learned);
+    const pred = new PredQueue({ kept: () => emptyKept("e"), votes: [], looks: null, pinned: new Set() }, args[0], args[1], args[2], args[3], args[4], undefined, learned);
+    await Promise.all([today.ensure(), pred.ensure()]);
+    expect(ids(today).indexOf(20 + 1)).toBeLessThan(ids(today).indexOf(1));
+    expect(ids(pred).indexOf(20 + 1)).toBeGreaterThan(ids(pred).indexOf(1));
+    expect(pred.inside()).toMatchObject({ quality: POPULAR.week, pred: { plain: 1 } });
+    // Tune's slider still moves it
+    // (the same share, however much later)
+    const later = vi.spyOn(Date, "now").mockReturnValue(NOW + 20 * 86_400_000);
+    pred.reweigh(2);
+    later.mockRestore();
+    expect(pred.inside()).toMatchObject({ quality: 2 * POPULAR.week, pred: { plain: 2 } });
   });
 
   it("leaves out what was seen or said no to, and young posts not rated safe", async () => {

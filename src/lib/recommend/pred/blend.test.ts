@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../../e621/types";
 import { rankAll } from "../rank";
-import { AGREE_FULL, blend } from "./blend";
+import { AGREE_FULL, blend, POPULAR, popularShare } from "./blend";
 
 const post = (id: number, favs = id, at = id): Post =>
   ({ id, created_at: new Date(at * 3600_000).toISOString(), stats: { fav_count: favs, score: { total: 0 } }, tags: {}, rating: "s" }) as unknown as Post;
 const posts = Array.from({ length: 30 }, (_, i) => post(i + 1, (i * 7) % 31));
 const taste = (p: Post) => (Number(p.id) * 13) % 17;
+
+describe("popularShare", () => {
+  it("counts popularity less in a week's posts than when older ones are among them", () => {
+    const now = 40 * 86_400_000;
+    const old = (days: number) => ({ created_at: new Date(now - days * 86_400_000).toISOString() });
+    expect(popularShare([old(0), old(7.5)], now)).toBe(POPULAR.week);
+    expect(popularShare([old(0), old(9)], now)).toBe(POPULAR.older);
+  });
+});
 
 describe("blend", () => {
   it("is today's order without twins", () => {

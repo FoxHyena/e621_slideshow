@@ -35,7 +35,7 @@ export interface Explained {
   older: boolean;
   /** its place by value alone: the artist limit, tries, tonight's mood and a comparison move it from there */
   byValue: number;
-  /** by taste and popularity alone, as plain For You has it */
+  /** as plain For You has it: by taste, and popularity in full */
   byPlain: number;
   value: number;
   /** what adds up to `value` */
@@ -45,6 +45,7 @@ export interface Explained {
   looks: number;
   /** its favorites beat this share of the posts of its age, 0 to 1 */
   quality: number;
+  /** what popularity counts for beside taste */
   weight: number;
   tags: TagsSay;
   /** the tags are weighed by the learned model (else by plain tag match) */
@@ -110,7 +111,7 @@ function placesOf(q: object, x: Inside): Places {
     const place = (ids: number[]) => new Map(ids.map((id, i) => [id, i + 1]));
     const shown = place(x.ranked.map((r) => e6Number(r.post.id)));
     const left = [...parts].filter(([id]) => shown.has(id));
-    const plain = (v: Parts) => v.taste + x.quality * v.quality;
+    const plain = (v: Parts) => v.taste + (x.pred?.plain ?? x.quality) * v.quality;
     p = { quality: x.quality, parts, shown, byValue: place(left.map(([id]) => id)), byPlain: place([...left].sort((a, b) => plain(b[1]) - plain(a[1])).map(([id]) => id)) };
     placed.set(x.ranked, p);
   }

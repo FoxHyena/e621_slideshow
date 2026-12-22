@@ -3,7 +3,7 @@ import type { Post } from "@/lib/e621/types";
 import { e6Number, type PostId } from "@/lib/ib/ids";
 import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
-import { BLEND, blendParts, type Parts } from "@/lib/recommend/pred/blend";
+import { BLEND, blendParts, popularShare, type Parts } from "@/lib/recommend/pred/blend";
 import { FOR_YOU, LOOKS, teamDraft, type Team } from "@/lib/recommend/pred/interleave";
 import { mix, STRETCH, TRY_NEAR, unsure } from "@/lib/recommend/pred/mix";
 import { inMood, type moodOf } from "@/lib/recommend/pred/mood";
@@ -99,7 +99,8 @@ export class PredQueue extends RecommendedQueue {
 
   protected override order(found: Ranked[], quality: number, taste: (r: Ranked) => number = (r) => r.score): Ranked[] {
     const of = new Map(found.map((r) => [r.post, r]));
-    const mine = this.arrange(found, of, quality, taste, this.o.looks);
+    this.popular = quality * popularShare(found.map((r) => r.post), this.began);
+    const mine = this.arrange(found, of, this.popular, taste, this.o.looks);
     this.parts = mine.parts;
     this.kinds.clear();
     for (const [id, k] of mine.kinds) this.kinds.set(id, k);
@@ -108,7 +109,7 @@ export class PredQueue extends RecommendedQueue {
       return mine.posts.map((p) => of.get(p)!);
     }
     const idOf = (p: Post) => e6Number(p.id);
-    const blind = this.o.against === "looks" ? this.arrange(found, of, quality, taste, null) : null;
+    const blind = this.o.against === "looks" ? this.arrange(found, of, this.popular, taste, null) : null;
     // (or today's own order, of what today's would have found)
     const other = blind?.posts ?? rankAll(found.filter((r) => r.score > 0), quality, taste).map((r) => r.post);
     const draft = teamDraft(mine.posts.map(idOf), other.map(idOf), this.o.coin, blind ? LOOKS : FOR_YOU, !!blind);
@@ -153,11 +154,16 @@ export class PredQueue extends RecommendedQueue {
   }
   /** what each post was ranked by, the highest value first */
   private parts: ReadonlyMap<number, Parts> = new Map();
+  /** when it searched: moving Tune's slider days later must not make a week's posts old */
+  private readonly began = Date.now();
+  /** what popularity counted for in it */
+  private popular = 0;
 
   override inside(id?: PostId): Inside {
     const older = id !== undefined && !super.matchFor(id) && this.after.find((q) => q.matchFor(id));
     if (older) return older.inside(id);
-    return { ...super.inside(), pred: { parts: this.parts, twins: this.twins, trust: this.o.trust ?? 1, looks: this.o.looks } };
+    const today = super.inside();
+    return { ...today, quality: this.popular, pred: { plain: today.quality, parts: this.parts, twins: this.twins, trust: this.o.trust ?? 1, looks: this.o.looks } };
   }
   /** the first place nobody has come near: the furthest seen, and two screens more. The first STRETCH stay the best guesses (LAB.md, E) */
   private near = STRETCH;

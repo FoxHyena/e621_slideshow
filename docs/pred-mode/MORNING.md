@@ -5,6 +5,9 @@
 ## Does it beat For You?
 Measured by hiding public accounts' latest favorites and counting how many show up in the first 20 posts, over 30 days.
 
+**Later the same day: popularity counts less in Pred mode.** On people it wasn't chosen on, the first 20 posts of a week held 5.1 later favorites against 3.8 (23 people: 14 better, 8 worse),
+and of a month 5.8 against 4.5 (30 people: 18 better, 9 worse). LAB.md, W. The table is from before it:
+
 | Accounts nothing was tuned on | For You | Pred mode | |
 |---|---|---|---|
 | 10 new ones, looked at once | 5.3 | **7.7** | proven: 7 better, 1 worse |

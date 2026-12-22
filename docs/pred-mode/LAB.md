@@ -177,6 +177,37 @@ The ten with their taste, once, against today's:
 For account 35 no two twins agree on a recent post at all. That is the safety working, and it leaves them with today's order, the artist limit and the tries. **So the gain the fresh ten had does not hold for people like
 these**, and Pred mode stays off by default. No one's looks are in any of this.
 
+## W: popularity counts too much, 2026-12-22
+The owner: "otherwise it might as well just be the For You one". Two ideas, tried on the 14 tuning accounts, top 20 against today's (2.49 on 7 days, 6.19 on 30):
+
+| Tried | 7 days | 30 days | |
+|---|---|---|---|
+| Newer favorites count more, halving every 1,000 | +0.12 | +0.14 | inside the noise |
+| … every 300 / every 100 | +0.06 / −0.08 | −0.05 / −0.55 | no: a taste is longer than a mood |
+| Popularity at 1.5 | +0.04 | −0.23 | no |
+| Pred mode, popularity whole, as it was | +0.60 | +0.71 | |
+| Pred mode, popularity at 0.5 | +1.75 | **+1.00** | |
+| Pred mode, popularity at 0.25 | **+2.18** | +0.75 | |
+| Pred mode, the weight that found most in the person's three weeks before | +2.46, 11 better, 1 worse | can't be tried: the month is what it learns from | |
+
+**The one look, at the 30 people it wasn't chosen on, all together** (seven of them had too few favorites in the week to count there). Written down before: a quarter on 7 days, half on 30, against today and against Pred mode as it was. In brackets, 90% ranges.
+
+| | People | Top 20: today → this | Better / worse | Against Pred as it was | Top 200: today → this |
+|---|---|---|---|---|---|
+| 7 days, a quarter | 23 | 3.8 → **5.1**, +1.22 (0.03 to 2.55) | 14 / 8 | +0.95 (0.02 to 1.90) | 33% → 51%, +17 (7 to 29) |
+| 30 days, half | 30 | 4.5 → **5.8**, +1.21 (0.38 to 2.13) | 18 / 9 | +0.51 (0.23 to 0.82) | 25% → 27%, +2.3 (0.0 to 4.7) |
+| 7 days, learned per person | 23 | 3.8 → **5.5**, +1.69 (0.78 to 2.72) | 16 / 3 | +1.42 (0.76 to 2.13) | 33% → 53%, +19 (10 to 30) |
+
+**Verdict: the shares ship.** By group they are uneven: the fresh ten gain most (7 days: 3.4 → 6.5), the held-out ten lose a little (4.8 → 4.5; on 30 days 6.0 → 5.9, and 17% → 15% in the top 200).
+The week's first 20 only just clears the bar; its top 200 clears it by far. Learned per person was ahead of today's in every group, clearly so in one, and is the next thing to build: it needs a search of the weeks before and a fit of its own.
+
+The owner (account 43), 7 days: 2.8 → 4.0 in the first 20, 63% → 88% in 200, of 8 hidden, so a hint and no more; 30 days: 2.0 → 2.0. Account 35, 90 days: 0 → 0, and 9.3% → 6.7% in 200.
+
+Why it was missed before: README's "quality weight 0.5 or 0.75: within noise" was measured on 30 days, where it nearly is. For You's own window is 7 days. A post's favorites were read after the window, so
+popularity had it easier here than it has live, if anything.
+
+These people have now been looked at for D, F and W. The next question needs new ones.
+
 ## Can "Does looking time help?" tell? 2026-12-22
 Tuning accounts 1 to 9, 7 days, one sample, the first 300 posts, 200 coin tosses each. Hidden favorites credited to each side:
 

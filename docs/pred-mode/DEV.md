@@ -9,7 +9,7 @@ It works on plain For You and on Pred mode. It changes no ranking and asks e621 
 
 ## What it shows
 - **On each card**, over the picture: its place, its score, how well it fits you, what the score is made of (yellow taste, green popularity, pink similar people, red looking time; hollow takes away), and the
-  tags that did most. A tap opens the rest: where it would be by score alone and by taste and popularity alone, every part in words, the tags that raised and lowered it, how many of its tags the model
+  tags that did most. A tap opens the rest: where it would be by score alone and in plain For You, every part in words, the tags that raised and lowered it, how many of its tags the model
   doesn't know, which search found it, and how long you looked and what that counted as. **Copy** takes it all as JSON.
 - **On each grid tile:** place and score. **In Post info:** all of it.
 - **Over the list:** what the model likes and dislikes most, which searches found the posts, why the first 100 are there, how far similar people and your looks are trusted. **Copy the top 50** is for pasting
@@ -17,7 +17,7 @@ It works on plain For You and on Pred mode. It changes no ranking and asks e621 
 
 ## Reading it
 - **"97% fit" is not a chance.** It means the post's tags fit you better than 97% of the posts found. The model's order means something; its number was never set against how often you do favorite.
-- Score = fit + popularity × Tune's slider + similar people (at most 0.5) ± looking time (at most 0.5). The last two are multiplied by how far they're trusted.
+- Score = fit + popularity × its weight (Tune's slider; in Pred mode a quarter of it when every post found is from the last week, else half) + similar people (at most 0.5) ± looking time (at most 0.5). The last two are multiplied by how far they're trusted.
 - A place that differs from "by score alone" was moved by the artist limit, a try, tonight's mood, or a comparison.
 - While **Compare** or **Does looking time help?** is on, the score is Pred mode's own, also on the other side's picks.
 - After a reload the list comes back in its order without its scores: **Rank again**.

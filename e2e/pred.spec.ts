@@ -273,19 +273,18 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   // …and a dozen newer ones too well known to find anyone by: that my twins have them too is what earns them a say
   const ours = Array.from({ length: 12 }, (_, i) => ({ id: 2100 + i, tags: ["pawpads", "toebeans", "solo"], favs: 900, created_at: day(40) }));
   mock.setFavorites([...ours, ...Array.from({ length: 10 }, (_, i) => ({ id: 2000 + i, tags: ["pawpads", "toebeans", "solo"], favs: 40, created_at: day(90) }))]);
-  for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, { id: 7, favorite_count: 300 }, { id: 8, favorite_count: 300 }, { id: 6, favorite_count: 300 }];
-  // 6 and 7 agree on these: one with none of my tags, and one never let in. 8 hides theirs.
+  for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, ...[7, 8, 6, 61, 62, 63, 64].map((id) => ({ id, favorite_count: 300 }))];
+  // six agree on these, so they have their full say: one with none of my tags, and one never let in. 8 hides theirs.
   const extra = [
     { id: 5001, tags: ["clouds"], artist: "cloud_maker", created_at: day(2), favs: 900 },
     { id: 5003, tags: ["clouds", "young"], created_at: day(2), rating: "e" as const },
   ];
-  mock.favsOf[7] = [...extra, ...ours].map(mockPost);
-  mock.favsOf[6] = [...extra, ...ours].map(mockPost);
+  for (const id of [7, 6, 61, 62, 63, 64]) mock.favsOf[id] = [...extra, ...ours].map(mockPost);
   mock.setPosts([...mock.posts.map((p) => ({ id: p.id, tags: ["pawpads", "toebeans"], artist: `artist_${p.id}` })), ...extra]);
   await page.goto("/for-you");
   await firstRanked(page);
   await running(page);
-  await expect.poll(() => mock.twinReads.filter((r) => /favs [678]/.test(r)).length === 3, { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => mock.twinReads.filter((r) => /favs [678]/.test(r)).length === 7, { timeout: 20_000 }).toBe(true);
   await expect.poll(async () => Object.keys(await stored(page)).some((k) => k.startsWith("twins"))).toBe(true);
   expect(mock.twinReads.filter((r) => r.startsWith("who"))).toHaveLength(10);
   const reads = mock.twinReads.length;

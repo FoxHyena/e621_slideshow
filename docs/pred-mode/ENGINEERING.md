@@ -59,7 +59,8 @@ favorites' features and the comparison sample, both without what `isExcludedFeat
    as snoozed, and the registry drops such a feed on any snooze.
 2. Twins' posts: the voted ids are asked for as `id:` lists with the main search's own rating, score and date terms, then go through the same filter,
    mutes and favorites. They need no tag match. This is the only way they come in, so no filter is skipped.
-3. Score (`blend.ts`): taste, quality, twins and what the looks taught, each with its weight in `BLEND`. **A twin counts only with company**: nothing for a post one
+3. Score (`blend.ts`): taste, quality, twins and what the looks taught, each with its weight in `BLEND`. **Quality counts a share of Tune's Taste ↔ Popular** (`POPULAR`): a quarter in a week's posts, half when older ones
+   are among them (LAB.md W). **A twin counts only with company**: nothing for a post one
    of them has, full at six (LAB.md D). **And only as far as they've been right about you** (`twinTrust`): the share of what they agree on that is already a favorite of
    yours, from before the last week, the favorites they were found by left out: 5% or less, nothing (and nothing is asked for); 25%, all. **Looks have to earn it**: their weight grows with how many there are, times how
    well the fit from one half of them foretells the other half (AUC 0.52: nothing, 0.6: all). Someone who stops at anything teaches nothing. A "Not interested" always counts.

@@ -13,6 +13,16 @@ export interface Weights {
 /** Taste is 1. How each was settled: docs/pred-mode/LAB.md. Quality is Tune's Taste ↔ Popular. */
 export const BLEND: Omit<Weights, "quality"> = { twins: 0.5, long: 0.5, pass: 0.5 };
 
+/**
+ * How much of Tune's popularity weight Pred mode goes by: people favorite what fits them more than what everyone does, most of all while
+ * a post is new (LAB.md, W: 30 people it wasn't chosen on). Plain For You keeps it whole.
+ */
+export const POPULAR = { week: 0.25, older: 0.5 };
+/** (a day over the week: it was a week when the search went out) */
+const WEEK_MS = 8 * 86_400_000;
+export const popularShare = (posts: readonly Pick<Post, "created_at">[], now: number): number =>
+  posts.every((p) => now - Date.parse(p.created_at) <= WEEK_MS) ? POPULAR.week : POPULAR.older;
+
 /** What the looks say of a post: how likely a long look is, and a pass; `trust` in each, 0 to 1, grows with how many there are and how well they foretell each other. */
 export interface LooksSay {
   trust: { long: number; pass: number };

@@ -3,7 +3,7 @@ import type { Post } from "../../src/lib/e621/types";
 import { mediaKind } from "../../src/lib/e621/types";
 import { features, learnedScore } from "../../src/lib/recommend/learn";
 import { cohortQuality, rankAll, type Ranked } from "../../src/lib/recommend/rank";
-import { AGREE_FULL, agreed, BLEND, blend } from "../../src/lib/recommend/pred/blend";
+import { AGREE_FULL, agreed, BLEND, blend, POPULAR } from "../../src/lib/recommend/pred/blend";
 import { ASK_MAX, MIN_AGREE, twinCounts, twinTrust } from "../../src/lib/recommend/pred/twins";
 import { mix, TRY_EVERY, TRY_NEAR, unsure, STRETCH } from "../../src/lib/recommend/pred/mix";
 import { fitLooks, looksSay } from "../../src/lib/recommend/pred/model";
@@ -52,16 +52,39 @@ function trusted(x: Loaded): number {
   const before = [...twinCounts(x.twins, x.twinFavs)].filter(([id]) => !x.seeds.has(id) && born.get(id)! < x.at - x.pool.days * DAY && born.get(id)! >= x.at - Math.max(60, x.pool.days + 30) * DAY);
   return twinTrust(before, new Set(x.pool.train.map(x.idOf)));
 }
-const earned = (): Arm => (x, s) => {
+const earned = (quality = 1): Arm => (x, s) => {
   const trust = trusted(x);
-  return trust ? agree(BLEND.twins * trust)(x, s) : today(x, s);
+  return trust ? agree(BLEND.twins * trust, AGREE_FULL, quality)(x, s) : popular(quality)(x, s);
 };
 
+/** How much popularity counts for this person: what would have found most of what they favorited in the three weeks before the window. */
+const WEIGHTS = [0, 0.25, 0.5, 1, 1.5];
+const own = new WeakMap<Loaded, Promise<number>>();
+function weightOf(x: Loaded): Promise<number> {
+  let w = own.get(x);
+  if (!w) own.set(x, (w = (async () => {
+    const m = await x.month();
+    const past = m.pool.ranked.filter((r) => Date.parse(r.post.created_at) < x.at - 7 * DAY);
+    const liked = past.filter((r) => m.pool.hidden.has(x.idOf(r.post))).length;
+    if (liked < 10) return 0.5;
+    const hits = await Promise.all(WEIGHTS.map(async (q) => {
+      let n = 0;
+      for (let s = 0; s < 2; s++) n += rankAll(past, q, (r) => learnedScore(r.post, m.learned(s))).slice(0, 200).filter((r) => m.pool.hidden.has(x.idOf(r.post))).length;
+      return n;
+    }));
+    if (process.env.LAB_SURE) process.stderr.write(`weight ${WEIGHTS[hits.indexOf(Math.max(...hits))]} of ${hits.join(" ")}\n`);
+    return WEIGHTS[hits.indexOf(Math.max(...hits))];
+  })()));
+  return w;
+}
+/** That weight on the week; half on the month, which the three weeks before are part of. */
+const learnedWeight: Arm = async (x, s) => mixed(earned(x.pool.days === 7 ? await weightOf(x) : 0.5))(x, s);
+
 /** Only twins who agree count: nothing for one, the whole weight at `full` of them. Their finds need MIN_AGREE. As the app does it. */
-const agree = (w: number = BLEND.twins, full = AGREE_FULL): Arm => (x, s) => {
+const agree = (w: number = BLEND.twins, full = AGREE_FULL, quality = 1): Arm => (x, s) => {
   const n = twinCounts(x.twins, x.twinFavs);
   const all = [...x.pool.ranked, ...fromTwins(x, asked(x, n))];
-  const v = blend(all.map((r) => r.post), (p) => learnedScore(p, x.learned(s)), new Map(), { quality: 1, twins: 0, long: 0, pass: 0 });
+  const v = blend(all.map((r) => r.post), (p) => learnedScore(p, x.learned(s)), new Map(), { quality, twins: 0, long: 0, pass: 0 });
   return all
     .map((r, i) => ({ post: r.post, v: v[i] + w * agreed(n.get(x.idOf(r.post)) ?? 0, full) }))
     .sort((a, b) => b.v - a.v || x.idOf(b.post) - x.idOf(a.post))
@@ -139,7 +162,14 @@ const mood = (who: Viewer, w = MOOD, known = false): Arm => async (x, s) => {
 export const ARMS: Record<string, Arm> = {
   [BASELINE]: today,
   twins: earned(),
-  pred: mixed(earned()),
+  // what ships: popularity at a share of its weight (W, 2026-12-22)
+  pred: (x, s) => mixed(earned(x.pool.days === 7 ? POPULAR.week : POPULAR.older))(x, s),
+  // what every result before W calls "pred". Looks and mood below still count popularity whole: set them against this one
+  "pred-100": mixed(earned()),
+  "pred-75": mixed(earned(0.75)),
+  "pred-50": mixed(earned(0.5)),
+  "pred-25": mixed(earned(0.25)),
+  "pred-own": learnedWeight,
 
   past: past(0),
   "past-1000": past(1000),

@@ -282,7 +282,7 @@ export function TuneScreen() {
               <span>Taste</span>
               <span>Popular</span>
             </div>
-            <p className="tune-note">How much a post&rsquo;s favorites count beside how well its tags match yours. Moving it re-sorts the list.</p>
+            <p className="tune-note">How much a post&rsquo;s favorites count beside how well its tags match yours. Moving it re-sorts the list.{search.pred && " Pred mode counts them less than plain For You."}</p>
           </section>
 
           <div className="list-group tune-switches">

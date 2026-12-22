@@ -101,14 +101,14 @@ function Breakdown({ post, x, tags, look }: { post: Post; x: Explained | null; t
           <>
             <Row name="Place">
               {num(x.place)} of {num(x.of)}
-              {x.older && " older posts"}. By score alone {num(x.byValue)}; by taste and popularity alone {num(x.byPlain)}
+              {x.older && " older posts"}. By score alone {num(x.byValue)}; in plain For You {num(x.byPlain)}
             </Row>
             {(x.kind || x.team) && <Row name="Why">{[x.kind && KIND[x.kind], x.team && TEAM[x.team]].filter(Boolean).join(". ")}</Row>}
             <Row part="taste" name="Taste" v={x.taste}>
               Fits you better than {pct(x.taste)} of the posts found (tags add up to {signed(x.tags.sum)})
             </Row>
             <Row part="popular" name="Popular" v={x.popular}>
-              {num(post.stats.fav_count)} favorites, ahead of {pct(x.quality)} of posts its age{x.weight !== 1 && `, times ${two(x.weight)} from Tune`}
+              {num(post.stats.fav_count)} favorites, ahead of {pct(x.quality)} of posts its age{x.weight !== 1 && `, times ${two(x.weight)}`}
             </Row>
             {x.pred && (
               <>
@@ -251,7 +251,7 @@ export function DevPanel({ here, onRank }: { here: { q: SlideQueue }; onRank: ()
               </Row>
               <Row name="Dislikes">{o.down.length ? <Tags of={o.down} /> : "Nothing yet"}</Row>
               <Row part="popular" name="Popular">
-                Counts {two(o.weight)} times as much as taste (Taste or popular, in Tune)
+                Counts {two(o.weight)} times as much as taste{o.pred ? ". Tune sets it, and Pred mode takes a quarter of that this week, half for older posts" : " (Taste or popular, in Tune)"}
               </Row>
               {o.pred && (
                 <>

@@ -94,14 +94,14 @@ export interface Inside {
   learned: Map<string, number> | null;
   weights: Map<string, number>;
   implied?: Implied;
-  /** Taste ↔ Popular */
+  /** what popularity counted for beside taste: Taste ↔ Popular, in Pred mode a share of it */
   quality: number;
   /** the post as its taste was scored (Filter artists) */
   taste: (p: Post) => Post;
   /** the search that found each post first */
   from: ReadonlyMap<PostId, string>;
-  /** Pred mode's: each post's parts, the highest value first, and what they were made from */
-  pred?: { parts: ReadonlyMap<number, Parts>; twins: ReadonlyMap<number, number>; trust: number; looks: LooksFit | null };
+  /** Pred mode's: each post's parts, the highest value first, and what they were made from; `plain`: Taste ↔ Popular, whole */
+  pred?: { plain: number; parts: ReadonlyMap<number, Parts>; twins: ReadonlyMap<number, number>; trust: number; looks: LooksFit | null };
 }
 
 /**

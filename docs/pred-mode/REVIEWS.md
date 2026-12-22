@@ -153,3 +153,8 @@ Nothing for anyone who hasn't found it, but for the last. Taken:
 | 4 | With dev mode off every card drew again when the list changed | It follows the list only once it's on |
 
 Left: the version in Settings can only be tapped, not reached by keyboard. The mark is a button.
+
+## Popularity's share (2026-12-22, fresh reviewer)
+One finding in the app, taken: the share was worked out again whenever Tune's slider moved, so a week's list re-sorted days later jumped to the older posts' share. It goes by when the list was searched now; tested.
+In the docs: the week's figure is of 23 people, not 30; "the biggest gain so far" was wrong for the first 20 of a month; a README row said more than was tried. In the lab, looks and mood are to be set against `pred-100`.
+Checked and right: plain For You is untouched, and the weight learned per person sees none of the week it is judged by.
