@@ -368,6 +368,7 @@ export function createRec(
       cancelled = true;
     };
     running = true;
+    const before = known;
     known = hearts();
     merged = false;
     again = false;
@@ -436,6 +437,8 @@ export function createRec(
           }
         }
       } catch (e) {
+        // the favorites weren't read: hearts given since the last time they were still count as unread
+        if (!cancelled && !merged) known = before;
         if (!cancelled) patch({ error: e instanceof Error ? e.message : String(e) });
       } finally {
         if (!cancelled) {

@@ -186,6 +186,31 @@ test("a filter undone brings its ranking back, without ranking again", async ({ 
   expect(ranks(mock)).toBe(n);
 });
 
+test("a saved ranking still coming in as you scroll is brought back by a filter undone, too", async ({ page }) => {
+  const mock = await setup(page);
+  await open(page);
+  // a long ranking: its first batch of ids shows, the rest waits for the scroll
+  await page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.includes("ranked:"))!;
+    const v = JSON.parse(localStorage.getItem(k)!);
+    (v.at ? v : v.v).ids = Array.from({ length: 150 }, (_, i) => 1150 - i);
+    localStorage.setItem(k, JSON.stringify(v));
+  });
+  await page.reload();
+  await expect.poll(() => ids(page)).toContain(1150);
+  await page.waitForTimeout(1200);
+  await page.getByTestId("chip-score").click();
+  await page.getByTestId("score-50").click();
+  await expect.poll(() => mock.searches.some((s) => s.tags.includes("score:>=50") && RANK.test(s.tags))).toBe(true);
+  await page.waitForTimeout(1500);
+  const n = ranks(mock);
+  await page.getByTestId("chip-score").click();
+  await page.getByTestId("score-any").click();
+  await expect.poll(() => ids(page)).toContain(1150);
+  await page.waitForTimeout(800);
+  expect(ranks(mock)).toBe(n);
+});
+
 /** Favorites changed, so the pill stands, and each search of the next ranking takes `ms`. */
 async function stale(page: Page, ms: number) {
   const mock = await setup(page);

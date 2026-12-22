@@ -224,7 +224,8 @@ export function ForYouScreen() {
     const recent = (at: number | null) => at !== null && Date.now() - at < RANKED_TTL;
     const finished = (c: Choice) => {
       const f = reg.peek(keyOf(c))?.queue;
-      return !!f && f.exhausted && !f.error && recent(rankedAtOf(f));
+      // (a saved ranking played back is whole from the start: only its posts come in as you scroll)
+      return !!f && (f.exhausted || (!!c.restore && f.posts.length > 0)) && !f.error && recent(rankedAtOf(f));
     };
     const saved = storage.loadRanked(name);
     const fresh = saved && saved.key === filterKey && recent(saved.at) ? saved : null;
@@ -374,7 +375,7 @@ export function ForYouScreen() {
   const update = () => {
     if (nextReady) swap();
     // the list stays until the new one is ready; with none to keep, the new one shows itself being made
-    else if (q?.posts.length) rerank(true);
+    else if (q?.posts.length || rec.behind()) rerank(true);
     else if (choice) {
       setChoice({ ...choice, inputs, nonce: nextNonce(), restore: null });
       setRefresh(null);

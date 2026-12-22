@@ -396,4 +396,22 @@ describe("a ranking waits for the sync, and hearts given in the app reach it (au
     await settle();
     expect(api.getFavorites.mock.calls.length).toBe(n + 3);
   });
+
+  it("a check that fails leaves the hearts unread, so the next one is still asked for", async () => {
+    const h = { changed: 0, removed: 0 };
+    const { rec, settle } = await make(() => ({ ...h }));
+    rec.setAccount(CREDS, USER);
+    await settle();
+    h.changed++;
+    api.getFavorites.mockImplementationOnce(() => {
+      throw new Error("e621 is down");
+    });
+    rec.resync();
+    await settle();
+    expect(rec.store.get().error).toBe("e621 is down");
+    expect(rec.behind()).toBe("added");
+    rec.resync();
+    await settle();
+    expect(rec.behind()).toBeNull();
+  });
 });

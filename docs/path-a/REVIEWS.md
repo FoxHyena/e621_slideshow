@@ -1129,3 +1129,23 @@ Not taken, with why:
 
 A new reviewer had the fixes above. Nothing important found. Not taken: a refresh asked for while the first page is still loading says
 "ok" even if that load then fails. The screen already shows that load's own error with Try again, so a second message would repeat it.
+
+
+## For You keeps its list, round 1 (2026-12-21, audit slice 1)
+
+A fresh reviewer had the diff and the spec only. Nothing important found. Taken:
+
+1. **Undoing a chip ranked again when the list before it was a saved one** still coming in by batches of ids. Such a list is whole from
+   the start, so it is kept too. Test: `foryou-keep.spec.ts`.
+2. **A favorites check that failed counted the hearts as read**, so a pull said "Already fresh". They stay unread until a check has
+   read them. Test: `rec-seeds.test.ts`.
+3. **Update ranking over an empty list** ranked without looking for the favorites given since. It looks first now.
+
+Not taken, with why:
+
+- **A second sync right after the first shares its time limit.** The limit is on how long the reader waits in all, which is the point.
+- **A ranking done before the smooth scroll reaches the top would show the pill.** A ranking is several requests 0.55 s apart, the scroll
+  is under a second; and the pill then offers the same list.
+- **The lists kept for undoing a chip stay in memory when another account signs in directly.** Their key names the account, so they
+  can't show for another one, and the registry drops their posts with the account.
+- **A saved ranking under 30 minutes old shows at once, so a pill can follow it.** Meant: that list is what was on screen.
