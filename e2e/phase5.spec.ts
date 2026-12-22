@@ -263,7 +263,7 @@ for (const { tag, viewport } of SIZES) {
       await page.goto(`/ib-artist/${LONG_NAME}?play=ib8995.0`);
       await look("player-missing-fields", "player");
       await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
-      await page.goto("/for-you");
+      await page.goto("/popular");
       await look("popular", "post-card");
       await page.goto("/search");
       await page.getByTestId("ib-search-text").fill("🦊");
