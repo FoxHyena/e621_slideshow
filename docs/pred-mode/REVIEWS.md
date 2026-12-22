@@ -72,3 +72,38 @@ Ten findings; nine taken.
 | 8 | ⋯ › Pred mode didn't say what it is | "On, in Tune" |
 | 9 | "Picks" was never explained | "posts from Pred mode" |
 | 10 | The toast wraps to two lines | Left: the reviewer agreed |
+
+## Code review 3 (2026-12-22, fresh reviewer, on 96efc21)
+Nothing serious. Three fixed: a favorite made just before leaving For You wasn't credited; a twins request could go out after a switch-off; an open database reader was left behind.
+Writing a full log took 12 ms; now 2.5.
+
+## Method and privacy review (2026-12-22, fresh reviewer, on 96efc21)
+No leak found, and no account, id, key or art in the diff. Ten findings, all taken:
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | A held-out account could be scored without leaving a trace | Refused without `--held` and a reason; one look per part, logged |
+| 2 | "Proven" was said of the tuning accounts | They now "decide nothing", in the scorer and in LAB.md |
+| 3 | The made-up viewers' looks come from the favorites they're scored on | Said so: mechanics only |
+| 4 | "Noise" is the comparison sample's, not the people's | Said so in LAB.md |
+| 5 | Accounts share posts and come from one kind of person | The claim is only about active people who favorite a lot |
+| 6 | The lab asked for more twins' posts than the app does | The same limits in both |
+| 7 | The scoreboard's promise treats favorites as independent, and mood is off while comparing | "Roughly", in DECISIONS.md; Tune compares the two orders only |
+| 8 | The note didn't say e621 is asked while signed in, or for what else they favorited | It does |
+| 9 | Clear left the saved ranking | Deleted too |
+| 10 | The control for held-out accounts always used the same person's twins | Another for each |
+
+## The walk (2026-12-22, scripted, 375 and 1280, screenshots looked at)
+No jumps, no console errors, no slow task over 82 ms. Six findings:
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | Update ranking shows right after switching on, over the first card | As designed: the switch moves nothing by itself, and the pill sits where it does for any change in Tune |
+| 2 | In Play on a phone, the toast covers the info and tune buttons for a few seconds | Left: every toast in Play sits there. Worth its own fix |
+| 3 | Keep it and Escape dropped the focus on Clear's question | It goes back to Clear |
+| 4 | Another account found Pred mode on | A sign-out, or another account, turns it off |
+| 5 | A reason named a tag that's on every post | A second tag is named only when it counts at least half as much |
+| 6 | UX.md didn't match the words on screen | It does |
+
+Its three weakest things: it takes long to say anything (the comparison needs 100 posts each: fewer would name winners by luck); the learning is invisible (Post info and the count in
+Settings are the only signs); and Update ranking is by hand (the owner's rule: nothing moves by itself).

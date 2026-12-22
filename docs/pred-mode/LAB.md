@@ -85,7 +85,7 @@ The one look at people it wasn't tuned on. Noise: 0.22 and 0.24 posts in the top
 **Verdict: worse.** The +1.37 on the tuning accounts was partly luck and partly settings picked on them. The held-out accounts also favorite more than twice as much. By the bar,
 twins as they stood can't ship on.
 
-## D, second try: twins have to earn it, 2026-12-22 06:15
+## D, second try: twins have to earn it, 2026-12-22
 On the tuning accounts, the best clue to whom twins help was whether **what several twins agreed on before the window was already a favorite of theirs** (the favorites
 the twins were found by left out). The three people with none of that (5, 6 and 11) all lost by twins, 0.7 to 1.7 posts. Of the three with a quarter or more, two gained about 6 and one
 nothing. In between it says little: one with 11% gained 3.7, one with 19% lost 1.
@@ -103,7 +103,7 @@ It costs something here and was kept for being safer: someone else's twins now g
 Measured alone on top of the new twins, the cost of the mix in the top 20 was −0.43 (−0.70 to −0.18) on 30 days: 0.27 for two per artist, 0.14 for one per family. People favorite several
 versions of a picture, and the artist cap already holds them to two in 20, so the family rule went. Tries cost the first 20 nothing.
 
-## The final code on all 14 tuning accounts, 6 samples each, 2026-12-22 06:20
+## The final code on all 14 tuning accounts, 6 samples each, 2026-12-22
 These are the accounts the settings were picked on, so **none of this decides anything**; it was wrong about twins once already. Noise is how much today's For You moves
 between comparison samples: 0.22 posts (30 days) and 0.18 (7 days) in the top 20; 0.17 and 0.40 points in the top 200. In brackets, the 90% range.
 
