@@ -3430,3 +3430,12 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **The launch's fresh page still swaps at once** (the pill right after a launch): it is in hand, so there is nothing to wait for.
 - Rejected: keeping each screen's own copy of the old posts (seven copies of the same bookkeeping, and the player would page a feed
   the registry no longer had); merging new posts into the old queue (removed favorites and re-ordered pages can't be told apart).
+
+## 2026-12-21 — For You keeps its list, and counts new favorites the first time (audit slice 1)
+- **The first ranking waits for the favorites check** instead of ranking with last visit's profile and offering a second one moments
+  later. The wait has a limit (8 s for the check, 25 s for what's new in it), so a slow e621 can't hold the screen.
+- **Update ranking is an answer to a tap, so its list takes over by itself** near the top. This doesn't change "nothing re-ranks on
+  its own" (2026-12-07): a check that finds new favorites still only shows the pill.
+- **A favorite taken back doesn't start a check on return.** The profile can't leave one out without reading them all again, up to
+  dozens of requests; Refresh, Update ranking and the next visit do it.
+- Rejected: ranking at once and quietly swapping when the check ends (the list would change under the reader).
