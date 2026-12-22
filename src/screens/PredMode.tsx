@@ -3,12 +3,12 @@
 /** Pred mode's switch, and what it has kept (docs/pred-mode/UX.md). In Tune and in Settings › For You. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SwitchRow } from "@/components/v6";
-import { ahead, tally, type Tally } from "@/lib/recommend/pred/interleave";
+import { ahead, LOOKS, tally, type Tally } from "@/lib/recommend/pred/interleave";
 import { storage } from "@/lib/storage";
 import type { PredLog } from "@/pred/log";
 import { toast } from "@/shell/toast";
 import { getPrefs } from "@/state/prefs";
-import { needPred, predStore, useKept } from "@/state/pred";
+import { needPred, predStore, useKept, useTaste } from "@/state/pred";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 
@@ -39,25 +39,40 @@ export function PredNote() {
   );
 }
 
-const AHEAD = {
-  early: "Too early to tell",
-  even: "No clear difference so far",
-  pred: "Pred mode is ahead",
-  today: "For You is ahead",
-};
 const of = (t: Tally) => `${t.favs.toLocaleString("en")} of ${t.picks.toLocaleString("en")}`;
 
-/** The scoreboard: Pred mode against plain For You on your own favorites. In Tune, while Pred mode runs. */
+/** One comparison's count so far, and what it says. */
+function Score({ testId, a, b, names: [first, second], says }: { testId: string; a: Tally; b: Tally; names: [string, string]; says: { a: string; b: string } }) {
+  const now = ahead(a, b);
+  return (
+    <p className="tune-note" data-testid={testId} role="status">
+      You favorited {of(a)} posts {first}, and {of(b)} {second}. <b>{now === "early" ? "Too early to tell" : now === "even" ? "No clear difference so far" : says[now]}.</b>
+    </p>
+  );
+}
+
+/**
+ * The scoreboard, on your own favorites: Pred mode against plain For You, or against itself without what your looks taught. One at a
+ * time, as each takes places in the list. In Tune, while Pred mode runs.
+ */
 export function PredCompare() {
   const prefs = getPrefs();
-  const on = useStore(prefs.store, (p) => !!p.search.predCompare);
+  const on = useStore(prefs.store, (p) => p.search.predCompare);
   // (there from the start: it may take a moment to load what it kept)
   const running = useStore(predStore, (s) => s.on);
   const pred = useStore(predStore, (s) => s.pred);
   const looks = useKept(pred?.log, (k) => k?.looks);
-  const t = useMemo(() => tally(looks ?? []), [looks]);
+  // (drawn again when what your looks taught changes)
+  useTaste(pred);
+  const [mine, today] = useMemo(() => tally(looks ?? []), [looks]);
+  const [seeing, blind] = useMemo(() => tally(looks ?? [], LOOKS), [looks]);
   if (!running) return null;
-  const any = t.pred.picks + t.today.picks > 0;
+  const set = (predCompare: boolean | "looks") => prefs.setSearch({ ...prefs.store.get().search, predCompare });
+  const none = (testId: string, line: string) => (
+    <p className="tune-note" data-testid={testId} role="status">
+      {pred ? line : "Counting\u2026"}
+    </p>
+  );
   return (
     <>
       <div className="list-group tune-switches">
@@ -65,21 +80,29 @@ export function PredCompare() {
           title="Compare with For You"
           wrap
           line="Half your posts come from plain For You, so you can see which you favorite more"
-          on={on}
-          set={(predCompare) => prefs.setSearch({ ...prefs.store.get().search, predCompare })}
+          on={on === true}
+          set={set}
           testId="pred-compare"
         />
+        <SwitchRow
+          title="Does looking time help?"
+          wrap
+          line="Mixes in a ranking that ignores looking time and Not interested, and counts only where the two differ"
+          on={on === "looks"}
+          set={(yes) => set(yes && "looks")}
+          testId="pred-compare-looks"
+        />
       </div>
-      {(on || any) && (
-        <p className="tune-note" data-testid="pred-score" role="status">
-          {any ? (
-            <>
-              You favorited {of(t.pred)} posts from Pred mode, and {of(t.today)} from plain For You. <b>{AHEAD[ahead(t.pred, t.today)]}.</b>
-            </>
-          ) : (
-            pred ? "Counts start with the next ranking." : "Counting\u2026"
-          )}
-        </p>
+      {/* (under both switches: a line that comes or goes moves neither) */}
+      {mine.picks + today.picks > 0 ? (
+        <Score testId="pred-score" a={mine} b={today} names={["from Pred mode", "from plain For You"]} says={{ a: "Pred mode is ahead", b: "For You is ahead" }} />
+      ) : (
+        on === true && none("pred-score", "Counts start with the next ranking.")
+      )}
+      {seeing.picks + blind.picks > 0 ? (
+        <Score testId="pred-looks-score" a={seeing} b={blind} names={["placed with looking time", "placed without it"]} says={{ a: "You favorite more with it", b: "You favorite more without it" }} />
+      ) : (
+        on === "looks" && none("pred-looks-score", pred?.knowsLooks() ? "Counts start with the next ranking." : "Pred mode hasn\u2019t learned enough from how long you look yet, so there\u2019s nothing to compare.")
       )}
     </>
   );

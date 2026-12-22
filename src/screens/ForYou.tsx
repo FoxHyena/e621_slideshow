@@ -85,6 +85,15 @@ const CHECK_MS = 8_000;
 const LEARN_MS = 25_000;
 /** How long a ranking waits for Pred mode's code and what it kept, before it goes as if the switch were off. */
 const PRED_MS = 3_000;
+/** Whose pick each post is, as it is saved. */
+const byTeam = (ids: number[], teams: NonNullable<SlideQueue["teams"]>): RankedList["teams"] => {
+  const out: NonNullable<RankedList["teams"]> = {};
+  for (const id of ids) {
+    const t = teams.get(id);
+    if (t) (out[t] ??= []).push(id);
+  }
+  return out;
+};
 /** …and longer for the ranking it saved: played back without it, that list has no reasons and "Not interested" can't reach it. */
 const PRED_SAVED_MS = 12_000;
 /** The rankings of other filters kept, so a chip undone brings its list back. */
@@ -197,7 +206,7 @@ export function ForYouScreen() {
   const { pred: predMode, failed: predFailed } = useStore(predStore, (s) => s);
   const taste = useTaste(predMode);
   const pred = taste ? predMode : null;
-  const compare = useStore(prefs.store, (p) => !!p.search.predCompare);
+  const compare = useStore(prefs.store, (p) => p.search.predCompare);
   const predComing = predOn && !pred && !predFailed;
   const [predLate, setPredLate] = useState(false);
   useEffect(() => {
@@ -222,7 +231,7 @@ export function ForYouScreen() {
   // (one that isn't kept has a new one each visit, which says nothing)
   const predEpoch = useKept(pred?.log.durable ? pred.log : null, (k) => k?.epoch ?? null);
   // (off reads as before the switch, so a ranking saved then isn't offered as stale)
-  const inputs = inputsOf(r, [breadth, rounds, ...(pred ? [...(compare ? ["compare"] : []), "pred", predEpoch] : [])]);
+  const inputs = inputsOf(r, [breadth, rounds, ...(pred ? [...(compare ? [compare === "looks" ? "compare looks" : "compare"] : []), "pred", predEpoch] : [])]);
   const canRank = ready && !!name && plan.length > 0;
   const inputsRef = useRef(inputs);
   useEffect(() => {
@@ -384,7 +393,7 @@ export function ForYouScreen() {
     // (the older posts under a Pred ranking are looked for again)
     const { olderFrom, kinds, teams } = q as SlideQueue;
     const ids = q.posts.slice(0, Math.min(RANKED_MAX, olderFrom ?? RANKED_MAX)).map((p) => e6Number(p.id));
-    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: { pred: ids.filter((id) => teams.get(id) === "pred"), today: ids.filter((id) => teams.get(id) === "today") } }) }) });
+    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) }) });
   }, [done, q, choice, name, qw, left, moved, predEpoch]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a

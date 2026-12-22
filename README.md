@@ -155,6 +155,7 @@ An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn
 - **Not interested** (a post's ⋯) hides it and shows less like it. **Post info** says why a post is there. When the week runs out, older
   posts you haven't seen follow.
 - **Compare with For You** (in Tune) weaves both rankings together and counts which one's posts you favorite more.
+- **Does looking time help?** (in Tune) does the same for Pred mode with and without what it learned from how long you look.
 
 On 10 public accounts it had never seen, Pred mode's first 20 posts held 7.7 later favorites on average, against 5.3 for plain For You. On another 10 it made no clear difference (5.8 against 6.0). The gain is
 uneven: a few people gain a lot, most little. That is people with your taste and the mix; what looks add isn't known yet.

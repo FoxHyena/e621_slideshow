@@ -2,6 +2,8 @@
  * Looks: how long one post was in front of you, and what you did with it (docs/pred-mode/GOAL.md §2 A).
  * Pure: the clock is given the time, so tests and the lab drive it.
  */
+import type { Team } from "./interleave";
+
 export type Surface = "feed" | "grid" | "viewer" | "play" | "page";
 export type Media = "image" | "gif" | "video";
 export type Did = "open" | "zoom" | "pause" | "back" | "skip" | "fav" | "artist" | "no";
@@ -20,10 +22,10 @@ export interface Look {
   did?: Did[];
   /** its place in the list */
   n?: number;
-  /** what put it there: today's ranking, pred mode's, a twin, a try, or none of For You's */
+  /** what put it there: whose pick it was while two rankings are compared, a twin, a try, or none of For You's */
   by?: Source;
 }
-export type Source = "today" | "pred" | "twin" | "try";
+export type Source = Team | "twin" | "try";
 
 export interface Front {
   id: number;

@@ -4,7 +4,7 @@ import { e6Number, type PostId } from "@/lib/ib/ids";
 import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
 import { BLEND, blendParts } from "@/lib/recommend/pred/blend";
-import { teamDraft, type Team } from "@/lib/recommend/pred/interleave";
+import { FOR_YOU, LOOKS, teamDraft, type Team } from "@/lib/recommend/pred/interleave";
 import { mix, STRETCH, TRY_NEAR, unsure } from "@/lib/recommend/pred/mix";
 import { inMood, type moodOf } from "@/lib/recommend/pred/mood";
 import { looksSay, type LooksFit } from "@/lib/recommend/pred/model";
@@ -52,8 +52,10 @@ export interface PredOptions {
   pinned: ReadonlySet<string>;
   /** the searches for the posts before the window, further back each time, or null when that was all; none when Date was set by hand */
   older?: (i: number) => TagQuery[] | null;
-  /** weave in the plain ranking's picks, to compare the two (interleave.ts): who picks first in each round */
+  /** weave in another ranking's picks, to compare the two (interleave.ts): who picks first in each round */
   coin?: (round: number) => boolean;
+  /** which other one: plain For You's (when missing), or this one without what your looks taught */
+  against?: "looks";
   /** posts shown in the lists before this one */
   shown?: ReadonlySet<PostId>;
 }
@@ -97,33 +99,47 @@ export class PredQueue extends RecommendedQueue {
 
   protected override order(found: Ranked[], quality: number, taste: (r: Ranked) => number = (r) => r.score): Ranked[] {
     const of = new Map(found.map((r) => [r.post, r]));
-    const parts = blendParts(found.map((r) => r.post), (p) => taste(of.get(p)!), this.twins, { ...BLEND, twins: BLEND.twins * (this.o.trust ?? 1), quality }, looksSay(this.o.looks));
+    const mine = this.arrange(found, of, quality, taste, this.o.looks);
+    this.values = mine.values;
+    this.kinds.clear();
+    for (const [id, k] of mine.kinds) this.kinds.set(id, k);
+    if (!this.o.coin) {
+      this.take(this.after);
+      return mine.posts.map((p) => of.get(p)!);
+    }
+    const idOf = (p: Post) => e6Number(p.id);
+    const blind = this.o.against === "looks" ? this.arrange(found, of, quality, taste, null) : null;
+    // (or today's own order, of what today's would have found)
+    const other = blind?.posts ?? rankAll(found.filter((r) => r.score > 0), quality, taste).map((r) => r.post);
+    const draft = teamDraft(mine.posts.map(idOf), other.map(idOf), this.o.coin, blind ? LOOKS : FOR_YOU, !!blind);
+    this.teams?.clear();
+    for (const [id, team] of draft.by) {
+      this.teams?.set(id, team);
+      if (team !== "today" && team !== "blind") continue;
+      // why it's there is the other's to say
+      const kind = blind?.kinds.get(id);
+      if (kind) this.kinds.set(id, kind);
+      else this.kinds.delete(id);
+    }
+    this.take(this.after);
+    const byId = new Map(found.map((r) => [idOf(r.post), r]));
+    return draft.order.map((id) => byId.get(id)!);
+  }
+
+  /** Pred mode's order of these, with what `looks` taught or without; why each is there, and what it was ranked by. */
+  private arrange(found: Ranked[], of: ReadonlyMap<Post, Ranked>, quality: number, taste: (r: Ranked) => number, looks: LooksFit | null) {
+    const parts = blendParts(found.map((r) => r.post), (p) => taste(of.get(p)!), this.twins, { ...BLEND, twins: BLEND.twins * (this.o.trust ?? 1), quality }, looksSay(looks));
     const order = found.map((r, i) => ({ r, p: parts[i] })).sort((a, b) => b.p.value - a.p.value || byRank(a.r, b.r));
     const posts = order.map((x) => x.r.post);
     const tries = this.fit ? unsure(posts.slice(0, TRY_NEAR), this.fit, order.map((x) => x.p.quality)) : [];
     const { posts: out, tried } = mix(posts, { pinned: this.o.pinned, tries });
-    this.kinds.clear();
-    this.values = new Map(order.map((x) => [e6Number(x.r.post.id), x.p.value]));
+    const kinds = new Map<number, Kind>();
     for (const { r, p } of order) {
       const id = e6Number(r.post.id);
       const kind = tried.has(id) ? "try" : r.score <= 0 && p.twins > 0 ? "twins" : kindOf(p);
-      if (kind) this.kinds.set(id, kind);
+      if (kind) kinds.set(id, kind);
     }
-    if (!this.o.coin) {
-      this.take(this.after);
-      return out.map((p) => of.get(p)!);
-    }
-    // today's own order, of what today's would have found
-    const plain = rankAll(found.filter((r) => r.score > 0), quality, taste).map((r) => e6Number(r.post.id));
-    const draft = teamDraft(out.map((p) => e6Number(p.id)), plain, this.o.coin);
-    this.teams?.clear();
-    for (const [id, team] of draft.by) {
-      this.teams?.set(id, team);
-      if (team === "today") this.kinds.delete(id);
-    }
-    this.take(this.after);
-    const byId = new Map(found.map((r) => [e6Number(r.post.id), r]));
-    return draft.order.map((id) => byId.get(id)!);
+    return { posts: out, kinds, values: new Map(order.map((x) => [e6Number(x.r.post.id), x.p.value])) };
   }
 
   /** Whose each post is, while the two rankings are compared. */
@@ -297,7 +313,7 @@ export class PredListQueue extends IdListQueue {
       ...rest,
     );
     this.kinds = new Map(by);
-    if (teams) this.teams = new Map([...teams.pred.map((id) => [id, "pred"] as const), ...teams.today.map((id) => [id, "today"] as const)]);
+    if (teams) this.teams = new Map((Object.entries(teams) as [Team, number[]][]).flatMap(([t, ids]) => ids.map((id) => [id, t] as const)));
     this.rules = rest[0].rules;
     this.ctx = rest[0].ctx;
     this.why = whyOf(this.kinds, looks, (p) => e6Number(p.id));

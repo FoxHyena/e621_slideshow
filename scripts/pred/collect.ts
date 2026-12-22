@@ -1,7 +1,8 @@
 // Pred mode's lab, step 1: read what scoring needs from e621, into .lab-cache/ (gitignored).
 //   node scripts/pred/run.mjs collect [--fresh]
+//   BACKTEST_USERS=a,b node scripts/pred/run.mjs collect --named    these people, and others with their taste; reads only them
 // Safe to stop and start again: every answer is kept. Accounts are numbers in everything it prints.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Post } from "../../src/lib/e621/types";
 import { e6Number } from "../../src/lib/ib/ids";
@@ -16,6 +17,7 @@ const FILE = join(PRIVATE, "accounts.json");
 const WANT = 24;
 const TUNE = 14;
 const FRESH = 10;
+const SIMILAR = 10;
 const log = (m: string) => process.stderr.write(`${new Date().toTimeString().slice(0, 8)} ${m} (${net.sent} sent)\n`);
 
 const shuffle = <T>(xs: T[]): T[] => {
@@ -38,14 +40,14 @@ async function people(seed: number): Promise<number[]> {
   return able;
 }
 
-/** The first `want` of them with ten of last week's uploads among their newest favorites, none of them in `not`. */
-async function active(from: number[], at: number, want: number, not: ReadonlySet<number>): Promise<number[]> {
+/** The first `want` of them with ten uploads of the last `days` among their newest favorites, none of them in `not`. */
+async function active(from: number[], at: number, want: number, not: ReadonlySet<number>, days = 7): Promise<number[]> {
   const out: number[] = [];
   for (const id of from) {
     if (out.length >= want) break;
     if (not.has(id)) continue;
     const first = await getFavorites(id, 1).catch(() => []);
-    if (first.filter((p) => !isExcluded(p) && Date.parse(p.created_at) >= at - 7 * DAY).length >= 10) out.push(id);
+    if (first.filter((p) => !isExcluded(p) && Date.parse(p.created_at) >= at - days * DAY).length >= 10) out.push(id);
   }
   return out;
 }
@@ -81,18 +83,58 @@ async function chooseFresh(kept: { at: number; accounts: Account[] }): Promise<{
   return out;
 }
 
+/**
+ * `--named`: the people in BACKTEST_USERS, who said yes, and SIMILAR more with their taste: found as twins are, by who favorited the same
+ * lesser-known posts, with ten favorites from the last month (ten from the last week, as the rest have, left one of 83). Nothing is ever tuned on either. Someone in the lab already keeps their number.
+ */
+async function chooseNamed(kept: { at: number; accounts: Account[] }): Promise<{ at: number; accounts: Account[] }> {
+  if (existsSync(".env.backtest")) process.loadEnvFile(".env.backtest");
+  const accounts = [...kept.accounts];
+  const add = (id: number, set: Account["set"]) => accounts.push({ n: accounts.length + 1, id, set });
+  for (const name of (process.env.BACKTEST_USERS ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+    const id = await findUser(name);
+    if (!id) log("one name in BACKTEST_USERS wasn't found");
+    else if (accounts.some((a) => a.id === id)) log(`one of them is account ${accounts.find((a) => a.id === id)!.n} already`);
+    else add(id, "named");
+  }
+  const want = SIMILAR - accounts.filter((a) => a.set === "similar").length;
+  if (want > 0) {
+    const like = new Map<number, number>();
+    for (const a of accounts.filter((x) => x.set === "named")) {
+      const x = await prepare(a, kept.at);
+      const by: { favCount: number; by: Favoriter[] }[] = [];
+      for (const s of pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < kept.at - 30 * DAY))) by.push({ favCount: s.stats.fav_count, by: await favoriters(e6Number(s.id)) });
+      const size = new Map(by.flatMap((s) => s.by.map((f) => [f.id, f.favorites] as const)));
+      for (const t of pickTwins(by, a.id, 200)) if (size.get(t.id)! >= 500 && size.get(t.id)! <= 10_000) like.set(t.id, Math.max(like.get(t.id) ?? 0, t.sim));
+    }
+    const near = [...like].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+    log(`${near.length} people with their taste and 500 to 10,000 favorites`);
+    for (const id of await active(near, kept.at, want, new Set(accounts.map((a) => a.id)), 30)) add(id, "similar");
+  }
+  const out = { ...kept, accounts };
+  writeFileSync(FILE, JSON.stringify(out, null, 1));
+  return out;
+}
+
+const named = process.argv.includes("--named");
 const chosen = await chooseAccounts();
-const { at, accounts } = process.argv.includes("--fresh") ? await chooseFresh(chosen) : chosen;
-log(`${accounts.length} accounts: ${accounts.filter((a) => a.set === "tune").length} to tune on, ${accounts.filter((a) => a.set === "held").length} held out, ${accounts.filter((a) => a.set === "fresh").length} fresh`);
+const { at, accounts: everyone } = named ? await chooseNamed(chosen) : process.argv.includes("--fresh") ? await chooseFresh(chosen) : chosen;
+const accounts = named ? everyone.filter((a) => a.set === "named" || a.set === "similar") : everyone;
+if (named) log(`${accounts.filter((a) => a.set === "named").length} named, ${accounts.filter((a) => a.set === "similar").length} with their taste`);
+else log(`${accounts.length} accounts: ${accounts.filter((a) => a.set === "tune").length} to tune on, ${accounts.filter((a) => a.set === "held").length} held out, ${accounts.filter((a) => a.set === "fresh").length} fresh`);
 
 for (let p = 1; p <= NEG_RANDOM_PAGES; p++) await searchPosts(NEG_RANDOM, p, 320);
 for (let p = 1; p <= 5; p++) await searchPosts(NEG_POPULAR, p, 320);
 log("comparison posts read");
 
-/** who is wholly in: only they can be scored where a look counts */
-const whole: number[] = [];
-rmSync(join(CACHE, "collected"), { force: true });
+/** who is wholly in, kept account by account so a stop loses none: only they can be scored where a look counts */
+const DONE = join(CACHE, "collected");
+const isIn = (n: number, yes: boolean) => {
+  const had = existsSync(DONE) ? (JSON.parse(readFileSync(DONE, "utf8")) as number[]) : [];
+  writeFileSync(DONE, JSON.stringify([...had.filter((x) => x !== n), ...(yes ? [n] : [])]));
+};
 for (const a of accounts) {
+  isIn(a.n, false);
   try {
     const x = await prepare(a, at);
     for (const days of WINDOWS) await candidates(x, days);
@@ -107,10 +149,9 @@ for (const a of accounts) {
       if (posts.length) read++;
     }
     log(`account ${a.n} (${a.set}): ${x.favs.length} favorites, ${seeds.length} seeds, ${twins.length} twins, ${read} readable`);
-    whole.push(a.n);
+    isIn(a.n, true);
   } catch (e) {
     log(`account ${a.n}: failed, ${e instanceof Error ? e.message : "unknown"}`);
   }
 }
-writeFileSync(join(CACHE, "collected"), JSON.stringify(whole));
 log("collected");

@@ -58,8 +58,8 @@ export interface SearchSettings {
   qualityWeight?: number;
   /** Pred mode (docs/pred-mode): For You also learns from how long you look at posts. Off by default; missing is off. */
   pred?: boolean;
-  /** Pred mode's scoreboard: half of For You's posts come from the plain ranking, to compare (Tune). Missing is off. */
-  predCompare?: boolean;
+  /** Pred mode's scoreboard (Tune): another ranking's posts are woven in, to compare: plain For You's, or (`looks`) Pred mode's without your looks. Missing is off. */
+  predCompare?: boolean | "looks";
   tags: string;
   ratings: { s: boolean; q: boolean; e: boolean };
   media: { image: boolean; gif: boolean; video: boolean };

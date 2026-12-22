@@ -6,6 +6,7 @@ import { openFitter } from "./fits";
 import { openTaste, type TasteKeeper } from "./taste";
 import { e6Number } from "@/lib/ib/ids";
 import { features } from "@/lib/recommend/learn";
+import { looksSay } from "@/lib/recommend/pred/model";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { getRec, shownTeamOf } from "@/state/rec";
 import { openTonight } from "./tonight";
@@ -25,8 +26,10 @@ export interface Pred {
   log: PredLog;
   /** its own profile and fit: what For You ranks with (null until the first one is made) */
   taste: TasteKeeper;
+  /** whether what your looks taught weighs on a ranking yet */
+  knowsLooks(): boolean;
   /** a new ranking, from the arguments today's queue takes */
-  rank(how: Pick<PredOptions, "pinned" | "older"> & { compare?: boolean }, ...args: QueueArgs): PredQueue;
+  rank(how: Pick<PredOptions, "pinned" | "older"> & { compare?: boolean | "looks" }, ...args: QueueArgs): PredQueue;
   /** a saved one, from the arguments the restored list takes */
   replay(saved: Pick<RankedList, "ids" | "by" | "teams">, ...rest: ReplayArgs): PredListQueue;
   /** "Not interested": out of the list, remembered, and undone by the function it answers */
@@ -78,12 +81,16 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
     name,
     log,
     taste,
+    knowsLooks: () => {
+      const say = looksSay(taste.store.get()?.looks ?? null);
+      return !!say && say.trust.long + say.trust.pass > 0;
+    },
     rank: ({ compare, ...how }, ...args) => {
       log.settle();
       // the same coin through a ranking, so a re-sort weaves alike
       const flips: boolean[] = [];
       const coin = compare ? (round: number) => (flips[round] ??= Math.random() < 0.5) : undefined;
-      return list(new PredQueue({ ...how, coin, kept: log.store.get, ...byTwins(), looks: taste.store.get()?.looks ?? null }, ...args));
+      return list(new PredQueue({ ...how, coin, against: compare === "looks" ? compare : undefined, kept: log.store.get, ...byTwins(), looks: taste.store.get()?.looks ?? null }, ...args));
     },
     replay: (saved, ...rest) => list(new PredListQueue(log.store.get, taste.store.get()?.looks ?? null, saved, ...rest)),
     notInterested(post) {

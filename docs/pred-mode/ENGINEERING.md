@@ -96,6 +96,10 @@ it was first seen. Posts one side
 adds after the other has run out are nobody's. Nothing is said before 100 posts each and 12 favorites, then only at 20 to 1 evidence (a running Bayes factor), which
 stays honest however often it is looked at. "Plain For You" is today's formula on Pred mode's own fit.
 
+`predCompare: "looks"` is the other comparison: Pred mode against itself without what the looks taught (`arrange(…, null)`; "Not interested" teaches the same fit, so it is left
+out too, though the hidden posts stay hidden). The two orders are nearly the same, so a post both would add next is nobody's (`apart`), and only where they differ is anything counted. With nothing
+learned the orders are one and nothing is. Its picks are `looks` and `blind`, apart from `pred` and `today` in the same log. A favorite counts only from the look that placed the post on.
+
 ## Which posts were in front
 - Feed: an effect of its own in FeedView, from the middle card, with a cleanup, e621 posts only. (`noteHere` says null at the top of the list.)
 - Grid: `GridSeen`, a first-in-view time per tile; a tile fully in view for 1 s was seen.

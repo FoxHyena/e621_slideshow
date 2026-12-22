@@ -128,3 +128,16 @@ No crash, no leak, no request with the switch off. Six findings, all taken:
 ## Found by building it (2026-12-22)
 The production build never finished: the worker imported the file that makes it, which Turbopack (Next 16.4.6) can't get out of. The dev server and every test were fine with it. What the worker does
 is now in a file of its own, `runFit.ts`. The build passes, the budgets hold (206.7 KB of 210, 230.7 of 234 with Inkbunny), and `pred.spec` passes on the production build.
+
+## The looks comparison (2026-12-22, fresh reviewer)
+Nothing serious in the app; plain For You's comparison is as it was. Taken:
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | The lab's list of who is wholly in was deleted at a start and lost by a stop | Written account by account |
+| 2 | A favorite made in one comparison could count for the other if the post came back | Counts only from the look that placed it on; tested |
+| 3 | `--named` or `--similar` without a question scored the tuning accounts | Refused |
+| 4 | "Looking time helps" claims more than was measured | "You favorite more with it" |
+| 5 | Older posts and a reload weren't tested for it | Tested |
+
+Left: an artist can pass the cap where two lists meet (as before, on both sides alike), and a comparison that stays at "Too early to tell" doesn't say why; the counts beside it do.

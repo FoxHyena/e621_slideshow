@@ -1,30 +1,50 @@
-/** Pred mode against plain For You on your own favorites (docs/pred-mode/GOAL.md §2 G): one list woven from both, and who is ahead. */
+/**
+ * Two rankings against each other on your own favorites (docs/pred-mode/GOAL.md §2 G): one list woven from both, and who is ahead.
+ * Pred mode against plain For You (`pred`, `today`), or against itself without what your looks taught (`looks`, `blind`).
+ */
 
-export type Team = "pred" | "today";
+export type Team = "pred" | "today" | "looks" | "blind";
+export type Sides = readonly [Team, Team];
+export const FOR_YOU: Sides = ["pred", "today"];
+export const LOOKS: Sides = ["looks", "blind"];
 
 /**
  * Team-draft interleaving (Radlinski and others, 2008): in each round a coin says who picks first, then each side adds its best post not
  * in the list yet. Neither gets better places than the other, so favorites can be counted against each other. Posts left when one side
- * has run out are nobody's: they have no counterpart.
+ * has run out are nobody's: they have no counterpart. `apart`: a post both would add next is nobody's either. Two orders that are nearly
+ * the same are then judged only where they differ, instead of on the coin.
  */
-export function teamDraft(pred: readonly number[], today: readonly number[], coin: (round: number) => boolean): { order: number[]; by: Map<number, Team> } {
+export function teamDraft(
+  a: readonly number[],
+  b: readonly number[],
+  coin: (round: number) => boolean,
+  [first, second]: Sides = FOR_YOU,
+  apart = false,
+): { order: number[]; by: Map<number, Team> } {
   const by = new Map<number, Team>();
   const order: number[] = [];
   const used = new Set<number>();
-  const at = { pred: 0, today: 0 };
-  const lists = { pred, today };
-  const pick = (t: Team): number | null => {
-    const l = lists[t];
-    while (at[t] < l.length && used.has(l[at[t]])) at[t]++;
-    if (at[t] >= l.length) return null;
-    used.add(l[at[t]]);
-    order.push(l[at[t]]);
-    return l[at[t]];
+  const sides = { a: { team: first, list: a, at: 0 }, b: { team: second, list: b, at: 0 } };
+  type Side = (typeof sides)["a"];
+  const next = (s: Side): number | null => {
+    while (s.at < s.list.length && used.has(s.list[s.at])) s.at++;
+    return s.list[s.at] ?? null;
   };
-  for (let round = 0; at.pred < pred.length || at.today < today.length; round++) {
-    const teams: Team[] = coin(round) ? ["pred", "today"] : ["today", "pred"];
-    const got = teams.map(pick);
-    if (got[0] !== null && got[1] !== null) teams.forEach((t, i) => by.set(got[i]!, t));
+  const pick = (s: Side): number | null => {
+    const id = next(s);
+    if (id === null) return null;
+    used.add(id);
+    order.push(id);
+    return id;
+  };
+  for (let round = 0; next(sides.a) !== null || next(sides.b) !== null; round++) {
+    if (apart && next(sides.a) === next(sides.b)) {
+      pick(sides.a);
+      continue;
+    }
+    const turn = coin(round) ? [sides.a, sides.b] : [sides.b, sides.a];
+    const got = turn.map(pick);
+    if (got[0] !== null && got[1] !== null) turn.forEach((s, i) => by.set(got[i]!, s.team));
   }
   return { order, by };
 }
@@ -33,7 +53,8 @@ export interface Tally {
   picks: number;
   favs: number;
 }
-export type Ahead = "early" | "pred" | "today" | "even";
+/** `a`: the first side; `b`: the second. */
+export type Ahead = "early" | "a" | "b" | "even";
 
 /** Picks each side needs, and favorites both together, before anything is said. */
 export const MIN_PICKS = 100;
@@ -55,21 +76,22 @@ export function evidence(a: number, b: number, p = 0.5): number {
   return Math.exp(log);
 }
 
-export function ahead(pred: Tally, today: Tally): Ahead {
-  if (Math.min(pred.picks, today.picks) < MIN_PICKS || pred.favs + today.favs < MIN_FAVS) return "early";
-  if (evidence(pred.favs, today.favs, pred.picks / (pred.picks + today.picks)) >= EVIDENCE) return pred.favs * today.picks > today.favs * pred.picks ? "pred" : "today";
-  return Math.min(pred.picks, today.picks) >= EVEN_AT ? "even" : "early";
+export function ahead(a: Tally, b: Tally): Ahead {
+  if (Math.min(a.picks, b.picks) < MIN_PICKS || a.favs + b.favs < MIN_FAVS) return "early";
+  if (evidence(a.favs, b.favs, a.picks / (a.picks + b.picks)) >= EVIDENCE) return a.favs * b.picks > b.favs * a.picks ? "a" : "b";
+  return Math.min(a.picks, b.picks) >= EVEN_AT ? "even" : "early";
 }
 
-/** What was seen of each side's picks, and favorited: a post once, by whoever placed it when it was first seen. */
-export function tally(looks: readonly { id: number; by?: string; did?: readonly string[] }[]): Record<Team, Tally> {
-  const who = new Map<number, Team>();
+/** What was seen of each side's picks, and favorited: a post once, by whoever placed it when it was first seen. `looks`: oldest first. */
+export function tally(looks: readonly { id: number; by?: string; did?: readonly string[] }[], [first, second]: Sides = FOR_YOU): [Tally, Tally] {
+  const who = new Map<number, 0 | 1>();
   const favs = new Set<number>();
   for (const l of looks) {
-    if ((l.by === "pred" || l.by === "today") && !who.has(l.id)) who.set(l.id, l.by);
-    if (l.did?.includes("fav")) favs.add(l.id);
+    if ((l.by === first || l.by === second) && !who.has(l.id)) who.set(l.id, l.by === first ? 0 : 1);
+    // (a favorite from before either placed it says nothing of them)
+    if (who.has(l.id) && l.did?.includes("fav")) favs.add(l.id);
   }
-  const out = { pred: { picks: 0, favs: 0 }, today: { picks: 0, favs: 0 } };
+  const out: [Tally, Tally] = [{ picks: 0, favs: 0 }, { picks: 0, favs: 0 }];
   for (const [id, t] of who) {
     out[t].picks++;
     if (favs.has(id)) out[t].favs++;

@@ -20,7 +20,7 @@ Totals only. Accounts are numbers; who they are stays in `private/`.
 - "Noise" is only how much a score moves with the comparison sample. How much it moves with the people is what the 90% range says, and that is far wider.
 - How far twins are trusted is judged on what they agreed on before the window: from 60 days ago to 7 in the 7-day scores, as in the app, but only to 30 in the 30-day ones,
   so those trust them on less. In use, posts twins bring can be favorited because they were shown, which adds to their trust; the lab can't see that.
-- No one's looks are in here at all. Whether looking time helps is for Compare with For You to say.
+- No one's looks are in here at all. Whether looking time helps is for **Does looking time help?**, in Tune, to say.
 
 ## Baseline checks before any app change, 2026-12-22
 - Typecheck, lint: pass. Unit: 1,558 of 1,558.
@@ -153,4 +153,15 @@ luck (−0.17 to 0.91). That sum was worked out afterwards, and the held-out hal
 - **It isn't an even gain.** Two people of the 20 gained 9 posts each and carry most of it. For half of them nothing much changes. One, in the held-out ten, loses 3.5.
 - It took a second try, after a failure. The second try had its own new people, once.
 - Trust in twins is what keeps it safe: someone else's twins now change next to nothing (−0.02 and −0.07).
-- What looks add is still unknown. Compare with For You, in Tune, is how each person finds out.
+- What looks add is still unknown. **Does looking time help?**, in Tune, is how each person finds out. (Compare with For You can't tell: a win there can come from twins alone.)
+
+## Can "Does looking time help?" tell? 2026-12-22
+Tuning accounts 1 to 9, 7 days, one sample, the first 300 posts, 200 coin tosses each. Hidden favorites credited to each side:
+
+| Made-up viewer | Something to compare | With looks : without, there |
+|---|---|---|
+| Stops at what they'd favorite | 4 of 9 accounts (the other five taught too little) | 19 : 7, 14 : 2, 21 : 5.5, 7 : 2 |
+| Stops at random | 0 of 9 | nothing counted |
+
+Crediting shared posts by the coin, as the other comparison does, gave 38.7 : 28.3 for the first of these: the same difference under more noise. About 150 to 295 of the 300 posts were counted there, so the 100 each
+that a verdict needs is 200 to 400 posts of scrolling, once looks weigh at all. These viewers are made up to like what they stop at: this shows the test can see an effect, not that there is one.

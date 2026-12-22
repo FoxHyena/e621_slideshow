@@ -6,6 +6,7 @@ import { SNOOZE_MS } from "./snooze";
 import type { DateFilter } from "./query/date";
 import type { Profile } from "./recommend/profile";
 import { EMPTY_TAG_CACHE, NO_OVERRIDES } from "./recommend/empty";
+import type { Team } from "./recommend/pred/interleave";
 import type { TagCache } from "./recommend/sync";
 import type { Overrides } from "./recommend/weights";
 import {
@@ -96,8 +97,8 @@ export interface RankedList {
   /** Pred mode's (missing: today's) */
   /** (Pred mode's) why the posts that aren't here for their tags are (src/lib/recommend/pred/why.ts) */
   by?: [id: number, kind: "twins" | "try" | "looks"][];
-  /** (Pred mode's, while it's compared with plain For You) whose pick each post is */
-  teams?: { pred: number[]; today: number[] };
+  /** (Pred mode's, while two rankings are compared) whose pick each post is */
+  teams?: Partial<Record<Team, number[]>>;
   pred?: boolean;
 }
 

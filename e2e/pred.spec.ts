@@ -66,6 +66,33 @@ async function predList(page: Page) {
   await expect(update).toHaveCount(0);
   await firstRanked(page);
 }
+/** 300 looks as a past week would have left them: scarf held them, hat didn't. A reload reads them. */
+async function pastLooks(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open("e6ss", 1);
+        open.onsuccess = () => {
+          const s = open.result.transaction("kv", "readwrite");
+          const kv = s.objectStore("kv");
+          const get = kv.get("pred:tester");
+          get.onsuccess = () => {
+            const k = get.result;
+            for (let i = 0; i < 300; i++) {
+              const scarf = i % 4 === 0;
+              k.looks.push({ id: 90_000 + i, at: Date.now() - 86_400_000 + i, s: "feed", m: "image", ms: scarf ? 12_000 : 500 });
+              k.feats[90_000 + i] = ["pawpads", scarf ? "scarf" : "hat", `n${i % 9}`, "rating:s"];
+            }
+            kv.put(k, "pred:tester");
+          };
+          s.oncomplete = () => (open.result.close(), resolve());
+        };
+      }),
+  );
+}
+/** …and what they taught is in. */
+const looksLearned = (page: Page) =>
+  expect.poll(async () => ((await stored(page))["predTaste:tester"] as unknown as { looks: { n: number } | null }).looks?.n ?? 0, { timeout: 15_000 }).toBeGreaterThan(200);
 /** Write what is waiting, as leaving the page does. */
 const leave = (page: Page) => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
 
@@ -338,32 +365,11 @@ test("its own fit is made in a worker, and long looks move the next ranking", as
   await running(page);
   await learned(page);
   expect(workers.length).toBeGreaterThan(0);
-  // 300 looks as a past week would have left them: scarf held them, hat didn't
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const open = indexedDB.open("e6ss", 1);
-        open.onsuccess = () => {
-          const s = open.result.transaction("kv", "readwrite");
-          const kv = s.objectStore("kv");
-          const get = kv.get("pred:tester");
-          get.onsuccess = () => {
-            const k = get.result;
-            for (let i = 0; i < 300; i++) {
-              const scarf = i % 4 === 0;
-              k.looks.push({ id: 90_000 + i, at: Date.now() - 86_400_000 + i, s: "feed", m: "image", ms: scarf ? 12_000 : 500 });
-              k.feats[90_000 + i] = ["pawpads", scarf ? "scarf" : "hat", `n${i % 9}`, "rating:s"];
-            }
-            kv.put(k, "pred:tester");
-          };
-          s.oncomplete = () => (open.result.close(), resolve());
-        };
-      }),
-  );
+  await pastLooks(page);
   await page.evaluate(() => localStorage.removeItem("e6ss:v1:ranked:tester"));
   await page.reload();
   await firstRanked(page);
-  await expect.poll(async () => ((await stored(page))["predTaste:tester"] as unknown as { looks: { n: number } | null }).looks?.n ?? 0, { timeout: 15_000 }).toBeGreaterThan(200);
+  await looksLearned(page);
   await page.getByTestId("for-you-more").click();
   await page.getByTestId("for-you-refresh").click();
   await page.getByTestId("update-ranking").click({ timeout: 15_000 });
@@ -423,6 +429,50 @@ test("compare: half the picks are plain For You's, counted by whose they were, a
   const score = page.getByTestId("pred-score");
   const theirs = saved.teams.today.includes(saved.ids[6]);
   await expect(score).toHaveText(theirs ? /favorited 0 of \d posts from Pred mode, and 1 of \d from plain For You\. Too early to tell\./ : /favorited 1 of \d posts from Pred mode, and 0 of \d from plain For You\. Too early to tell\./, { timeout: 10_000 });
+});
+
+test("compare: with your looks against without them, once they teach something, and only one comparison at a time", async ({ page }) => {
+  test.setTimeout(60_000);
+  const mock = await setup(page);
+  mock.setPosts(Array.from({ length: 60 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans", i % 2 ? "scarf" : "hat"], artist: `artist_${i}`, favs: 100 })));
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  const [vsForYou, vsBlind, score] = [page.getByTestId("pred-compare"), page.getByTestId("pred-compare-looks"), page.getByTestId("pred-looks-score")];
+  await page.getByTestId("open-tune").click();
+  await vsForYou.click();
+  await vsBlind.click();
+  await expect(vsForYou).not.toBeChecked();
+  await expect(vsBlind).toBeChecked();
+  await expect(score).toHaveText("Pred mode hasn\u2019t learned enough from how long you look yet, so there\u2019s nothing to compare.");
+  await pastLooks(page);
+  await page.reload();
+  await looksLearned(page);
+  await expect(score).toHaveText("Counts start with the next ranking.");
+  await page.goto("/for-you");
+  await page.getByTestId("update-ranking").click({ timeout: 15_000 });
+  type Saved = { ids: number[]; teams?: { looks?: number[]; blind?: number[] } };
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!)) as Promise<Saved>;
+  await expect.poll(async () => (await saved()).teams?.looks?.length ?? 0, { timeout: 15_000 }).toBeGreaterThan(5);
+  const { ids, teams } = await saved();
+  expect(teams!.blind).toHaveLength(teams!.looks!.length);
+  // a reload keeps whose each is
+  await page.reload();
+  await firstRanked(page);
+  // (at the very top of the list no post is in front)
+  const it = ids.findIndex((id, i) => i > 3 && teams!.looks!.includes(id));
+  const card = page.locator(`[data-testid="post-card"][data-post-id="${ids[it]}"]`);
+  // (one by one: the feed draws only what's near)
+  for (const id of ids.slice(0, it + 1)) {
+    await page.locator(`[data-testid="post-card"][data-post-id="${id}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+  }
+  await card.getByTestId("card-fav").click();
+  await page.waitForTimeout(300);
+  await page.getByTestId("open-tune").click();
+  await expect(score).toHaveText(/You favorited 1 of \d+ posts? placed with looking time, and 0 of \d+ placed without it\. Too early to tell\./, { timeout: 10_000 });
+  // the other comparison has counted none of it
+  await expect(page.getByTestId("pred-score")).toHaveCount(0);
 });
 
 test("a visit by share link has no Pred mode, records nothing, and a link never carries it", async ({ page }) => {

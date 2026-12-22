@@ -14,7 +14,7 @@ Measured by hiding public accounts' latest favorites and counting how many show 
 - **It took two tries.** The first version made the held-out ten worse. Now it trusts people with your taste only as far as they've been right about you.
 
 ## Not proven yet
-- **Learning from how long you look.** The lab has only made-up looks. They did no harm, and no clear good. Only real use can tell: that's what **Compare with For You** is for.
+- **Learning from how long you look.** The lab has only made-up looks. They did no harm, and no clear good. Only real use can tell: that's what **Does looking time help?**, in Tune, is for.
 - **Tonight's mood.** It never moves the first 20. Someone stopping at random loses a little far down the list.
 - **A signed-in account and a real phone.** I had neither, and your own favorites weren't in the lab.
 
@@ -24,7 +24,7 @@ Here: <http://localhost:3640>. On a phone on the same Wi-Fi: <http://192.168.1.2
 2. Scroll. Stop on what you like, fling past the rest.
 3. Open a post's info: a line under the numbers says why it's there.
 4. On one you don't want: ⋯ → **Not interested**.
-5. Tune → turn on **Compare with For You**, and use it for a few days.
+5. Tune → turn on **Compare with For You**, and use it for a few days. Later, once it has learned something: **Does looking time help?**
 
 The first night feels much like For You. It asks for a tap on Update ranking before anything it learned shows.
 

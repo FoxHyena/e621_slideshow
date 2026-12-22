@@ -48,6 +48,13 @@ No time, rate or per-day figure anywhere.
 It starts with the next ranking: "Counts start with the next ranking." Then "You favorited 14 of 120 posts from Pred mode, and 6 of 118 from plain For You.", and in bold
 "Too early to tell", "No clear difference so far", "Pred mode is ahead" or "For You is ahead".
 
+> **Does looking time help?** (switch, off; turning one on turns the other off)
+> Mixes in a ranking that ignores looking time and Not interested, and counts only where the two differ
+
+"Pred mode hasn't learned enough from how long you look yet, so there's nothing to compare.", then "Counts start with the next ranking.", then "You favorited 9 of 120 posts placed
+with looking time, and 4 of 118 placed without it.", and "You favorite more with it" or "You favorite more without it". Both counts stay when the other is on. They're under both
+switches, so a line that comes or goes moves neither.
+
 ## Never
 Notifications, streaks, counts of time spent, "are you still there", an exit that's hidden, autoplay that wasn't on.
 

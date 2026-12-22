@@ -3,6 +3,7 @@ import { makePost } from "@/lib/__tests__/fixtures";
 import { e6Id, e6Number } from "@/lib/ib/ids";
 import { parseBlacklist } from "@/lib/query/blacklist";
 import { emptyKept, type Kept } from "@/lib/recommend/pred/memory";
+import type { LooksFit } from "@/lib/recommend/pred/model";
 import { moodOf } from "@/lib/recommend/pred/mood";
 import { askFor, ASK_MAX, firstDay } from "@/lib/recommend/pred/twins";
 import { RecommendedQueue } from "@/lib/recommend/stream";
@@ -245,6 +246,48 @@ describe("tonight's mood in the list, and the comparison", () => {
     // as many places each
     expect([...q.teams!.values()].filter((t) => t === "pred")).toHaveLength(theirs.length);
     expect(q.feel(scarf)).toBe(false);
+  });
+
+  it("against itself without your looks: only where the two differ is anyone's, and with nothing learned that's nowhere", async () => {
+    const coin = (r: number) => r % 2 === 0;
+    const none = make({ found }).pred(undefined, { coin, against: "looks" });
+    const plain = make({ found }).pred();
+    await Promise.all([none.ensure(), plain.ensure()]);
+    expect(ids(none)).toEqual(ids(plain));
+    expect(none.teams!.size).toBe(0);
+
+    const looks: LooksFit = { n: 400, nos: 0, long: [["scarf", 2]], pass: [], sure: { long: 1, pass: 1 } };
+    const q = make({ found }).pred(undefined, { coin, against: "looks", looks });
+    const seeing = make({ found }).pred(undefined, { looks });
+    await Promise.all([q.ensure(), seeing.ensure()]);
+    expect(ids(q)).toHaveLength(60);
+    const of = (t: string) => ids(q).filter((id) => q.teams!.get(id) === t);
+    // each side's picks come in its own order, as many each
+    expect(of("looks")).toEqual(ids(seeing).filter((id) => of("looks").includes(id)));
+    expect(of("blind")).toEqual(ids(plain).filter((id) => of("blind").includes(id)));
+    expect(of("looks").length).toBeGreaterThan(10);
+    expect(of("blind")).toHaveLength(of("looks").length);
+    // what the other placed isn't here for your looks
+    expect(of("blind").filter((id) => q.kinds.get(id) === "looks")).toEqual([]);
+    expect(of("looks").some((id) => q.kinds.get(id) === "looks")).toBe(true);
+    expect(q.feel(scarf)).toBe(false);
+
+    // the older posts are woven the same way
+    const old = Array.from({ length: 30 }, (_, i) => post(i + 101, ["fox"], { tags: { general: ["fox", i % 2 ? "scarf" : "hat"], artist: [`b${i}`] } }));
+    const m = make({ found });
+    m.args[1] = async (query) => (query === "older" ? old : query.startsWith("~") ? found : []);
+    const on = m.pred(undefined, { coin, against: "looks", looks, older: (i) => (i ? null : [{ tag: "candidates", query: "older", pages: 1 }]) });
+    await on.ensure();
+    await on.ensure(59);
+    expect(ids(on)).toHaveLength(90);
+    const later = ids(on).slice(60).map((id) => on.teams!.get(id));
+    expect(later.filter((t) => t === "looks").length).toBeGreaterThan(3);
+    expect(later.filter((t) => t === "blind")).toHaveLength(later.filter((t) => t === "looks").length);
+
+    // and a reload knows whose each was
+    const saved = { looks: of("looks"), blind: of("blind") };
+    const back = new PredListQueue(() => emptyKept("e"), looks, { ids: ids(q), teams: saved }, async () => found, m.args[3]);
+    expect([...back.teams!].sort()).toEqual([...q.teams!].sort());
   });
 });
 
