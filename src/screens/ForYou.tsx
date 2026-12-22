@@ -6,13 +6,14 @@
  * order. Nothing re-ranks on its own: a changed profile (Tune, a sync) offers **Update ranking**, and
  * ⋯ › Refresh ranks again in the background, keeping the old list until you swap it in.
  */
+import { dividedRows } from "@/lib/feed/layout";
 import { ArrowUp, Eye, MoreHorizontal, RotateCw, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader, recSteps } from "@/components/Loader";
 import { searchPosts } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { DEFAULT_FILTERS, type Filters } from "@/lib/feed/filters";
-import { DEFAULT_TAG_LIMIT } from "@/lib/query/build";
+import { DEFAULT_TAG_LIMIT, olderWindow, recommendedWindow } from "@/lib/query/build";
 import { QUALITY_WEIGHT } from "@/lib/recommend/rank";
 import { IdListQueue } from "@/lib/recommend/restore";
 import { recQueries, RecommendedQueue, SEARCH_TIERS, searchTiers } from "@/lib/recommend/stream";
@@ -31,7 +32,7 @@ import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
 import { needPred, predStore, useKept, useTaste } from "@/state/pred";
-import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
+import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, setShownWhy, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
@@ -52,6 +53,9 @@ const RANKED_MAX = 3000;
 const CHIPS: ChipId[] = ["media", "date", "score"];
 /** What an unset Date chip means here (build.ts `recommendedWindow`). */
 const DATE_ANY = "Last 7 days";
+/** Pages of the weeks before the window, best-scored first (Pred mode's older posts). */
+const OLDER_PAGES = 6;
+const olderRows = (from: number) => (posts: Post[]) => dividedRows(posts.length, from);
 const DEBOUNCE_MS = 600;
 
 /** The ranking on show (or being made): for these filters, from these profile inputs. */
@@ -253,7 +257,7 @@ export function ForYouScreen() {
     const finished = (c: Choice) => {
       const f = reg.peek(keyOf(c))?.queue;
       // (a saved ranking played back is whole from the start: only its posts come in as you scroll)
-      return !!f && (f.exhausted || (!!c.restore && f.posts.length > 0)) && !f.error && recent(rankedAtOf(f));
+      return !!f && ((f instanceof RecommendedQueue ? f.complete : f.exhausted) || (!!c.restore && f.posts.length > 0)) && !f.error && recent(rankedAtOf(f));
     };
     const saved = storage.loadRanked(name);
     const fresh = saved && saved.key === filterKey && recent(saved.at) ? saved : null;
@@ -280,7 +284,7 @@ export function ForYouScreen() {
         keyOf(c),
         (onChange, rules) => {
           const args = [fetch, { media: applied.media, rules, ctx }, onChange, saved.at] as const;
-          return c.pred && pred ? pred.replay(saved.ids, ...args) : new IdListQueue(saved.ids, ...args);
+          return c.pred && pred ? pred.replay(saved, ...args) : new IdListQueue(saved.ids, ...args);
         },
         { keep: true },
       );
@@ -299,7 +303,7 @@ export function ForYouScreen() {
           new Set(r.overrides.muted),
           () => {
             const x = holder.q;
-            if (x?.exhausted && !rankedAt.has(x)) rankedAt.set(x, Date.now());
+            if (x?.complete && !rankedAt.has(x)) rankedAt.set(x, Date.now());
             onChange();
           },
           learnedOf(mine),
@@ -308,7 +312,12 @@ export function ForYouScreen() {
           exceptPinned(impliedOf(r), r.overrides.pinned),
           r.profile?.ib?.map(e6Id),
         ];
-        const q = c.pred && pred ? pred.rank(...args) : new RecommendedQueue(...args);
+        // the window all read: the weeks before it, unless Date was set by hand (then it ends as today)
+        const older = recommendedWindow(applied.date) === applied.date ? undefined : (i: number) => {
+          const date = olderWindow(i, Date.now());
+          return date && recQueries({ ...s, date }, plan, tagLimit).map((x) => ({ ...x, pages: Math.min(x.pages, OLDER_PAGES) }));
+        };
+        const q = c.pred && pred ? pred.rank({ pinned: new Set(r.overrides.pinned), older }, ...args) : new RecommendedQueue(...args);
         holder.q = q;
         return q;
       },
@@ -322,18 +331,27 @@ export function ForYouScreen() {
   // The tags For You picked each post for (DESIGN.md "Tag", a marked tag): one array per post. Named by
   // the profile as it was when this list was made, so a fit or a sync that lands later doesn't change
   // the marks under you (the list, too, keeps its order until Update ranking); weights.ts `reasonWeights`.
-  const marks = useMemo(() => markerFor(reasonsOf(choice?.pred ? mine : r)), [feed, r.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (in Pred mode, only the tags that did count most: src/lib/recommend/pred/why.ts)
+  const why = (feed?.queue as SlideQueue | undefined)?.why;
+  const marks = useMemo(() => {
+    const mark = markerFor(reasonsOf(choice?.pred ? mine : r));
+    return why ? (p: Post) => why(p)?.tags ?? mark(p) : mark;
+  }, [feed, r.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   // Post info's "For you because" names what the card marks (player/sheets.tsx)
   useEffect(() => {
     setShownMarks(marks);
-    return () => setShownMarks(null);
-  }, [marks]);
+    setShownWhy(why ?? null);
+    return () => {
+      setShownMarks(null);
+      setShownWhy(null);
+    };
+  }, [marks, why]);
   useEffect(() => (next ? reg.retain(next) : undefined), [reg, next]);
   useStore(feed?.version ?? reg.generation, (v) => v);
   useStore(next?.version ?? reg.generation, (v) => v);
 
   const q = feed?.queue;
-  const done = q instanceof RecommendedQueue && q.exhausted && !q.error;
+  const done = q instanceof RecommendedQueue && q.complete;
   // Taste ↔ Popular moved: a ranking still searching takes the new weight for its order; a finished
   // one re-sorts and starts at the top, like a new ranking. Tune is pushed over For You (hidden: no
   // effects), so this runs when For You is shown again, after the shell has put its place back.
@@ -357,7 +375,10 @@ export function ForYouScreen() {
     if (!done || !choice || !name || !getSession().store.get().remember) return;
     const at = rankedAtOf(q);
     if (at === null) return;
-    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids: q.posts.slice(0, RANKED_MAX).map((p) => e6Number(p.id)), at, qw: q.weight, ...(choice.pred && { pred: true }) });
+    // (the older posts under a Pred ranking are looked for again)
+    const { olderFrom, kinds } = q as SlideQueue;
+    const ids = q.posts.slice(0, Math.min(RANKED_MAX, olderFrom ?? RANKED_MAX)).map((p) => e6Number(p.id));
+    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])) }) });
   }, [done, q, choice, name, qw, left]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a
@@ -381,7 +402,7 @@ export function ForYouScreen() {
     setChoice({ ...choice, inputs: inputsRef.current, nonce: nextNonce(), restore: null, pred: !!pred });
   }, [restoreFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const nextReady = !!next && next.queue.exhausted && !next.queue.error;
+  const nextReady = !!next && (next.queue as RecommendedQueue).complete && !next.queue.error;
   const nextFailed = !!refresh && !!next?.queue.error;
   // a restored list holds ids only: ordered by another Taste ↔ Popular, it can't re-sort, so it's stale
   const otherWeight = !!choice?.restore && (choice.restore.qw ?? QUALITY_WEIGHT) !== qw;
@@ -395,8 +416,8 @@ export function ForYouScreen() {
   // is learned again, so a tap mid-sync ranked without them and needed a second pill (the quiet part) after
   const stale = !!choice && canRank && ((changed !== null && changed !== "quiet" && !r.syncing) || otherWeight);
   const outdated = !!choice && canRank && (changed !== null || otherWeight);
-  const why = !nextReady && changed && changed !== "quiet" ? staleWords(changed) : otherWeight && !nextReady ? "Tune changed" : null;
-  const ranking = q instanceof RecommendedQueue && !q.exhausted && !q.error;
+  const saying = !nextReady && changed && changed !== "quiet" ? staleWords(changed) : otherWeight && !nextReady ? "Tune changed" : null;
+  const ranking = q instanceof RecommendedQueue && !q.complete && !q.error;
   const at = q ? rankedAtOf(q) : null;
 
   const swap = () => {
@@ -530,7 +551,7 @@ export function ForYouScreen() {
             <div className="top-pill-row">
               <button type="button" className="top-pill" onClick={update} data-testid="update-ranking">
                 <ArrowUp aria-hidden /> Update ranking
-                {why && <span className="top-pill-why">· {why}</span>}
+                {saying && <span className="top-pill-why">· {saying}</span>}
               </button>
             </div>
           )}
@@ -635,7 +656,8 @@ function Body({
   }
   if (!feed) return <div className="feed-list" data-testid="feed-waiting" />;
   const q = feed.queue;
-  if (q instanceof RecommendedQueue && !q.exhausted && !q.error) {
+  const { olderFrom } = q as SlideQueue;
+  if (q instanceof RecommendedQueue && !q.complete && !q.error) {
     const p = q.progress;
     return (
       <div className="feed-loader">
@@ -661,6 +683,7 @@ function Body({
       recommended
       follow
       marks={marks}
+      {...(olderFrom != null && { rowsFor: olderRows(olderFrom), caughtTitle: "Older posts", caughtNote: `That\u2019s all from the ${DATE_ANY.toLowerCase()}` })}
     />
   );
 }

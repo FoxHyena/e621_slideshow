@@ -94,6 +94,8 @@ export interface RankedList {
   /** Tune's Taste ↔ Popular it was ordered by (missing: the even 1); another offers Update ranking */
   qw?: number;
   /** Pred mode's (missing: today's) */
+  /** (Pred mode's) why the posts that aren't here for their tags are (src/lib/recommend/pred/why.ts) */
+  by?: [id: number, kind: "twins" | "try" | "looks"][];
   pred?: boolean;
 }
 

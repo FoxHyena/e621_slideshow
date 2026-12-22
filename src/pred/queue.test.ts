@@ -5,7 +5,7 @@ import { parseBlacklist } from "@/lib/query/blacklist";
 import { emptyKept, type Kept } from "@/lib/recommend/pred/memory";
 import { askFor, ASK_MAX, firstDay } from "@/lib/recommend/pred/twins";
 import { RecommendedQueue } from "@/lib/recommend/stream";
-import { PredListQueue, PredQueue, type QueueArgs } from "./queue";
+import { PredListQueue, PredQueue, type PredOptions, type QueueArgs } from "./queue";
 import type { Vote } from "./twinSync";
 
 const NOW = Date.now();
@@ -29,7 +29,7 @@ function make({ kept = emptyKept("e"), votes = [] as Vote[], muted = [] as strin
     { media: { image: true, gif: true, video: true }, rules: parseBlacklist(blacklist), ctx: {} } as unknown as QueueArgs[3],
     new Set(muted),
   ];
-  return { fetch, args, pred: (k: Kept = kept) => new PredQueue(k, () => no, votes, null, ...args) };
+  return { fetch, args, pred: (k: Kept = kept, how: Partial<PredOptions> = {}) => new PredQueue({ kept: () => ({ ...k, no: { ...k.no, ...no } }), votes, looks: null, pinned: new Set(), ...how }, ...args) };
 }
 
 describe("Pred mode's queue", () => {
@@ -52,7 +52,7 @@ describe("Pred mode's queue", () => {
   });
 
   it("asks for twins' posts in the feed's window, and passes them through every filter", async () => {
-    const votes: Vote[] = [[10, 2, today - 1], [11, 1, today - 1], [12, 1, today - 1], [13, 1, today - 1], [14, 1, today - 1], [15, 9, today - 30]];
+    const votes: Vote[] = [[10, 3, today - 1], [11, 2, today - 1], [12, 2, today - 1], [13, 2, today - 1], [14, 2, today - 1], [15, 9, today - 30]];
     const m = make({
       votes,
       muted: ["bird"],
@@ -85,7 +85,7 @@ describe("Pred mode's queue", () => {
   it("played back from its ids, leaves out what became young, and the no's", async () => {
     const kept = { ...emptyKept("e"), no: { 1: { at: NOW, feats: [] } } };
     const filter = { media: { image: true, gif: true, video: true }, rules: [], ctx: {} } as never;
-    const q = new PredListQueue(kept, [1, 2, 3], async () => [post(1), post(2, ["fox", "young"], { rating: "e" }), post(3)], filter);
+    const q = new PredListQueue(kept, null, { ids: [1, 2, 3] }, async () => [post(1), post(2, ["fox", "young"], { rating: "e" }), post(3)], filter);
     await q.ensure(0);
     expect(ids(q)).toEqual([3]);
   });
@@ -98,6 +98,87 @@ describe("Pred mode's queue", () => {
     expect(ids(q)).toEqual([before[0], before[2]]);
     q.undismiss(e6Id(before[1]));
     expect(ids(q)).toEqual(before);
+  });
+});
+
+describe("the mix, the reasons and the older posts", () => {
+  const by = (id: number, artist: string, over: object = {}) => post(id, ["fox"], { tags: { general: ["fox"], artist: [artist] }, ...over });
+  it("no more than two in twenty by one artist, unless pinned", async () => {
+    const found = Array.from({ length: 40 }, (_, i) => by(i + 1, i > 35 ? "big" : `a${i}`));
+    const most = async (pinned: string[]) => {
+      const q = make({ found }).pred(undefined, { pinned: new Set(pinned) });
+      await q.ensure();
+      expect(q.posts).toHaveLength(40);
+      return Math.max(...Array.from({ length: 21 }, (_, i) => q.posts.slice(i, i + 20).filter((p) => p.tags.artist![0] === "big").length));
+    };
+    expect(await most([])).toBeLessThanOrEqual(2);
+    expect(await most(["big"])).toBeGreaterThan(2);
+  });
+
+  it("says when twins brought a post, and nothing for one that's here for its tags", async () => {
+    const q = make({ votes: [[10, 6, today - 1]], twinPosts: [post(10, ["cat"])] }).pred();
+    await q.ensure();
+    const at = (id: number) => q.posts.find((p) => e6Number(p.id) === id)!;
+    expect(q.why(at(10))).toEqual({ kind: "twins", tags: [] });
+    expect(q.why(at(10))).toBe(q.why(at(10)));
+    expect(q.why(at(1))).toBeNull();
+  });
+
+  const older = (seen: string[] = []) => (i: number) => {
+    seen.push(String(i));
+    return i > 1 ? null : [{ tag: "candidates", query: `~fox older${i}`, pages: 1 }, { tag: "popular", query: `older${i}`, pages: 1 }];
+  };
+  /** the week has 1 to 3; the weeks before it nothing; the months before 3 again and 20 to 21 */
+  const long = () => {
+    const m = make();
+    const fetch = vi.fn(async (q: string) => (q === "~fox ~wolf" ? [post(1), post(2), post(3)] : q === "~fox older1" ? [post(3), post(20), post(21)] : []));
+    m.args[1] = fetch;
+    return { ...m, fetch };
+  };
+
+  it("goes on into older posts at the end, each once, and says where they begin", async () => {
+    const m = long();
+    const q = m.pred(undefined, { older: older() });
+    await RecommendedQueue.prototype.ensure.call(q);
+    expect([ids(q).length, q.complete, q.exhausted, q.olderFrom]).toEqual([3, true, false, null]);
+    expect(m.fetch.mock.calls.some((c) => c[0].includes("older"))).toBe(false);
+    const first = ids(q);
+    await q.ensure(2);
+    expect(ids(q).slice(0, 3)).toEqual(first);
+    expect(ids(q).slice(3).sort()).toEqual([20, 21]);
+    expect(q.olderFrom).toBe(3);
+    await q.ensure(4);
+    expect([q.exhausted, ids(q).length]).toEqual([true, 5]);
+  });
+
+  it("the older ones follow a blacklist line added since, a no and its undo, and a failed search can be tried again", async () => {
+    const m = long();
+    let down = true;
+    const real = m.fetch.getMockImplementation()!;
+    m.fetch.mockImplementation(async (q) => {
+      if (q.includes("older") && down) throw new Error("down");
+      return real(q);
+    });
+    const q = m.pred(undefined, { older: older() });
+    await q.ensure(2);
+    expect([q.error, ids(q).length]).toEqual(["down", 3]);
+    down = false;
+    q.retry();
+    await q.ensure(2);
+    expect(ids(q)).toHaveLength(5);
+    const before = ids(q);
+    q.dismiss(e6Id(20));
+    expect(ids(q)).not.toContain(20);
+    q.undismiss(e6Id(20));
+    expect(ids(q)).toEqual(before);
+    q.setRules(parseBlacklist("fox"));
+    expect(ids(q)).toEqual([]);
+  });
+
+  it("without older posts to look for, it ends as today", async () => {
+    const q = make().pred();
+    await q.ensure(2);
+    expect([q.exhausted, q.olderFrom]).toEqual([true, null]);
   });
 });
 

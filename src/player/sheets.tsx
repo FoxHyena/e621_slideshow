@@ -29,7 +29,8 @@ import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
 import { getPrefs } from "@/state/prefs";
-import { getRec, reasonsOf, reasonTags, shownMarksOf } from "@/state/rec";
+import { getRec, reasonsOf, reasonTags, shownMarksOf, shownWhyOf } from "@/state/rec";
+import type { Why as PredWhy } from "@/lib/recommend/pred/why";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { StyleRow } from "./styles";
@@ -224,16 +225,20 @@ export const KINDS: [TagCategoryName, string][] = [
 ];
 export const RATING: Record<Rating, string> = { s: "Safe", q: "Questionable", e: "Explicit" };
 
+type Why = PredWhy | { kind: "favs"; tags: string[] };
+
 /**
  * "For you because you fav otter and cozy a lot": the post's two tags that counted most in its ranking
  * and say most about it: the ones its card marks, from the list For You has on show (rec.ts `shownMarksOf`).
  */
-function useWhy(post: Post, forYou: boolean): string[] {
+function useWhy(post: Post, forYou: boolean): Why {
   const rec = useStore(getRec().store, (r) => r);
   const shown = forYou ? shownMarksOf() : null;
   const reasons = useMemo(() => (forYou && !shown ? reasonsOf(rec) : null), [forYou, shown, rec]);
-  if (shown) return shown(post);
-  return reasons ? reasonTags(post, reasons) : [];
+  // Pred mode's list says when it's for something else
+  const other = forYou ? shownWhyOf()?.(post) : null;
+  if (other) return other;
+  return { kind: "favs", tags: shown ? shown(post) : reasons ? reasonTags(post, reasons) : [] };
 }
 
 export const fileSize = (bytes: number) => (bytes >= 1 << 20 ? `${(bytes / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -367,18 +372,24 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
           <small>rating</small>
         </div>
       </div>
-      {why.length > 0 && (
+      {(why.kind === "twins" || why.kind === "try") && (
+        <p className="info-why" data-testid="info-why">
+          <Sparkles aria-hidden />
+          <span>{why.kind === "twins" ? "People with your taste favorited this." : "Trying something new."}</span>
+        </p>
+      )}
+      {why.tags.length > 0 && (
         <p className="info-why" data-testid="info-why">
           <Sparkles aria-hidden />
           <span>
-            For you because you fav <b>{why[0].replaceAll("_", " ")}</b>
-            {why[1] && (
+            For you because you {why.kind === "looks" ? "keep stopping at" : "fav"} <b>{why.tags[0].replaceAll("_", " ")}</b>
+            {why.tags[1] && (
               <>
                 {" "}
-                and <b>{why[1].replaceAll("_", " ")}</b>
+                and <b>{why.tags[1].replaceAll("_", " ")}</b>
               </>
-            )}{" "}
-            a lot.
+            )}
+            {why.kind === "looks" ? "." : " a lot."}
           </span>
         </p>
       )}

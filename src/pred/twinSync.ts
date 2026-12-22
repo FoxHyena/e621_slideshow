@@ -7,7 +7,7 @@ import { bigStorage } from "@/lib/bigStorage";
 import { getFavorites, postFavoriters, type Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { e6Number } from "@/lib/ib/ids";
-import { pickSeeds, pickTwins, type Favoriter } from "@/lib/recommend/pred/twins";
+import { MIN_AGREE, pickSeeds, pickTwins, type Favoriter } from "@/lib/recommend/pred/twins";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { predKeys } from "@/lib/storage";
 import { createStore, type Store } from "@/state/store";
@@ -24,8 +24,8 @@ export const SEED_AGE = 30 * DAY;
 export const VOTE_AGE = 60 * DAY;
 const PAGE = 320;
 
-/** A post twins have: its number, the sum of their likeness, and the day it was posted. */
-export type Vote = [id: number, vote: number, day: number];
+/** A post twins agree on: its number, how many of them have it, and the day it was posted. */
+export type Vote = [id: number, twins: number, day: number];
 export interface Twins {
   v: 1;
   /** the log's own, so twins of before a Clear or a sign-out never come back (log.ts) */
@@ -88,16 +88,16 @@ export async function readLists(api: TwinApi, twins: Twins["twins"], now: number
       if (!skippable(e)) throw e;
     }
     if (!going()) return null;
-    for (const p of got) {
+    for (const p of new Map(got.map((p) => [p.id, p])).values()) {
       const day = Math.floor(Date.parse(p.created_at) / DAY);
       if (isExcluded(p) || !(day * DAY > now - VOTE_AGE)) continue;
       const id = e6Number(p.id);
       const v = votes.get(id) ?? [id, 0, day];
-      v[1] = Math.round((v[1] + t.sim) * 1000) / 1000;
+      v[1]++;
       votes.set(id, v);
     }
   }
-  return [...votes.values()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  return [...votes.values()].filter((v) => v[1] >= MIN_AGREE).sort((a, b) => b[1] - a[1] || b[0] - a[0]);
 }
 
 export interface TwinSync {

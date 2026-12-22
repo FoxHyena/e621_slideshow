@@ -168,6 +168,13 @@ export function plainRows(count: number): FeedRow[] {
   return Array.from({ length: count }, (_, index) => ({ kind: "post", index }));
 }
 
+/** Every post as its own row, and the divider before the post at `from`. */
+export function dividedRows(count: number, from: number): FeedRow[] {
+  const rows = plainRows(count);
+  rows.splice(from, 0, { kind: "divider" });
+  return rows;
+}
+
 export function layoutRows(rows: FeedRow[], posts: Pick<Post, "files">[], column: number, cap = Infinity): RowLayout {
   const tops: number[] = [];
   const heights: number[] = [];

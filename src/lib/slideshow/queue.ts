@@ -1,3 +1,4 @@
+import type { Kind, Why } from "@/lib/recommend/pred/why";
 import { isAbort, type Lane } from "../e621/client";
 import { mediaKind, type Post } from "../e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "../query/blacklist";
@@ -55,7 +56,11 @@ export interface SlideQueue {
    */
   reached?(index: number): void;
   remove(id: PostId): void;
-  /** Pred mode's For You: take a post out for "Not interested", and put it back where it was (Undo). A list without these isn't Pred mode's. */
+  /** Pred mode's For You: why a post is here when it isn't for its tags, which ones those are, and where the older posts begin */
+  why?: (p: Post) => Why | null;
+  kinds?: ReadonlyMap<number, Kind>;
+  olderFrom?: number | null;
+  /** …take a post out for "Not interested", and put it back where it was (Undo). A list without these isn't Pred mode's. */
   dismiss?(id: PostId): void;
   undismiss?(id: PostId): void;
   patch(id: PostId, patch: Partial<Post>): void;

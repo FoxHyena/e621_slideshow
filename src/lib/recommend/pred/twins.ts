@@ -58,15 +58,15 @@ export function pickTwins(seeds: readonly { favCount: number; by: readonly Favor
   return all.map((t) => ({ ...t, sim: t.sim / top }));
 }
 
-/** How strongly your twins back each post: the sum of the likeness of those who favorited it. */
-export function twinVotes(twins: readonly Twin[], favs: ReadonlyMap<number, readonly Pick<Post, "id">[]>): Map<number, number> {
-  const votes = new Map<number, number>();
-  for (const t of twins) {
-    for (const id of new Set((favs.get(t.id) ?? []).map((p) => e6Number(p.id)))) votes.set(id, (votes.get(id) ?? 0) + t.sim);
-  }
-  return votes;
+/** How many of your twins have each post. */
+export function twinCounts(twins: readonly { id: number }[], favs: ReadonlyMap<number, readonly Pick<Post, "id">[]>): Map<number, number> {
+  const n = new Map<number, number>();
+  for (const t of twins) for (const id of new Set((favs.get(t.id) ?? []).map((p) => e6Number(p.id)))) n.set(id, (n.get(id) ?? 0) + 1);
+  return n;
 }
 
+/** Twins who must have a post before it's worth asking for: one alone says nothing (blend.ts). */
+export const MIN_AGREE = 2;
 /** The most of them asked for, 100 to a search. */
 export const ASK_MAX = 300;
 const UNIT: Record<string, number> = { day: 1, week: 7, month: 31, year: 366 };
@@ -84,9 +84,9 @@ export function firstDay(window: string, now: number): number {
 
 /**
  * The searches for the posts your twins back most inside `window` (the feed's own rating, score and date terms): the lists have only
- * numbers and days, and what comes back goes through the feed's own filters like everything else. `votes` come most backed first.
+ * numbers and days, and what comes back goes through the feed's own filters like everything else. `votes` come most agreed on first.
  */
-export function askFor(votes: readonly (readonly [id: number, vote: number, day: number])[], window: string, now: number): string[] {
+export function askFor(votes: readonly (readonly [id: number, twins: number, day: number])[], window: string, now: number): string[] {
   const from = firstDay(window, now);
   const ids = votes.filter(([, , day]) => day >= from).slice(0, ASK_MAX).map(([id]) => id);
   const terms = window.replace(/(?:^| )order:\S+/g, "").trim();

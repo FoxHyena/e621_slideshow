@@ -20,21 +20,36 @@ export interface LooksSay {
   pass: (p: Post) => number;
 }
 
-/** Your twins' backing of each post, 0 to 1. The root keeps one post everybody has from flattening the rest. */
-export function backing(posts: readonly Pick<Post, "id">[], votes: ReadonlyMap<number, number>): number[] {
-  const v = posts.map((p) => votes.get(e6Number(p.id)) ?? 0);
-  const top = Math.max(0, ...v);
-  return v.map((x) => (top ? Math.sqrt(x / top) : 0));
+/**
+ * How far your twins agree on a post, 0 to 1. One of them having it says nothing (in the lab it was no likelier to be a favorite than one
+ * nobody had); each one more does, up to AGREE_FULL.
+ */
+export const AGREE_FULL = 6;
+export const agreed = (n: number, full = AGREE_FULL): number => Math.min(1, Math.max(0, (n - 1) / (full - 1)));
+
+/** What each reason adds to a post's value. */
+export interface Parts {
+  /** 0 to 1, among the posts of this list */
+  taste: number;
+  /** how it's doing for its age, 0 to 1, not yet weighed */
+  quality: number;
+  twins: number;
+  looks: number;
+  value: number;
 }
 
-/** Each post's value: how well it fits you, how well it's doing for its age, and how many like you have it. */
-export function blend(posts: Post[], taste: (p: Post) => number, votes: ReadonlyMap<number, number>, w: Weights, looks?: LooksSay | null): number[] {
+/** How well each post fits you, how well it's doing for its age, how many like you have it (`twins`: how many, by post), and your looks. */
+export function blendParts(posts: Post[], taste: (p: Post) => number, twins: ReadonlyMap<number, number>, w: Weights, looks?: LooksSay | null): Parts[] {
   const tastes = percentiles(posts.map(taste));
   const quality = cohortQuality(posts);
-  const back = backing(posts, votes);
-  const base = posts.map((_, i) => tastes[i] + w.quality * quality[i] + w.twins * back[i]);
-  if (!looks?.trust) return base;
-  const long = percentiles(posts.map(looks.long));
-  const pass = percentiles(posts.map(looks.pass));
-  return base.map((v, i) => v + looks.trust * (w.long * long[i] - w.pass * pass[i]));
+  const long = looks?.trust ? percentiles(posts.map(looks.long)) : null;
+  const pass = looks?.trust ? percentiles(posts.map(looks.pass)) : null;
+  return posts.map((p, i) => {
+    const t = w.twins * agreed(twins.get(e6Number(p.id)) ?? 0);
+    const l = long && pass ? looks!.trust * (w.long * long[i] - w.pass * pass[i]) : 0;
+    return { taste: tastes[i], quality: quality[i], twins: t, looks: l, value: tastes[i] + w.quality * quality[i] + t + l };
+  });
 }
+
+/** Each post's value. */
+export const blend = (...a: Parameters<typeof blendParts>): number[] => blendParts(...a).map((p) => p.value);

@@ -211,18 +211,19 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   const mock = await setup(page);
   const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
   mock.setFavorites(Array.from({ length: 10 }, (_, i) => ({ id: 2000 + i, tags: ["pawpads", "toebeans", "solo"], favs: 40, created_at: day(90) })));
-  for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, { id: 7, favorite_count: 300 }, { id: 8, favorite_count: 300 }];
-  // 7's list: one with none of my tags, and one never let in. 8 hides theirs.
+  for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, { id: 7, favorite_count: 300 }, { id: 8, favorite_count: 300 }, { id: 6, favorite_count: 300 }];
+  // 6 and 7 agree on these: one with none of my tags, and one never let in. 8 hides theirs.
   const extra = [
     { id: 5001, tags: ["clouds"], created_at: day(2) },
     { id: 5003, tags: ["clouds", "young"], created_at: day(2), rating: "e" as const },
   ];
   mock.favsOf[7] = extra.map(mockPost);
+  mock.favsOf[6] = extra.map(mockPost);
   mock.setPosts([...mock.posts.map((p) => ({ id: p.id, tags: ["pawpads", "toebeans"], artist: `artist_${p.id}` })), ...extra]);
   await page.goto("/for-you");
   await firstRanked(page);
   await running(page);
-  await expect.poll(() => mock.twinReads.includes("favs 8"), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => mock.twinReads.filter((r) => /favs [678]/.test(r)).length === 3, { timeout: 20_000 }).toBe(true);
   await expect.poll(async () => Object.keys(await stored(page)).some((k) => k.startsWith("twins"))).toBe(true);
   expect(mock.twinReads.filter((r) => r.startsWith("who"))).toHaveLength(10);
   const reads = mock.twinReads.length;
@@ -231,13 +232,65 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   await expect.poll(() => mock.searches.some((s) => /date:>=7_days_ago.* id:[\d,]+$/.test(s.tags)), { timeout: 15_000 }).toBe(true);
   expect(mock.searches.filter((s) => / id:/.test(s.tags)).every((s) => !s.tags.includes("5003"))).toBe(true);
   await page.getByTestId("update-ranking").click({ timeout: 15_000 });
-  // backed by twins, it's near the top though none of its tags are mine
+  // none of its tags are mine: twins brought it
   await expect.poll(async () => (await cardIds(page)).includes(5001)).toBe(true);
   expect(await cardIds(page)).not.toContain(5003);
+  // what brought it is said, on a list played back after a reload too
+  const says = async () => {
+    await page.locator('[data-testid="post-card"][data-post-id="5001"]').getByTestId("card-image").click();
+    await page.getByTestId("viewer-pic").waitFor();
+    await page.keyboard.press("i");
+    await expect(page.getByTestId("info-why")).toHaveText("People with your taste favorited this.");
+  };
   await page.reload();
   await firstRanked(page);
+  await says();
   await page.waitForTimeout(1500);
   expect(mock.twinReads).toHaveLength(reads);
+});
+
+test("when the week runs out, older posts follow a divider; with Date set by hand it ends as today", async ({ page }) => {
+  const mock = await setup(page);
+  mock.setPosts(Array.from({ length: 6 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans"], artist: `artist_${i}` })));
+  mock.between = Array.from({ length: 5 }, (_, i) => mockPost({ id: 700 + i, tags: ["pawpads"], artist: `old_${i}` }));
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  const end = () => page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(async () => {
+      await end();
+      return page.getByTestId("caught-up").count();
+    }, { timeout: 15_000 })
+    .toBe(1);
+  await page.getByTestId("caught-up").scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("caught-up")).toHaveText("Older postsThat\u2019s all from the last 7 days");
+  await expect
+    .poll(async () => {
+      await end();
+      return (await cardIds(page)).some((id) => id >= 700 && id < 705);
+    }, { timeout: 15_000 })
+    .toBe(true);
+  await expect(page.getByTestId("feed-end")).toBeVisible();
+  const range = mock.searches.filter((s) => /date:\S+\.\./.test(s.tags));
+  expect(range.length).toBeGreaterThan(0);
+  // set by hand: no older search at all
+  await page.evaluate(() => {
+    const k = "e6ss:v1:forYou";
+    const f = JSON.parse(localStorage.getItem(k) ?? "{}");
+    localStorage.setItem(k, JSON.stringify({ ...f, date: { enabled: true, mode: "within", preset: "week", date: "", date2: "", amount: 14, unit: "days" } }));
+  });
+  mock.searches.length = 0;
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  await expect
+    .poll(async () => {
+      await end();
+      return page.getByTestId("feed-end").count();
+    }, { timeout: 15_000 })
+    .toBe(1);
+  expect(mock.searches.filter((s) => /date:\S+\.\./.test(s.tags))).toEqual([]);
 });
 
 test("its own fit is made in a worker, and long looks move the next ranking", async ({ page }) => {

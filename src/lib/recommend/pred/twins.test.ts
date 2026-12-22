@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { e6Id } from "../../ib/ids";
-import { MIN_SHARED, pickSeeds, pickTwins, twinVotes, type Favoriter } from "./twins";
+import { MIN_SHARED, pickSeeds, pickTwins, twinCounts, type Favoriter } from "./twins";
 
 const p = (id: number, favs: number) => ({ id: e6Id(id), stats: { fav_count: favs, is_favorited: false, score: { up: 0, down: 0, total: 0 } } });
 const who = (...ids: number[]): Favoriter[] => ids.map((id) => ({ id, favorites: 1000 }));
@@ -31,11 +31,8 @@ describe("taste twins", () => {
     expect(second.sim).toBeLessThan(1);
     expect(pickTwins(by([{ id: 1, favorites: 80_000 }], who(2)), 9)[0].id).toBe(2);
   });
-  it("adds up likeness, counting each twin once per post", () => {
-    const votes = twinVotes(
-      [{ id: 1, sim: 1, shared: 3 }, { id: 2, sim: 0.5, shared: 2 }],
-      new Map([[1, [p(10, 1), p(10, 1), p(11, 1)]], [2, [p(10, 1)]]]),
-    );
-    expect([...votes]).toEqual([[10, 1.5], [11, 1]]);
+  it("counts how many have a post, each of them once", () => {
+    const favs = new Map([[7, [{ id: e6Id(1) }, { id: e6Id(1) }, { id: e6Id(2) }]], [8, [{ id: e6Id(1) }]], [99, [{ id: e6Id(3) }]]]);
+    expect([...twinCounts([{ id: 7 }, { id: 8 }, { id: 9 }], favs)]).toEqual([[1, 2], [2, 1]]);
   });
 });

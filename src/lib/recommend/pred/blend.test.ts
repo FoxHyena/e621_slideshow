@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../../e621/types";
 import { rankAll } from "../rank";
-import { backing, blend } from "./blend";
+import { AGREE_FULL, blend } from "./blend";
 
 const post = (id: number, favs = id, at = id): Post =>
   ({ id, created_at: new Date(at * 3600_000).toISOString(), stats: { fav_count: favs, score: { total: 0 } }, tags: {}, rating: "s" }) as unknown as Post;
@@ -18,12 +18,13 @@ describe("blend", () => {
     expect(today.map((p) => value.get(p.id))).toEqual(mine.map((m) => m.v));
   });
 
-  it("lifts what twins have, the most backed by the whole weight", () => {
-    const plain = blend(posts, taste, new Map(), { quality: 1, twins: 2, long: 1, pass: 1 });
-    const v = blend(posts, taste, new Map([[1, 4], [2, 1]]), { quality: 1, twins: 2, long: 1, pass: 1 });
+  it("lifts what twins agree on, and nothing for one alone", () => {
+    const w = { quality: 1, twins: 2, long: 1, pass: 1 };
+    const plain = blend(posts, taste, new Map(), w);
+    const v = blend(posts, taste, new Map([[1, AGREE_FULL + 3], [2, 1], [3, 2]]), w);
     expect(v[0] - plain[0]).toBeCloseTo(2);
-    expect(v[1] - plain[1]).toBeCloseTo(1);
-    expect(v[2]).toBe(plain[2]);
+    expect(v[1]).toBe(plain[1]);
+    expect(v[2] - plain[2]).toBeCloseTo(2 / (AGREE_FULL - 1));
   });
 
   it("lets the looks in by how much they're trusted", () => {
@@ -34,9 +35,5 @@ describe("blend", () => {
     const v = blend(posts, taste, new Map(), w, say(0.5));
     expect(v[29] - plain[29]).toBeCloseTo(0.5);
     expect(v[0] - plain[0]).toBeCloseTo(-0.25);
-  });
-
-  it("backs nothing when nobody has any", () => {
-    expect(backing(posts.slice(0, 2), new Map([[99, 3]]))).toEqual([0, 0]);
   });
 });

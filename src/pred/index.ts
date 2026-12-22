@@ -7,8 +7,9 @@ import { openTaste, type TasteKeeper } from "./taste";
 import { getRec } from "@/state/rec";
 import { openTwins, twinApi } from "./twinSync";
 import { watch } from "./watch";
+import type { RankedList } from "@/lib/storage";
 import type { Credentials } from "@/lib/e621/client";
-import { PredListQueue, PredQueue, type QueueArgs, type ReplayArgs } from "./queue";
+import { PredListQueue, PredQueue, type PredOptions, type QueueArgs, type ReplayArgs } from "./queue";
 
 /** In no other chunk: a test looks for it to prove that nothing of this was fetched with the switch off. */
 export const PRED_MARK = "pred-mode-chunk";
@@ -21,9 +22,9 @@ export interface Pred {
   /** its own profile and fit: what For You ranks with (null until the first one is made) */
   taste: TasteKeeper;
   /** a new ranking, from the arguments today's queue takes */
-  rank(...args: QueueArgs): PredQueue;
+  rank(how: Pick<PredOptions, "pinned" | "older">, ...args: QueueArgs): PredQueue;
   /** a saved one, from the arguments the restored list takes */
-  replay(ids: readonly number[], ...rest: ReplayArgs): PredListQueue;
+  replay(saved: Pick<RankedList, "ids" | "by">, ...rest: ReplayArgs): PredListQueue;
   /** "Not interested": out of the list, remembered, and undone by the function it answers */
   notInterested(post: Post): () => void;
   stop(): Promise<void>;
@@ -59,12 +60,11 @@ export async function startPred({ name, id, creds, remember }: Account): Promise
     name,
     log,
     taste,
-    rank: (...args) => {
+    rank: (how, ...args) => {
       log.settle();
-      const kept = log.store.get();
-      return list(new PredQueue(kept, () => log.store.get().no, twins?.store.get()?.votes ?? [], taste.store.get()?.looks ?? null, ...args));
+      return list(new PredQueue({ ...how, kept: log.store.get, votes: twins?.store.get()?.votes ?? [], looks: taste.store.get()?.looks ?? null }, ...args));
     },
-    replay: (ids, ...rest) => list(new PredListQueue(log.store.get(), ids, ...rest)),
+    replay: (saved, ...rest) => list(new PredListQueue(log.store.get(), taste.store.get()?.looks ?? null, saved, ...rest)),
     notInterested(post) {
       log.no(post);
       each((q) => q.dismiss(post.id));

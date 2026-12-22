@@ -5,8 +5,9 @@ import { e6Number } from "@/lib/ib/ids";
 /** At most this many posts by one artist in any STRETCH in a row. A pinned artist is asked for, so not held back. */
 export const ARTIST_MAX = 2;
 export const STRETCH = 20;
-/** One slot in this many tries something the ranking isn't sure of. 0: none. */
-export const TRY_EVERY = 10;
+/** One slot in this many tries something the ranking isn't sure of, out of its first TRY_NEAR. 0: none. (docs/pred-mode/LAB.md, F) */
+export const TRY_EVERY = 20;
+export const TRY_NEAR = 500;
 
 export interface MixOptions {
   pinned?: ReadonlySet<string>;
@@ -15,6 +16,25 @@ export interface MixOptions {
   every?: number;
   /** family keys of posts already shown before this list */
   families?: ReadonlySet<number>;
+}
+
+/** Tags a post must have before "the fit doesn't know them" says anything. */
+const KNOWN_MIN = 5;
+/**
+ * Posts worth trying, best first: they do well for their age (`quality`, 0 to 1), but most of what they are is nothing the fit has a
+ * weight for, so it can't tell. What you do with them is how it learns.
+ */
+export function unsure(posts: readonly Post[], fit: ReadonlyMap<string, number>, quality: readonly number[], n = 50): Post[] {
+  return posts
+    .map((p, i) => {
+      const tags = [...(p.tags.general ?? []), ...(p.tags.species ?? []), ...(p.tags.character ?? [])];
+      const unknown = tags.length < KNOWN_MIN ? 0 : tags.filter((t) => !fit.has(t)).length / tags.length;
+      return { p, v: quality[i] >= 0.8 ? unknown : 0 };
+    })
+    .filter((x) => x.v > 0)
+    .sort((a, b) => b.v - a.v || e6Number(b.p.id) - e6Number(a.p.id))
+    .slice(0, n)
+    .map((x) => x.p);
 }
 
 const artistsOf = (p: Post) => (p.tags.artist ?? []).filter((a) => !NOBODY.has(a) && !NOT_ARTISTS.has(a));

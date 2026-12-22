@@ -141,6 +141,8 @@ export interface E621Mock {
   favsOf: Record<number, ReturnType<typeof mockPost>[]>;
   /** each of those two asked for, in order */
   twinReads: string[];
+  /** when set, what a search between two dates finds, in place of `posts` (Pred mode's older posts) */
+  between: ReturnType<typeof mockPost>[] | null;
   /** when set, plain tags in /posts.json queries must match (off by default: older tests search freely) */
   filterPositive: boolean;
   /** artificial latency for a /posts.json request, in ms */
@@ -218,6 +220,7 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     aliasAuth: [],
     favoritePages: [],
     favoriters: {},
+    between: null,
     favsOf: {},
     twinReads: [],
     filterPositive: false,
@@ -275,7 +278,7 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
       state.searches.push({ tags, page: pageParam, auth, limit });
       if (tags.includes("nothing_matches")) return postList([]);
       if (tags.includes("server_error") || state.searchFails(tags)) return json(route, { success: false, message: "Mock search failure" }, 422);
-      let list = state.posts;
+      let list = state.between && /(?:^| )date:\S+\.\.\S+/.test(tags) ? state.between : state.posts;
       if (state.favSearch && /(?:^| )fav:\S+/.test(tags)) list = state.favSearch;
       // `search:subscriptions`: posts with any followed tag (nothing without the anchor, like e621)
       if (tags.split(" ").includes("search:subscriptions")) {

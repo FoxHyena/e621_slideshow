@@ -99,6 +99,8 @@ export function recQueries(s: SearchSettings, tiers: string[][], tagLimit: numbe
 export class RecommendedQueue implements SlideQueue {
   posts: Post[] = [];
   exhausted = false;
+  /** Its search has ended and the list is in order: the same as `exhausted`, unless there is more after it (Pred mode's older posts). */
+  complete = false;
   loading = false;
   error: string | null = null;
   stats: QueueStats = { hidden: 0, blacklisted: 0 };
@@ -118,7 +120,7 @@ export class RecommendedQueue implements SlideQueue {
   private startedAt = Date.now();
   private at = this.startedAt;
   private running = false;
-  private disposed = false;
+  protected disposed = false;
   private waiters: { ready: () => boolean; resolve: () => void }[] = [];
 
   constructor(
@@ -164,9 +166,10 @@ export class RecommendedQueue implements SlideQueue {
   }
 
   /** Resolves once the search has ended (or failed), when every post is in place. */
-  ensure(): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Pred mode's goes on past the end by it
+  ensure(index?: number): Promise<void> {
     void this.run();
-    const ready = () => this.exhausted || !!this.error || this.disposed;
+    const ready = () => this.complete || !!this.error || this.disposed;
     if (ready()) return Promise.resolve();
     return new Promise((resolve) => this.waiters.push({ ready, resolve }));
   }
@@ -225,7 +228,7 @@ export class RecommendedQueue implements SlideQueue {
   }
 
   private async run() {
-    if (this.running || this.disposed || this.error || this.exhausted) return;
+    if (this.running || this.disposed || this.error || this.complete) return;
     this.running = true;
     this.loading = true;
     this.onChange();
@@ -246,7 +249,8 @@ export class RecommendedQueue implements SlideQueue {
         this.add(batch);
         this.onChange(); // progress only; posts stay hidden until the end
       }
-      this.exhausted = true;
+      this.complete = true;
+      this.exhausted = !this.goesOn();
     } catch (e) {
       if (!this.disposed) this.error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -284,7 +288,7 @@ export class RecommendedQueue implements SlideQueue {
   reweigh(w: number): boolean {
     if (w === this.qualityWeight) return false;
     this.qualityWeight = w;
-    if (this.disposed || !(this.exhausted || this.error)) return false;
+    if (this.disposed || !(this.complete || this.error)) return false;
     this.rank();
     this.changed();
     return true;
@@ -312,9 +316,18 @@ export class RecommendedQueue implements SlideQueue {
 
   /** Publish posts, but only once the search is over (or failed, so what was found still plays). */
   protected changed() {
-    this.posts = this.exhausted || this.error ? this.ranked.map((r) => r.post) : [];
+    this.posts = this.list();
     this.wake();
     this.onChange();
+  }
+
+  protected list(): Post[] {
+    return this.complete || this.error ? this.ranked.map((r) => r.post) : [];
+  }
+
+  /** Whether there is more to come once the search has ended. */
+  protected goesOn(): boolean {
+    return false;
   }
 
   private wake() {
