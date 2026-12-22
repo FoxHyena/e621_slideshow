@@ -6,7 +6,7 @@
  * Since S5 the colours follow the app-wide switch, not the screen; a link keeps its own site's (an /ib-post is Inkbunny's).
  */
 import { siteOf, type Site } from "@/lib/ib/ids";
-import { isIbResults, paramId, type Route, type Screen } from "@/nav/routes";
+import { isBothResults, isIbResults, paramId, type Route, type Screen } from "@/nav/routes";
 import { siteChoice, type FeedSite, type SourcesMode } from "@/state/sources";
 
 /** The status bar's colour per site: each site's ground (layout.tsx has e621's for the first paint; ib-theme-css.test.ts ties both). */
@@ -32,28 +32,46 @@ export function themeFor(top: Route, inputs: ThemeInputs): Site {
   return screenTheme(top.screen, inputs);
 }
 
-/** The switch's colours: navy and gold for eLicks21 and Both, Inkbunny's for stInkBunny. */
-const switchTheme = ({ site, mode }: ThemeInputs): Site => (siteChoice(mode, site) === "ib" ? "ib" : "e6");
-
-function screenTheme(s: Screen, inputs: ThemeInputs): Site {
+/**
+ * The side a page is on by itself, whatever the switch was left at (DECISIONS 2026-12-21): Results, an artist, a post, a comic, Tune.
+ * Null for a page that follows the switch.
+ */
+export function ownSite(s: Screen): FeedSite | null {
   switch (s.kind) {
     case "ibArtist":
     case "ibPost":
     case "ibComic":
       return "ib";
     case "results":
-      // parsed as results only in a build with Inkbunny (routes.ts), so this needs no build check
-      return isIbResults(s.params) ? "ib" : "e6";
+      return isIbResults(s.params) ? "ib" : isBothResults(s.params) ? "both" : "e6";
     case "post":
     case "comic":
     case "artist":
     case "tune":
-      // e621's own pages: a link to one is e621's whatever the switch says
       return "e6";
-    default:
+    case "root":
       // a share link's params at `/` open Results, e621's
-      if (s.kind === "root" && s.params) return "e6";
-      // Following, For You (Popular on stInkBunny), Artists, Search, Favorites, Settings, the features page: the switch's
-      return switchTheme(inputs);
+      return s.params ? "e6" : null;
+    default:
+      return null;
   }
+}
+
+/**
+ * What the switch shows over a page: never the other site's name. A page of one site is part of Both, so on Both it stays Both;
+ * Results are of exactly the side they were searched on.
+ */
+export function switchFace(s: Screen, choice: FeedSite): FeedSite {
+  const own = ownSite(s);
+  if (own === null) return choice;
+  return choice === "both" && s.kind !== "results" && s.kind !== "root" ? "both" : own;
+}
+
+/** The switch's colours: navy and gold for eLicks21 and Both, Inkbunny's for stInkBunny. */
+const switchTheme = ({ site, mode }: ThemeInputs): Site => (siteChoice(mode, site) === "ib" ? "ib" : "e6");
+
+/** A page's own site's colours (a link to one is that site's whatever the switch says; Both's are e621's), else the switch's. */
+function screenTheme(s: Screen, inputs: ThemeInputs): Site {
+  const own = ownSite(s);
+  return own === null ? switchTheme(inputs) : own === "ib" ? "ib" : "e6";
 }

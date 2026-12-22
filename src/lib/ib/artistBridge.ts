@@ -266,6 +266,8 @@ export interface ArtistBridgeOptions {
   signal?: AbortSignal;
   /** tests: the clock */
   now?: () => number;
+  /** ask even when e621 couldn't be asked a moment ago: someone picked a side, or tapped Try again */
+  again?: boolean;
 }
 
 const abortError = () => new DOMException("The request was cancelled", "AbortError");
@@ -351,7 +353,7 @@ export async function bridgeArtist(
     if (opts.signal?.aborted) throw abortError();
     const until = unavailableUntil.get(key);
     if (until !== undefined) {
-      if (until > now()) return { kind: "unavailable" };
+      if (until > now() && !opts.again) return { kind: "unavailable" };
       unavailableUntil.delete(key);
     }
     try {

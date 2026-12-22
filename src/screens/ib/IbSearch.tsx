@@ -14,10 +14,15 @@ import { useStore } from "@/state/store";
 import { IbSearchField } from "./IbSearchField";
 import { openIbArtist, openIbResults } from "./nav";
 
-export function IbSearchPane() {
+/** `left`: words of a search typed on another side that Inkbunny can't read, said while the field is as it came. */
+export function IbSearchPane({ initial = "", onText, left = [] }: { initial?: string; onText?: (text: string) => void; left?: string[] }) {
   const history = useStore(getPrefs().store, (p) => p.ib.history);
   const signedIn = useStore(getIbFlags().store, (f) => f.user !== null);
-  const [text, setText] = useState("");
+  const [text, set] = useState(initial);
+  const setText = (t: string) => {
+    set(t);
+    onText?.(t);
+  };
   const typing = text.trim() !== "";
   const search = (t: string) => openIbResults(t);
   return (
@@ -46,7 +51,7 @@ export function IbSearchPane() {
         </div>
       </form>
       <p className="ib-note" data-testid="ib-search-note">
-        Inkbunny matches keywords loosely.
+        {left.length ? `Not used on Inkbunny: ${left.join(", ")}` : "Inkbunny matches keywords loosely."}
       </p>
 
       {history.length > 0 && (

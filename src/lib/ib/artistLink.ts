@@ -69,6 +69,11 @@ export function declineArtist(ibName: string): void {
   write({ ...a, [lower(ibName)]: null });
 }
 
+/** The Inkbunny artist you said is this e621 one (the newest yes), or null. */
+export function saidIbNameOf(e6Name: string): string | null {
+  return Object.entries(answers()).findLast(([, e6]) => e6 !== null && lower(e6) === lower(e6Name))?.[0] ?? null;
+}
+
 /** Tests: a clean device. */
 export function resetArtistLinks(): void {
   memory = {};
@@ -113,8 +118,11 @@ const raceAbort = <T>(p: Promise<T>, signal: AbortSignal): Promise<T> =>
     p.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
   });
 
-/** What to show for this Inkbunny artist. An abort throws; e621 not answering is `none`. */
-export async function artistLinkFor(ibName: string, search?: ArtistSearch, opts: { signal?: AbortSignal } = {}): Promise<ArtistLink> {
+/**
+ * What to show for this Inkbunny artist. An abort throws; e621 not answering is `none`, or with `strict` an error (the site switch says
+ * "couldn't look", never "not there", when nobody answered).
+ */
+export async function artistLinkFor(ibName: string, search?: ArtistSearch, { strict = false, ...opts }: { signal?: AbortSignal; strict?: boolean } = {}): Promise<ArtistLink> {
   const all = answers();
   const key = lower(ibName);
   // an own entry only: a name like `constructor` is a legal Inkbunny name and an inherited key
@@ -124,12 +132,13 @@ export async function artistLinkFor(ibName: string, search?: ArtistSearch, opts:
   }
   let found: ArtistBridge;
   try {
-    found = await bridgeArtist(ibName, search, opts);
+    found = await bridgeArtist(ibName, search, { ...opts, again: strict });
   } catch (e) {
-    if (opts.signal?.aborted) throw e;
+    if (strict || opts.signal?.aborted) throw e;
     return { kind: "none" };
   }
   if (found.kind === "match") return { kind: "match", name: found.name };
+  if (strict && found.kind === "unavailable") throw new Error("e621 didn't answer");
   if (found.kind !== "guess") return { kind: "none" };
   // e621 artists that link this name, none named like it: choose among them
   const offered = (found.candidates ?? []).slice(0, OFFERED).map((c: ArtistCandidate) => c.name).filter(validE6TagName);
@@ -140,7 +149,7 @@ export async function artistLinkFor(ibName: string, search?: ArtistSearch, opts:
     const real = await artistTagName(found.name, opts.signal);
     return real ? { kind: "ask", names: [real] } : { kind: "none" };
   } catch (e) {
-    if (opts.signal?.aborted) throw e;
+    if (strict || opts.signal?.aborted) throw e;
     return { kind: "none" };
   }
 }

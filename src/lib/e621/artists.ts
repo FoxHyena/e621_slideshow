@@ -43,13 +43,22 @@ export async function getArtistsByUrl(
   if (!p || /^\*+$/.test(p) || /^https?:\/\//i.test(p)) return [];
   const asked = Math.floor(opts.limit ?? 100);
   const limit = Number.isFinite(asked) ? Math.min(Math.max(1, asked), 320) : 100;
-  const res = await request<unknown>("/artists.json", {
-    params: { "search[url_matches]": p, limit },
-    creds: null,
-    anonymous: true,
-    signal: opts.signal,
-    lane: opts.lane ?? "bg",
-  });
+  return artistRows({ "search[url_matches]": p, limit }, opts);
+}
+
+/**
+ * The e621 artist entry with exactly this name (e621ng matches `search[name]` whole and case-blind), or null: the site switch reads its
+ * Inkbunny link. Anonymous, as above.
+ */
+export async function getArtistByName(name: string, opts: { signal?: AbortSignal; lane?: Lane } = {}): Promise<ArtistRow | null> {
+  const n = name.trim().toLowerCase();
+  if (!n || n.includes("*")) return null;
+  const rows = await artistRows({ "search[name]": n, limit: 1 }, { lane: "user", ...opts });
+  return rows.find((r) => r.name.toLowerCase() === n) ?? null;
+}
+
+async function artistRows(params: Record<string, string | number>, opts: { signal?: AbortSignal; lane?: Lane }): Promise<ArtistRow[]> {
+  const res = await request<unknown>("/artists.json", { params, creds: null, anonymous: true, signal: opts.signal, lane: opts.lane ?? "bg" });
   if (!Array.isArray(res)) throw new E621Error("e621 sent something that isn't a list of artists", 0);
   const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
   return res.filter(isArtistRow).map((r) => ({
