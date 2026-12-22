@@ -12,7 +12,7 @@ import { isExcluded } from "@/lib/recommend/pred/young";
 import { predKeys, storage } from "@/lib/storage";
 import { createStore, type Store } from "@/state/store";
 
-/** At most one write in this long; hiding the page writes at once. */
+/** At most one write in this long; hiding the page writes at once (watch.ts). */
 export const FLUSH_MS = 5000;
 /** Looks waiting beside the main record before they are folded into it. */
 export const FOLD_AT = 300;
@@ -114,15 +114,6 @@ export async function openLog(name: string, remember: boolean, now: () => number
     return (writing = writing.then(write));
   };
 
-  const onHide = () => {
-    if (document.visibilityState === "hidden") void flush();
-  };
-  const leaving = () => void flush();
-  if (typeof document !== "undefined") {
-    document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", leaving);
-  }
-
   return {
     store,
     get durable() {
@@ -149,10 +140,6 @@ export async function openLog(name: string, remember: boolean, now: () => number
     },
     flush,
     async stop() {
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", onHide);
-        window.removeEventListener("pagehide", leaving);
-      }
       await flush();
       stopped = true;
     },

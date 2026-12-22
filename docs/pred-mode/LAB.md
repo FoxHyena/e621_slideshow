@@ -14,3 +14,10 @@ Totals only. Accounts are numbers; who they are stays in `private/`.
 - Twins' favorites are read today, so they include favorites made after the hidden ones. e621 gives no time for a favorite. In use the app
   has the same view (everything up to now), but a twin may have found a post after the account did, so the gain may read high.
 - People favorite what they saw, and popular posts are seen more.
+
+## Baseline checks before any app change, 2026-12-22
+- Typecheck, lint: pass. Unit: 1,558 of 1,558.
+- Browser suite (3 shards, 2 workers each): 902 pass, 14 fail, 124 skipped. Alone, 5 of the 14 pass (slow under load). **9 fail every time on this Mac**, because its
+  Chromium (build 1248) isn't the one Playwright 1.63 pins (1243) and nothing was downloaded; most are a 15 px scrollbar:
+  `back-to-top:14`, `comics:149`, `comics:339`, `desktop:130`, `screens-v6:166`, `screens-v6:476`, `toast:36`, `viewer:188`, `viewer:215`.
+  These nine are the known set to compare later runs with.

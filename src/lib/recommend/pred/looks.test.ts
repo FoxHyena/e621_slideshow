@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLUNG_MS, IDLE_MS, LookClock, longLimits, saysOf, type Front, type Look } from "./looks";
+import { FLUNG_MS, GridSeen, IDLE_MS, LookClock, SKIP_MS, TILE_MS, longLimits, saysOf, type Front, type Look } from "./looks";
 
 const pic = (id: number, more: Partial<Front> = {}): Front => ({ id, s: "feed", m: "image", ...more });
 function clock() {
@@ -77,6 +77,28 @@ describe("the look clock", () => {
     c.did("fav", 1100, 1);
     c.front(null, 2000);
     expect(out[1].did).toBeUndefined();
+  });
+});
+
+describe("Play's Next, and the grid", () => {
+  it("Next is a skip only when it comes soon", () => {
+    const { c, out } = clock();
+    c.front(pic(1, { s: "play" }), 0);
+    c.did("skip", SKIP_MS - 1);
+    c.front(pic(2, { s: "play" }), SKIP_MS);
+    c.did("skip", SKIP_MS * 3);
+    c.front(null, SKIP_MS * 3);
+    expect(out.map((l) => [l.id, l.did])).toEqual([[1, ["skip"]]]);
+  });
+  it("a fling through the grid marks nothing seen; a tile that stayed is seen once", () => {
+    const seen: number[] = [];
+    const g = new GridSeen((id) => seen.push(id));
+    for (let i = 0; i < 100; i++) g.inView([i * 3, i * 3 + 1, i * 3 + 2], i * 50);
+    g.inView([900, 901], 10_000);
+    g.inView([901, 902], 10_000 + TILE_MS);
+    g.inView([900, 901], 10_000 + TILE_MS + 100);
+    g.inView([], 30_000);
+    expect(seen).toEqual([297, 298, 299, 900, 901].filter((id) => id >= 297));
   });
 });
 

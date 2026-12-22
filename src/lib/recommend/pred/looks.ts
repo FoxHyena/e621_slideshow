@@ -40,6 +40,10 @@ export const FLUNG_MS = 300;
 /** A still picture with no input for this long: you've put the phone down. */
 export const IDLE_MS = 30_000;
 export const VIDEO_MAX = 2;
+/** Next pressed in Play this soon: skipped. Later, it's just moving on. */
+export const SKIP_MS = 2500;
+/** A grid tile wholly in view this long was seen. */
+export const TILE_MS = 1000;
 
 interface Open extends Front {
   at: number;
@@ -83,6 +87,7 @@ export class LookClock {
     this.touched(now);
     const o = this.open;
     if (!o || (id !== undefined && id !== o.id)) return;
+    if (what === "skip" && now - o.at > SKIP_MS) return;
     if (!o.did.includes(what)) o.did.push(what);
   }
 
@@ -139,6 +144,26 @@ export class LookClock {
       o.ms += Math.max(0, until - this.since);
     }
     this.since = null;
+  }
+}
+
+/** Which grid tiles were seen: wholly in view for TILE_MS. Each once; it never says how long. */
+export class GridSeen {
+  private since = new Map<number, number>();
+  private told = new Set<number>();
+
+  constructor(private emit: (id: number, at: number) => void) {}
+
+  /** The tiles wholly in view now; none when the grid is gone, covered or hidden. */
+  inView(ids: readonly number[], now: number) {
+    for (const [id, at] of this.since) {
+      if (now - at < TILE_MS || this.told.has(id)) continue;
+      this.told.add(id);
+      this.emit(id, at);
+    }
+    const next = new Map<number, number>();
+    for (const id of ids) next.set(id, this.since.get(id) ?? now);
+    this.since = next;
   }
 }
 

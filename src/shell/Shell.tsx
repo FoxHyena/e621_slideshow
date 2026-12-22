@@ -16,6 +16,7 @@ import { runTransition, type NavDirection } from "@/nav/transition";
 import { activeTab, isBothResults, isIbResults, parentOf, screenKey, tabRoot, TABS, type Tab } from "@/nav/routes";
 import { FollowingScreen } from "@/screens/Following";
 import { migrate } from "@/state/migrate";
+import { runPred } from "@/state/pred";
 import { getSession } from "@/state/session";
 import { switchFace, THEME_COLOR, themeFor } from "@/nav/theme";
 import { ibLinkOut } from "@/nav/postLinks";
@@ -200,6 +201,7 @@ export default function Shell() {
   // what each press came from, for a popover to hang from (DESIGN.md "On a computer")
   useEffect(() => watchPresses(), []);
   useEffect(() => prefetchScreens(), []);
+  useEffect(() => runPred(), []);
   // Sonner and the Toaster, out of the first load (src/shell/toast.ts): once the first pictures are in, or at
   // the first toast if that is sooner. Fetched here rather than with lazy(): a chunk that can't come
   // (offline, a deploy since) leaves toasts waiting, and the next toast tries again, instead of

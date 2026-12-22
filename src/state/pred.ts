@@ -1,0 +1,114 @@
+/**
+ * Pred mode's door (docs/pred-mode/ENGINEERING.md "The lazy boundary"): the only part of it in the first load. The surfaces say
+ * which post is in front and what was done with it; with the switch off nobody is listening and none of the rest is fetched.
+ */
+import { useEffect } from "react";
+import type { Post } from "@/lib/e621/types";
+import type { Did } from "@/lib/recommend/pred/looks";
+import type { Pred } from "@/pred";
+import { afterFirstPictures } from "@/shell/lazy";
+import { getPrefs } from "./prefs";
+import { getSession } from "./session";
+import { createStore } from "./store";
+
+/** Where a post can be in front. `auto`: the comic reader turning its own pages, which says as little as Play does. */
+export type Layer = "feed" | "page" | "viewer" | "auto" | "play";
+export interface InFront {
+  post: Post;
+  /** its place in the list */
+  n?: number;
+}
+export interface Listener {
+  changed(): void;
+  did(what: Did, post: Pick<Post, "id">): void;
+}
+
+/** What each layer has in front now, so a listener that comes late knows. `grid`: the tiles wholly in view. */
+export const inFront: { [L in Layer]?: InFront } & { grid?: readonly Post[] } = {};
+let listener: Listener | null = null;
+export function listen(l: Listener | null): void {
+  listener = l;
+}
+
+/** The post a surface has in front, for as long as it's mounted and showing. */
+export function useInFront(layer: Layer, post: Post | null | undefined, n?: number): void {
+  useEffect(() => {
+    if (!post) return;
+    const mine = { post, n };
+    inFront[layer] = mine;
+    listener?.changed();
+    return () => {
+      if (inFront[layer] !== mine) return;
+      delete inFront[layer];
+      listener?.changed();
+    };
+  }, [layer, post, n]);
+}
+
+/** The grid's: `posts` from `from` to `to` (not included) are wholly in view. */
+export function useTilesInView(posts: readonly Post[], from: number, to: number): void {
+  useEffect(() => {
+    if (to <= from) return;
+    const mine = posts.slice(from, to);
+    inFront.grid = mine;
+    listener?.changed();
+    return () => {
+      if (inFront.grid !== mine) return;
+      delete inFront.grid;
+      listener?.changed();
+    };
+  }, [posts, from, to]);
+}
+
+export const did = (what: Did, post: Pick<Post, "id"> | null | undefined): void => void (post && listener?.did(what, post));
+
+/** `on`: the switch, for someone it can work for. `pred`: its code and what it keeps, once in. `failed`: it couldn't come. */
+export interface PredState {
+  on: boolean;
+  pred: Pred | null;
+  failed: boolean;
+}
+export const predStore = createStore<PredState>({ on: false, pred: null, failed: false });
+
+/** Whose Pred mode should be running, or null: the switch on, signed in to e621, and not by a share link. */
+function wanted(): { key: string; name: string; remember: boolean } | null {
+  const { user, creds, link, remember } = getSession().store.get();
+  if (!getPrefs().store.get().search.pred || !creds || !user || link) return null;
+  return { key: `${user.name}\n${remember}`, name: user.name, remember };
+}
+
+/** Starts and stops it as the switch and the sign-in change (the Shell, once). */
+export function runPred(): () => void {
+  let key: string | null = null;
+  let cancel = () => {};
+  const check = () => {
+    const w = wanted();
+    if ((w?.key ?? null) === key) return;
+    key = w?.key ?? null;
+    cancel();
+    void predStore.get().pred?.stop();
+    predStore.set({ on: !!w, pred: null, failed: false });
+    if (!w) return;
+    let off = false;
+    const stop = afterFirstPictures(() => {
+      import("@/pred")
+        .then((m) => m.startPred(w.name, w.remember))
+        .then(
+          (pred) => (off ? void pred.stop() : predStore.set({ on: true, pred, failed: false })),
+          () => off || predStore.set({ on: true, pred: null, failed: true }),
+        );
+    });
+    cancel = () => {
+      off = true;
+      stop();
+    };
+  };
+  check();
+  const un = [getPrefs().store.subscribe(check), getSession().store.subscribe(check)];
+  return () => {
+    un.forEach((f) => f());
+    cancel();
+    void predStore.get().pred?.stop();
+    predStore.set({ on: false, pred: null, failed: false });
+  };
+}

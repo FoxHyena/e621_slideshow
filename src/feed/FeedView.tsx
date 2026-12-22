@@ -14,6 +14,7 @@ import { GRID, gridRange, indexAt, layoutGrid, layoutRows, mediaHeight, plainRow
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import { tagTargetsChunk } from "@/shell/lazy";
 import { noteHere, type Feed } from "@/state/feeds";
+import { useInFront, useTilesInView } from "@/state/pred";
 import type { QueueStats } from "@/lib/slideshow/queue";
 import { ErrorPanel, SitePanel, SlowDownPanel, SlowDownRow } from "@/components/State";
 import { skipBackOff } from "@/lib/e621/client";
@@ -508,6 +509,10 @@ export function FeedView({
   const [start, end] = grid ? gridRange(tiles, view.top, view.height) : visibleRange(layout, view.top, view.height);
   const mid = grid ? -1 : indexAt(layout, view.top + view.height / 2);
   const live = rows[mid]?.kind === "post" ? (rows[mid] as { index: number }).index : -1;
+  // Pred mode (src/state/pred.ts): the card in front, or the tiles wholly in view
+  useInFront("feed", posts[live], live);
+  const wholeRow = (y: number) => Math.max(0, Math.min(posts.length, Math.floor(y / tiles.pitch) * tiles.cols));
+  useTilesInView(posts, grid ? wholeRow(Math.max(0, view.top) + tiles.pitch - 1) : 0, grid ? wholeRow(view.top + view.height) : 0);
 
   // Following: where the view and the divider are (rule 1 of marking seen). In the grid, the divider
   // is the top of the tile row holding the first post after it.

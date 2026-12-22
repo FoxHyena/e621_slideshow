@@ -23,6 +23,7 @@ import Stage from "@/components/Stage";
 import { getNav, type Entry } from "@/nav/history";
 import { revealY, setLockedY } from "@/nav/scroll";
 import { getFavs, favedOf, heartLands, heartOf, heartPops, opensInstead } from "@/state/favs";
+import { did, useInFront } from "@/state/pred";
 import { heartLabelCount } from "./heartLabel";
 import { getGoo } from "@/state/goo";
 import { useBound } from "@/state/useBound";
@@ -228,6 +229,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
    */
   /** Play and Pause; at the cap the show is over and stays paused */
   const togglePause = () => {
+    if (!capped && !paused) did("pause", current);
     if (!capped) setPaused((p) => !p);
   };
   const next = async (by: "page" | "post" = "page") => {
@@ -256,11 +258,22 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
       }
     }
   };
+  /** Next, asked for by you (not the timer) */
+  const skip = (by: "page" | "post") => {
+    did("skip", current);
+    void next(by);
+  };
   /** Back: `page` one slide, `post` this post's first page when further in, else the previous post's. */
   const prev = (by: "page" | "post" = "page") => {
     const t = moveTarget(slides, index, -1, by);
-    if (t !== null) show(t);
+    if (t === null) return;
+    show(t);
+    // (told once it is the one in front)
+    setTimeout(() => did("back", slides[t]), 0);
   };
+
+  // Pred mode: Play turns by itself, so only what you do here counts (src/state/pred.ts)
+  useInFront("play", current, postAt);
 
   // Keep the buffer topped up as we move.
   useEffect(() => {
@@ -408,7 +421,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (e.pointerType === "touch" && swipeable && Math.max(Math.abs(dx), Math.abs(dy)) >= SWIPE_MIN_PX) {
       // a swipe turns the page (UX §6); Next and Previous skip the post
       if (Math.abs(dx) > 1.5 * Math.abs(dy)) {
-        if (dx < 0) void next();
+        if (dx < 0) skip("page");
         else prev();
       } else if (dy > 0 && Math.abs(dy) > 1.5 * Math.abs(dx)) close();
       return;
@@ -463,7 +476,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     switch (e.key) {
       // ←/→ turn the page; Shift with either skips the post (UX §6)
       case "ArrowRight":
-        void next(e.shiftKey ? "post" : "page");
+        skip(e.shiftKey ? "post" : "page");
         break;
       case "ArrowLeft":
         prev(e.shiftKey ? "post" : "page");
@@ -703,7 +716,7 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
             >
               {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
             </button>
-            <button type="button" className="art-circle" aria-label="Next" onClick={() => void next("post")} data-testid="next-button">
+            <button type="button" className="art-circle" aria-label="Next" onClick={() => skip("post")} data-testid="next-button">
               <SkipForward aria-hidden className="solid" />
             </button>
           </div>

@@ -22,6 +22,7 @@ import { blacklistedBy, parseBlacklist } from "@/lib/query/blacklist";
 import { revealed } from "@/feed/revealed";
 import { askPost, hasKnownPost, knownPost } from "@/feed/postCache";
 import { blacklistOf, getPrefs } from "@/state/prefs";
+import { did, useInFront } from "@/state/pred";
 import Avatar from "@/components/Avatar";
 import { ImageIcon, Loader } from "@/components/Loader";
 import { getNav, type Entry } from "@/nav/history";
@@ -217,6 +218,12 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
   const arrived = useRef(warmed0);
   /** the full file, once the picture is zoomed past fit and it has loaded */
   const [sharp, setSharp] = useState(false);
+
+  // Pred mode (src/state/pred.ts): the reader's own turns say nothing, as in Play
+  useInFront(reading && !reading.paused ? "auto" : "viewer", post);
+  useEffect(() => {
+    if (zoomed) did("zoom", post);
+  }, [zoomed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => void nav.back();
 

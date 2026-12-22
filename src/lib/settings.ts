@@ -56,6 +56,8 @@ export interface SearchSettings {
    * reads as 1. Re-sorts a finished ranking without searching again.
    */
   qualityWeight?: number;
+  /** Pred mode (docs/pred-mode): For You also learns from how long you look at posts. Off by default; missing is off. */
+  pred?: boolean;
   tags: string;
   ratings: { s: boolean; q: boolean; e: boolean };
   media: { image: boolean; gif: boolean; video: boolean };
