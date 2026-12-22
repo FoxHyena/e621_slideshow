@@ -23,7 +23,8 @@ describe("what pred mode keeps", () => {
     expect(k.looks).toHaveLength(LOOKS_MAX);
     expect(k.looks[0].id).toBe(11);
     expect(Object.keys(k.feats)).toHaveLength(LOOKS_MAX);
-    const seen = Object.fromEntries(Array.from({ length: SEEN_MAX }, (_, i) => [i + 1, [i, 1, 1] as [number, number, number]]));
+    // (a twentieth over before it's cut back)
+    const seen = Object.fromEntries(Array.from({ length: SEEN_MAX * 1.05 }, (_, i) => [i + 1, [i, 1, 1] as [number, number, number]]));
     const full = addNews({ ...emptyKept(), seen }, news([look(500_000)]), NOW);
     expect(Object.keys(full.seen)).toHaveLength(SEEN_MAX);
     expect(full.seen[1]).toBeUndefined();

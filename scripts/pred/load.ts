@@ -91,8 +91,9 @@ async function twinsOf(x: Prepared, pool: Pool): Promise<{ twins: Twin[]; twinFa
 async function placebo(account: Account, at: number, pool: Pool): Promise<{ twins: Twin[]; twinFavs: Map<number, Post[]> }> {
   const { accounts } = JSON.parse(readFileSync("docs/pred-mode/private/accounts.json", "utf8")) as { accounts: Account[] };
   const others = accounts.filter((a) => a.set === "tune" && a.n !== account.n);
-  const from = others.findIndex((a) => a.n > account.n);
-  for (const a of [...others.slice(from), ...others.slice(0, Math.max(0, from))]) {
+  // (the next one; each held-out account another, too)
+  const from = account.set === "tune" ? Math.max(0, others.findIndex((a) => a.n > account.n)) : account.n % others.length;
+  for (const a of [...others.slice(from), ...others.slice(0, from)]) {
     try {
       const o = await twinsOf(await prepare(a, at), pool);
       // someone who is this account, or whom both are like, would blur it

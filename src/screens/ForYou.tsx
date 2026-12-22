@@ -377,13 +377,15 @@ export function ForYouScreen() {
   // Keep a finished ranking for a reload or a return (only where the sign-in itself is kept).
   useEffect(() => {
     if (!done || !choice || !name || !getSession().store.get().remember) return;
+    // made of what has been cleared since: Clear deleted it (src/pred/log.ts)
+    if (choice.pred && predEpoch && !choice.inputs.includes(predEpoch)) return;
     const at = rankedAtOf(q);
     if (at === null) return;
     // (the older posts under a Pred ranking are looked for again)
     const { olderFrom, kinds, teams } = q as SlideQueue;
     const ids = q.posts.slice(0, Math.min(RANKED_MAX, olderFrom ?? RANKED_MAX)).map((p) => e6Number(p.id));
     storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: { pred: ids.filter((id) => teams.get(id) === "pred"), today: ids.filter((id) => teams.get(id) === "today") } }) }) });
-  }, [done, q, choice, name, qw, left, moved]);
+  }, [done, q, choice, name, qw, left, moved, predEpoch]);
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a
   // new ranking instead of handing back a stopped one.

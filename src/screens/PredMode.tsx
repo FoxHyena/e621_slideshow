@@ -33,15 +33,15 @@ export function PredSwitch() {
 export function PredNote() {
   return (
     <p className="tune-note" data-testid="pred-note">
-      Starts out like For You and gets sharper as you scroll. Slideshows turning by themselves don&rsquo;t count. To find people with your taste, it asks e621 who
-      favorited some of your older favorites.
+      Starts out like For You and gets sharper as you scroll. Slideshows turning by themselves don&rsquo;t count. To find people with your taste, it asks e621, signed
+      in as you, who favorited some of your older favorites, and what else they favorited.
     </p>
   );
 }
 
 const AHEAD = {
   early: "Too early to tell",
-  even: "About the same so far",
+  even: "No clear difference so far",
   pred: "Pred mode is ahead",
   today: "For You is ahead",
 };

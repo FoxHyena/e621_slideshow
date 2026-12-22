@@ -297,11 +297,12 @@ export function reasonTags(post: Pick<Post, "tags">, r: Reasons, n = 2): string[
 let shownMarks: ((post: Post) => string[]) | null = null;
 /** The list For You has on show: Pred mode's says why a post is there, and whose pick it is while the two rankings are compared. */
 let shownList: SlideQueue | null = null;
-/** …whose picks outlive it: the look that leaving For You ends is told of after the list has gone */
+/** …whose picks outlive it by a moment: the look that leaving For You ends is told of after the list has gone. Looks elsewhere are nobody's. */
 let shownTeams: SlideQueue["teams"];
 export function setShownList(q: SlideQueue | null): void {
   shownList = q;
   if (q) shownTeams = q.teams;
+  else setTimeout(() => shownList ?? (shownTeams = undefined));
 }
 export const shownListOf = () => shownList;
 export const shownTeamOf = (id: number) => shownTeams?.get(id);

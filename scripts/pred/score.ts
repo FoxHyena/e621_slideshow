@@ -36,8 +36,10 @@ export interface Row {
 /** One account in its own process: a line of JSON per result. */
 async function one(n: number) {
   const { accounts, at } = JSON.parse(readFileSync(join(PRIVATE, "accounts.json"), "utf8")) as { accounts: Account[]; at: number };
+  const account = accounts.find((a) => a.n === n)!;
+  if (account.set === "held" && !process.env.LAB_HELD) throw new Error("A held-out account: only through --held");
   for (const days of WINDOWS) {
-    const x = await load(accounts.find((a) => a.n === n)!, at, days);
+    const x = await load(account, at, days);
     if (x.pool.hidden.size < 5) continue;
     for (let sample = 0; sample < SAMPLES; sample++) {
       for (const arm of names) {
@@ -54,7 +56,7 @@ async function one(n: number) {
 
 function child(n: number): Promise<Row[]> {
   return new Promise((resolve) => {
-    const p = spawn(process.execPath, ["scripts/pred/run.mjs", "score", "--one", String(n), "--arms", names.join(",")], { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, ["scripts/pred/run.mjs", "score", "--one", String(n), "--arms", names.join(",")], { env: { ...process.env, ...(arg("--held") && { LAB_HELD: "1" }) }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     let err = "";
     p.stdout.on("data", (d) => (out += d));
@@ -71,7 +73,10 @@ async function all() {
   const { accounts } = JSON.parse(readFileSync(join(PRIVATE, "accounts.json"), "utf8")) as { accounts: Account[] };
   const mine = accounts.filter((a) => a.set === (why ? "held" : "tune"));
   if (why) {
-    if (why.length < 5) throw new Error("Say what this look at the held-out accounts decides");
+    const part = /^(\w+): .{5,}/.exec(why)?.[1];
+    if (!part) throw new Error('Say which part this decides, and what: "D: does it ship?"');
+    const looks = join(PRIVATE, "looks.md");
+    if (existsSync(looks) && new RegExp(`Z ${part}: `).test(readFileSync(looks, "utf8"))) throw new Error(`${part} has had its one look`);
     if (!existsSync(".lab-cache/collected")) throw new Error("Collection hasn't finished");
     appendFileSync(join(PRIVATE, "looks.md"), `- ${new Date().toISOString()} ${why} (${names.join(", ")})\n`);
   }
@@ -89,17 +94,18 @@ async function all() {
 
   type Key = "top20" | "top200" | "found" | "artist";
   const value = (r: Row, k: Key) => (k === "top200" || k === "found" ? (100 * r[k]) / r.hidden : r[k]);
-  const per = (arm: string, days: Days, k: Key) =>
-    mine.flatMap((a) => {
+  const each = (arm: string, days: Days, k: Key) =>
+    new Map(mine.flatMap((a) => {
       const rs = rows.filter((r) => r.n === a.n && r.arm === arm && r.days === days);
-      return rs.length ? [mean(rs.map((r) => value(r, k)))] : [];
-    });
+      return rs.length ? [[a.n, mean(rs.map((r) => value(r, k)))] as const] : [];
+    }));
+  const per = (arm: string, days: Days, k: Key) => [...each(arm, days, k).values()];
   /** the spread of today's For You between comparison samples, averaged over the accounts as every score is */
   const noise = (days: Days, k: Key) =>
     sd(Array.from({ length: SAMPLES }, (_, s) => mean(rows.filter((r) => r.arm === BASELINE && r.days === days && r.sample === s).map((r) => value(r, k)))));
   const gain = (arm: string, days: Days, k: Key): Gain => {
-    const b = per(against, days, k);
-    return { gains: per(arm, days, k).map((v, i) => v - b[i]), noise: noise(days, k) };
+    const b = each(against, days, k);
+    return { gains: [...each(arm, days, k)].filter(([n]) => b.has(n)).map(([n, v]) => v - b.get(n)!), noise: noise(days, k) };
   };
   const f = (x: number, d = 2) => x.toFixed(d);
   for (const days of [30, 7] as const) {
@@ -112,6 +118,7 @@ async function all() {
       return [arm, {
         "hits in top 20": f(mean(per(arm, days, "top20"))),
         gain: arm === against ? "" : `${f(mean(g))} (${f(lo)} to ${f(hi)})`,
+        median: arm === against ? "" : f([...g].sort((a, b) => a - b)[g.length >> 1] ?? 0),
         "better/worse": arm === against ? "" : `${g.filter((x) => x > 0).length}/${g.filter((x) => x < 0).length}`,
         "top 200 %": f(mean(per(arm, days, "top200")), 1),
         "gain 200": arm === against ? "" : `${f(mean(gain(arm, days, "top200").gains), 1)} (${bootstrap90(gain(arm, days, "top200").gains).map((x) => f(x, 1)).join(" to ")})`,
@@ -120,7 +127,7 @@ async function all() {
       }];
     })));
   }
-  for (const arm of names.filter((a) => a !== against)) console.log(`${arm} against ${against}: ${verdict(gain(arm, 30, "top20"), [gain(arm, 7, "top20"), gain(arm, 30, "top200"), gain(arm, 7, "top200")])}`);
+  for (const arm of names.filter((a) => a !== against)) console.log(`${arm} against ${against}: ${verdict(gain(arm, 30, "top20"), [gain(arm, 7, "top20"), gain(arm, 30, "top200"), gain(arm, 7, "top200")])}${why ? "" : " on the accounts it was tuned on, which decides nothing"}`);
   console.log(`${((Date.now() - t) / 1000).toFixed(0)} s`);
 }
 

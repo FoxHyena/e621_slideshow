@@ -91,6 +91,17 @@ describe("Pred mode's log", () => {
     await b.flush();
     expect(Object.keys((await (await tab()).open()).store.get().seen)).toEqual(["3"]);
   });
+  it("Clear takes the ranking kept for a reload with it, but not today's own", async () => {
+    const t = await tab();
+    const a = await t.open();
+    const kept = { key: "k", inputs: "i", ids: [1], at: 1, by: [[1, "looks"]] as [number, "looks"][] };
+    t.storage.saveRanked("Foxy", kept);
+    await a.clear();
+    expect(t.storage.loadRanked("Foxy")).not.toBeNull();
+    t.storage.saveRanked("Foxy", { ...kept, pred: true });
+    await a.clear();
+    expect(t.storage.loadRanked("Foxy")).toBeNull();
+  });
   it("without Remember it works and writes nothing", async () => {
     const a = await (await tab()).open("Foxy", false);
     a.look(look(1), post(1));

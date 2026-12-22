@@ -134,10 +134,16 @@ export interface TwinSync {
   stop(): void;
 }
 
-export function openTwins(name: string, me: number, epoch: () => string, api: TwinApi, now: () => number = Date.now): TwinSync {
+export function openTwins(name: string, me: number, epoch: () => string, ask: TwinApi, now: () => number = Date.now): TwinSync {
   const [, NEWS, TWINS] = predKeys(name);
   const store = createStore<Twins | null>(null);
   let stopped = false;
+  // (a sign-out or the switch, mid-round: not one more request)
+  const live = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => {
+    if (stopped) throw new Error("stopped");
+    return f(...a);
+  };
+  const api: TwinApi = { favorites: live(ask.favorites), favoriters: live(ask.favoriters) };
   let round: Promise<void> | null = null;
 
   /** Only beside a live log of the same epoch, so a sign-out or a Clear while this was asking wins. */

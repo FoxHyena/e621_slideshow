@@ -9,7 +9,8 @@ Above Tune's switches, in a group of its own with its note right under it, and i
 > Learns from how long you look at posts. That stays on this device.
 
 The line wraps: its second half is the promise. Under it, a note, the same on or off: "Starts out like For You and gets sharper as you scroll.
-Slideshows turning by themselves don't count. To find people with your taste, it asks e621 who favorited some of your older favorites."
+Slideshows turning by themselves don't count. To find people with your taste, it asks e621, signed in as you, who favorited some of your older
+favorites, and what else they favorited."
 Without Remember the row's line ends "That goes when you close this tab." Turning it off stops the noting; what it kept stays until Clear or sign-out.
 
 Turning it on or off: For You offers **Update ranking · Pred mode on** (or off); nothing moves until it's tapped.
@@ -44,7 +45,7 @@ No time, rate or per-day figure anywhere.
 > Half your posts come from plain For You, so you can see which you favorite more
 
 It starts with the next ranking: "Counts start with the next ranking." Then "You favorited 14 of 120 posts from Pred mode, and 6 of 118 from plain For You.", and in bold
-"Too early to tell", "About the same so far", "Pred mode is ahead" or "For You is ahead".
+"Too early to tell", "No clear difference so far", "Pred mode is ahead" or "For You is ahead".
 
 ## Never
 Notifications, streaks, counts of time spent, "are you still there", an exit that's hidden, autoplay that wasn't on.

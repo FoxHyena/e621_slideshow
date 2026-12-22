@@ -96,7 +96,10 @@ export function fitLooks(kept: Pick<Kept, "looks" | "feats" | "no">): LooksFit {
     const at = [0, 1].map((half) => {
       const w = new Map(fit(weight, all.filter((x) => x.half === half)));
       const rest = all.filter((x) => x.half !== half).map((x) => ({ yes: weight(x) > 0, v: x.feats.reduce((s, t) => s + (w.get(t) ?? 0), 0) }));
-      return auc(rest.filter((x) => x.yes).map((x) => x.v), rest.filter((x) => !x.yes).map((x) => x.v));
+      const [yes, no] = [rest.filter((x) => x.yes), rest.filter((x) => !x.yes)];
+      if (!yes.length || !no.length) return 0;
+      // less what luck alone does with so few: early on, looks at anything can seem to foretell something
+      return auc(yes.map((x) => x.v), no.map((x) => x.v)) - Math.sqrt((yes.length + no.length + 1) / (12 * yes.length * no.length));
     });
     return Math.min(1, Math.max(0, ((at[0] + at[1]) / 2 - SURE_FROM) / (SURE_AT - SURE_FROM)));
   };

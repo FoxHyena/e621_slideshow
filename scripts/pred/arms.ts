@@ -4,7 +4,7 @@ import { mediaKind } from "../../src/lib/e621/types";
 import { features, learnedScore } from "../../src/lib/recommend/learn";
 import { cohortQuality, rankAll, type Ranked } from "../../src/lib/recommend/rank";
 import { AGREE_FULL, agreed, BLEND, blend } from "../../src/lib/recommend/pred/blend";
-import { MIN_AGREE, twinCounts } from "../../src/lib/recommend/pred/twins";
+import { ASK_MAX, MIN_AGREE, twinCounts } from "../../src/lib/recommend/pred/twins";
 import { mix, TRY_EVERY, TRY_NEAR, unsure, STRETCH } from "../../src/lib/recommend/pred/mix";
 import { fitLooks, looksSay } from "../../src/lib/recommend/pred/model";
 import { inMood, MOOD, moodOf, type Felt } from "../../src/lib/recommend/pred/mood";
@@ -33,10 +33,18 @@ function fromTwins(x: Loaded, ok: (id: number) => boolean = () => true): Ranked[
   return out;
 }
 
+/** The posts the app would ask for: enough twins agree, the most agreed on first, and no more than it asks. */
+function asked(x: Loaded, n: Map<number, number>): (id: number) => boolean {
+  const born = new Map([...x.twinFavs.values()].flat().map((p) => [x.idOf(p), Date.parse(p.created_at)]));
+  const ids = [...n].filter(([id, k]) => k >= MIN_AGREE && born.get(id)! >= x.at - x.pool.days * DAY).sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  const ok = new Set(ids.slice(0, ASK_MAX).map(([id]) => id));
+  return (id) => ok.has(id);
+}
+
 /** Only twins who agree count: nothing for one, the whole weight at `full` of them. Their finds need MIN_AGREE. As the app does it. */
 const agree = (w: number = BLEND.twins, full = AGREE_FULL): Arm => (x, s) => {
   const n = twinCounts(x.twins, x.twinFavs);
-  const all = [...x.pool.ranked, ...fromTwins(x, (id) => (n.get(id) ?? 0) >= MIN_AGREE)];
+  const all = [...x.pool.ranked, ...fromTwins(x, asked(x, n))];
   const v = blend(all.map((r) => r.post), (p) => learnedScore(p, x.learned(s)), new Map(), { quality: 1, twins: 0, long: 0, pass: 0 });
   return all
     .map((r, i) => ({ post: r.post, v: v[i] + w * agreed(n.get(x.idOf(r.post)) ?? 0, full) }))
@@ -88,7 +96,7 @@ const looks = (who: Viewer, w = BLEND.long): Arm => async (x, s) => {
   const fit = await looksFit(x, s, who);
   if (process.env.LAB_SURE) process.stderr.write(`${who} long ${fit.sure.long.toFixed(2)} pass ${fit.sure.pass.toFixed(2)}\n`);
   const n = twinCounts(x.twins, x.twinFavs);
-  const all = [...x.pool.ranked, ...fromTwins(x, (id) => (n.get(id) ?? 0) >= MIN_AGREE)].map((r) => r.post);
+  const all = [...x.pool.ranked, ...fromTwins(x, asked(x, n))].map((r) => r.post);
   const v = blend(all, (p) => learnedScore(p, x.learned(s)), n, { ...BLEND, quality: 1, long: w, pass: w }, looksSay(fit));
   return all.map((post, i) => ({ post, v: v[i] })).sort((a, b) => b.v - a.v || x.idOf(b.post) - x.idOf(a.post)).map((r) => r.post);
 };

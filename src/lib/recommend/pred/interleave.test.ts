@@ -33,6 +33,11 @@ describe("the scoreboard", () => {
     expect(ahead({ picks: 400, favs: 20 }, { picks: 400, favs: 60 })).toBe("today");
     expect(ahead({ picks: EVEN_AT, favs: 50 }, { picks: EVEN_AT, favs: 52 })).toBe("even");
   });
+  it("doesn't favor a side for being seen more", () => {
+    // 60 of 300 and 20 of 100: the same
+    expect(ahead({ picks: 300, favs: 60 }, { picks: 100, favs: 20 })).toBe("early");
+    expect(ahead({ picks: 300, favs: 60 }, { picks: 100, favs: 60 })).toBe("today");
+  });
   it("two alike are called ahead in fewer than 1 night in 20, even looked at after every favorite", () => {
     expect(evidence(1, 1)).toBeCloseTo(4 / 6);
     const rnd = seeded(11);

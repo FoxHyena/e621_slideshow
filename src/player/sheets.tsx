@@ -399,10 +399,10 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
           post={post}
           queue={shownListOf()}
           close={async () => {
-            // the sheet, and the viewer it's over: back in the feed, where the post was. Play goes on with the next one.
-            const { view } = getNav().current().route;
+            // the sheet, and the viewer or reader it's over: back in the feed, where the post was. Play goes on with the next one.
+            const { view, read } = getNav().current().route;
             await getNav().back();
-            if (view) await getNav().back();
+            if (view || read) await getNav().back();
           }}
         />
       )}

@@ -46,10 +46,10 @@ const EVIDENCE = 20;
 /**
  * Both sides had as many places, so if they were alike each favorite would be a coin's toss whose it was. The evidence against that is a
  * running one (a beta-binomial Bayes factor): it stays honest however often it is looked at, and a wrong "ahead" comes at most 1 time in
- * EVIDENCE, ever.
+ * EVIDENCE, ever. `p`: the first side's share of the places seen, so one seen a little more isn't favored for it.
  */
-export function evidence(a: number, b: number): number {
-  let log = (a + b) * Math.LN2 - Math.log(a + b + 1);
+export function evidence(a: number, b: number, p = 0.5): number {
+  let log = -a * Math.log(p) - b * Math.log(1 - p) - Math.log(a + b + 1);
   // ÷ C(a + b, a)
   for (let i = 1; i <= Math.min(a, b); i++) log -= Math.log(a + b - i + 1) - Math.log(i);
   return Math.exp(log);
@@ -57,7 +57,7 @@ export function evidence(a: number, b: number): number {
 
 export function ahead(pred: Tally, today: Tally): Ahead {
   if (Math.min(pred.picks, today.picks) < MIN_PICKS || pred.favs + today.favs < MIN_FAVS) return "early";
-  if (evidence(pred.favs, today.favs) >= EVIDENCE) return pred.favs > today.favs ? "pred" : "today";
+  if (evidence(pred.favs, today.favs, pred.picks / (pred.picks + today.picks)) >= EVIDENCE) return pred.favs * today.picks > today.favs * pred.picks ? "pred" : "today";
   return Math.min(pred.picks, today.picks) >= EVEN_AT ? "even" : "early";
 }
 

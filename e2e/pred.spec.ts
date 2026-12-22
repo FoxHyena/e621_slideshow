@@ -98,7 +98,7 @@ test("the switch is in Tune and in Settings, says what it does, and moves nothin
   const sw = page.getByTestId("pred-mode");
   await expect(sw).not.toBeChecked();
   await expect(page.locator("label", { has: sw })).toContainText("Learns from how long you look at posts. That stays on this device.");
-  await expect(page.getByTestId("pred-note")).toContainText("asks e621 who favorited some of your older favorites");
+  await expect(page.getByTestId("pred-note")).toContainText("asks e621, signed in as you, who favorited some of your older favorites, and what else they favorited");
   await sw.click();
   await expect(sw).toBeChecked();
   await running(page);

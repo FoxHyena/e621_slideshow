@@ -1,3 +1,4 @@
+import { seeded } from "./stats";
 import { describe, expect, it } from "vitest";
 import { makePost } from "@/lib/__tests__/fixtures";
 import { e6Id } from "@/lib/ib/ids";
@@ -86,6 +87,20 @@ describe("what looks teach", () => {
     expect(Math.max(fit.sure.long, fit.sure.pass)).toBeLessThan(0.4);
     const nos = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [2000 + i, { at: 1, feats: ["cat", E] }]));
     expect(looksSay(fitLooks({ ...k, no: nos }))!.trust.pass).toBeGreaterThanOrEqual(0.5);
+  });
+  it("isn't fooled early on by looks at anything: with a few dozen or a few hundred, almost never any weight", () => {
+    let fooled = 0;
+    for (let t = 0; t < 60; t++) {
+      const roll = seeded(t + 1);
+      const k = emptyKept("e");
+      const n = [50, 100, 200][t % 3];
+      for (let i = 1; i <= n; i++) {
+        k.looks.push({ id: i * 37 + t, at: i, s: "feed", m: "image", ms: roll() < 0.15 ? 12_000 : 600 + roll() * 3000 } as Look);
+        k.feats[i * 37 + t] = [...new Set(Array.from({ length: 25 }, () => `t${Math.floor(400 * roll() ** 2)}`)), E];
+      }
+      if ((looksSay(fitLooks(k))?.trust.long ?? 0) > 0.1) fooled++;
+    }
+    expect(fooled).toBeLessThanOrEqual(6);
   });
   it("judges them whatever rhythm they came in", () => {
     const k = emptyKept("e");

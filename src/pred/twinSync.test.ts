@@ -116,6 +116,14 @@ describe("taste twins", () => {
     expect(next.twins.store.get()?.part).toBeUndefined();
   });
 
+  it("a sign-out or the switch mid-round: not one more request", async () => {
+    const base = api();
+    const a = api({ favoriters: async (id) => { if (id === 102) t.twins.stop(); return base.favoriters(id); } });
+    const t = await tab(a);
+    await t.twins.run();
+    expect(asked).toEqual(["favs 1", "who 100", "who 101", "who 102"]);
+  });
+
   it("another tab that has just done it isn't repeated", async () => {
     const one = await tab();
     const two = await tab();

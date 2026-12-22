@@ -56,9 +56,10 @@ export function readNews(x: unknown): News | null {
 /** Two lots of news as one, `b` the later. */
 export const joinNews = (a: News, b: News): News => ({ epoch: a.epoch, looks: [...a.looks, ...b.looks], feats: { ...a.feats, ...b.feats }, no: { ...a.no, ...b.no } });
 
-const newest = <T>(rows: Record<string, T>, at: (t: T) => number, max: number): Record<string, T> => {
+/** The newest `max`; not until there are `slack` more, so a full record isn't sorted at every write. */
+const newest = <T>(rows: Record<string, T>, at: (t: T) => number, max: number, slack = 0): Record<string, T> => {
+  if (Object.keys(rows).length <= max + slack) return rows;
   const all = Object.entries(rows);
-  if (all.length <= max) return rows;
   return Object.fromEntries(all.sort((a, b) => at(b[1]) - at(a[1])).slice(0, max));
 };
 
@@ -70,14 +71,24 @@ export function addNews(kept: Kept, news: News, now: number): Kept {
   const keyOf = (l: Look) => `${l.id}:${l.at}:${l.s}`;
   const told = new Map(news.looks.map((l) => [keyOf(l), l]));
   const again = new Set<string>();
+  // (the log is by time: what is older than all of the news can't be told again. This runs every few seconds of a scroll.)
+  const first = Math.min(...news.looks.map((l) => l.at));
+  const gone: Look[] = [];
   const old = kept.looks.filter((l) => {
-    if (l.at < from) return false;
+    if (l.at < from) {
+      gone.push(l);
+      return false;
+    }
+    if (l.at < first) return true;
     const k = keyOf(l);
     if (told.has(k)) again.add(k);
     return !told.has(k);
   });
-  const fresh = [...told.values()].filter((l) => l.at >= from);
-  const looks = [...old, ...fresh].sort((a, b) => a.at - b.at).slice(-LOOKS_MAX);
+  const fresh = [...told.values()].filter((l) => l.at >= from || (gone.push(l), false));
+  const all = [...old, ...fresh];
+  if (all.some((l, i) => i > 0 && l.at < all[i - 1].at)) all.sort((a, b) => a.at - b.at);
+  const looks = all.slice(-LOOKS_MAX);
+  gone.push(...all.slice(0, -LOOKS_MAX));
   const limit = longLimits(looks);
   const seen = { ...kept.seen };
   for (const [k, l] of told) {
@@ -90,14 +101,17 @@ export function addNews(kept: Kept, news: News, now: number): Kept {
     if (n) no[id] = n;
     else delete no[id];
   }
-  const used = new Set(looks.map((l) => String(l.id)));
-  const feats = Object.fromEntries(Object.entries({ ...kept.feats, ...news.feats }).filter(([id]) => used.has(id)));
+  const feats = { ...kept.feats, ...news.feats };
+  if (gone.length) {
+    const used = new Set(looks.map((l) => l.id));
+    for (const l of gone) if (!used.has(l.id)) delete feats[l.id];
+  }
   return {
     ...kept,
     since: kept.since ?? news.looks[0]?.at ?? null,
     looks,
     feats,
-    seen: newest(seen, (s) => s[0], SEEN_MAX),
+    seen: newest(seen, (s) => s[0], SEEN_MAX, SEEN_MAX / 20),
     no: newest(no, (n) => n.at, NO_MAX),
   };
 }

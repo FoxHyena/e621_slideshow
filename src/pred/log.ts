@@ -169,6 +169,8 @@ export async function openLog(name: string, remember: boolean, now: () => number
       timer = undefined;
       startOver(epoch);
       if (!durable) return true;
+      // the ranking kept for a reload says why its posts are there
+      if (storage.loadRanked(name)?.pred) storage.saveRanked(name, null);
       await writing;
       return bigStorage.update([NEWS], ([n]) => (readNews(n) ? { [KEPT]: emptyKept(epoch), [NEWS]: emptyNews(epoch), [TWINS]: undefined, [TASTE]: undefined } : null));
     },
