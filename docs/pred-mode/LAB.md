@@ -13,7 +13,12 @@ Totals only. Accounts are numbers; who they are stays in `private/`.
 ## Known limits
 - Twins' favorites are read today, so they include favorites made after the hidden ones. e621 gives no time for a favorite. In use the app
   has the same view (everything up to now), but a twin may have found a post after the account did, so the gain may read high.
+- A twin's newest 320 favorites are read, so a very busy one reaches back only days.
 - People favorite what they saw, and popular posts are seen more.
+- The accounts all come from people who favorited last week's lesser-known posts, and some share those posts, so they aren't fully independent. What holds here holds for
+  **active people who favorite a lot, and not only what's popular**, and nobody else yet.
+- "Noise" is only how much a score moves with the comparison sample. How much it moves with the people is what the 90% range says, and that is far wider.
+- No one's looks are in here at all. Whether looking time helps is for Compare with For You to say.
 
 ## Baseline checks before any app change, 2026-12-22
 - Typecheck, lint: pass. Unit: 1,558 of 1,558.
@@ -66,19 +71,8 @@ First try: a random viewer cost −0.69 in the top 20 and −5.8 points in the t
 ## E: tonight's mood, with the same viewers
 Twice the weight, or moving posts among the first 20, cost the first 20 a little. At ±0.125, below the first 20 and two screens under the reader, it doesn't.
 
-## The final code on all 14 tuning accounts, 6 samples each, 2026-12-22 05:39
-Noise: 0.22 posts (30 days) and 0.18 (7 days) in the top 20; 0.17 and 0.40 points in the top 200. In brackets, the 90% range. Today's For You finds 6.19 and 2.49 in its top 20.
-
-| Part | Against | Top 20, 30 days | Top 20, 7 days | Top 200, 30 days | Top 200, 7 days | Verdict |
-|---|---|---|---|---|---|---|
-| Twins (D) | today's | **+1.38** (0.36 to 2.49) | **+0.68** (0.27 to 1.17) | +1.4 (−0.3 to 3.6) | +8.0 (3.5 to 13.3) | proven |
-| All of it: twins and mix | today's | **+1.13** (0.23 to 2.12) | **+0.52** (0.17 to 0.96) | +0.9 (−0.7 to 2.9) | +7.8 (3.2 to 13.1) | proven |
-| The mix (F) | twins | −0.25 (−0.56 to 0.01) | −0.15 (−0.33 to −0.01) | −0.5 (−0.9 to −0.1) | −0.2 (−0.7 to 0.1) | costs about the noise, for at most 2 by one artist |
-| Looks, keen (C) | twins | no looks yet | +0.26 (−0.04 to 0.57) | – | +3.2 (0.7 to 6.0) | unproven |
-| Looks, random / asleep | twins | – | 0.00 / 0.00 | – | +0.2 / 0.0 | harmless |
-| Mood, keen (E) | all of it | 0.00 | 0.00 | +0.6 (0.2 to 1.1) | +0.8 (0.0 to 1.7) | unproven |
-| Mood, random / asleep | all of it | 0.00 | 0.00 | −0.2 / −0.2 | +0.1 / −0.1 | a trace, on the first nights only |
-| Control: someone else's twins | today's | +0.08 (−0.20 to 0.45) | −0.04 (−0.12 to 0.06) | −1.1 (−1.9 to −0.4) | +0.1 (−0.2 to 0.5) | nothing, as it should be |
+## D on 14 tuning accounts, before the held-out look
+Twins +1.37 (0.33 to 2.51) in the top 20 on 30 days and +0.67 (0.27 to 1.15) on 7. Someone else's twins: −0.07 and −0.02. It looked settled. It wasn't:
 
 ## D on the 10 held-out accounts: it fails, 2026-12-22 06:01
 The one look at people it wasn't tuned on. Noise: 0.22 and 0.24 posts in the top 20; 0.22 and 0.25 points in the top 200.
@@ -90,3 +84,44 @@ The one look at people it wasn't tuned on. Noise: 0.22 and 0.24 posts in the top
 
 **Verdict: worse.** The +1.37 on the tuning accounts was partly luck and partly settings picked on them. The held-out accounts also favorite more than twice as much. By the bar,
 twins as they stood can't ship on.
+
+## D, second try: twins have to earn it, 2026-12-22 06:15
+On the tuning accounts, the best clue to whom twins help was whether **what several twins agreed on before the window was already a favorite of theirs** (the favorites
+the twins were found by left out). The three people with none of that (5, 6 and 11) all lost by twins, 0.7 to 1.7 posts. Of the three with a quarter or more, two gained about 6 and one
+nothing. In between it says little: one with 11% gained 3.7, one with 19% lost 1.
+
+| Trust grows from … to … | Top 20, 30 days | Top 20, 7 days | Better / worse, 30 days |
+|---|---|---|---|
+| none: all twins count in full | +1.37 (0.33 to 2.51) | +0.67 (0.27 to 1.15) | 8 / 5 |
+| **5% to 25%** (kept) | +0.99 (0.10 to 2.05) | +0.60 (0.19 to 1.10) | 5 / 4 |
+| 10% to 20% | +0.77 (−0.13 to 1.81) | +0.61 (0.20 to 1.12) | 3 / 3 |
+| 0% to 30% | +1.10 (0.20 to 2.15) | +0.61 (0.20 to 1.08) | 5 / 4 |
+
+It costs something here and was kept for being safer: someone else's twins now get no say at all (exactly 0.00). The three ramps are alike, so the middle one was taken, not the best.
+
+## F, second try: a picture's versions stay
+Measured alone on top of the new twins, the cost of the mix in the top 20 was −0.43 (−0.70 to −0.18) on 30 days: 0.27 for two per artist, 0.14 for one per family. People favorite several
+versions of a picture, and the artist cap already holds them to two in 20, so the family rule went. Tries cost the first 20 nothing.
+
+## The final code on all 14 tuning accounts, 6 samples each, 2026-12-22 06:20
+These are the accounts the settings were picked on, so **none of this decides anything**; it was wrong about twins once already. Noise is how much today's For You moves
+between comparison samples: 0.22 posts (30 days) and 0.18 (7 days) in the top 20; 0.17 and 0.40 points in the top 200. In brackets, the 90% range.
+
+| Part | Against | Top 20, 30 days | Top 20, 7 days | Top 200, 30 days | Top 200, 7 days |
+|---|---|---|---|---|---|
+| Twins (D) | today's | +0.99 (0.10 to 2.05) | +0.60 (0.19 to 1.10) | +1.2 (−0.2 to 3.5) | +5.6 (1.3 to 10.8) |
+| All of it: twins and mix | today's | +0.71 (−0.17 to 1.77) | +0.60 (0.20 to 1.08) | +1.1 (−0.3 to 3.3) | +5.1 (0.8 to 10.3) |
+| The mix (F) | twins | −0.27 (−0.48 to −0.08) | 0.00 (−0.05 to 0.05) | −0.1 (−0.4 to 0.1) | −0.5 (−0.8 to −0.3) |
+| Looks, keen (C) | twins | no looks yet | +0.02 (−0.05 to 0.10) | – | +1.7 (0.5 to 3.1) |
+| Looks, random / asleep | twins | – | 0.00 / 0.00 | – | 0.0 / −0.1 |
+| Mood, keen (E) | all of it | 0.00 | 0.00 | +0.7 (0.1 to 1.2) | +0.5 (0.1 to 1.0) |
+| Mood, random / asleep | all of it | 0.00 | 0.00 | −0.4 (−0.9 to 0.0) / 0.0 | 0.0 / 0.0 |
+| Control: someone else's twins | today's | 0.00 | 0.00 | 0.0 | 0.0 |
+
+**The mix costs a little more than the noise** on 30 days, for at most two posts by one artist in 20. **C and E show the mechanics only**: their viewers are made up from the very favorites
+they are scored on. A random viewer's mood can cost a little far down on 30 days, before there are enough looks to know they are random.
+
+## How twins get judged now, written before looking
+The held-out accounts said no, and the change was made after seeing that, so asking them again would be weak. `collect --fresh` adds 10 more public accounts, found the same way
+among other posts. The settings above are frozen and committed. **One look**, by GOAL.md's bar:
+twins against today's, and all of it against today's. If anything drops by more than the noise, twins ship off.
