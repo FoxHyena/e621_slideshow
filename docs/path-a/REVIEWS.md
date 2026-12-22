@@ -1199,3 +1199,12 @@ does not come back until the list starts over.
 
 A new reviewer had both commits. Nothing important found; one test comment still named the old look-ahead (fixed). Seen and left: two
 Inkbunny submissions of the same art both show when the first of them comes before the e621 copy, as before.
+
+## Security and cost, round 1 (2026-12-21, audit slice 4)
+A fresh reviewer with the diff and the spec. No important finding verified; one suspected.
+- Fixed: a tab frozen just as it got the lock could stall every other tab's e621 requests (now 1.5 s at most, then its own gap for a
+  minute); a start booked for a cancelled request was used by the next one (both tested in `lane-tabs.test.ts`); the crawler test never
+  tried most names on the list; three docs that said the old thing. Added: a post link with parameters, in a browser (`cost.spec.ts`).
+- Not taken: "Try now" clears the other tabs' bookings too (a tap, once; the gap between a tab's own requests stays). A tap on Goo before its
+  drawing arrives does nothing, and a drawing that couldn't load stays away until a reload (as every other late chunk). Chat apps that
+  open links in a real browser and aren't on the list: Teams, LINE and Kakao name themselves with names that are.

@@ -67,3 +67,16 @@ test("signing out takes the account's blacklist off the screen and the device", 
   await expect(page.getByRole("button", { name: "Remove account_rule" })).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("account_rule");
 });
+
+test("a post link with the picture open, or with something added to it, still opens its post; Back and a reload too", async ({ page }) => {
+  await mockE621(page);
+  await page.goto("/post/1149?utm_source=x");
+  await expect(page.getByTestId("post-page")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("post-page")).toBeVisible();
+  await page.goto("/post/1150?view=1150");
+  await expect(page.getByTestId("viewer")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("post-page")).toBeVisible();
+  await expect(page).toHaveURL(/\/post\/1150$/);
+});

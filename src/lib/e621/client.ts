@@ -41,16 +41,25 @@ interface Task {
 const waiting: Task[] = [];
 /**
  * The limit is e621's per visitor, not per tab, so tabs take turns: each books its next start in storage, under a lock held only for
- * that write (a tab the phone froze while waiting can't stop the others). Without locks or storage each tab keeps its own gap.
+ * that write. Without locks or storage each tab keeps its own gap, and so it does for a minute when the lock doesn't come (a tab
+ * the phone froze just as its turn came holds it): no tab waits on another for long.
  */
 const LANE_KEY = "e6ss:lane";
 /** a booking further off than this is a wrong clock, not a queue of tabs */
 const BOOKED_MAX_MS = 15_000;
+const LOCK_WAIT_MS = 1500;
+const LOCK_OFF_MS = 60_000;
+let lockOffUntil = 0;
 /** the start this tab has booked; null: none yet */
 let booked: number | null = null;
 async function book(): Promise<number> {
+  const ctl = new AbortController();
+  const late = setTimeout(() => {
+    lockOffUntil = Date.now() + LOCK_OFF_MS;
+    ctl.abort();
+  }, LOCK_WAIT_MS);
   try {
-    return await navigator.locks.request(LANE_KEY, () => {
+    return await navigator.locks.request(LANE_KEY, { signal: ctl.signal }, () => {
       const now = Date.now();
       const next = Number(localStorage.getItem(LANE_KEY));
       const at = next > now && next < now + BOOKED_MAX_MS ? next : now;
@@ -59,9 +68,11 @@ async function book(): Promise<number> {
     });
   } catch {
     return 0;
+  } finally {
+    clearTimeout(late);
   }
 }
-const canBook = () => typeof navigator !== "undefined" && "locks" in navigator;
+const canBook = () => typeof navigator !== "undefined" && "locks" in navigator && Date.now() >= lockOffUntil;
 let lastStart = 0;
 let pausedUntil = 0;
 let busy = false;
@@ -109,6 +120,8 @@ async function pump() {
       await t.start();
     }
   } finally {
+    // a start booked for a request that was then cancelled isn't the next one's: its time may be past, or far off
+    booked = null;
     busy = false;
     settled();
   }
@@ -223,6 +236,7 @@ export function resetLane() {
   lastStart = 0;
   pausedUntil = 0;
   booked = null;
+  lockOffUntil = 0;
 }
 
 function clientParam(creds: Credentials | null): string {

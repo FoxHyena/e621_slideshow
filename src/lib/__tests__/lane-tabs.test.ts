@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 let started: { tab: string; at: number }[];
 let status = 200;
 const kept = new Map<string, string>();
+/** the line for the lock; a promise that never settles is a tab frozen while it holds it */
+let tail: Promise<unknown>;
 
 /** A tab: its own copy of the module, the same storage and locks. */
 async function tab(name: string) {
@@ -16,13 +18,14 @@ beforeEach(() => {
   started = [];
   status = 200;
   kept.clear();
-  let tail: Promise<unknown> = Promise.resolve();
+  tail = Promise.resolve();
   vi.stubGlobal("navigator", {
     locks: {
-      request: (_: string, fn: () => unknown) => {
-        const p = tail.then(fn);
+      request: (_: string, { signal }: { signal?: AbortSignal }, fn: () => unknown) => {
+        // as the browser's: an abort takes a request still waiting out of the line
+        const p = tail.then(() => (signal?.aborted ? undefined : fn()));
         tail = p.catch(() => {});
-        return p;
+        return Promise.race([p, new Promise((_, no) => signal?.addEventListener("abort", () => no(signal.reason)))]);
       },
     },
   });
@@ -74,6 +77,37 @@ describe("the lane across tabs", () => {
     await vi.runAllTimersAsync();
     await Promise.all([other, again]);
     expect(started).toHaveLength(3);
+  });
+
+  it("a tab frozen while it holds the lock doesn't stop this one: it goes on with its own gap", async () => {
+    tail = new Promise(() => {});
+    const one = await tab("one");
+    const all = [one.ask(), one.ask(), one.ask()];
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(started).toHaveLength(3);
+    // the wait for the lock is once, not before every request
+    expect(started[0].at - 2_000_000).toBeLessThanOrEqual(1500);
+    expect(gaps()).toEqual([550, 550]);
+    await Promise.all(all);
+  });
+
+  it("a start booked for a request that is then cancelled isn't used by a later one, at another tab's time", async () => {
+    const [one, two] = [await tab("one"), await tab("two")];
+    const first = two.ask();
+    await vi.advanceTimersByTimeAsync(10);
+    // booked for 550 ms on, then cancelled
+    const ctl = new AbortController();
+    const gone = one.searchPosts("gone", 1, 1, null, ctl.signal).catch(() => {});
+    await vi.advanceTimersByTimeAsync(100);
+    ctl.abort();
+    await vi.advanceTimersByTimeAsync(2000);
+    const next = two.ask();
+    await vi.advanceTimersByTimeAsync(20);
+    const mine = one.ask();
+    await vi.runAllTimersAsync();
+    await Promise.all([first, gone, next, mine]);
+    expect(started.map((s) => s.tab)).toEqual(["two", "two", "one"]);
+    for (const g of gaps()) expect(g).toBeGreaterThanOrEqual(550);
   });
 
   it("a time stored far ahead (a clock set wrong) doesn't stop anyone", async () => {

@@ -16,9 +16,10 @@ describe("a post link's page", async () => {
   });
 
   it("is made for the asker for a chat app, a crawler (one that drives a browser too), and anything else that isn't a browser", () => {
-    for (const ua of ["Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)", "TelegramBot (like TwitterBot)", "WhatsApp/2.23", "curl/8.7.1"])
-      expect(ready({ "user-agent": ua }), ua).toBe(false);
-    for (const ua of [`${CHROME} (compatible; Applebot/0.1)`, `${IPHONE} facebookexternalhit/1.1 Facebot Twitterbot/1.0`, "Mozilla/5.0 (compatible; YandexBot/3.0)"])
+    expect(ready({ "user-agent": "curl/8.7.1" })).toBe(false);
+    // each by its name alone, whatever headers it sends, in any case
+    const bots = ["Discordbot/2.0", "TelegramBot (like TwitterBot)", "WhatsApp/2.23", "Bluesky Cardyb/1.1", "http.rb/5.1 (Mastodon/4.2)", "Synapse (bot; +https://matrix.org)", "Signal/7.0", "Embedly/0.2", "kakaotalk-scrap/1.0 facebookexternalhit/1.1", "SkypeUriPreview Preview/0.5"];
+    for (const ua of [...bots, ...bots.map((b) => b.toLowerCase()), `${CHROME} (compatible; Applebot/0.1)`, `${IPHONE} facebookexternalhit/1.1 Facebot Twitterbot/1.0`, "Mozilla/5.0 (compatible; YandexBot/3.0)"])
       expect(ready({ "user-agent": ua, "sec-fetch-dest": "document" }), ua).toBe(false);
   });
 
