@@ -2,24 +2,25 @@
 import type { Post } from "../../src/lib/e621/types";
 import { mediaKind } from "../../src/lib/e621/types";
 import { features, learnedScore } from "../../src/lib/recommend/learn";
-import { cohortQuality, rankAll, type Ranked } from "../../src/lib/recommend/rank";
+import { cohortQuality, percentiles, rankAll, type Ranked } from "../../src/lib/recommend/rank";
 import { AGREE_FULL, agreed, BLEND, blend, POPULAR } from "../../src/lib/recommend/pred/blend";
 import { ASK_MAX, MIN_AGREE, twinCounts, twinTrust } from "../../src/lib/recommend/pred/twins";
 import { mix, TRY_EVERY, TRY_NEAR, unsure, STRETCH } from "../../src/lib/recommend/pred/mix";
-import { fitLooks, looksSay } from "../../src/lib/recommend/pred/model";
+import { fitLooks, isUpload, looksSay, TELLING, WEIGH_TELLING } from "../../src/lib/recommend/pred/model";
 import { inMood, MOOD, moodOf, type Felt } from "../../src/lib/recommend/pred/mood";
 import { DAY } from "./data";
-import type { Loaded } from "./load";
+import { type Against, type LabFit, type Loaded } from "./load";
 
 export const BASELINE = "today";
 type Arm = (x: Loaded, sample: number) => Post[] | Promise<Post[]>;
+const tasteOf = (x: Loaded, s: number) => x.taste?.(s) ?? ((p: Post) => learnedScore(p, x.learned(s)));
 
 const today: Arm = (x, s) => rankAll(x.pool.ranked, 1, (r) => learnedScore(r.post, x.learned(s))).map((r) => r.post);
 
 /** Taste from the favorites made before the hidden ones, the newer counting more (`half`: how many newer ones halve a favorite's say). */
 const past = (half: number, quality = 1): Arm => (x, s) => rankAll(x.pool.ranked, quality, (r) => learnedScore(r.post, x.before(s, half))).map((r) => r.post);
 /** Popularity counting less, or more. */
-const popular = (quality: number): Arm => (x, s) => rankAll(x.pool.ranked, quality, (r) => learnedScore(r.post, x.learned(s))).map((r) => r.post);
+const popular = (quality: number): Arm => (x, s) => rankAll(x.pool.ranked, quality, (r) => tasteOf(x, s)(r.post)).map((r) => r.post);
 
 /** The window's posts your twins favorited that For You's own search didn't find. */
 function fromTwins(x: Loaded, ok: (id: number) => boolean = () => true): Ranked[] {
@@ -84,7 +85,7 @@ const learnedWeight: Arm = async (x, s) => mixed(earned(x.pool.days === 7 ? awai
 const agree = (w: number = BLEND.twins, full = AGREE_FULL, quality = 1): Arm => (x, s) => {
   const n = twinCounts(x.twins, x.twinFavs);
   const all = [...x.pool.ranked, ...fromTwins(x, asked(x, n))];
-  const v = blend(all.map((r) => r.post), (p) => learnedScore(p, x.learned(s)), new Map(), { quality, twins: 0, long: 0, pass: 0 });
+  const v = blend(all.map((r) => r.post), tasteOf(x, s), new Map(), { quality, twins: 0, long: 0, pass: 0 });
   return all
     .map((r, i) => ({ post: r.post, v: v[i] + w * agreed(n.get(x.idOf(r.post)) ?? 0, full) }))
     .sort((a, b) => b.v - a.v || x.idOf(b.post) - x.idOf(a.post))
@@ -159,11 +160,63 @@ const mood = (who: Viewer, w = MOOD, known = false): Arm => async (x, s) => {
   return order;
 };
 
+const drop = isUpload;
+/** 1 at a tag on 1 post in 20; a rarer one gets more, a commoner one less. */
+const rare = (a: number) => (pos: number, neg: number) => {
+  const p = (pos + neg) / 2;
+  return Math.min(6, (0.0475 / (p * (1 - p))) ** (a / 2));
+};
+const telling = TELLING.room!;
+export const FITS: Record<string, LabFit> = {
+  clean: { drop },
+  "clean-c20": { drop, C: 0.2 },
+  "rare-50": { drop, room: rare(0.5) },
+  "rare-100": { drop, room: rare(1) },
+  telling: { drop, room: telling },
+  sign: { drop, sign: true },
+  "rare-50-sign": { drop, room: rare(0.5), sign: true },
+  "telling-sign": { drop, room: telling, sign: true },
+};
+/** Pred mode before T: tags weighed as For You weighs them. */
+const plain: Arm = (x, s) => mixed(earned(x.pool.days === 7 ? POPULAR.week : POPULAR.older))(x, s);
+/** Pred mode with its tags weighed another way. */
+const fit = (name: string, how: LabFit, against?: Against): Arm => (x, s) => plain({ ...x, learned: (k) => x.weighed(k, name, how, against) }, s);
+const late = (name: string, how: LabFit, against?: Against): Arm => (x, s) =>
+  plain({ ...x, learned: (k) => new Map([...x.weighed(k, name, how, against)].filter(([t]) => !isUpload(t))) }, s);
+/** Beside the weights, how like its nearest favorites a post is (`share` of taste; 1: nothing else). */
+const nearest = (share: number, k: number, against: number, how = "clean"): Arm => (x, s) => {
+  const learned = (n: number) => x.weighed(n, how, FITS[how]);
+  const near = x.near(s, k, against);
+  const posts = [...new Set([...x.pool.ranked.map((r) => r.post), ...fromTwins(x).map((r) => r.post)])];
+  const [a, b] = [percentiles(posts.map((p) => learnedScore(p, learned(s)))), percentiles(posts.map(near))];
+  const v = new Map(posts.map((p, i) => [x.idOf(p), (1 - share) * a[i] + share * b[i]]));
+  return plain({ ...x, learned, taste: () => (p) => v.get(x.idOf(p)) ?? 0 }, s);
+};
+const byTelling = late("late telling sign", TELLING);
+const fitted: Record<string, Arm> = {
+  ...Object.fromEntries(Object.entries(FITS).map(([name, how]) => [`fit-${name}`, fit(name, how)])),
+  // upload years stay in the fit, to take what only tells new favorites from old posts, and count for nothing after it
+  "late-telling": late("late telling", { room: telling }),
+  "late-telling-rated": late("late telling rated", { room: telling }, "rated"),
+  "late-telling-found": late("late telling found", { room: telling }, "found"),
+  "near-telling": nearest(0.5, 5, 0, "telling"),
+  "against-found": fit("clean found", FITS.clean, "found"),
+  "against-rated": fit("clean rated", FITS.clean, "rated"),
+  "near-all": nearest(1, 5, 0),
+  "near-half": nearest(0.5, 5, 0),
+  "near-less": nearest(0.5, 5, 1),
+  "near-one": nearest(0.5, 1, 0),
+};
+
 export const ARMS: Record<string, Arm> = {
+  ...fitted,
   [BASELINE]: today,
   twins: earned(),
-  // what ships: popularity at a share of its weight (W, 2026-12-22)
-  pred: (x, s) => mixed(earned(x.pool.days === 7 ? POPULAR.week : POPULAR.older))(x, s),
+  // what ships: popularity at a share of its weight (W, 2026-12-22), and tags weighed as the app does now
+  pred: WEIGH_TELLING ? byTelling : plain,
+  // both ways of weighing them, whichever ships (T). All below weigh them as For You does
+  "pred-plain": plain,
+  "pred-telling": byTelling,
   // what every result before W calls "pred". Looks and mood below still count popularity whole: set them against this one
   "pred-100": mixed(earned()),
   "pred-75": mixed(earned(0.75)),

@@ -5,19 +5,36 @@ import { join } from "node:path";
 import type { Post } from "../../src/lib/e621/types";
 import { e6Number } from "../../src/lib/ib/ids";
 import { notTaste } from "../../src/lib/recommend/weights";
-import { features, learnWeights } from "../../src/lib/recommend/learn";
+import { features, learnWeights, type LearnOptions } from "../../src/lib/recommend/learn";
 import { pickSeeds, pickTwins, type Favoriter, type Twin } from "../../src/lib/recommend/pred/twins";
 import { isExcluded } from "../../src/lib/recommend/pred/young";
+import { isUpload } from "../../src/lib/recommend/pred/model";
+import { nearness } from "./near";
 import { candidates, NEG_POPULAR, NEG_RANDOM, prepare, seedsBefore, type Account, type Days, type Pool, type Prepared } from "./data";
 import { CACHE, favoriters, getFavorites, searchPosts } from "./net";
 
 export const SAMPLES = 6;
+
+/**
+ * What favorites are set against beside the sample. "found": the posts the search found too, none of them known to be a favorite (the hidden
+ * ones are among them, as the app would have it). "rated": the sample as it is, weighed to have the ratings of the posts found.
+ */
+export type Against = "sample" | "found" | "rated";
+
+/** A way to weigh tags, and tags to leave out before the fit. */
+export type LabFit = LearnOptions & { drop?: (tag: string) => boolean };
 
 export interface Loaded {
   pool: Pool;
   at: number;
   /** For You's learned weights against comparison sample `s` */
   learned: (s: number) => Map<string, number>;
+  /** the same, weighed another way (`name` keeps its fits apart) */
+  weighed: (s: number, name: string, how: LabFit, against?: Against) => Map<string, number>;
+  /** what an arm ranks taste by in place of the learned weights */
+  taste?: (s: number) => (p: Post) => number;
+  /** how like its `k` nearest favorites a post is, less `against` times how like the nearest of the sample */
+  near: (s: number, k: number, against: number) => (p: Post) => number;
   /** the same from only the favorites made before every hidden one, a favorite counting half after `half` newer ones (0: all alike) */
   before: (s: number, half: number) => Map<string, number>;
   twins: Twin[];
@@ -67,6 +84,38 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
     past.set(`${s} ${half}`, w);
     return w;
   };
+  const others = new Map<string, Map<string, number>>();
+  const sampleOf = (s: number) => {
+    const seen = new Set<number>();
+    return [...random[s], ...popular].filter((p) => !isExcluded(p) && !mine.has(e6Number(p.id)) && !seen.has(e6Number(p.id)) && seen.add(e6Number(p.id)));
+  };
+  const nears = new Map<number, ReturnType<typeof nearness>>();
+  const near = (s: number, k: number, against: number) => {
+    let n = nears.get(s);
+    if (!n) nears.set(s, (n = nearness(pool.train, sampleOf(s), isUpload)));
+    return (p: Post) => n(p, k, against);
+  };
+  const weighed = (s: number, name: string, { drop, ...how }: LabFit, against: Against = "sample") => {
+    let w = others.get(`${s} ${name}`);
+    if (w) return w;
+    const sample = sampleOf(s);
+    const have = new Set(sample.map((p) => p.id));
+    const found = pool.ranked.map((r) => r.post).filter((p) => !mine.has(e6Number(p.id)));
+    const negs = against === "found" ? [...sample, ...found.filter((p) => !have.has(p.id))] : sample;
+    const file = join(dir, `${createHash("sha1").update(JSON.stringify(["weighed", name, account.id, days, [...mine], negs.map((p) => p.id)])).digest("hex")}.json`);
+    if (existsSync(file)) w = new Map(JSON.parse(readFileSync(file, "utf8")) as [string, number][]);
+    else {
+      const share = (posts: Post[], r: string) => posts.filter((p) => p.rating === r).length / posts.length;
+      const like = new Map(["s", "q", "e"].map((r) => [r, share(found, r) / Math.max(share(sample, r), 1e-3)]));
+      const weights = against === "rated" ? [...positives.map(() => 1), ...negs.map((p) => like.get(p.rating) ?? 1)] : undefined;
+      const kept = (rows: string[][]) => (drop ? rows.map((r) => r.filter((t) => !drop(t))) : rows);
+      w = learnWeights(kept(positives), kept(negs.map(features)), { ...how, weights });
+      for (const t of [...w.keys()]) if (notTaste(t)) w.delete(t);
+      writeFileSync(file, JSON.stringify([...w]));
+    }
+    others.set(`${s} ${name}`, w);
+    return w;
+  };
   const learned = (s: number) => {
     let w = fits.get(s);
     if (w) return w;
@@ -86,7 +135,7 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
   };
 
   const { twins, seeds, twinFavs } = await twinsOf(x, pool);
-  return { month: () => load(account, at, 30), placebo: () => placebo(account, at, pool), pool, at, learned, before, twins, seeds, twinFavs, idOf: (p) => e6Number(p.id), isArtist: (t) => !notTaste(t) };
+  return { month: () => load(account, at, 30), placebo: () => placebo(account, at, pool), pool, at, learned, weighed, near, before, twins, seeds, twinFavs, idOf: (p) => e6Number(p.id), isArtist: (t) => !notTaste(t) };
 }
 
 async function twinsOf(x: Prepared, pool: Pool): Promise<{ twins: Twin[]; seeds: Set<number>; twinFavs: Map<number, Post[]> }> {

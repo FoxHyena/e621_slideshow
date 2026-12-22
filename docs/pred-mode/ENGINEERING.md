@@ -53,7 +53,8 @@ Without Remember: memory only, and no twins.
 
 ## Ranking
 **Learning (§3's rule).** The profile, its counts, the search tags, the reasons and the fit are built a second time for Pred mode, from the stored
-favorites' features and the comparison sample, both without what `isExcludedFeatures` names. Today's own are never used and never changed.
+favorites' features and the comparison sample, both without what `isExcludedFeatures` names. Today's own are never used and never changed. Tags are weighed as For You weighs them; `WEIGH_TELLING` (`model.ts`, off) weighs
+them by how telling they are instead (LAB.md T), and fits kept from the other way are made again.
 
 1. `RecommendedQueue` finds candidates. `PredQueue` overrides `add` to leave out §3's posts, seen ones and the "no"s. Not the filter's `skip`: that counts
    as snoozed, and the registry drops such a feed on any snooze.

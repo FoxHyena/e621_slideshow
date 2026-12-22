@@ -6,7 +6,7 @@ import type { LooksFit } from "@/lib/recommend/pred/model";
 import { IdListQueue } from "@/lib/recommend/restore";
 import { RecommendedQueue } from "@/lib/recommend/stream";
 import { PredQueue, type PredOptions, type QueueArgs } from "@/pred/queue";
-import { badge, explain, overview, seen } from "./explain";
+import { badge, explain, overview, seen, sharesOf } from "./explain";
 
 const NOW = Date.now();
 const today = Math.floor(NOW / 86_400_000);
@@ -43,9 +43,23 @@ describe("explain", () => {
     await q.ensure();
     const at = (id: number) => explain(q, q.posts.find((p) => e6Number(p.id) === id)!)!;
     // 6: fox, hat, odd, and its rating
-    expect(at(6).tags).toMatchObject({ up: [["fox", 1]], down: [["hat", -0.4]], unknown: 2, of: 4 });
+    // (every post has fox, so it sets none apart; hat is on 26 of 40)
+    expect(at(6).tags).toMatchObject({ up: [], down: [["hat", expect.closeTo(-0.4 * (1 - 26 / 40), 10)]], unknown: 2, of: 4 });
+    // what it lacks, it's set apart by too: solo is on the other 14
+    expect(at(6).tags.without).toEqual([["solo", expect.closeTo(-0.5 * (14 / 40), 10)]]);
     expect(at(6).tags.sum).toBeCloseTo(0.6);
     expect([at(1).from, at(40).from]).toEqual(["candidates", "popular"]);
+  });
+
+  it("sets tags against the list as it is now, and posts as they were scored", () => {
+    const list = found.slice(0, 2);
+    expect(sharesOf(list).get("hat")).toBe(0.5);
+    list.push(...found.slice(2, 4));
+    expect(sharesOf(list).get("hat")).toBe(0.5);
+    list.push(found[4]);
+    expect(sharesOf(list).get("hat")).toBe(3 / 5);
+    const bare = sharesOf(found.slice(), (p) => ({ ...p, tags: { general: ["fox"] } }) as typeof p);
+    expect([bare.get("fox"), bare.has("hat")]).toEqual([1, false]);
   });
 
   it("without a learned model, tells of the tags that matched", async () => {
@@ -105,7 +119,7 @@ describe("overview", () => {
     const q = pred({ looks, trust: 0 });
     await q.ensure();
     const o = overview(q, 20)!;
-    expect(o).toMatchObject({ found: 40, from: { candidates: 30, popular: 10 }, first: 20, up: [["fox", 1], ["solo", 0.5]], down: [["hat", -0.4]], pred: { trust: 0, agreed: 0 } });
+    expect(o).toMatchObject({ found: 40, from: { candidates: 30, popular: 10 }, first: 20, up: [["solo", expect.closeTo(0.5 * (26 / 40), 10)]], down: [["hat", expect.closeTo(-0.4 * (14 / 40), 10)]], pred: { trust: 0, agreed: 0 } });
     expect(Object.values(o.kinds).reduce((a, b) => a + b, 0)).toBe(20);
   });
 });

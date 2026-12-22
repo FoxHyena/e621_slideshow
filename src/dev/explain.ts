@@ -14,7 +14,7 @@ import type { SlideQueue } from "@/lib/slideshow/queue";
 
 /** Less than this reads as 0.00: not worth naming. */
 const NAMED = 0.005;
-/** A tag and what it adds to (or takes from) a score. */
+/** A tag and what it adds to (or takes from) a score, set against the average post found: what they all have moves none of them. */
 export type Weighed = [tag: string, w: number];
 
 export interface TagsSay {
@@ -22,6 +22,8 @@ export interface TagsSay {
   sum: number;
   up: Weighed[];
   down: Weighed[];
+  /** what not having a tag does, where that's much: lacking what you skip raises a post */
+  without: Weighed[];
   /** tags the model has no weight for, of how many */
   unknown: number;
   of: number;
@@ -60,10 +62,35 @@ export interface Explained {
 
 const strongest = (a: Weighed, b: Weighed) => Math.abs(b[1]) - Math.abs(a[1]);
 
-export function tagsSay(tags: readonly string[], weights: ReadonlyMap<string, number>): TagsSay {
-  const known = tags.flatMap((t): Weighed[] => (weights.has(t) ? [[t, weights.get(t)!]] : []));
+/** How many of the posts found have each tag, 0 to 1. `as`: the post as it was scored (Filter artists leaves who drew it out). */
+export type Shares = ReadonlyMap<string, number>;
+const shares = new WeakMap<object, { n: number; last: unknown; of: Shares }>();
+export function sharesOf(list: readonly Post[] | Inside["ranked"], as: (p: Post) => Post = (p) => p): Shares {
+  // (a feed that isn't ranked grows in place)
+  const [n, last] = [list.length, list[list.length - 1]];
+  const had = shares.get(list);
+  if (had?.n === n && had.last === last) return had.of;
+  const of = new Map<string, number>();
+  for (const x of list) for (const t of new Set(features(as("post" in x ? x.post : x)))) of.set(t, (of.get(t) ?? 0) + 1);
+  for (const [t, k] of of) of.set(t, k / n);
+  shares.set(list, { n, last, of });
+  return of;
+}
+
+/** Less than this isn't worth naming among what a post lacks: it lacks most tags there are. */
+const LACKS = 0.1;
+
+export function tagsSay(tags: readonly string[], weights: ReadonlyMap<string, number>, of: Shares = new Map()): TagsSay {
+  const has = new Set(tags);
+  const known = tags.flatMap((t): Weighed[] => (weights.has(t) ? [[t, weights.get(t)! * (1 - (of.get(t) ?? 0))]] : []));
+  const without: Weighed[] = [];
+  for (const [t, share] of of) {
+    const w = -(weights.get(t) ?? 0) * share;
+    if (Math.abs(w) >= LACKS && !has.has(t)) without.push([t, w]);
+  }
   return {
-    sum: known.reduce((s, [, w]) => s + w, 0),
+    sum: tags.reduce((s, t) => s + (weights.get(t) ?? 0), 0),
+    without: without.sort(strongest),
     up: known.filter(([, w]) => w >= NAMED).sort(strongest),
     down: known.filter(([, w]) => w <= -NAMED).sort(strongest),
     unknown: tags.length - known.length,
@@ -77,7 +104,7 @@ function matchSay(post: Post, weights: Map<string, number>, implied?: Implied): 
   const held = implied && impliedWithin(tags, weights, implied);
   const say = tagsSay(tags.filter((t) => !held?.has(t)), weights);
   const up = say.up.slice(0, TOP_MATCHES);
-  return { sum: up.reduce((s, [, w]) => s + w, 0), up, down: [], unknown: tags.filter((t) => !weights.has(t)).length, of: tags.length };
+  return { sum: up.reduce((s, [, w]) => s + w, 0), up, down: [], without: [], unknown: tags.filter((t) => !weights.has(t)).length, of: tags.length };
 }
 
 /** Today's queue keeps no parts: made from the same arithmetic (blend.ts), and again once it has ranked posts they don't have. */
@@ -162,7 +189,7 @@ export function explain(q: Explains, post: Post): Explained | null {
     looks: p.looks,
     quality: p.quality,
     weight: x.quality,
-    tags: x.learned ? tagsSay(features(x.taste(post)), x.learned) : matchSay(x.taste(post), x.weights, x.implied),
+    tags: x.learned ? tagsSay(features(x.taste(post)), x.learned, sharesOf(x.ranked, x.taste)) : matchSay(x.taste(post), x.weights, x.implied),
     learned: !!x.learned,
     from: x.from.get(post.id) ?? null,
     kind: q.kinds?.get(id) ?? null,
@@ -197,7 +224,8 @@ export interface Overview {
 export function overview(q: Explains, first = 100, n = 12): Overview | null {
   const x = q.inside?.();
   if (!x) return null;
-  const all = [...(x.learned ?? x.weights)];
+  const of = x.learned ? sharesOf(x.ranked, x.taste) : new Map<string, number>();
+  const all = [...(x.learned ?? x.weights)].map(([t, w]): Weighed => [t, w * (1 - (of.get(t) ?? 0))]);
   const from: Record<string, number> = {};
   for (const r of x.ranked) {
     const f = x.from.get(r.post.id) ?? "?";

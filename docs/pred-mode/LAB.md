@@ -208,6 +208,53 @@ popularity had it easier here than it has live, if anything.
 
 These people have now been looked at for D, F and W. The next question needs new ones.
 
+## T: tags weighed by how telling they are, 2026-12-22
+**Why.** In dev mode the tags nearly every post has (`rating e`, `male`, `hi_res`) stood at the top, a tag on nine favorites and no comparison post at all counted a quarter of what
+`rating e` did, and of the 766 tags one person favorites at least 1.5 times more than the sample has them, 80 counted *against* a post (counted once by a script that isn't kept). What others do about it is in RESEARCH.md.
+
+On the 14 tuning accounts, 6 samples each, against Pred mode as it was (popularity as in W). 90% ranges in brackets.
+
+| Tried | Top 20, 7 days | Top 200, 7 days | Top 200, 30 days | Taken further? |
+|---|---|---|---|---|
+| Upload years and resolution tags left out of the fit | −0.17 | −0.5 (−1.2 to 0.1) | −0.1 | no: the years take what only tells new favorites from old posts |
+| …and a weaker penalty for every tag (C 0.2) | −0.23 | −0.1 (−1.8 to 1.3) | −0.3 | no |
+| …and a rarer tag held back less, halfway, or all the way (one over its spread) | −0.02, −0.20 | +1.0 (−0.1 to 2.2), +0.7 (−1.0 to 2.7) | −0.1, −1.1 (−1.9 to −0.2) | no: all the way, tags on three favorites lead |
+| …and a favored tag never against a post | −0.14 | +0.9 (−0.2 to 1.9) | −0.2 | with the next |
+| …and each tag as free as it is telling (NBSVM's log ratio) | +0.31 | +3.7 (1.7 to 6.0) | +0.2 | better |
+| The same, both kinds in the fit and ignored after it | +0.36 | **+4.0 (1.8 to 6.3)** | +0.2 (−0.6 to 1.1) | better |
+| **…and a favored tag never against a post** | **+0.38** | **+3.3 (1.5 to 5.3)** | +0.3 (−0.5 to 1.2) | **yes** |
+| …and the paper's mixing with the average weight, 0.25 or 0.5 | 0.00, +0.19 | +1.0, +2.6 | −0.1, +0.3 | no |
+| Set against the posts found too | +0.07 | +2.9 (0.9 to 4.8) | −0.9 (−1.9 to 0.3) | no: worse for 9 of 14 in the top 20 on 30 days |
+| Set against the sample with the ratings of the posts found | +0.29 | +3.6 (1.8 to 5.7) | +0.4 | no: the same, for more to go wrong |
+| Half of taste from the five nearest favorites, with the weights as they were, or telling | −0.08, −0.19 | +0.7, +1.2 (−1.7 to 4.2) | −0.4, −0.6 | no |
+| The one nearest favorite | −0.25 | −2.4 (−4.4 to −0.4) | −0.5 | no |
+
+The last two "telling" rows differ by less than the lab can tell. The rule on favored tags was taken for what it says of a post, not for its score: a tag someone favorites a lot is never named as a mark
+against it.
+
+**The card and dev mode.** A card names its tags by weight times rarity on the site, an old answer to the same complaint that never reached the ranking. Of the two tags named on the first 100 posts, how many
+were among the five that raise a post most beside the average one: 61, 75, 58, 26 and 95% on five accounts before, 94, 96, 94, 92 and 99% with the telling weights (measured once, by a script that isn't kept).
+
+**On ten new people: no better in a week's posts, better in a month's.** Found the same way with another seed and never tuned on. The rule, written before looking: it ships if the top 200 on 7 days gains
+with its whole range above zero and 30 days isn't clearly worse.
+
+| | Top 20, 7 days | Top 200, 7 days | Top 20, 30 days | Top 200, 30 days |
+|---|---|---|---|---|
+| Today's For You | 3.20 | 29.4% | 4.63 | 23.2% |
+| Pred mode, tags weighed as For You does | 4.42 | 49.1% | 5.85 | 26.4% |
+| **Weighed by how telling, a favored tag never against** | 4.52: +0.10 (−0.32 to 0.50) | 48.9%: **−0.1 (−3.3 to 2.8)** | 5.78: −0.07 (−0.42 to 0.28) | 28.2%: +1.8 (0.7 to 3.1) |
+| The same without the rule on favored tags | +0.10 | −0.2 | +0.08 | +1.6 (0.6 to 2.7) |
+
+In the code the two are `pred-plain` and `pred-telling`; `pred` is whichever ships.
+
+**So it fails its rule, and is off** (`WEIGH_TELLING` in `model.ts`). The gain on the tuning accounts was partly their luck: it was the best of 20 tried. The gain on 30 days wasn't what was asked, so it
+is a hint and no proof. It isn't clearly worse anywhere, and what it says of a post is what people expect to read; whether that is reason enough is the owner's choice, not the lab's.
+
+**For the two named people it makes next to no difference:** account 43 has 87.5% in the top 200 on 7 days either way (8 hidden), 21.7% and 22.0% on 30, 12.0% and 12.8% on 90, with 4.67 and 3.83
+in the top 20 there; account 35, on 90 days only, 6.7% and 9.3%.
+
+(The look was started three times. The first was cut off by a time limit and the second stopped when names were changed under it, both before any score was shown.)
+
 ## Can "Does looking time help?" tell? 2026-12-22
 Tuning accounts 1 to 9, 7 days, one sample, the first 300 posts, 200 coin tosses each. Hidden favorites credited to each side:
 

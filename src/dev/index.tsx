@@ -13,7 +13,7 @@ import { predStore, useKept } from "@/state/pred";
 import { getRec, learnedOf, type RecState } from "@/state/rec";
 import { useStore } from "@/state/store";
 import type { Taste } from "@/pred/taste";
-import { badge, explain, overview, seen, tagsSay, type Explained, type Seen, type TagsSay, type Weighed } from "./explain";
+import { badge, explain, overview, seen, sharesOf, tagsSay, type Explained, type Seen, type TagsSay, type Weighed } from "./explain";
 
 const num = (n: number) => n.toLocaleString("en");
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -77,6 +77,11 @@ function TagRows({ tags, learned }: { tags: TagsSay; learned: boolean }) {
           <Tags of={tags.down} n={12} />
         </Row>
       )}
+      {tags.without.length > 0 && (
+        <Row name="Without">
+          <Tags of={tags.without} n={6} />
+        </Row>
+      )}
       <Row name="Unknown">
         {num(tags.unknown)} of {num(tags.of)} tags mean nothing to the model yet{!learned && ". It hasn\u2019t learned from your favorites, so only matching tags count"}
       </Row>
@@ -105,7 +110,7 @@ function Breakdown({ post, x, tags, look }: { post: Post; x: Explained | null; t
             </Row>
             {(x.kind || x.team) && <Row name="Why">{[x.kind && KIND[x.kind], x.team && TEAM[x.team]].filter(Boolean).join(". ")}</Row>}
             <Row part="taste" name="Taste" v={x.taste}>
-              Fits you better than {pct(x.taste)} of the posts found (tags add up to {signed(x.tags.sum)})
+              Fits you better than {pct(x.taste)} of the posts found (its tags&rsquo; weights add up to {signed(x.tags.sum)})
             </Row>
             <Row part="popular" name="Popular" v={x.popular}>
               {num(post.stats.fav_count)} favorites, ahead of {pct(x.quality)} of posts its age{x.weight !== 1 && `, times ${two(x.weight)}`}
@@ -152,7 +157,7 @@ const bare = (post: Post, x: Explained | null, tags: TagsSay, look: Seen | null)
   favorites: post.stats.fav_count,
   uploaded: post.created_at,
   ...x,
-  tags: { ...tags, sum: round(tags.sum), up: tags.up.map(short), down: tags.down.map(short) },
+  tags: { ...tags, sum: round(tags.sum), up: tags.up.map(short), down: tags.down.map(short), without: tags.without.map(short) },
   look: look && { ...look.look, said: look.said },
 });
 const round = (x: number) => Math.round(x * 1000) / 1000;
@@ -176,7 +181,7 @@ function Note({ post, as, q }: { post: Post; as: "card" | "info"; q: SlideQueue 
   const looks = useKept(pred?.log, (k) => k?.looks);
   const [open, setOpen] = useState(false);
   const x = explain(q, post);
-  const tags = x?.tags ?? tagsSay(features(post), weightsNow());
+  const tags = x?.tags ?? tagsSay(features(post), weightsNow(), sharesOf(q.posts));
   const all = () => <Breakdown post={post} x={x} tags={tags} look={looks ? seen(looks, e6Number(post.id)) : null} />;
   if (as === "info")
     return (
@@ -222,7 +227,7 @@ export function DevPanel({ here, onRank }: { here: { q: SlideQueue }; onRank: ()
   const o = useMemo(() => overview(here.q), [here]);
   const copy = () =>
     copyText(
-      JSON.stringify({ overview: o && { ...o, up: o.up.map(short), down: o.down.map(short), pred: o.pred && { ...o.pred, looks: o.pred.looks && { n: o.pred.looks.n, nos: o.pred.looks.nos, sure: o.pred.looks.sure } } }, posts: q.posts.slice(0, COPY_POSTS).map((p) => { const x = explain(q, p); return bare(p, x, x?.tags ?? tagsSay(features(p), weightsNow()), null); }) }),
+      JSON.stringify({ overview: o && { ...o, up: o.up.map(short), down: o.down.map(short), pred: o.pred && { ...o.pred, looks: o.pred.looks && { n: o.pred.looks.n, nos: o.pred.looks.nos, sure: o.pred.looks.sure } } }, posts: q.posts.slice(0, COPY_POSTS).map((p) => { const x = explain(q, p); return bare(p, x, x?.tags ?? tagsSay(features(p), weightsNow(), sharesOf(q.posts)), null); }) }),
       `Copied the first ${Math.min(COPY_POSTS, q.posts.length)} posts`,
     );
   return (

@@ -1,5 +1,5 @@
 // Pred mode's lab, step 1: read what scoring needs from e621, into .lab-cache/ (gitignored).
-//   node scripts/pred/run.mjs collect [--fresh]
+//   node scripts/pred/run.mjs collect [--fresh|--fresh2]
 //   BACKTEST_USERS=a,b node scripts/pred/run.mjs collect --named    these people, and others with their taste; reads only them
 // Safe to stop and start again: every answer is kept. Accounts are numbers in everything it prints.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -73,12 +73,12 @@ async function chooseAccounts(): Promise<{ at: number; accounts: Account[] }> {
   return out;
 }
 
-/** `--fresh`: ten more people, found the same way among other posts, for what failed on the held-out ones and was changed since. */
-async function chooseFresh(kept: { at: number; accounts: Account[] }): Promise<{ at: number; accounts: Account[] }> {
-  if (kept.accounts.some((a) => a.set === "fresh")) return kept;
+/** `--fresh`, `--fresh2`: ten more people each, found the same way among other posts, for what was changed since the last were looked at. */
+async function chooseFresh(kept: { at: number; accounts: Account[] }, set: "fresh" | "fresh2"): Promise<{ at: number; accounts: Account[] }> {
+  if (kept.accounts.some((a) => a.set === set)) return kept;
   const known = new Set(kept.accounts.map((a) => a.id));
-  const ids = await active(await people(22), kept.at, FRESH, known);
-  const out = { ...kept, accounts: [...kept.accounts, ...ids.map((id, i): Account => ({ n: kept.accounts.length + i + 1, id, set: "fresh" }))] };
+  const ids = await active(await people(set === "fresh" ? 22 : 23), kept.at, FRESH, known);
+  const out = { ...kept, accounts: [...kept.accounts, ...ids.map((id, i): Account => ({ n: kept.accounts.length + i + 1, id, set }))] };
   writeFileSync(FILE, JSON.stringify(out, null, 1));
   return out;
 }
@@ -117,9 +117,10 @@ async function chooseNamed(kept: { at: number; accounts: Account[] }): Promise<{
 }
 
 const named = process.argv.includes("--named");
+const fresh2 = process.argv.includes("--fresh2");
 const chosen = await chooseAccounts();
-const { at, accounts: everyone } = named ? await chooseNamed(chosen) : process.argv.includes("--fresh") ? await chooseFresh(chosen) : chosen;
-const accounts = named ? [...everyone.filter((a) => a.set === "named"), ...everyone.filter((a) => a.set === "similar")] : everyone;
+const { at, accounts: everyone } = named ? await chooseNamed(chosen) : fresh2 ? await chooseFresh(chosen, "fresh2") : process.argv.includes("--fresh") ? await chooseFresh(chosen, "fresh") : chosen;
+const accounts = named ? [...everyone.filter((a) => a.set === "named"), ...everyone.filter((a) => a.set === "similar")] : fresh2 ? everyone.filter((a) => a.set === "fresh2") : everyone;
 if (named) log(`${accounts.filter((a) => a.set === "named").length} named, ${accounts.filter((a) => a.set === "similar").length} with their taste`);
 else log(`${accounts.length} accounts: ${accounts.filter((a) => a.set === "tune").length} to tune on, ${accounts.filter((a) => a.set === "held").length} held out, ${accounts.filter((a) => a.set === "fresh").length} fresh`);
 

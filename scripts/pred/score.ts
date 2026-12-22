@@ -22,7 +22,7 @@ const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv
 const names = [BASELINE, ...(arg("--arms")?.split(",") ?? Object.keys(ARMS)).filter((a) => a !== BASELINE)];
 const against = arg("--against") ?? BASELINE;
 /** never tuned on: opened by a question, once each */
-const CLOSED = ["held", "fresh", "similar", "named"] as const;
+const CLOSED = ["held", "fresh", "fresh2", "similar", "named"] as const;
 const flag = CLOSED.find((s) => process.argv.includes(`--${s}`));
 if (flag && !arg(`--${flag}`)) throw new Error(`Say which part this decides, and what: --${flag} "D: does it ship?"`);
 const set = CLOSED.find((s) => arg(`--${s}`)) ?? "tune";
@@ -121,7 +121,7 @@ async function all() {
   for (const days of set === "named" ? [] : ([30, 7] as const)) {
     const n = per(BASELINE, days, "top20").length;
     const hidden = mean([...new Map(rows.filter((r) => r.days === days).map((r) => [r.n, r.hidden])).values()]);
-    console.log(`\n${days} days, ${n} ${{ tune: "tuning", held: "held-out", fresh: "fresh", similar: "similar", named: "named" }[set]} accounts, ${f(hidden, 0)} hidden favorites each. Noise: ${f(noise(days, "top20"))} in the top 20, ${f(noise(days, "top200"))} points in the top 200.`);
+    console.log(`\n${days} days, ${n} ${{ tune: "tuning", held: "held-out", fresh: "fresh", fresh2: "newly found", similar: "similar", named: "named" }[set]} accounts, ${f(hidden, 0)} hidden favorites each. Noise: ${f(noise(days, "top20"))} in the top 20, ${f(noise(days, "top200"))} points in the top 200.`);
     console.table(Object.fromEntries(names.map((arm) => {
       const g = gain(arm, days, "top20").gains;
       const [lo, hi] = bootstrap90(g);

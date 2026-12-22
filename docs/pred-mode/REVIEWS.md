@@ -158,3 +158,11 @@ Left: the version in Settings can only be tapped, not reached by keyboard. The m
 One finding in the app, taken: the share was worked out again whenever Tune's slider moved, so a week's list re-sorted days later jumped to the older posts' share. It goes by when the list was searched now; tested.
 In the docs: the week's figure is of 23 people, not 30; "the biggest gain so far" was wrong for the first 20 of a month; a README row said more than was tried. In the lab, looks and mood are to be set against `pred-100`.
 Checked and right: plain For You is untouched, and the weight learned per person sees none of the week it is judged by.
+
+## Dev mode's tag numbers, and tags weighed by how telling they are, 2026-12-22
+By a reviewer who hadn't seen the work. The learner without the new options, the stored tastes and the switch were found sound.
+
+1. **Fixed:** in a feed that isn't ranked, a tag's number was set against the posts loaded when it was first shown, and stayed so as the feed grew.
+2. **Fixed:** with Filter artists on, who drew a post counted among what it has or lacks, though the score had left them out.
+3. **Fixed:** LAB.md said "not worse on either" of a result whose range spans zero, and gave counts without saying they were made once by a script that isn't kept.
+4. **No change:** the test that upload tags are left out can't also tell whether tags are weighed right. Its other two lines do: they were seen to fail with the weighing taken out.

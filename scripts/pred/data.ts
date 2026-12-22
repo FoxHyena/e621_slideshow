@@ -27,7 +27,7 @@ export interface Account {
   n: number;
   id: number;
   /** `named`: people who said yes, by name; `similar`: others with their taste. Neither is ever tuned on. */
-  set: "tune" | "held" | "fresh" | "named" | "similar";
+  set: "tune" | "held" | "fresh" | "fresh2" | "named" | "similar";
 }
 export interface Prepared {
   account: Account;
@@ -60,6 +60,8 @@ export interface Pool {
   /** For You's own candidates, by tag match and with the account's own favorite taken off each count */
   ranked: Ranked[];
   pages: number;
+  /** e621's counts for the account's tags, which is what a card's named tags go by */
+  cache: TagCache;
 }
 
 /** For You's candidate search on what the account had favorited before the window, by the app's own queue and defaults. */
@@ -110,5 +112,5 @@ export async function candidates(x: Prepared, days: Days): Promise<Pool> {
   await q.ensure();
   if (q.error) throw new Error("the candidate search failed");
   const ranked = q.posts.map((post) => ({ post, ...q.matchFor(post.id)! }));
-  return { days, profile, train, hidden, ranked, pages };
+  return { days, profile, train, hidden, ranked, pages, cache };
 }

@@ -4,7 +4,7 @@
  */
 import { bigStorage } from "@/lib/bigStorage";
 import { favKey, type FavFeatures, type Learned, type Negatives } from "@/lib/recommend/model";
-import type { LooksFit } from "@/lib/recommend/pred/model";
+import { WEIGH_TELLING, type LooksFit } from "@/lib/recommend/pred/model";
 import type { Profile } from "@/lib/recommend/profile";
 import { predKeys } from "@/lib/storage";
 import type { RecState } from "@/state/rec";
@@ -13,6 +13,8 @@ import type { Fitter } from "./fits";
 import type { PredLog } from "./log";
 
 export interface Taste {
+  /** how `fit` weighs tags (model.ts WEIGH_TELLING): one made the other way is made again */
+  telling?: boolean;
   v: 1;
   /** the log's own (log.ts): nothing of before a Clear or a sign-out comes back */
   epoch: string;
@@ -74,7 +76,7 @@ export function openTaste(name: string, log: PredLog, rec: Source, fitter: Fitte
       // (a favorite whose tags aren't in yet can't be told apart: the sync that brings them comes round again)
       if (favs && neg && r.profile.favIds.every((id) => favs.feats[id])) {
         const { profile, fit } = await fitter.fit({ what: "favs", profile: r.profile, favs, neg });
-        t = { v: 1, epoch: mine, of, profile, fit, looks: t?.looks ?? null, seen: t?.seen ?? -1 };
+        t = { v: 1, telling: WEIGH_TELLING, epoch: mine, of, profile, fit, looks: t?.looks ?? null, seen: t?.seen ?? -1 };
         await keep(t);
       }
     }
@@ -121,7 +123,7 @@ export function openTaste(name: string, log: PredLog, rec: Source, fitter: Fitte
     store,
     async load() {
       const t = log.durable ? ((await bigStorage.get(TASTE)) as Taste | undefined) : undefined;
-      if (t && t.v === 1 && t.epoch === epoch() && t.profile && t.fit) store.set(t);
+      if (t && t.v === 1 && !!t.telling === WEIGH_TELLING && t.epoch === epoch() && t.profile && t.fit) store.set(t);
       soon();
     },
     fresh: (r) => {
