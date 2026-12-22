@@ -176,7 +176,7 @@ describe("registry.renew", () => {
     const { reg, get, made } = setup([[10, 9, 8, 7, 6, 5]]);
     const old = get();
     await old.queue.ensure(0);
-    old.here = { id: old.queue.posts[4].id, index: 5, span: 1 };
+    old.here = { id: old.queue.posts[4].id, index: 5, span: 1, mid: e6Id(1) };
     const r = reg.renew(old);
     made[1].answer([11, 10, 9]);
     await tick();

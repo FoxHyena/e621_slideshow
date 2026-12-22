@@ -37,7 +37,7 @@ import { useStore } from "@/state/store";
 import { copyText, onFeedTag, shareArtist } from "./actions";
 import { SnoozeNote, SnoozeRow, useCanSnooze, useSnoozedUntil } from "./snooze";
 export { ComicWell } from "@/feed/comics";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useFeed } from "./feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useFeed, useGrid } from "./feedParts";
 
 
 /**
@@ -165,7 +165,7 @@ export function ArtistScreen({ name: typed, params }: { name: string; params: st
   const spec = useMemo<FeedSpec>(() => ({ kind: "search", tags: name, filters }), [name, filters]);
   const feed = useFeed(spec, null);
   const info = useTagInfo(name);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const route = entry.route;
   // opening an artist's page clears their New dot on Artists for the session
   useEffect(() => getArtistList().opened(name), [name]);

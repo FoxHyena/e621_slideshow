@@ -39,7 +39,7 @@ import { toast } from "@/shell/toast";
 import { named } from "@/shell/toastLook";
 import { onFeedTag } from "./actions";
 import { useIbSeedsWait } from "./ibSeedsWait";
-import { FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, useFeed, useShownFeed } from "./feedParts";
+import { FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, useFeed, useShownFeed, useGrid } from "./feedParts";
 import { ErrorPanel, quietEmpty, StateBlock } from "@/components/State";
 import { exceptPinned, MIN_SUPPORT } from "@/lib/recommend/weights";
 import { e6Id, e6Number } from "@/lib/ib/ids";
@@ -140,7 +140,7 @@ export function ForYouScreen() {
   const qw = useStore(prefs.store, (p) => p.search.qualityWeight ?? QUALITY_WEIGHT);
   const reg = getFeeds();
   const generation = useStore(reg.generation, (g) => g);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const now = useMinute(visible);
 
   // Chips show a change at once; the feed follows 600 ms after the last one (UX §5).

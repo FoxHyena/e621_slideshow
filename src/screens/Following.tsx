@@ -35,7 +35,7 @@ import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/
 import { BothFollowingScreen, IbFollowingScreen, IbNag, SignInE621Row } from "@/shell/lazy";
 import { ErrorPanel, noMatchSentence, quietEmpty, StateBlock } from "@/components/State";
 import { onFeedTag, openSignIn } from "./actions";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, scrollUp, useFeed, useRefresh } from "./feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, scrollUp, useFeed, useRefresh, useGrid } from "./feedParts";
 import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 
 /** only the signed-in feed pulls to refresh: a signed-out cold load never fetches it */
@@ -100,7 +100,7 @@ export function FollowingScreen() {
   const fs = useStore(following.store, (s) => s, shallow);
   // the top bar's gold count: what the feed found new
   const fresh = useStore(newOnFollowing, (n) => n);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   // Inkbunny's inbox, when Inkbunny is on and signed in and the chip (or the lone sign-in) says so (UX §16)
   const { mode, site, chip, onBoth } = useFollowingSite(session.creds !== null && !session.link);
   // e621 signed in, Inkbunny not: the row to sign in (on Both, the banner)

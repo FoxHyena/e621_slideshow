@@ -6,7 +6,7 @@
  * link agree; a filter change replaces this history entry and starts the feed over.
  */
 import { Link2, MoreHorizontal, Search, Star } from "lucide-react";
-import { Suspense, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useMemo, type ReactNode } from "react";
 
 import {
   dateLabel,
@@ -48,7 +48,7 @@ import type { Route } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { poolIdOf, usePoolFeed, usePoolName } from "@/feed/comics";
 import { useReread } from "./reread";
-import { ALL_RATINGS, FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, Toolbar, useFeed } from "./feedParts";
+import { ALL_RATINGS, FeedBody, GridSet, GridToggle, NeedsSignIn, PlayFab, PostMenu, postSheet, Toolbar, useFeed, useGrid } from "./feedParts";
 
 /**
  * Close the open sheet (if any), then put this screen's new URL in place of the current one. The
@@ -90,7 +90,7 @@ export function ResultsScreen({ params }: { params: string }) {
   // the pill names the comic, not "pool:77"
   const poolName = usePoolName(pool);
   const feed = pooled ?? plain;
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const saved = useStore(getPrefs().store, (p) => p.saved);
   const savedOne = saved.find((s) => s.tags === r.tags);
   const route = entry.route;
@@ -317,7 +317,7 @@ function E621Favorites({ params, banner }: { params: string; banner?: ReactNode 
   const signedIn = !!creds && !!user;
   const feed = useFeed(spec, null);
   useReread(feed, (s) => s.changed);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const route = entry.route;
   const go = (f: Filters) => {
     const q = encodeFilters(f);

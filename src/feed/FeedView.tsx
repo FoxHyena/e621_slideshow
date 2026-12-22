@@ -299,6 +299,13 @@ export function FeedView({
     const t = setTimeout(retry, resumeAt ? Math.max(0, resumeAt - Date.now()) : waitMs);
     return () => clearTimeout(t);
   }, [limited, retry, waitMs, resumeAt]);
+  // any other failure asks again once the device is back online
+  const failed = q.error !== null && !limited;
+  useEffect(() => {
+    if (!failed) return;
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [failed, retry]);
   // the hour's limit lifts by itself while the screen is open (O12.4)
   // (only while this screen shows: a hidden one waits, and goes on as it comes back if the time has passed)
   const capped = ib && q.cause === "cap" && q.exhausted;
@@ -459,7 +466,8 @@ export function FeedView({
     const last = Math.min(posts.length - 1, at(m.top + m.height) + (grid ? tiles.cols - 1 : 0));
     q.reached?.(last);
     const first = Math.max(0, Math.min(last, at(m.top)));
-    noteHere(feed, m.top > 0 ? { id: posts[first].id, index: last, span: last - first } : null);
+    const mid = Math.max(first, Math.min(last, at(m.top + m.height / 2) + (grid ? tiles.cols >> 1 : 0)));
+    noteHere(feed, m.top > 0 ? { id: posts[first].id, index: last, span: last - first, mid: posts[mid].id } : null);
   });
 
   // The player closing over this list centres the last post it showed (or the nearest older one).

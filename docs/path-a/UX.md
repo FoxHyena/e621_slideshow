@@ -239,6 +239,8 @@ Every feed screen shares one layout: **header** (title, actions on the right), *
   full-width row; no bursts, no suggestions card.
 - Tap a tile → player paused on it. Long-press a tile → menu: Favorite, Open artist, Play from here,
   Open on e621. Tiles have no callout or selection (same rules as card media).
+- The switch holds for the visit: a filter change, a new search or the next artist starts as the last screen of that kind was. Screens
+  under it keep their own, so Back never changes a list's shape.
 
 ### Filters (chips row)
 

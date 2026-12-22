@@ -24,7 +24,7 @@ import { paramId } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { openIbSignIn } from "@/screens/actions";
 import { onIbTag } from "./tags";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, useRefresh } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, useRefresh, useGrid } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
 import { toast } from "@/shell/toast";
@@ -70,7 +70,7 @@ export function IbFollowingScreen({ below }: { below?: ReactNode }) {
     if (user) fol.open(user);
   }, [user, fol]);
   const open = useStore(fol.store, (s) => !!user && s.user === user.toLowerCase() && s.threshold !== null);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const { sheet } = useScreen();
   const head = (count: string | null, tools: ReactNode) => (
     <TitleRow title="Following" count={count}>

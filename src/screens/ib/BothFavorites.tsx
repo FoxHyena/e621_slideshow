@@ -12,7 +12,7 @@ import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { MergedQueue } from "@/lib/ib/merge";
 import { IbQueue } from "@/lib/ib/queue";
 import { onSiteTag } from "./tags";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useGrid } from "@/screens/feedParts";
 import { useReread } from "@/screens/reread";
 import { useScreen } from "@/shell/context";
 import { getArtists } from "@/state/artists";
@@ -30,7 +30,7 @@ export function BothFavoritesScreen() {
   const [media, onMedia] = useState(DEFAULT_FILTERS.media);
   const feed = useBothFavorites(media);
   useStore(feed?.version ?? getFeeds().generation, (v) => v);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   useReread(feed, (s) => s.changed + s.changedIb);
   const route = entry.route;
   const q = feed?.queue instanceof MergedQueue ? feed.queue : null;

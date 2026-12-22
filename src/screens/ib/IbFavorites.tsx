@@ -11,7 +11,7 @@ import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { openIbSignIn } from "@/screens/actions";
 import { onIbTag } from "./tags";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useGrid } from "@/screens/feedParts";
 import { useReread } from "@/screens/reread";
 import { useScreen } from "@/shell/context";
 import { getIbFlags } from "@/state/ibFlags";
@@ -29,7 +29,7 @@ export function IbFavoritesScreen({ banner }: { banner?: ReactNode }) {
   const [media, onMedia] = useState(DEFAULT_FILTERS.media);
   const spec = useMemo(() => (user ? { kind: "favs" as const, name: user, id: getIbSession().store.get().userId ?? undefined } : null), [user]);
   const feed = useIbFeed(spec, media);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   useReread(feed, (s) => s.changedIb);
   const route = entry.route;
   const total = feed?.queue instanceof IbQueue ? feed.queue.total : null;

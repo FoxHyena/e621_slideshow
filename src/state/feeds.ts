@@ -9,6 +9,7 @@
  * At most 8 feeds stay alive and 3,000 posts in all. A feed nobody is showing is dropped after
  * 5 minutes, or sooner when over either limit (least recently used first).
  */
+import type { Post } from "@/lib/e621/types";
 import { searchPosts, type Credentials } from "@/lib/e621/client";
 import { searchFor, type Filters } from "@/lib/feed/filters";
 import { SUBSCRIPTIONS } from "@/lib/following/feed";
@@ -56,8 +57,8 @@ export interface Feed {
   keep: boolean;
   /** makes its queue, for `renew` to make another */
   make: (onChange: () => void) => SlideQueue;
-  /** where the reader is in it: the first post in view and how many are (null: at the top). FeedView writes it. */
-  here?: { id: PostId; index: number; span: number } | null;
+  /** where the reader is in it: the first post in view, how many are, and the one in the middle (null: at the top). FeedView writes it. */
+  here?: { id: PostId; index: number; span: number; mid: PostId } | null;
 }
 
 export const noteHere = (f: Feed, here: Feed["here"]): void => void (f.here = here);
@@ -122,6 +123,8 @@ export interface Registry {
   /** Let go of every read under way (`renew`): the account they were made with has left. */
   stopRenewals(): void;
   peek(key: string): Feed | undefined;
+  /** A post some feed has loaded: its own page needn't ask for it. */
+  post(id: PostId): Post | undefined;
   size(): number;
   /** Apply a new blacklist to every live feed. */
   setBlacklist(text: string): void;
@@ -320,6 +323,12 @@ export function createRegistry(
     dropWhere: (prefix) => dropMatching((f) => f.key.startsWith(prefix), true),
     stopRenewals: () => [...renewals.keys()].forEach(stopRenewal),
     peek: (key) => feeds.get(key),
+    post(id) {
+      for (const f of feeds.values()) {
+        const p = f.queue.posts.find((x) => x.id === id);
+        if (p) return p;
+      }
+    },
     size: () => feeds.size,
     setBlacklist(text) {
       const next = parseBlacklist(text);

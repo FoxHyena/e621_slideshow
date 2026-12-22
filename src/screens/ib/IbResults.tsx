@@ -18,7 +18,7 @@ import { getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
 import { shareUrlFor } from "@/player/share";
 import { copyText } from "@/screens/actions";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useGrid } from "@/screens/feedParts";
 import { IbChips } from "./IbChips";
 import { IbSearchField } from "./IbSearchField";
 import { openIbArtist, replaceScreen } from "./nav";
@@ -32,7 +32,7 @@ export function IbResultsScreen({ params }: { params: string }) {
   const feed = useIbFeed(useMemo(() => ({ kind: "search" as const, text: r.text, order: r.order }), [r.text, r.order]), r.media);
   const reg = getFeeds();
   useStore(feed?.version ?? reg.generation, (v) => v);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const route = entry.route;
 
   const go = (next: IbResultsView) => void replaceScreen({ screen: { kind: "results", params: encodeIbResults(next) }, play: null }, sheet !== null);
