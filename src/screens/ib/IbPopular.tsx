@@ -12,7 +12,7 @@ import { StateBlock } from "@/components/State";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { getNav, openSheetName } from "@/nav/history";
 import { isLocked, setLockedY } from "@/nav/scroll";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, useGrid } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
 import { getFeeds } from "@/state/feeds";
@@ -29,7 +29,7 @@ export function IbPopularScreen() {
   const { entry, sheet } = useScreen();
   const [days, setDaysState] = useState(view.days);
   const [media, setMediaState] = useState(view.media);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   // a new span or filter starts the feed from the top (as e621's chips do), after the open menu has closed
   const change = async (apply: () => void) => {
     if (sheet !== null && openSheetName()) {

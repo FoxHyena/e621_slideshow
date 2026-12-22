@@ -4829,6 +4829,10 @@ img[data-pic-in] {
   color: var(--color-muted);
   letter-spacing: var(--ls-footnote);
 }
+/* keeps its line while the words are on their way, so the feed under it doesn't move */
+.screen-sub:empty::before {
+  content: "\200b";
+}
 .feed-loader {
   display: grid;
   place-items: center;

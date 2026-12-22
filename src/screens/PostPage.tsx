@@ -9,7 +9,8 @@
  * stands in a 344 column 24 to its right. Rides in the artist page's chunk (src/shell/lazy.ts).
  */
 import { postParam } from "@/nav/routes";
-import { askPost, hasKnownPost, knownPost } from "@/feed/postCache";
+import { askPost, hasKnownPost, knownPost, onAccountLeft, rememberPosts } from "@/feed/postCache";
+import { getFeeds } from "@/state/feeds";
 import { revealed } from "@/feed/revealed";
 import { DText } from "@/lib/e621/dtext";
 import { ArrowRightLeft, ArrowUp, Ban, ChevronRight, ExternalLink, Heart, Link2, Lock, MoreHorizontal, Search, Share } from "lucide-react";
@@ -63,6 +64,9 @@ function usePost(id: number): [Found, () => void] {
   const key = `${user ?? ""}:${id}`;
   const [found, setFound] = useState<{ key: string; f: Found } | null>(null);
   const [tries, setTries] = useState(0);
+  // a list has it already: the page opens on that copy (kept, as the list may go)
+  const loaded = ready && !hasKnownPost(user, id) ? getFeeds().post(e6Id(id)) : undefined;
+  if (loaded) rememberPosts(user, [id], new Map([[id, loaded]]));
   useEffect(() => {
     if (!ready) return;
     if (hasKnownPost(user, id)) return;
@@ -546,6 +550,13 @@ function ratingWords(r: { s: boolean; q: boolean; e: boolean }): string {
 /** Asked of e621 for More from: room for the blacklist to take some and still fill six. */
 const MORE_ASKED = 24;
 
+/** Each "More from" search this visit, by who asked, so Back doesn't ask again. An account's go when its sign-in ends. */
+const moreAsked = new Map<string, Post[]>();
+const MORE_KEPT = 40;
+onAccountLeft((name) => {
+  for (const k of moreAsked.keys()) if (k.startsWith(`${name}:`)) moreAsked.delete(k);
+});
+
 function MoreFrom({ post }: { post: Post }) {
   const by = artists(post)[0];
   const creds = useStore(getSession().store, (s) => s.creds);
@@ -553,27 +564,32 @@ function MoreFrom({ post }: { post: Post }) {
   // Like every feed: only the ratings you have on, and nothing on your blacklist (a review, 2026-11-27)
   const rating = useStore(getPrefs().store, (s) => ratingWords(s.search.ratings));
   const blacklist = useStore(getPrefs().store, blacklistOf);
-  const [more, setMore] = useState<{ id: PostId; posts: Post[] } | null>(null);
+  const user = creds?.username ?? "";
+  const query = `${by} -id:${e6Number(post.id)} ${rating}`.trim();
+  const key = `${user}:${query}`;
+  const [answer, setAnswer] = useState<{ key: string; posts: Post[] } | null>(null);
+  const found = moreAsked.get(key) ?? (answer?.key === key ? answer.posts : null);
+  const asked = found !== null;
   useEffect(() => {
-    if (!by) return;
+    if (!by || asked) return;
     let live = true;
-    const rules = parseBlacklist(blacklist);
-    searchPosts(`${by} -id:${e6Number(post.id)} ${rating}`.trim(), 1, MORE_ASKED, creds)
-      .then(
-        (ps) =>
-          live &&
-          setMore({
-            id: post.id,
-            posts: ps.filter((p) => p.id !== post.id && (p.files.preview.jpg || p.files.sample.jpg) && !blacklistedBy(rules, p, { username })).slice(0, MORE_SHOWN),
-          }),
-      )
-      .catch(() => live && setMore({ id: post.id, posts: [] }));
+    searchPosts(query, 1, MORE_ASKED, creds)
+      .then((ps) => {
+        // (not kept if the account that asked has left since)
+        if ((getSession().store.get().creds?.username ?? "") === user) moreAsked.set(key, ps);
+        if (moreAsked.size > MORE_KEPT) moreAsked.delete(moreAsked.keys().next().value!);
+        if (live) setAnswer({ key, posts: ps });
+      })
+      .catch(() => live && setAnswer({ key, posts: [] }));
     return () => {
       live = false;
     };
-  }, [by, post.id, creds, rating, blacklist, username]);
+  }, [by, asked, query, key, user, creds]);
+  const posts = useMemo(() => {
+    const rules = parseBlacklist(blacklist);
+    return found && found.filter((p) => p.id !== post.id && (p.files.preview.jpg || p.files.sample.jpg) && !blacklistedBy(rules, p, { username })).slice(0, MORE_SHOWN);
+  }, [found, post.id, blacklist, username]);
   if (!by) return null;
-  const posts = more?.id === post.id ? more.posts : null;
   if (posts && posts.length === 0) return null;
   return (
     <section className="post-more" aria-label={`More from ${label(by)}`} data-testid="post-more-from">

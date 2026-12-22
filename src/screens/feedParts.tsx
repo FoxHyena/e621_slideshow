@@ -8,7 +8,7 @@
  */
 import { postParam } from "@/nav/routes";
 import { ChevronLeft, LayoutGrid, Play, Rows3 } from "lucide-react";
-import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import type { Post } from "@/lib/e621/types";
 import { OfflineBanner, QuietButton, StateBlock } from "@/components/State";
 import { type SearchSettings } from "@/lib/settings";
@@ -109,6 +109,22 @@ export function Toolbar({ children, middle }: { children?: ReactNode; middle?: R
 /** The screen's grid switch, so a tile tap can turn the grid back into the feed at that post. */
 export const GridSet = createContext<((grid: boolean) => void) | null>(null);
 
+/** Grid or feed, this visit: what each entry shows, and the last pick on each kind of screen. */
+const grids = new Map<string, boolean>();
+/** A screen's grid switch. A filter change or a new search makes a new screen: it starts as the last one of its kind was. */
+export function useGrid(): [boolean, (grid: boolean) => void] {
+  const { key, route } = useScreen().entry;
+  const kind = "tab" in route.screen ? route.screen.tab : route.screen.kind;
+  const [grid, setGrid] = useState(() => grids.get(key) ?? grids.get(kind) ?? false);
+  return [
+    grid,
+    (g) => {
+      grids.set(key, g).set(kind, g);
+      setGrid(g);
+    },
+  ];
+}
+
 export function GridToggle({ grid, setGrid }: { grid: boolean; setGrid: (g: boolean) => void }) {
   return (
     <button
@@ -197,11 +213,26 @@ function useGated(gate: RefObject<HTMLElement | null> | undefined): boolean {
   return on;
 }
 
+/** Once the scroll rests: the list notes where the reader is a frame after it moves. */
+const onScrolled = (fn: () => void) => {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const on = () => {
+    clearTimeout(t);
+    t = setTimeout(fn, 100);
+  };
+  window.addEventListener("scroll", on, { passive: true });
+  return () => {
+    clearTimeout(t);
+    window.removeEventListener("scroll", on);
+  };
+};
+
 export function PlayFab({ feed, route, count = 0, gate }: { feed: Feed | null; route: Route; count?: number; gate?: RefObject<HTMLElement | null> }) {
   useStore(feed?.version ?? getFeeds().generation, (v) => v);
   const ref = useStepAside();
   const gated = useGated(gate);
   const first = feed?.queue.posts[0];
+  const down = useSyncExternalStore(onScrolled, () => !!feed?.here, () => false);
   // inert is written here and by step-aside, never by React: a lifted gate must not clear the inert
   // that keeps a stepped-aside (invisible) Play out of reach
   useLayoutEffect(() => {
@@ -215,10 +246,11 @@ export function PlayFab({ feed, route, count = 0, gate }: { feed: Feed | null; r
       type="button"
       className="play-fab"
       data-gated={gated || undefined}
-      aria-label={count > 0 ? `Play ${count} new posts` : "Play from here"}
+      aria-label={count > 0 && !down ? `Play ${count} new posts` : "Play from here"}
       onClick={() => {
         openPaused(false);
-        getNav().push({ screen: route.screen, play: postParam(first.id) });
+        // from the card in the middle once scrolled (UX.md, Player)
+        getNav().push({ screen: route.screen, play: postParam(feed.here?.mid ?? first.id) });
       }}
       data-testid="play-fab"
     >

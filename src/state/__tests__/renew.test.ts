@@ -176,7 +176,7 @@ describe("registry.renew", () => {
     const { reg, get, made } = setup([[10, 9, 8, 7, 6, 5]]);
     const old = get();
     await old.queue.ensure(0);
-    old.here = { id: old.queue.posts[4].id, index: 5, span: 1 };
+    old.here = { id: old.queue.posts[4].id, index: 5, span: 1, mid: e6Id(1) };
     const r = reg.renew(old);
     made[1].answer([11, 10, 9]);
     await tick();
@@ -213,7 +213,7 @@ describe("registry.renew", () => {
 
   it("dropped meanwhile (another account): the read under way is let go, and says nothing", async () => {
     const { reg, get, made } = setup();
-    for (const stop of [() => reg.drop("k"), () => reg.dropWhere("k"), () => reg.stopRenewals()]) {
+    for (const stop of [() => reg.drop("k"), () => reg.dropWhere("k"), () => reg.accountLeft()]) {
       const old = get();
       old.queue.posts.push(makePost({ id: e6Id(1) }));
       const n = made.length;
@@ -236,7 +236,7 @@ describe("registry.renew", () => {
       [1, 1],
       [1, 1],
     ]);
-    reg.stopRenewals();
+    reg.accountLeft();
   });
 
   it("with nothing on show, the new list takes over at once and shows itself loading", async () => {

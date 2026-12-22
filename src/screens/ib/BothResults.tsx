@@ -23,7 +23,7 @@ import { getPrefs } from "@/state/prefs";
 import { useStore } from "@/state/store";
 import { shareUrlFor } from "@/player/share";
 import { copyText } from "@/screens/actions";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useGrid } from "@/screens/feedParts";
 import { BothRow } from "./BothRow";
 import { BothSearchField } from "./BothSearchField";
 import { IbChips } from "./IbChips";
@@ -38,7 +38,7 @@ export function BothResultsScreen({ params }: { params: string }) {
   const feed = useBothSearch(r.text, r.order, r.media);
   const reg = getFeeds();
   useStore(feed?.version ?? reg.generation, (v) => v);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const route = entry.route;
   const q = feed?.queue instanceof MergedQueue ? feed.queue : null;
   const note = useMemo(() => mixedNote(splitMixed(r.text)), [r.text]);

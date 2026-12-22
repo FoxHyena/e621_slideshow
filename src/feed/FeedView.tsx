@@ -41,6 +41,10 @@ import { useAskAgain } from "./useAskAgain";
 
 /** Start the next page this far before the end (UX §5). */
 const PREFETCH_PX = 1500;
+/** How often the device came back online this visit, and what each list knew of it while last on screen. */
+let onlines = 0;
+const seenOnline = new WeakMap<object, number>();
+if (typeof window !== "undefined") window.addEventListener("online", () => onlines++);
 /** Rate limited: try again after this long. */
 const RETRY_MS = 5000;
 /** A place names the account's feed: on the device only with Remember (or signed out). */
@@ -299,6 +303,19 @@ export function FeedView({
     const t = setTimeout(retry, resumeAt ? Math.max(0, resumeAt - Date.now()) : waitMs);
     return () => clearTimeout(t);
   }, [limited, retry, waitMs, resumeAt]);
+  // any other failure asks again once the device is back online, or on coming back to the list if that happened meanwhile
+  const failed = q.error !== null && !limited;
+  useEffect(() => {
+    const missed = (seenOnline.get(q) ?? onlines) < onlines;
+    const online = () => {
+      seenOnline.set(q, onlines);
+      if (failed) retry();
+    };
+    seenOnline.set(q, onlines);
+    if (missed && failed) retry();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, [failed, retry, q]);
   // the hour's limit lifts by itself while the screen is open (O12.4)
   // (only while this screen shows: a hidden one waits, and goes on as it comes back if the time has passed)
   const capped = ib && q.cause === "cap" && q.exhausted;
@@ -459,7 +476,8 @@ export function FeedView({
     const last = Math.min(posts.length - 1, at(m.top + m.height) + (grid ? tiles.cols - 1 : 0));
     q.reached?.(last);
     const first = Math.max(0, Math.min(last, at(m.top)));
-    noteHere(feed, m.top > 0 ? { id: posts[first].id, index: last, span: last - first } : null);
+    const mid = Math.max(first, Math.min(last, at(m.top + m.height / 2) + (grid ? tiles.cols >> 1 : 0)));
+    noteHere(feed, m.top > 0 ? { id: posts[first].id, index: last, span: last - first, mid: posts[mid].id } : null);
   });
 
   // The player closing over this list centres the last post it showed (or the nearest older one).

@@ -25,7 +25,7 @@ import { paramId } from "@/nav/routes";
 import { isLocked, setLockedY } from "@/nav/scroll";
 import { ChipsRow } from "@/feed/Chips";
 import { onSiteTag } from "./tags";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, useRefresh, useShownFeed } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, REFRESHING, useRefresh, useShownFeed, useGrid } from "@/screens/feedParts";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
 import { toast } from "@/shell/toast";
@@ -99,7 +99,7 @@ export function BothFollowingScreen() {
     if (fs.status === "error") void following.load();
   };
   const e6Known = fs.status === "ready" || fs.status === "error" || (late !== null && late === fs.user);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const { sheet } = useScreen();
   const head = (count: string | null, tools: ReactNode) => (
     <TitleRow title="Following" count={count}>

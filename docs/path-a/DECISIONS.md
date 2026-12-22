@@ -3439,3 +3439,11 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
 - **A favorite taken back doesn't start a check on return.** The profile can't leave one out without reading them all again, up to
   dozens of requests; Refresh, Update ranking and the next visit do it.
 - Rejected: ranking at once and quietly swapping when the check ends (the list would change under the reader).
+
+## 2026-12-21 — Small jank (audit slice 2)
+- **Play starts at the card in the middle once scrolled**, as UX.md always said; at the top it starts at the first post. On Following its
+  label says "Play from here" then, since it no longer starts at the new ones.
+- **A post's page opens on the copy a list already has.** Its score and favorites are as old as that list, like the card you tapped.
+- **The grid switch is remembered by kind of screen, for the visit only**, not saved: a launch starts as a feed, as before.
+- **A page that failed asks again once the device is back online.** Failures while online still wait for Try again.
+- **"More from" is asked once a visit** for a post and set of ratings; the blacklist is applied to what came each time it shows.

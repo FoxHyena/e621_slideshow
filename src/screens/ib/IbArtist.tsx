@@ -30,7 +30,7 @@ import { copyText, openIbSignIn } from "@/screens/actions";
 import { getIbFlags } from "@/state/ibFlags";
 import { ibArtistUrl } from "@/lib/ib/ids";
 import { SnoozeNote, SnoozeRow, useSnoozedUntil } from "@/screens/snooze";
-import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
+import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useGrid } from "@/screens/feedParts";
 import { IbArtistBridge } from "./ArtistBridge";
 import { IbChips } from "./IbChips";
 import { IbSuggests, knownIcon, unwatchSheetOf, UnwatchSheet, useCanWatch, useWatching, WatchButton } from "./IbWatch";
@@ -93,7 +93,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   // kept with the artist they came for, so a screen reused for another artist shows none of them
   const suggested = suggestedFor?.name === name.toLowerCase() ? suggestedFor.members : null;
   const setSuggested = (members: WebMember[] | null) => setSuggestedFor(members ? { name: name.toLowerCase(), members } : null);
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useGrid();
   const route = entry.route;
   const q = feed?.queue;
   const posts = q?.posts ?? [];
