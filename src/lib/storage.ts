@@ -216,9 +216,9 @@ export const storage = {
   /** Recent searches on Both (S6): their own list, validated like Inkbunny's. */
   loadBothHistory: (): HistoryEntry[] => readSearchHistory("both-history"),
   saveBothHistory: (h: HistoryEntry[]) => write("both-history", h.length ? h : null),
-  /** The account blacklist as of the last sync, so the next sync can tell its lines from local ones. */
+  /** The blacklist lines only the account brought, as of the last sync: the next sync, and a sign-out, can tell them from local ones. */
   loadAccountBlacklist: (): string => read("accountBlacklist", ""),
-  saveAccountBlacklist: (t: string) => write("accountBlacklist", t),
+  saveAccountBlacklist: (t: string) => write("accountBlacklist", t || null),
   /** Which collapsible settings sections are expanded. */
   loadSections: (): Record<string, boolean> => read<Record<string, boolean>>("sections", {}),
   saveSections: (s: Record<string, boolean>) => write("sections", s),

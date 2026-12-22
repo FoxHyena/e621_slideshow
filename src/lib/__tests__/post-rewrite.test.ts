@@ -1,0 +1,28 @@
+import { matchHas } from "next/dist/shared/lib/router/utils/prepare-destination";
+import { describe, expect, it } from "vitest";
+import config from "../../../next.config";
+
+/** Opening /post/<number> in a browser runs no function and asks e621 nothing (audit 2026-12-21, slice 4); a chat app still gets its preview. */
+const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+
+describe("a post link's page", async () => {
+  const all = await config.rewrites!();
+  const rule = !Array.isArray(all) ? all.beforeFiles!.find((r) => r.source === "/post/:id")! : null!;
+  const ready = (headers: Record<string, string>) => !!matchHas({ headers } as never, {}, rule.has, rule.missing);
+
+  it("is the page made at build time for a browser", () => {
+    for (const ua of [CHROME, IPHONE]) expect(ready({ "user-agent": ua, "sec-fetch-dest": "document" })).toBe(true);
+  });
+
+  it("is made for the asker for a chat app, a crawler (one that drives a browser too), and anything else that isn't a browser", () => {
+    for (const ua of ["Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)", "TelegramBot (like TwitterBot)", "WhatsApp/2.23", "curl/8.7.1"])
+      expect(ready({ "user-agent": ua }), ua).toBe(false);
+    for (const ua of [`${CHROME} (compatible; Applebot/0.1)`, `${IPHONE} facebookexternalhit/1.1 Facebot Twitterbot/1.0`, "Mozilla/5.0 (compatible; YandexBot/3.0)"])
+      expect(ready({ "user-agent": ua, "sec-fetch-dest": "document" }), ua).toBe(false);
+  });
+
+  it("nothing resizes this site's pictures (/_next/image is off)", () => {
+    expect(config.images?.unoptimized).toBe(true);
+  });
+});

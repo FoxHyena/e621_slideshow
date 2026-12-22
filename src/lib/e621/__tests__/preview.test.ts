@@ -81,6 +81,28 @@ describe("asking e621 for the preview", () => {
   });
 });
 
+describe("numbers with no post", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("e621 said there is none: remembered for a minute; it didn't answer: asked again", async () => {
+    vi.useFakeTimers({ now: 5_000_000 });
+    const answer = vi.fn(async () => Response.json([]));
+    vi.stubGlobal("fetch", answer);
+    for (let i = 0; i < 5; i++) expect(await previewPost(90)).toBeNull();
+    expect(answer).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(61_000);
+    await previewPost(90);
+    expect(answer).toHaveBeenCalledTimes(2);
+    answer.mockImplementation(async () => new Response("", { status: 503 }));
+    await previewPost(91);
+    await previewPost(91);
+    expect(answer).toHaveBeenCalledTimes(4);
+  });
+});
+
 describe("the drawn card", () => {
   it("is a 1200 by 630 picture; drawn short (no font, or e621 silent) it is kept 5 minutes, not a day", async () => {
     expect(drawCard({ id: 78, artist: "some_artist", rating: "e", font: new ArrayBuffer(0) }).headers.get("cache-control")).toContain("s-maxage=86400");

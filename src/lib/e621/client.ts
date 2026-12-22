@@ -39,6 +39,29 @@ interface Task {
   start: () => Promise<void>;
 }
 const waiting: Task[] = [];
+/**
+ * The limit is e621's per visitor, not per tab, so tabs take turns: each books its next start in storage, under a lock held only for
+ * that write (a tab the phone froze while waiting can't stop the others). Without locks or storage each tab keeps its own gap.
+ */
+const LANE_KEY = "e6ss:lane";
+/** a booking further off than this is a wrong clock, not a queue of tabs */
+const BOOKED_MAX_MS = 15_000;
+/** the start this tab has booked; null: none yet */
+let booked: number | null = null;
+async function book(): Promise<number> {
+  try {
+    return await navigator.locks.request(LANE_KEY, () => {
+      const now = Date.now();
+      const next = Number(localStorage.getItem(LANE_KEY));
+      const at = next > now && next < now + BOOKED_MAX_MS ? next : now;
+      localStorage.setItem(LANE_KEY, String(at + MIN_GAP_MS));
+      return at;
+    });
+  } catch {
+    return 0;
+  }
+}
+const canBook = () => typeof navigator !== "undefined" && "locks" in navigator;
 let lastStart = 0;
 let pausedUntil = 0;
 let busy = false;
@@ -64,7 +87,7 @@ async function pump() {
   busy = true;
   try {
     while (waiting.length) {
-      const wait = Math.max(lastStart + MIN_GAP_MS, pausedUntil) - Date.now();
+      const wait = Math.max(lastStart + MIN_GAP_MS, pausedUntil, booked ?? 0) - Date.now();
       // Wait first, then choose: a more urgent task may arrive meanwhile.
       if (wait > 0) {
         await new Promise<void>((r) => {
@@ -74,6 +97,11 @@ async function pump() {
         wake = null;
         continue;
       }
+      if (booked === null && canBook()) {
+        booked = await book();
+        continue;
+      }
+      booked = null;
       const t = next(Date.now());
       waiting.splice(waiting.indexOf(t), 1);
       lastStart = Date.now();
@@ -112,9 +140,20 @@ export function whenSettled(maxMs: number): Promise<void> {
   });
 }
 
-/** The whole lane waits after e621 says it's busy. */
+/** The next start in every tab: null, as soon as the gap allows. */
+function shareNext(at: number | null) {
+  try {
+    if (at === null) localStorage.removeItem(LANE_KEY);
+    else localStorage.setItem(LANE_KEY, String(at));
+  } catch {
+    // storage off: this tab alone
+  }
+}
+
+/** The whole lane waits after e621 says it's busy, in every tab. */
 function backOff() {
   pausedUntil = Math.max(pausedUntil, Date.now() + BACKOFF_MS);
+  shareNext(pausedUntil);
 }
 
 /**
@@ -123,6 +162,8 @@ function backOff() {
  */
 export function skipBackOff() {
   pausedUntil = 0;
+  booked = null;
+  shareNext(null);
   wake?.();
 }
 
@@ -181,6 +222,7 @@ export function resetLane() {
   settleWaiters.clear();
   lastStart = 0;
   pausedUntil = 0;
+  booked = null;
 }
 
 function clientParam(creds: Credentials | null): string {
