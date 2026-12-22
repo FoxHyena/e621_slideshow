@@ -8,7 +8,7 @@ import { notTaste } from "../../src/lib/recommend/weights";
 import { features, learnWeights } from "../../src/lib/recommend/learn";
 import { pickSeeds, pickTwins, type Favoriter, type Twin } from "../../src/lib/recommend/pred/twins";
 import { isExcluded } from "../../src/lib/recommend/pred/young";
-import { candidates, DAY, NEG_POPULAR, NEG_RANDOM, prepare, type Account, type Days, type Pool } from "./data";
+import { candidates, DAY, NEG_POPULAR, NEG_RANDOM, prepare, type Account, type Days, type Pool, type Prepared } from "./data";
 import { CACHE, favoriters, getFavorites, searchPosts } from "./net";
 
 export const SAMPLES = 6;
@@ -21,6 +21,7 @@ export interface Loaded {
   twins: Twin[];
   /** each twin's newest favorites, §3's rule applied and the account's own favorite taken off each count */
   twinFavs: Map<number, Post[]>;
+  placebo: () => Promise<{ twins: Twin[]; twinFavs: Map<number, Post[]> }>;
   idOf: (p: Post) => number;
   isArtist: (tag: string) => boolean;
 }
@@ -59,10 +60,15 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
     return w;
   };
 
-  const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < at - 30 * DAY));
+  const { twins, twinFavs } = await twinsOf(x, pool);
+  return { placebo: () => placebo(account, at, pool), pool, at, learned, twins, twinFavs, idOf: (p) => e6Number(p.id), isArtist: (t) => !notTaste(t) };
+}
+
+async function twinsOf(x: Prepared, pool: Pool): Promise<{ twins: Twin[]; twinFavs: Map<number, Post[]> }> {
+  const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < x.at - 30 * DAY));
   const by: { favCount: number; by: Favoriter[] }[] = [];
   for (const s of seeds) by.push({ favCount: s.stats.fav_count, by: await favoriters(e6Number(s.id)) });
-  const twins = pickTwins(by, account.id);
+  const twins = pickTwins(by, x.account.id);
   const twinFavs = new Map<number, Post[]>();
   for (const t of twins) {
     // (a list its owner hides answers with an error, which is kept too)
@@ -73,5 +79,26 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
     for (const p of posts) if (pool.hidden.has(e6Number(p.id))) p.stats.fav_count -= 1;
     twinFavs.set(t.id, posts.filter((p) => !isExcluded(p)));
   }
-  return { pool, at, learned, twins, twinFavs, idOf: (p) => e6Number(p.id), isArtist: (t) => !notTaste(t) };
+  return { twins, twinFavs };
+}
+
+/**
+ * The control: the twins of the next tuning account that is in, as if they were this one's. What they gain is only what any
+ * active people's favorites say about a post; what real twins gain beyond that is taste. Held-out accounts are never opened for it.
+ */
+async function placebo(account: Account, at: number, pool: Pool): Promise<{ twins: Twin[]; twinFavs: Map<number, Post[]> }> {
+  const { accounts } = JSON.parse(readFileSync("docs/pred-mode/private/accounts.json", "utf8")) as { accounts: Account[] };
+  const others = accounts.filter((a) => a.set === "tune" && a.n !== account.n);
+  const from = others.findIndex((a) => a.n > account.n);
+  for (const a of [...others.slice(from), ...others.slice(0, Math.max(0, from))]) {
+    try {
+      const o = await twinsOf(await prepare(a, at), pool);
+      // someone who is this account, or whom both are like, would blur it
+      const twins = o.twins.filter((t) => t.id !== account.id);
+      if (twins.length >= 5) return { twins, twinFavs: o.twinFavs };
+    } catch {
+      // not collected yet: the next one
+    }
+  }
+  throw new Error("Not collected yet: no other account to take twins from");
 }

@@ -1,41 +1,50 @@
 # Pred mode: UX
 
 Follows PRODUCT.md, DESIGN.md and docs/path-a/UX.md. No new visual language: rows, switches, sheets and toasts as they are.
-Voice: a playful name, plain words after it.
+Voice: a playful name, plain words after it. "Pred mode" everywhere it's shown. The app says "favorited", never "hearts".
 
 ## The switch
-In **Tune**, first of the switches, and in **Settings › For You**, under Tune. Same row, same state.
+First of Tune's switches, and in **Settings › For You** under Tune. Same row, same state. For You's ⋯ has a **Pred mode** row that opens Tune.
 > **Pred mode**
-> Learns from what you stop to look at. Stays on this device.
+> Learns from how long you look at posts. That stays on this device.
 
-Signed out, or on a share link's sign-in, the row isn't there. Turning it on: For You offers **Update ranking · Pred mode on**; nothing
-moves until it's tapped. Off: the same pill, `Pred mode off`. What it learned stays until Clear or sign-out.
+Under it, a note, while it's off: "Slideshows turning by themselves don't count. To find people with your taste, it asks e621 who favorited
+some of your older favorites." While on, with nothing learned: "Starts out like For You. Gets sharper as you scroll."
+Without Remember the row's line ends "That goes when you close this tab." Turning it off stops the noting; what it kept stays until Clear or sign-out.
+
+Turning it on or off: For You offers **Update ranking · Pred mode on** (or off); nothing moves until it's tapped.
+Signed out, or on a share link's sign-in: no row, as with the rest of Tune.
 
 ## Settings › For You, while it's on or has kept anything
-> **412 looks kept on this device**
-> Since December 22. Never sent anywhere.
-> [Clear what it learned]
+> **412 posts remembered on this device**
+> Oldest: Dec 22, 2026
+> **12 posts hidden** · Show them again
+> **Clear what it learned**
 
-Clear asks first ("Clear what pred mode learned? Your favorites stay."), then says "Cleared". Without Remember the second
-line says "Gone when you close this tab". Storage unavailable: "This browser won't keep looks, so it starts fresh each visit."
+Clear asks first: "Clear what Pred mode learned? Posts you've seen or hidden can show up again. Your favorites stay." **Clear** / **Keep**. Then the
+toast "Cleared", and For You offers Update ranking. Storage unavailable: "This browser won't keep it, so it starts fresh each visit."
+No time, rate or per-day figure anywhere.
 
 ## In For You
-- **⋯ › Not interested**, for any post in pred mode's For You, above Blacklist. The post leaves in place, with a toast:
-  "Got it, less like this" and **Undo**. On a held tile too.
-- **Seen posts** don't come back. When everything in the window has been seen, the feed goes on into older posts under a
-  divider, "Older posts you haven't seen", unless Date was set by hand; then it ends as today: "Nothing new for you".
-- **Why a post is here:** the marked tags stay. Post info's line says the true main reason: "For you because you fav X and Y a
-  lot", "People with your taste favorited this", or "Trying something new". Never who, or how many.
-- **Status line:** as today. Twins loading or failing is never shown: the feed is simply today's plus what's on hand.
+- **⋯ › Not interested** ("Hide this post, show less like it") on any post in Pred mode's For You, above Blacklist, on a held tile, and in Post info from
+  the viewer and Play. It hides as a blacklisted post does: the first card in view stays put. Toast: "Hidden. Less like this" with **Undo**, which puts it back
+  where it was.
+- **Seen posts** leave at the next ranking, never from the list you're in, and never from one restored on a reload or Back. In the grid
+  a tile must have been fully in view for a second.
+- **When the window has nothing left:** older posts you haven't seen follow a divider, "Older posts". Not when Date was set by hand: then it ends as today.
+- **Why a post is here** (Post info's line), by what really counted most: "For you because you fav X and Y a lot", "For you because you keep stopping at X and
+  Y", "People with your taste favorited this", "Trying something new". Never who, or how many. Cards mark tags only for the first two.
+- **Tonight's mood** moves only posts more than two screens below the furthest you've been.
+- **Twins** loading or failing isn't shown: the feed is what's on hand. New finds wait for the next ranking.
 
-## The scoreboard (Tune, under the switch)
-> **Compare with For You** (switch, off): "Mixes both rankings and counts which picks you heart"
+## The scoreboard (Tune, under the switch, only while Pred mode is on)
+> **Compare with For You** (switch, off)
+> Half your posts come from plain For You, so you can see which you favorite more
 
-While on, or once it has counts: "Pred mode's picks: 14 hearts, 31 long looks. For You's: 6 and 22." Then one plain
-line: "Too early to tell", "Pred mode is ahead", "For You is ahead".
+"You favorited 14 of Pred mode's 120 picks, and 6 of For You's 118." Then one line: "Too early to tell", "Pred mode is ahead" or "For You is ahead".
 
 ## Never
 Notifications, streaks, counts of time spent, "are you still there", an exit that's hidden, autoplay that wasn't on.
 
 ## States to walk
-Off · first night (no looks) · learning · ready · twins loading, failed · offline · cleared · storage off · Remember off · share link.
+Off · first night · learning · twins loading, failed · offline (looks still noted) · cleared · storage off · Remember off · share link.

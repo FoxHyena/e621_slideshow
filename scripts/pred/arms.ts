@@ -8,7 +8,7 @@ import { DAY } from "./data";
 import type { Loaded } from "./load";
 
 export const BASELINE = "today";
-type Arm = (x: Loaded, sample: number) => Post[];
+type Arm = (x: Loaded, sample: number) => Post[] | Promise<Post[]>;
 
 const today: Arm = (x, s) => rankAll(x.pool.ranked, 1, (r) => learnedScore(r.post, x.learned(s))).map((r) => r.post);
 
@@ -54,4 +54,7 @@ export const ARMS: Record<string, Arm> = {
   "twins-1": twins(1, true),
   "twins-2": twins(2, true),
   "twins-rare-1": twins(1, true, "rare"),
+  "twins-rare-2": twins(2, true, "rare"),
+  // the control: someone else's twins, used the same way
+  "placebo-1": async (x, s) => twins(1, true)({ ...x, ...(await x.placebo()) }, s),
 };

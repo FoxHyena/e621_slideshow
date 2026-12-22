@@ -37,7 +37,7 @@ async function one(n: number) {
     if (x.pool.hidden.size < 5) continue;
     for (let sample = 0; sample < SAMPLES; sample++) {
       for (const arm of names) {
-        const order = ARMS[arm](x, sample);
+        const order = await ARMS[arm](x, sample);
         const hit = (k: number) => order.slice(0, k).filter((p) => x.pool.hidden.has(x.idOf(p))).length;
         const by = new Map<string, number>();
         for (const p of order.slice(0, 20)) for (const a of p.tags.artist ?? []) if (x.isArtist(a)) by.set(a, (by.get(a) ?? 0) + 1);
