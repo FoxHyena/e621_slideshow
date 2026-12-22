@@ -196,6 +196,27 @@ describe("session", () => {
     expect(prefs.store.get().visitBlacklist).toBeNull();
   });
 
+  it("Pred mode is off for whoever signs in next, and stays for the same account", async () => {
+    const prefs = createPrefs();
+    const s = createSession("", prefs);
+    getCurrentUser.mockResolvedValue({ ...user(""), id: 1, name: "Foxy" });
+    await s.signIn(KEY, true);
+    const on = () => prefs.setSearch({ ...prefs.store.get().search, pred: true, predCompare: true });
+    on();
+    // the same account with a new key
+    getCurrentUser.mockResolvedValue({ ...user(""), id: 1, name: "foxy" });
+    await s.signIn({ ...KEY, apiKey: "new" }, true);
+    expect(prefs.store.get().search.pred).toBe(true);
+    getCurrentUser.mockResolvedValue({ ...user(""), id: 2, name: "otter" });
+    await s.signIn({ username: "otter", apiKey: "k" }, true);
+    expect(prefs.store.get().search).not.toHaveProperty("pred");
+    expect(prefs.store.get().search).not.toHaveProperty("predCompare");
+    on();
+    s.signOut();
+    expect(prefs.store.get().search).not.toHaveProperty("pred");
+    expect((saved("search") as { pred?: boolean } | null)?.pred).toBeUndefined();
+  });
+
   it("a link's tab never writes this browser's goo", async () => {
     const { getGoo } = await import("../goo");
     ls.set("e6ss:v1:creds", JSON.stringify({ username: "me", apiKey: "mine" }));
