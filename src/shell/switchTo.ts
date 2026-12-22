@@ -121,7 +121,9 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
     clearTimeout(slow);
     if (found.kind === "none") {
       const { near } = found;
-      return say(found.why, near && { ...actionLook(), action: act(near.name, () => nav.push({ screen: near.screen, play: null }, { from: tabRoot(screen) ?? undefined }), Flame) });
+      // the toast can outlive the page, as Try again's
+      const open = () => void (here().at === at && nav.push({ screen: near!.screen, play: null }, { from: tabRoot(screen) ?? undefined }));
+      return say(found.why, near && { ...actionLook(), action: act(near.name, open, Flame) });
     }
     stop();
     // from here the commit has the last word on the line that shows

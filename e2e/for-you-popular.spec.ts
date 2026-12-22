@@ -155,3 +155,40 @@ test("a reload of Inkbunny's own Search is still Inkbunny's", async ({ page }) =
   await face(page, "stInkBunny");
   expect(await saved(page)).toBe('"e6"');
 });
+
+test("signed out of Inkbunny, its Following has a way to Popular", async ({ page }) => {
+  await setup(page, "ib");
+  await page.goto("/following");
+  await page.getByTestId("ib-following-popular").click();
+  await at(page, "/popular");
+  await expect(card(page).first()).toBeVisible();
+  await popular(page).getByRole("button", { name: "Back" }).click();
+  await at(page, "/following");
+});
+
+test("the line's button does nothing once you have left the page it was about", async ({ page }) => {
+  await setup(page, "e6");
+  await page.goto("/for-you");
+  await pickSite(page, "ib");
+  const go = toast(page).getByRole("button", { name: "Popular on Inkbunny" });
+  await expect(go).toBeVisible();
+  await page.getByTestId("tab-artists").click();
+  await at(page, "/artists");
+  await go.click();
+  await page.waitForTimeout(400);
+  await at(page, "/artists");
+});
+
+test("with Inkbunny off, links to Popular and to Inkbunny's Search open in Inkbunny's colours, as its other links do, and there is no switch", async ({ page }) => {
+  await mockE621(page);
+  await mockInkbunny(page);
+  await page.goto("/popular");
+  await expect(card(page).first()).toBeVisible();
+  await expect(sw(page)).toHaveCount(0);
+  await expect(page.locator(".shell")).toHaveAttribute("data-site", "ib");
+  await page.goto("/search?site=ib");
+  await expect(page.getByTestId("ib-search-text")).toBeVisible();
+  await expect(page.locator(".shell")).toHaveAttribute("data-site", "ib");
+  await page.getByTestId("tab-for-you").click();
+  await expect(page.locator(".shell")).toHaveAttribute("data-site", "e6");
+});

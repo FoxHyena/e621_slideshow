@@ -2,8 +2,7 @@
 
 /**
  * Search on Inkbunny (docs/inkbunny/UX.md §5), under the site switch: the keyword field with
- * autocomplete, the footnote and "Recent on Inkbunny". (Popular, once its empty state, is the second tab on stInkBunny:
- * IbPopular.) Lazily loaded with Inkbunny's other screens.
+ * autocomplete, the footnote, "Recent on Inkbunny", and the ways to Popular (IbPopular, `/popular`) and your favorites. Lazily loaded with Inkbunny's other screens.
  */
 import { ChevronLeft, ChevronRight, Flame, Heart } from "lucide-react";
 import { useState } from "react";
@@ -96,26 +95,26 @@ export function IbSearchPane({ initial = "", onText, left = [] }: { initial?: st
             </a>
           </li>
           {signedIn && (
-          <li>
-            <a
-              href="/favorites"
-              className="list-row"
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                e.preventDefault();
-                getNav().push({ screen: { kind: "favorites", params: "" }, play: null });
-              }}
-              data-testid="ib-open-favorites"
-            >
-              <span className="row-well" data-tone="pink" aria-hidden>
-                <Heart />
-              </span>
-              <span className="row-text">
-                <b>Your Inkbunny favorites</b>
-              </span>
-              <ChevronRight aria-hidden className="row-chev" />
-            </a>
-          </li>
+            <li>
+              <a
+                href="/favorites"
+                className="list-row"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  getNav().push({ screen: { kind: "favorites", params: "" }, play: null });
+                }}
+                data-testid="ib-open-favorites"
+              >
+                <span className="row-well" data-tone="pink" aria-hidden>
+                  <Heart />
+                </span>
+                <span className="row-text">
+                  <b>Your Inkbunny favorites</b>
+                </span>
+                <ChevronRight aria-hidden className="row-chev" />
+              </a>
+            </li>
           )}
         </ul>
       )}

@@ -1242,3 +1242,10 @@ A new reviewer, for round 1's fixes and the whole again. Nothing important. Take
 - A No to "Also on e621?" counted from the Inkbunny page only; from the e621 artist the switch still went there by e621's link. Both ways now.
 
 Not taken: a page number past the end of a submission carrying its first page's copy. The post page puts the address right by itself first.
+
+## For You and Popular each have a place, round 1 (2026-12-21, audit slice 3, step 3)
+A fresh reviewer with the diff and the spec. Nothing important. Taken: the "Popular on Inkbunny" button of the line on For You could open
+Popular over whatever page you had gone to since (it is bound to its page now, as Try again is); a stale comment; tests for See Popular,
+that button after leaving, and `/popular` and `/search?site=ib` with Inkbunny off.
+
+Not taken: one kept draft for two open Searches. Only the Search on show can be replaced by a pick, and typing there makes the draft its own.
