@@ -4,7 +4,7 @@ import { addNews, emptyKept, emptyNews, isDone, LOOKS_DAYS, LOOKS_MAX, readKept,
 
 const NOW = 1_800_000_000_000;
 const look = (id: number, ms = 3000, at = NOW - 1000): Look => ({ id, at, s: "feed", m: "image", ms });
-const news = (looks: Look[], more: Partial<News> = {}): News => ({ ...emptyNews(0), looks, feats: Object.fromEntries(looks.map((l) => [l.id, [`t${l.id}`]])), ...more });
+const news = (looks: Look[], more: Partial<News> = {}): News => ({ ...emptyNews(""), looks, feats: Object.fromEntries(looks.map((l) => [l.id, [`t${l.id}`]])), ...more });
 
 describe("what pred mode keeps", () => {
   it("two tabs' news both land, in either order", () => {
@@ -14,7 +14,7 @@ describe("what pred mode keeps", () => {
     expect(a.since).toBe(NOW - 1000);
   });
   it("news from before a Clear is dropped", () => {
-    const cleared = emptyKept(1);
+    const cleared = emptyKept("b");
     expect(addNews(cleared, news([look(1)]), NOW)).toBe(cleared);
   });
   it("stays inside its limits, newest first to stay, and drops features no look uses", () => {

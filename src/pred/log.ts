@@ -1,0 +1,160 @@
+/**
+ * Pred mode's log for one account: what it keeps, in memory and (with Remember) on the device
+ * (docs/pred-mode/ENGINEERING.md "Storage"). Nothing here sends anything anywhere.
+ */
+import type { Post } from "@/lib/e621/types";
+import { bigStorage } from "@/lib/bigStorage";
+import { e6Number } from "@/lib/ib/ids";
+import { features } from "@/lib/recommend/learn";
+import type { Look } from "@/lib/recommend/pred/looks";
+import { addNews, emptyKept, emptyNews, hasNews, joinNews, readKept, readNews, type Kept, type News } from "@/lib/recommend/pred/memory";
+import { isExcluded } from "@/lib/recommend/pred/young";
+import { predKeys, storage } from "@/lib/storage";
+import { createStore, type Store } from "@/state/store";
+
+/** At most one write in this long; hiding the page writes at once. */
+export const FLUSH_MS = 5000;
+/** Looks waiting beside the main record before they are folded into it. */
+export const FOLD_AT = 300;
+/** Looks held for a device that won't take them. */
+const PENDING_MAX = 1000;
+
+const newEpoch = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+/** Whether the sign-in saved on this device is this account's. */
+const signedInHere = (name: string) => storage.loadCredentials()?.username.toLowerCase() === name.toLowerCase();
+
+export interface PredLog {
+  /** everything kept, this tab's newest included */
+  readonly store: Store<Kept>;
+  /** false: it lives in this tab only (no Remember, or a browser that won't store it) */
+  readonly durable: boolean;
+  look(l: Look, post: Post): void;
+  /** Not interested; `off` takes it back */
+  no(post: Post, off?: boolean): void;
+  /** every "Not interested" taken back */
+  forgetNos(): void;
+  /** Forget everything. False when the device didn't take it. */
+  clear(): Promise<boolean>;
+  flush(): Promise<void>;
+  /** The switch went off, or the account left: what's pending is written, and nothing after. */
+  stop(): Promise<void>;
+}
+
+export async function openLog(name: string, remember: boolean, now: () => number = Date.now): Promise<PredLog> {
+  const [KEPT, NEWS, TWINS] = predKeys(name);
+  let kept = emptyKept(newEpoch());
+  let durable = false;
+  if (remember && signedInHere(name)) {
+    await storage.purgePred(name);
+    await storage.finishPredPurge();
+    durable = await bigStorage.update([KEPT, NEWS], ([k, n]) => {
+      // signed out while this waited its turn
+      if (!signedInHere(name)) return null;
+      const old = readKept(k);
+      const news = readNews(n);
+      kept = old.epoch ? (news ? addNews(old, news, now()) : old) : kept;
+      storage.savePredOwner(name);
+      return { [KEPT]: kept, [NEWS]: emptyNews(kept.epoch) };
+    });
+    if (!signedInHere(name)) durable = false;
+  }
+  const store = createStore<Kept>(kept);
+  let pending = emptyNews(kept.epoch);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let writing: Promise<void> = Promise.resolve();
+
+  const add = (n: Partial<News>) => {
+    if (stopped) return;
+    const news = { ...emptyNews(pending.epoch), ...n };
+    store.set((k) => addNews(k, news, now()));
+    if (!durable) return;
+    pending = joinNews(pending, news);
+    timer ??= setTimeout(() => void flush(), FLUSH_MS);
+  };
+
+  const write = async () => {
+    if (!durable || !hasNews(pending)) return;
+    const mine = pending;
+    pending = emptyNews(mine.epoch);
+    let waiting = 0;
+    let other: string | null = null;
+    let gone = false;
+    const ok = await bigStorage.update([NEWS], ([n]) => {
+      const there = readNews(n);
+      gone = !there;
+      other = there && there.epoch !== mine.epoch ? there.epoch : null;
+      if (!there || other !== null) return null;
+      const all = joinNews(there, mine);
+      waiting = all.looks.length;
+      return { [NEWS]: all };
+    });
+    if (!ok) {
+      const all = joinNews(mine, pending);
+      pending = { ...all, looks: all.looks.slice(-PENDING_MAX) };
+    } else if (gone) {
+      // signed out, in this tab or another: nothing of it may come back
+      durable = false;
+      stopped = true;
+    } else if (other !== null) {
+      // cleared in another tab: start from there
+      pending = emptyNews(other);
+      store.set(emptyKept(other));
+    } else if (waiting > FOLD_AT) {
+      await bigStorage.update([KEPT, NEWS], ([k, n]) => {
+        const news = readNews(n);
+        const old = readKept(k);
+        return news && news.epoch === old.epoch ? { [KEPT]: addNews(old, news, now()), [NEWS]: emptyNews(old.epoch) } : null;
+      });
+    }
+  };
+  const flush = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    return (writing = writing.then(write));
+  };
+
+  const onHide = () => {
+    if (document.visibilityState === "hidden") void flush();
+  };
+  const leaving = () => void flush();
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", leaving);
+  }
+
+  return {
+    store,
+    get durable() {
+      return durable;
+    },
+    look(l, post) {
+      if (!isExcluded(post)) add({ looks: [l], feats: { [l.id]: features(post) } });
+    },
+    no(post, off) {
+      if (!isExcluded(post)) add({ no: { [e6Number(post.id)]: off ? null : { at: now(), feats: features(post) } } });
+    },
+    forgetNos() {
+      add({ no: Object.fromEntries(Object.keys(store.get().no).map((id) => [id, null])) });
+    },
+    async clear() {
+      const epoch = newEpoch();
+      clearTimeout(timer);
+      timer = undefined;
+      pending = emptyNews(epoch);
+      store.set(emptyKept(epoch));
+      if (!durable) return true;
+      await writing;
+      return bigStorage.update([NEWS], ([n]) => (readNews(n) ? { [KEPT]: emptyKept(epoch), [NEWS]: emptyNews(epoch), [TWINS]: undefined } : null));
+    },
+    flush,
+    async stop() {
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onHide);
+        window.removeEventListener("pagehide", leaving);
+      }
+      await flush();
+      stopped = true;
+    },
+  };
+}

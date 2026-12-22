@@ -16,8 +16,8 @@ export interface No {
 }
 export interface Kept {
   v: 1;
-  /** raised by Clear: news gathered before it is dropped */
-  epoch: number;
+  /** a random id, new when the log starts afresh and on Clear: news from another one is dropped */
+  epoch: string;
   /** the first look, for "Since December 22" */
   since: number | null;
   looks: Look[];
@@ -26,17 +26,17 @@ export interface Kept {
   seen: Record<string, SeenRow>;
   no: Record<string, No>;
 }
-/** What a tab has learned since it last wrote. */
+/** What came since `Kept` was last put together: a tab's own, and (summed) the small record tabs add theirs to. */
 export interface News {
-  epoch: number;
+  epoch: string;
   looks: Look[];
   feats: Record<string, string[]>;
   /** ids said no to; null takes it back */
   no: Record<string, No | null>;
 }
 
-export const emptyKept = (epoch = 0): Kept => ({ v: 1, epoch, since: null, looks: [], feats: {}, seen: {}, no: {} });
-export const emptyNews = (epoch: number): News => ({ epoch, looks: [], feats: {}, no: {} });
+export const emptyKept = (epoch = ""): Kept => ({ v: 1, epoch, since: null, looks: [], feats: {}, seen: {}, no: {} });
+export const emptyNews = (epoch: string): News => ({ epoch, looks: [], feats: {}, no: {} });
 export const hasNews = (n: News) => n.looks.length > 0 || Object.keys(n.no).length > 0;
 
 /** A stored record, or an empty one when it's missing or not of this shape. */
@@ -44,8 +44,17 @@ export function readKept(x: unknown): Kept {
   const k = x as Partial<Kept> | null | undefined;
   const obj = (o: unknown): o is object => !!o && typeof o === "object" && !Array.isArray(o);
   if (!obj(k) || k.v !== 1 || !Array.isArray(k.looks) || !obj(k.seen) || !obj(k.no) || !obj(k.feats)) return emptyKept();
-  return { v: 1, epoch: Number(k.epoch) || 0, since: typeof k.since === "number" ? k.since : null, looks: k.looks, feats: k.feats, seen: k.seen, no: k.no };
+  return { v: 1, epoch: typeof k.epoch === "string" ? k.epoch : "", since: typeof k.since === "number" ? k.since : null, looks: k.looks, feats: k.feats, seen: k.seen, no: k.no };
 }
+
+/** The stored news, or null when there is none of this shape (never started, or purged). */
+export function readNews(x: unknown): News | null {
+  const n = x as Partial<News> | null | undefined;
+  return n && typeof n === "object" && typeof n.epoch === "string" && Array.isArray(n.looks) && !!n.feats && !!n.no ? (n as News) : null;
+}
+
+/** Two lots of news as one, `b` the later. */
+export const joinNews = (a: News, b: News): News => ({ epoch: a.epoch, looks: [...a.looks, ...b.looks], feats: { ...a.feats, ...b.feats }, no: { ...a.no, ...b.no } });
 
 const newest = <T>(rows: Record<string, T>, at: (t: T) => number, max: number): Record<string, T> => {
   const all = Object.entries(rows);

@@ -61,6 +61,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
   const keepGoo = () => setGooKeep(store.get().remember, store.get().link);
   keepGoo();
   store.subscribe(keepGoo);
+  void storage.finishPredPurge();
   let verified = (linkCreds ?? saved) === null;
   const adopt = (u: CurrentUser) => {
     store.set((s) => ({ ...s, user: u }));
@@ -123,6 +124,8 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
         storage.purgeAccount(prev);
         if (getGoo().store.get().count > 0) getGoo().wipe();
       }
+      // a key e621 refused left the account before in place: another's looks don't stay
+      void storage.purgePred(u.name);
       prefs.endVisit();
       store.set((s) => ({ ...s, creds: c, user: u, remember, link: false, ready: true, checked: true }));
       verified = true;
@@ -137,12 +140,13 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
       // Per-account caches go with the sign-out (never a link's: it saved none), also when the
       // saved key was never verified (offline, rejected).
       const name = user?.name ?? creds?.username;
+      // (the key first: another tab's late write looks for it)
+      if (!link) storage.saveCredentials(null);
       if (!link && name) storage.purgeAccount(name);
       // Leaving a link's sign-in keeps whatever key (and share setting) this browser had saved.
       if (link) prefs.endVisit();
       else {
         storage.saveShareSignIn(false);
-        storage.saveCredentials(null);
         // the goo goes with the account (the bar wipes it off)
         if (getGoo().store.get().count > 0) getGoo().wipe();
       }

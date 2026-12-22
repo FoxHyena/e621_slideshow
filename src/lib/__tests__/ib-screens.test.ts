@@ -465,7 +465,7 @@ describe("For You never receives an Inkbunny post (O6.9)", () => {
 
   it("For You's code names no Inkbunny module (a source scan: the first line of the proof)", () => {
     const root = join(__dirname, "../..");
-    const files = [join(root, "screens/ForYou.tsx"), join(root, "screens/Tune.tsx"), ...readdirSync(join(root, "lib/recommend")).map((f) => join(root, "lib/recommend", f))];
+    const files = [join(root, "screens/ForYou.tsx"), join(root, "screens/Tune.tsx"), ...["lib/recommend", "pred"].flatMap((d) => readdirSync(join(root, d), { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)).map((f) => join(root, d, f)))];
     for (const f of files) {
       const text = readFileSync(f, "utf8");
       // ids.ts is the id brand (first load, shared by every module); nothing else of Inkbunny's

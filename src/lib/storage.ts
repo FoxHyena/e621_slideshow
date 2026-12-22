@@ -349,8 +349,34 @@ export const storage = {
   /** Following's first run was skipped ("Skip for now"): kept like the marker. */
   loadFirstRunSkipped: (username: string): boolean => readAccount<boolean>(`firstRunSkipped:${username}`) === true,
   saveFirstRunSkipped: (username: string, on: boolean, remember: boolean) => writeAccount(`firstRunSkipped:${username}`, on || null, remember),
+  /** Whose looks Pred mode keeps here, as e621 spells the name (docs/pred-mode/ENGINEERING.md "Who it belongs to"). */
+  loadPredOwner: (): string | null => {
+    const n = read<unknown>("pred-owner", null);
+    return typeof n === "string" && n ? n : null;
+  },
+  savePredOwner: (username: string) => write("pred-owner", username),
+  /**
+   * Delete what Pred mode kept, whoever's it is; with `unless`, only another account's. A delete that fails is remembered, and
+   * tried again at the next launch (`finishPredPurge`).
+   */
+  purgePred: (unless?: string): Promise<void> => {
+    const owner = storage.loadPredOwner();
+    if (owner === null || owner.toLowerCase() === unless?.toLowerCase()) return Promise.resolve();
+    write("pred-gone", owner);
+    write("pred-owner", null);
+    return storage.finishPredPurge();
+  },
+  finishPredPurge: async (): Promise<void> => {
+    const gone = read<unknown>("pred-gone", null);
+    if (typeof gone !== "string") return;
+    const keys = predKeys(gone);
+    // (the same account may have started over since: then these are its new ones)
+    const mine = () => storage.loadPredOwner() === gone;
+    if (mine() || (await bigStorage.update(keys, () => (mine() ? null : Object.fromEntries(keys.map((k) => [k, undefined])))))) write("pred-gone", null);
+  },
   /** Everything kept for an account (sign-out, or a sign-in without Remember). */
   purgeAccount: (username: string) => {
+    void storage.purgePred();
     writeAccount(`subs:${username}`, null, false);
     write(`account:${username}`, null);
     writeAccount(`feedHead:${username}`, null, false);
@@ -366,6 +392,9 @@ export const storage = {
     dropAnchors();
   },
 };
+
+/** Pred mode's records for an account: what's kept, what came since, and its taste twins. */
+export const predKeys = (username: string): [kept: string, news: string, twins: string] => [`pred:${username}`, `predNews:${username}`, `twins:${username}`];
 
 /** Where each feed was scrolled to (FeedView), kept a day. */
 /** The sign-in sheet's username, for this tab (a convenience, never the key). */

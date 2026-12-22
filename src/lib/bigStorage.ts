@@ -102,6 +102,41 @@ export const bigStorage = {
       return { ok: false };
     }
   },
+  /**
+   * Read `keys`, decide, and write, all in one transaction: IndexedDB runs those one at a time across tabs, so nothing another tab
+   * wrote (or deleted) in between is lost or brought back. `fn` answers what to put under each key (undefined deletes it, a key left
+   * out stays), or null to change nothing. It must not wait for anything. Resolves once it is on disk; false when it couldn't be.
+   */
+  async update(keys: readonly string[], fn: (values: unknown[]) => Record<string, unknown> | null): Promise<boolean> {
+    try {
+      const d = await open();
+      return await new Promise<boolean>((resolve) => {
+        const tx = d.transaction(STORE, "readwrite");
+        const s = tx.objectStore(STORE);
+        const values: unknown[] = new Array(keys.length);
+        let left = keys.length;
+        tx.oncomplete = () => resolve(true);
+        tx.onabort = () => resolve(false);
+        keys.forEach((k, i) => {
+          const req = s.get(k);
+          req.onsuccess = () => {
+            values[i] = req.result;
+            if (--left) return;
+            try {
+              for (const [key, v] of Object.entries(fn(values) ?? {})) {
+                if (v === undefined) s.delete(key);
+                else s.put(v, key);
+              }
+            } catch {
+              tx.abort();
+            }
+          };
+        });
+      });
+    } catch {
+      return false;
+    }
+  },
   async del(key: string): Promise<void> {
     try {
       await run("readwrite", (s) => s.delete(key));
