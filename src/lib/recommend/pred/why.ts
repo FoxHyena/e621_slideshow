@@ -35,6 +35,8 @@ export function whyOf(kinds: ReadonlyMap<number, Kind>, looks: LooksFit | null, 
               .filter((t) => (long.get(t) ?? 0) > 0 && !notTaste(t))
               .sort((a, b) => long.get(b)! - long.get(a)!)
               .slice(0, 2)
+              // (a second that counts far less is likely on every post you see)
+              .filter((t, _, [first]) => long.get(t)! >= long.get(first)! / 2)
           : [];
       if (kind === "looks" && !tags.length) return null;
       w = { kind, tags };

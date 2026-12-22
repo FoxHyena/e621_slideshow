@@ -61,8 +61,8 @@ export interface PrefsApi {
    * applies it for this visit without saving. Returns the account's rule count.
    */
   syncAccount(account: string, visit: boolean, remember?: boolean): number;
-  /** Signed out: the lines the account brought go; yours stay. */
-  forgetAccount(): void;
+  /** Signed out, or in as someone else: Pred mode is off until they turn it on, and after a sign-out the lines the account brought go; yours stay. */
+  forgetAccount(signedOut?: boolean): void;
   /** Leaving a link's sign-in drops its blacklist. */
   endVisit(): void;
   setForYou(f: Filters): void;
@@ -189,12 +189,17 @@ export function createPrefs(): PrefsApi {
       }
       return account.split("\n").filter((l) => l.trim()).length;
     },
-    forgetAccount() {
+    forgetAccount(signedOut = true) {
       const p = store.get();
-      const search = { ...p.search, blacklist: removeBlacklistLines(p.search.blacklist, unsaved ?? storage.loadAccountBlacklist()) };
-      unsaved = null;
-      storage.saveAccountBlacklist("");
-      if (search.blacklist === p.search.blacklist) return;
+      const search = { ...p.search };
+      delete search.pred;
+      delete search.predCompare;
+      if (signedOut) {
+        search.blacklist = removeBlacklistLines(p.search.blacklist, unsaved ?? storage.loadAccountBlacklist());
+        unsaved = null;
+        storage.saveAccountBlacklist("");
+      }
+      if (search.blacklist === p.search.blacklist && !p.search.pred && !p.search.predCompare) return;
       saveSearch(search);
       store.set({ ...p, search });
     },

@@ -148,8 +148,8 @@ An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn
 - **How long you look.** A long look counts for a post's tags, a quick scroll past counts a little against them. Leaving the page open,
   a sheet over the post, or a slideshow turning by itself doesn't count. Looks count only once they've shown that they foretell something.
 - **People with your taste.** It asks e621 who favorited some of your older, lesser-known favorites, and what those people favorited lately. Posts
-  that several of them share get a lift, even without any of your tags.
-- **A better mix.** No artist gets more than 2 posts in any 20, a picture's alternate versions don't follow each other, and one post in 20 further down is
+  that several of them share get a lift, even without any of your tags, but only as far as they have been right about you before.
+- **A better mix.** No artist gets more than 2 posts in any 20 (unless you pinned them), and one post in 20 further down is
   something new to try.
 - **Tonight's mood** nudges posts well below where you are. Nothing near you moves.
 - **Not interested** (a post's ⋯) hides it and shows less like it. **Post info** says why a post is there. When the week runs out, older

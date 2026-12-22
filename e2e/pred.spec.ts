@@ -214,6 +214,14 @@ test("a sign-out deletes it all, Clear asks first, and no request ever carries i
   await page.getByTestId("pred-clear").click();
   await expect(page.getByTestId("pred-kept")).toContainText("Posts you’ve seen or hidden can show up again");
   expect((await looks(page)).length).toBeGreaterThan(0);
+  // Keep it, by button or Escape: the focus goes back to Clear
+  await page.getByTestId("pred-keep").click();
+  await expect(page.getByTestId("pred-clear")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByTestId("pred-keep").focus();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pred-clear")).toBeFocused();
+  await page.getByTestId("pred-clear").click();
   await page.getByTestId("pred-clear-yes").click();
   await expect(page.getByTestId("pred-count")).toHaveText("Nothing remembered yet");
   expect(await looks(page)).toEqual([]);
@@ -227,6 +235,8 @@ test("a sign-out deletes it all, Clear asks first, and no request ever carries i
   await page.getByTestId("sign-out-confirm-e6").click();
   await expect.poll(() => stored(page)).toEqual({});
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("pred")))).toEqual([]);
+  // whoever signs in next turns it on themselves
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:search") ?? "{}").pred ?? null)).toBeNull();
   expect(sent.filter((s) => /epoch|"ms"|looks|predNews/.test(s))).toEqual([]);
 });
 

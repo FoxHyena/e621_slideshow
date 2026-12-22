@@ -12,6 +12,7 @@ The line wraps: its second half is the promise. Under it, a note, the same on or
 Slideshows turning by themselves don't count. To find people with your taste, it asks e621, signed in as you, who favorited some of your older
 favorites, and what else they favorited."
 Without Remember the row's line ends "That goes when you close this tab." Turning it off stops the noting; what it kept stays until Clear or sign-out.
+It belongs to who turned it on: a sign-out, or signing in as someone else, turns it off.
 
 Turning it on or off: For You offers **Update ranking · Pred mode on** (or off); nothing moves until it's tapped.
 Signed out, or on a share link's sign-in: no row, as with the rest of Tune.
@@ -23,7 +24,7 @@ Signed out, or on a share link's sign-in: no row, as with the rest of Tune.
 > **Clear what it learned**
 
 Clear asks first: "Clear what Pred mode learned? Posts you've seen or hidden can show up again. Your favorites stay." The question takes
-the row's place, whole, over **Keep it** and **Clear it**, so a double tap on Clear never lands on its yes. Then the toast "Cleared", the focus on the
+the row's place, whole, over **Keep it** and **Clear it**, so a double tap on Clear never lands on its yes. Keep it (or Escape) puts the focus back on Clear. Then the toast "Cleared", the focus on the
 count above it, and For You offers Update ranking. Storage unavailable: "This browser won't keep it, so it starts fresh each visit."
 No time, rate or per-day figure anywhere.
 

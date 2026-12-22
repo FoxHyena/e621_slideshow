@@ -122,6 +122,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
       const prev = before.link ? null : (before.user?.name ?? before.creds?.username ?? null);
       if (prev && prev.toLowerCase() !== u.name.toLowerCase()) {
         storage.purgeAccount(prev);
+        prefs.forgetAccount(false);
         if (getGoo().store.get().count > 0) getGoo().wipe();
       }
       // a key e621 refused left the account before in place: another's looks don't stay

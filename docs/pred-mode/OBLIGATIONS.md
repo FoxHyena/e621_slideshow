@@ -18,7 +18,7 @@ Each has a test before its slice ships. `—` means not written yet.
 | 13 | Not interested hides at once, teaches, and Undo restores the post, its place and the lesson | `queue.test.ts` "takes a post out…"; `tonight.test.ts`; `pred.spec` "Not interested…", "…is in Post info too"; `queue.test.ts` "Undo doesn't put back what a blacklist line…" |
 | 14 | With no looks and no twins the score is today's; only the mix differs | `blend.test.ts` "is today's order without twins"; `queue.test.ts` |
 | 15 | You are never your own twin; twins come only from old favorites; at most 45 requests a week to find them and 25 a day for their lists, `bg` lane | `twins.test.ts`; `twinSync.test.ts` "asks at most 45 times…", "are kept…", "a round that fails waits…", "another tab…" |
-| 16 | At most 2 posts by one artist in any 20 (pinned aside); one per family | `mix.test.ts`; `queue.test.ts` "no more than two in twenty…" |
+| 16 | At most 2 posts by one artist in any 20 (pinned aside) | `mix.test.ts`; `queue.test.ts` "no more than two in twenty…" |
 | 17 | Mood never moves a post at or above `reached + 2 screens` | `queue.test.ts` "moves nothing at or above two screens…"; `pred.spec` "what you stop at tonight…" |
 | 18 | The window running out goes on into older unseen posts, not when Date was set by hand | `queue.test.ts` "goes on into older posts…"; `pred.spec` "when the week runs out…" |
 | 19 | The scoreboard credits the ranker that placed the post, and says "too early" until the difference is real | `interleave.test.ts` (also "two alike are called ahead in fewer than 1 night in 20"); `queue.test.ts` "weaves in plain For You's picks…"; `pred.spec` "compare…" |

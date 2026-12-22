@@ -15,6 +15,8 @@ describe("why a post is there", () => {
     const p = makePost({ id: e6Id(1), tagList: ["paws", "tail", "ears", "unknown_artist"] } as never);
     const why = whyOf(new Map([[1, "looks"]]), { n: 9, nos: 0, pass: [], sure: { long: 1, pass: 1 }, long: [["paws", 1], ["tail", 3], ["ears", 2], ["unknown_artist", 9]] }, (x) => e6Number(x.id));
     expect(why(p)).toEqual({ kind: "looks", tags: ["tail", "ears"] });
+    const one = whyOf(new Map([[1, "looks"]]), { n: 9, nos: 0, pass: [], sure: { long: 1, pass: 1 }, long: [["tail", 3], ["ears", 1]] }, (x) => e6Number(x.id));
+    expect(one(p)?.tags).toEqual(["tail"]);
     expect(whyOf(new Map([[1, "looks"]]), null, (x) => e6Number(x.id))(p)).toBeNull();
   });
 });

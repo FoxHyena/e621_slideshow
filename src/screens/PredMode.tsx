@@ -111,6 +111,18 @@ export function PredKept() {
   /** the row that says how much there is: where the focus goes once Clear is gone, so it stays until the screen is left */
   const count = useRef<HTMLLIElement>(null);
   const [cleared, setCleared] = useState(false);
+  /** Keep it: the focus goes back to where the question was asked */
+  const ask = useRef<HTMLButtonElement>(null);
+  const keeping = useRef(false);
+  useEffect(() => {
+    if (asking || !keeping.current) return;
+    keeping.current = false;
+    ask.current?.focus();
+  }, [asking]);
+  const keep = () => {
+    keeping.current = true;
+    setAsking(false);
+  };
   if (!log || !kept) return null;
   const n = new Set(kept.looks.map((l) => l.id)).size;
   const hidden = Object.keys(kept.no).length;
@@ -143,13 +155,13 @@ export function PredKept() {
         )}
         {(n > 0 || hidden > 0) &&
           (asking ? (
-            <li className="list-row row-ask">
+            <li className="list-row row-ask" onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), e.stopPropagation(), keep())}>
               <span className="row-text" data-wrap role="alert">
                 <b>Clear what Pred mode learned?</b>
                 <small>Posts you&rsquo;ve seen or hidden can show up again. Your favorites stay.</small>
               </span>
               <span className="row-answers">
-                <button type="button" className="btn-tonal" onClick={() => setAsking(false)} data-testid="pred-keep">
+                <button type="button" className="btn-tonal" onClick={keep} data-testid="pred-keep">
                   Keep it
                 </button>
                 <button
@@ -170,7 +182,7 @@ export function PredKept() {
             </li>
           ) : (
             <li>
-              <button type="button" className="list-row" onClick={() => setAsking(true)} data-testid="pred-clear">
+              <button ref={ask} type="button" className="list-row" onClick={() => setAsking(true)} data-testid="pred-clear">
                 <span className="row-text">
                   <b>Clear what it learned</b>
                 </span>
