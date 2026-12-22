@@ -135,6 +135,8 @@ const nextConfig: NextConfig = {
    * Only e621's own file shape (`/data/ab/cd/<md5>.<ext>`): it proxies nothing else. Owner
    * chose this knowing Vercel's use policy names proxying media (DECISIONS 2026-11-27), and chose
    * "Save video" too, so a video's file (webm, mp4) comes through as well (DECISIONS 2026-11-30).
+   * Only this site's own pages may ask (`Sec-Fetch-Site`, which a page can't set): another site's
+   * picture or a plain crawler gets the 404, not a file sent through Vercel.
    */
   async rewrites() {
     const beforeFiles = [
@@ -150,6 +152,7 @@ const nextConfig: NextConfig = {
     const afterFiles = [
       {
         source: "/media/:a([0-9a-f]{2})/:b([0-9a-f]{2})/:file([0-9a-f]{32}\\.(?:png|jpg|jpeg|gif|webp|webm|mp4))",
+        has: [{ type: "header" as const, key: "sec-fetch-site", value: "same-origin" }],
         destination: "https://static1.e621.net/data/:a/:b/:file",
       },
     ];

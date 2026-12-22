@@ -3453,3 +3453,19 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   search brought them first, so the same posts could rank differently from one run to the next. They go by post number now.
 - **A stored taste that no longer fits the favorites** (Inkbunny turned off since, say) no longer ranks by plain tag match without a word:
   the first ranking waits for the new one, by the rule above ("For You keeps its list"). Test: `rec-seeds.test.ts`.
+
+## 2026-12-21 — Security and cost (audit slice 4)
+- **A post link opened in a browser runs no function and asks e621 nothing on the server.** The server's ask is for a chat app's preview
+  alone; the app draws the post itself. `next.config.ts` sends a browser (`Sec-Fetch-Dest: document`, and not a crawler's name) the page
+  made at build time. Chat apps, crawlers and plain scripts still get the page with the tags. Rejected: keeping a page per post
+  (ISR): every number a crawler tries would be written to Vercel's store, which Hobby counts too.
+- **"No such post" is remembered for a minute**, a found one for ten, as before; a failure is still asked again (2026-11-27).
+- **`/media/` answers this site's own pages only** (`Sec-Fetch-Site: same-origin`): Save works as before, a picture linked from another
+  site or a plain crawler gets a 404. A script can forge the header, so a Firewall limit is still worth having (PR 5's text has it).
+  Safari before 16.4 doesn't send the header: Save there says it couldn't, and offers Open.
+- **e621's limit is per visitor, so tabs take turns:** each books its next start in storage under a short lock. "e621 is busy" pauses them all.
+- **Signing out takes the account's blacklist lines with it.** Lines you added here stay, also one the account has too. Without Remember,
+  the account's lines are in force but never written to the device. A refused key (not your sign-out) leaves them, for the sign-in after.
+- **Data saver, or a connection the browser calls slow (2g, 3g): the slideshow loads one post ahead**, not your setting's number. Quality is
+  still yours. Safari doesn't tell pages either thing, so nothing changes on an iPhone.
+- **Next's picture resizer is off** (nothing uses it).

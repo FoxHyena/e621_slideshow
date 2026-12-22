@@ -22,6 +22,13 @@ describe("a post link's page", async () => {
       expect(ready({ "user-agent": ua, "sec-fetch-dest": "document" }), ua).toBe(false);
   });
 
+  it("e621's files pass through for this site's own pages alone", () => {
+    const media = !Array.isArray(all) ? all.afterFiles!.find((r) => r.source.startsWith("/media/"))! : null!;
+    const passes = (site?: string) => !!matchHas({ headers: site ? { "sec-fetch-site": site } : {} } as never, {}, media.has, media.missing);
+    expect(passes("same-origin")).toBe(true);
+    for (const site of ["cross-site", "same-site", "none", undefined]) expect(passes(site), String(site)).toBe(false);
+  });
+
   it("nothing resizes this site's pictures (/_next/image is off)", () => {
     expect(config.images?.unoptimized).toBe(true);
   });
