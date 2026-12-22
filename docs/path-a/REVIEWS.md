@@ -1149,3 +1149,10 @@ Not taken, with why:
 - **The lists kept for undoing a chip stay in memory when another account signs in directly.** Their key names the account, so they
   can't show for another one, and the registry drops their posts with the account.
 - **A saved ranking under 30 minutes old shows at once, so a pill can follow it.** Meant: that list is what was on screen.
+
+### Round 2 (2026-12-21)
+
+A new reviewer had the fixes above. Nothing important found. Not taken: Update ranking over an empty list has no test of its own (the list
+has to be empty with the pill showing, which takes a contrived order of replies), and an empty list that is still ranking may rank twice;
+hearts given during a favorites read that is cancelled and then fails can wait for the next read; and a first read that fails right after
+an account switch can offer a pill that ranks the same list. None loses a post or a favorite.
