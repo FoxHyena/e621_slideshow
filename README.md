@@ -156,6 +156,9 @@ An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn
   posts you haven't seen follow.
 - **Compare with For You** (in Tune) weaves both rankings together and counts which one's posts you favorite more.
 
+On 10 public accounts it had never seen, Pred mode's first 20 posts held 7.7 later favorites on average, against 5.3 for plain For You. On another 10 it made no difference. The gain is
+uneven: a few people gain a lot, most little. That is people with your taste and the mix; what looks add isn't known yet.
+
 Looks are kept on this device only, never sent anywhere, and deleted on sign-out or with **Clear what it learned**. Posts tagged `young` are left out
 unless rated safe; everything else follows your own blacklist, ratings and mutes. How it was measured, and what isn't proven yet:
 [`docs/pred-mode/LAB.md`](docs/pred-mode/LAB.md).

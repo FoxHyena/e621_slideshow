@@ -1,5 +1,5 @@
 /** Fits off the page's own thread, so a scroll never waits for one. */
-import { runFit, type Ask } from "./fits";
+import { runFit, type Ask } from "./runFit";
 
 self.onmessage = (e: MessageEvent<{ n: number; ask: Ask }>) => {
   const { n, ask } = e.data;

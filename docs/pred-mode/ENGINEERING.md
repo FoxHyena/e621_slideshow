@@ -76,7 +76,7 @@ favorites' features and the comparison sample, both without what `isExcludedFeat
 **A reload.** `RankedList` also keeps each pick's source, saved again after a removal. A Pred ranking is restored in its order (it waits up to 12 s for the chunk), by an `IdListQueue` that leaves
 out the "no"s and §3's posts. Older posts, mood and new scoring wait for the next ranking.
 
-**Fits** run in a Web Worker the chunk makes. `learn.ts` gains a weight per example; without one its result is bit for bit today's.
+**Fits** run in a Web Worker the chunk makes (`fits.ts`; its work is in `runFit.ts`, because a worker that imports its maker hangs the production build). `learn.ts` gains a weight per example; without one its result is bit for bit today's.
 
 ## Twins (`src/pred/twinSync.ts`)
 In the `bg` lane, resumable, only with Remember. **Who** they are is found weekly: up to 5 pages of older favorites (seeds need a favorite count, which the app

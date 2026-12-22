@@ -130,3 +130,22 @@ they are scored on. A random viewer's mood can cost a little far down on 30 days
 The held-out accounts said no, and the change was made after seeing that, so asking them again would be weak. `collect --fresh` adds 10 more public accounts, found the same way
 among other posts. The settings above are frozen and committed. **One look**, by GOAL.md's bar:
 twins against today's, and all of it against today's. If anything drops by more than the noise, twins ship off.
+
+## The verdicts, on people nothing was tuned on, 2026-12-22
+Gains against today's For You unless said. 30 days first, then 7. The "fresh" ten were looked at once, after everything above was committed.
+
+| Part | Who | Top 20 | Better / worse | Top 200 | Verdict |
+|---|---|---|---|---|---|
+| Twins (D) | 10 fresh | **+2.20** (0.28 to 4.37), **+0.83** (0.13 to 1.90) | 4 / 1, 4 / 0 | +3.4, +10.7 | **proven** |
+| All of it | 10 fresh | **+2.42** (0.65 to 4.40), **+0.80** (0.05 to 1.88) | 7 / 1, 4 / 1 | +3.7, +10.7 | **proven** |
+| All of it | the 10 held out | −0.22 (−0.95 to 0.50), −0.18 (−0.65 to 0.22) | 2 / 3, 3 / 4 | 0.0, −0.1 | unproven: no gain, and no loss beyond noise (it was −1.23 before) |
+| The mix (F), against twins | the 10 held out | 0.00, −0.02 | 1 / 1, 1 / 1 | +0.1, −0.2 | keeps its promise: at most 2 by one artist, for nothing |
+| Looks (C), against twins: keen, random, asleep | the 10 held out | 7 days: −0.03, −0.02, 0.00 | | +0.1, −0.1, 0.0 | harmless, **benefit unproven** |
+| Mood (E), against all of it: keen, random, asleep | the 10 held out | 0.00 (it never moves the first 20) | | +0.1, −0.4, 0.0 on 30 days | **unproven**; someone who stops at random loses a little far down the list |
+
+**What to make of it.** Taken together, the 20 people nobody tuned on gain **+1.10** in the top 20 on 30 days (0.08 to 2.24; 9 better, 4 worse), from 5.6 to 6.7, and +0.31 on 7 days, which could be
+luck (−0.17 to 0.91). That sum was worked out afterwards, and the held-out half had already led to the change, so it is a summary, not a test.
+- **It isn't an even gain.** Two people of the 20 gained 9 posts each and carry most of it. For half of them nothing much changes. One, in the held-out ten, loses 3.5.
+- It took a second try, after a failure. The second try had its own new people, once.
+- Trust in twins is what keeps it safe: someone else's twins now change next to nothing (−0.02 and −0.07).
+- What looks add is still unknown. Compare with For You, in Tune, is how each person finds out.

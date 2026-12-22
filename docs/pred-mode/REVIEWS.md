@@ -124,3 +124,7 @@ No crash, no leak, no request with the switch off. Six findings, all taken:
 | 4 | The app judged twins on this week's posts too, the lab only on earlier ones | The app leaves the last week out as well; what still differs is in LAB.md |
 | 5 | Escape on Clear's question did nothing until Tab was pressed | The focus starts on Keep it |
 | 6 | No test that twins without trust are never asked for; the browser test passed by a hair | Tested; the browser test has twice the evidence |
+
+## Found by building it (2026-12-22)
+The production build never finished: the worker imported the file that makes it, which Turbopack (Next 16.4.6) can't get out of. The dev server and every test were fine with it. What the worker does
+is now in a file of its own, `runFit.ts`. The build passes, the budgets hold (206.7 KB of 210, 230.7 of 234 with Inkbunny), and `pred.spec` passes on the production build.
