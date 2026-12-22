@@ -28,7 +28,7 @@ import { favCountOf, favedOf, getFavs } from "@/state/favs";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
-import { Goo } from "@/components/Goo";
+import { Goo } from "@/components/LazyGoo";
 import { getIbFlags } from "@/state/ibFlags";
 import { useSwitch } from "@/state/site";
 import { feedSite, sourcesMode, type FeedSite, type SourcesMode } from "@/state/sources";

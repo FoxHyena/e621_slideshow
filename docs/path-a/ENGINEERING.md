@@ -102,7 +102,7 @@ side-session notes. This section is the build contract for Phase 5; changes go t
 - **Client-only, credentials in the browser.** The API key lives in memory, plus localStorage only with
   Remember on (as today). It is sent only to `https://e621.net` in an `Authorization: Basic` header,
   never in a URL (except the existing opt-in share-with-sign-in fragment, which is stripped on read).
-- **One request lane to e621** at ≤ 2 req/s (today's 550 ms gap). Nothing ever runs two e621 requests
+- **One request lane to e621** at ≤ 2 req/s (today's 550 ms gap), shared by every open tab (2026-12-21). Nothing ever runs two e621 requests
   in parallel. Non-GET requests also spend e621's per-user token bucket, so writes are batched.
 - **Vercel, normal build** (not `output: 'export'`), no `cacheComponents` (DECISIONS: it preserves only 3
   routes).

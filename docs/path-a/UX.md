@@ -467,7 +467,7 @@ Hide an artist you follow from Following for 7 days, without unfollowing.
   with "See your artists".
 - **Kept** on this device only, under `e6ss:v1:snoozes`, as `{ "e6:fox": endMs, "ib:Name": endMs }` (site plus lower-case
   name). Ended ones are dropped on load and on the next write; a corrupt record is none. Nothing is sent to e621 or
-  Inkbunny. It survives sign-out, like the blacklist.
+  Inkbunny. It survives sign-out, like the blacklist lines you added here (the e621 account's own lines go with it).
 - **Limits.** The "N new posts" pill counts e621 posts without the snoozed artists, but the Inkbunny count (search rows carry no
   username) and the "newer posts are waiting" check before marking seen can't leave them out, the same as for the blacklist.
 

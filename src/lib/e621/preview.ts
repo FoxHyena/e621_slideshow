@@ -15,36 +15,44 @@ export const PREVIEW_UA = "eLicks21/1.0 (link previews)";
 export const SITE = "eLicks21";
 export const RATING_NAME: Record<Rating, string> = { s: "Safe", q: "Questionable", e: "Explicit" };
 
-/** Posts asked for lately, good answers only, for ten minutes; the card's ask right after the page's reuses it. */
-const recent = new Map<number, { at: number; post: Promise<Post | null> }>();
+/**
+ * Posts asked for lately; the card's ask right after the page's reuses it. A found post is kept ten minutes, "no such post" (or
+ * deleted) one, so numbers tried over and over don't each reach e621. A failure isn't an answer: it is asked again next time.
+ */
+const recent = new Map<number, { until: number; post: Promise<Post | null> }>();
 const KEEP_MS = 10 * 60_000;
+const MISS_MS = 60_000;
 
 /** The post as a signed-out visitor sees it, or null (not found, deleted, e621 slow or down). */
 export function previewPost(id: number): Promise<Post | null> {
   const hit = recent.get(id);
-  if (hit && Date.now() - hit.at < KEEP_MS) return hit.post;
-  const post = askE621(id);
-  recent.set(id, { at: Date.now(), post });
+  if (hit && Date.now() < hit.until) return hit.post;
+  const ask = askE621(id);
+  const post = ask.then((p) => p ?? null);
+  const entry = { until: Date.now() + KEEP_MS, post };
+  recent.set(id, entry);
   if (recent.size > 500) recent.delete(recent.keys().next().value!);
-  // only a found post is kept: a failure (or Cloudflare's challenge page) is asked again next time
-  void post.then((p) => {
-    if (!p && recent.get(id)?.post === post) recent.delete(id);
+  void ask.then((p) => {
+    if (p === null) entry.until = Date.now() + MISS_MS;
+    else if (!p && recent.get(id) === entry) recent.delete(id);
   });
   return post;
 }
 
-async function askE621(id: number): Promise<Post | null> {
+/** The post, null when e621 says there is none (or it is deleted), undefined when it didn't answer (or Cloudflare's challenge page did). */
+async function askE621(id: number): Promise<Post | null | undefined> {
   try {
     const url = `${E621}/posts.json?tags=id:${id}&limit=1&mode=extended`;
     // 3 s at most: a chat app gives up on a slow page. Not Next's fetch cache: it would keep a
     // challenge page that came back 200 as HTML; `recent` keeps good answers only.
     const res = await fetch(url, { headers: { "User-Agent": PREVIEW_UA }, signal: AbortSignal.timeout(3000), cache: "no-store" });
-    if (!res.ok || !res.headers.get("content-type")?.includes("json")) return null;
+    if (!res.ok || !res.headers.get("content-type")?.includes("json")) return undefined;
     const list: unknown = await res.json();
-    const post = Array.isArray(list) ? (list as Post[]).find((p) => p?.id === idFrom(id)) : undefined;
+    if (!Array.isArray(list)) return undefined;
+    const post = (list as Post[]).find((p) => p?.id === idFrom(id));
     return post && !post.flags?.deleted ? post : null;
   } catch {
-    return null;
+    return undefined;
   }
 }
 

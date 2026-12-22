@@ -8,7 +8,8 @@
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
 import type { QueueCause } from "@/lib/slideshow/queue";
 import { createStore, type Store } from "@/state/store";
-import { Goo, type GooMood } from "./Goo";
+import type { GooMood } from "./Goo";
+import { Goo } from "./LazyGoo";
 
 export function StateBlock({
   mood,

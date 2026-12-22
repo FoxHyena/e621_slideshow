@@ -47,6 +47,51 @@ describe("session", () => {
     expect(saved("accountBlacklist")).toBe("gore\nscat");
   });
 
+  it("signing out takes the account's blacklist lines and leaves yours, one you both have included", async () => {
+    const prefs = createPrefs();
+    prefs.editBlacklist(() => "mine\ngore");
+    const s = createSession(null, prefs);
+    getCurrentUser.mockResolvedValue(user("gore\nscat"));
+    await s.signIn(KEY, true);
+    expect(blacklistOf(prefs.store.get())).toBe("mine\ngore\nscat");
+    await s.importBlacklist(); // a second sync keeps them apart
+    prefs.editBlacklist((b) => `${b}\nlater`);
+    s.signOut();
+    expect(blacklistOf(prefs.store.get())).toBe("mine\ngore\nlater");
+    expect(saved("search").blacklist).toBe("mine\ngore\nlater");
+    expect(saved("accountBlacklist")).toBeNull();
+    expect([...ls.values()].join()).not.toContain("scat");
+  });
+
+  it("without Remember the account's lines are in force but never on the device, whatever is saved meanwhile", async () => {
+    const prefs = createPrefs();
+    prefs.editBlacklist(() => "mine");
+    const s = createSession(null, prefs);
+    getCurrentUser.mockResolvedValue(user("gore\nscat"));
+    await s.signIn(KEY, false);
+    expect(blacklistOf(prefs.store.get())).toBe("mine\ngore\nscat");
+    prefs.setSearch({ ...prefs.store.get().search, tags: "wolf" });
+    prefs.editBlacklist((b) => `${b}\nlater`);
+    getCurrentUser.mockResolvedValue(user("gore\nnew_rule"));
+    await s.importBlacklist();
+    expect(blacklistOf(prefs.store.get())).toBe("mine\nlater\ngore\nnew_rule");
+    expect(saved("search").blacklist).toBe("mine\nlater");
+    expect([...ls.values()].join()).not.toMatch(/gore|scat|new_rule/);
+    s.signOut();
+    expect(blacklistOf(prefs.store.get())).toBe("mine\nlater");
+  });
+
+  it("another account without Remember takes the first one's lines off the device too", async () => {
+    const prefs = createPrefs();
+    const s = createSession(null, prefs);
+    getCurrentUser.mockResolvedValue(user("gore"));
+    await s.signIn(KEY, true);
+    getCurrentUser.mockResolvedValue({ id: 2, name: "cat", blacklisted_tags: "scat" });
+    await s.signIn({ username: "cat", apiKey: "k2" }, false);
+    expect(blacklistOf(prefs.store.get())).toBe("scat");
+    expect([...ls.values()].join()).not.toMatch(/gore|scat/);
+  });
+
   it("is signed in from the first paint with a remembered key and the account e621 confirmed last time", async () => {
     ls.set("e6ss:v1:creds", JSON.stringify(KEY));
     ls.set("e6ss:v1:account:fox", JSON.stringify(user()));

@@ -343,7 +343,7 @@ Every place an id, a post URL or an e621-only assumption decides behaviour. **Ne
 | SW | `public/sw.js:96` `url.origin !== self.location.origin → return` | ignores cross-origin | already leaves the Worker origin alone; test it (O4.4) |
 | Query | `query/build.ts:33` `newest: null`; `:96` `favoritesTags` | e621 | stay e621-only |
 | CSP | `next.config.ts:64-66` connect/img/media-src | e621 hosts | add `NEXT_PUBLIC_IB_WORKER` origin only when set |
-| Media rewrite | `next.config.ts:107` `/media/…` md5-shaped paths | e621 Save/zoom | Inkbunny Save/zoom goes to the Worker `/img/` |
+| Media rewrite | `next.config.ts` `afterFiles`, `/media/…` md5-shaped paths | e621 Save/zoom | Inkbunny Save/zoom goes to the Worker `/img/` |
 | Route writers **new** | `play: String(p.id)`: `Player.tsx:130,140,150,162`, `feedParts.tsx:178`, `PostMenu.tsx:80,97`, `Features.tsx:94`; `view:`: `feedParts.tsx:237`, `PostPage.tsx:225`, `ComicPage.tsx:233`, `Viewer.tsx:237`; `read:` `Player.tsx:429`; slide match `Player.tsx:97` | e621 numbers | `postParam` / `matchesParam` |
 | Route writers **new** | `{kind:"post", id}`: `PostCard.tsx:204`, `PostMenu.tsx:136`, `PostPage.tsx:225,413`, `Viewer.tsx:281`, `comics.tsx:351`, `sheets.tsx:263` | `/post/<id>` | `postRoute(post)` |
 | Route writers **new** | e621 artist screen: `PostCard.tsx:199`, `actions.ts:55` (tag hold: artist and results), `Viewer.tsx:891` | e621 artist / results | `artistRoute(post, name)`, `searchRoute(site, q)` |

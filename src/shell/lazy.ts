@@ -25,6 +25,8 @@ export const tagTargetsChunk = () => import("@/components/TagTargets");
 export const motionFx = () => import("@/feed/motionFx");
 /** The error, slow-down and offline states (src/components/StatePanels.tsx). */
 const statePanels = () => import("@/components/StatePanels");
+/** Goo as drawn for the empty and error states (src/components/LazyGoo.tsx): here so it is in by the time the connection drops. */
+const gooArt = () => import("@/components/Goo");
 /** Not found, and the section labels. */
 const shellScreens = () => import("@/shell/screens");
 /**
@@ -182,6 +184,6 @@ export function afterFirstPictures(go: () => void, ceiling = FIRST_PICTURES_MS):
 export function prefetchScreens(): () => void {
   return afterFirstPictures(() => {
     const ib = getIbFlags().store.get().on ? [ibCore] : [];
-    for (const load of [feedScreens, searchScreen, forYou, tune, player, settingsHome, artists, artistPage, settingsPages, signIn, filterSheets, tagTargetsChunk, motionFx, statePanels, shellScreens, ...ib]) void load().catch(() => {});
+    for (const load of [feedScreens, searchScreen, forYou, tune, player, settingsHome, artists, artistPage, settingsPages, signIn, filterSheets, tagTargetsChunk, motionFx, statePanels, gooArt, shellScreens, ...ib]) void load().catch(() => {});
   });
 }

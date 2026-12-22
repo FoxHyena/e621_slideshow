@@ -1581,7 +1581,7 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   means (Vercel's Acceptable Use Policy lists "proxy... or host media for hot-linking", and the
   files would come from our domain): "Build pass-through" (2026-11-27). `next.config.ts` rewrites
   `/media/ab/cd/<md5>.<png|jpg|jpeg|gif|webp>` to `static1.e621.net/data/...`, nothing else (any
-  other path is a 404). On Vercel that is an external rewrite: no function, so no 4.5 MB limit; a
+  other path is a 404, and since 2026-12-21 so is a request that isn't this site's own page's). On Vercel that is an external rewrite: no function, so no 4.5 MB limit; a
   2-minute timeout. Only Save uses it; pictures still load from e621 directly. Fetched with no
   credentials (e621's files are public; the API key never goes near it).
   - On a phone (coarse pointer) the share sheet gets the file, named `<artist>_e621_<id>.<ext>`;
@@ -1839,6 +1839,7 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   found post is kept ten minutes in the server's memory (a failure, or Cloudflare's challenge page
   coming back as HTML, is not kept). A chat app's crawler gets the tags in the page's head; a browser
   gets the page at once and the tags stream in after (Next's own split), so the post page is no slower.
+  (Since 2026-12-21 a browser gets the page made at build time instead, with no tags and no ask, and "no such post" is kept a minute.)
   **Mine:** Next's crawler list lacks Telegram, Bluesky, Mastodon, Matrix and Signal, so
   `htmlLimitedBots` in `next.config.ts` is Next's list plus those.
 - **The tags:** site "eLicks21"; title "<artist> on eLicks21" (the first real artist; none: "Post #…
@@ -3398,7 +3399,7 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
      options; the follows list isn't known to come whole, and one that came short would have woken every snooze, so a re-read clears
      nothing). **Inkbunny: when the watch list read again no longer has the name**, except that a reply with no `watches` array is a
      failed read (the old list stays) and an empty list after a longer one wakes nothing. An unread list (loading, another account)
-     clears nothing. Sign-out does not clear snoozes: they are a device choice, like the blacklist and hidden artists.
+     clears nothing. Sign-out does not clear snoozes: they are a device choice, like your own blacklist lines and hidden artists (the e621 account's lines do go, 2026-12-21).
   5. **A data reset:** the app has no "reset all data" action today. The store has `clear()` for one; whoever adds it should call it.
   6. **Where it isn't:** the grid tile's menu, Inkbunny's Artists rows (no ⋯ there), and a non-artist tag's page.
   7. **Wake has a toast too** ("Woke <artist>", owner, 2026-12-07: keep; Undo puts it back to the end it had). A snooze's label is the date, or "today, 3:40 PM" in its last day.
@@ -3453,3 +3454,20 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   search brought them first, so the same posts could rank differently from one run to the next. They go by post number now.
 - **A stored taste that no longer fits the favorites** (Inkbunny turned off since, say) no longer ranks by plain tag match without a word:
   the first ranking waits for the new one, by the rule above ("For You keeps its list"). Test: `rec-seeds.test.ts`.
+
+## 2026-12-21 — Security and cost (audit slice 4)
+- **A post link opened in a browser runs no function and asks e621 nothing on the server.** The server's ask is for a chat app's preview
+  alone; the app draws the post itself. `next.config.ts` sends a browser (`Sec-Fetch-Dest: document`, and not a crawler's name) the page
+  made at build time. Chat apps, crawlers and plain scripts still get the page with the tags. Rejected: keeping a page per post
+  (ISR): every number a crawler tries would be written to Vercel's store, which Hobby counts too.
+- **"No such post" is remembered for a minute**, a found one for ten, as before; a failure is still asked again (2026-11-27).
+- **`/media/` answers this site's own pages only** (`Sec-Fetch-Site: same-origin`): Save works as before, a picture linked from another
+  site or a plain crawler gets a 404. A script can forge the header, so a Firewall limit is still worth having (PR 5's text has it).
+  Safari before 16.4 doesn't send the header: Save there says it couldn't, and offers Open.
+- **e621's limit is per visitor, so tabs take turns:** each books its next start in storage under a short lock. "e621 is busy" pauses them all.
+  A lock that doesn't come in 1.5 s (a frozen tab holds it) is left alone for a minute, and the tab keeps its own gap.
+- **Signing out takes the account's blacklist lines with it.** Lines you added here stay, also one the account has too. Without Remember,
+  the account's lines are in force but never written to the device. A refused key (not your sign-out) leaves them, for the sign-in after.
+- **Data saver, or a connection the browser calls slow (2g, 3g): the slideshow loads one post ahead**, not your setting's number. Quality is
+  still yours. Safari doesn't tell pages either thing, so nothing changes on an iPhone.
+- **Next's picture resizer is off** (nothing uses it).

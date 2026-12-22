@@ -15,7 +15,7 @@ import { decodeResults } from "@/lib/feed/filters";
 import { ago, artistLabel, artists, compact } from "@/lib/feed/format";
 import { FollowPill } from "@/feed/FollowPill";
 import { DEFAULT_PLAYBACK, type PlaybackSettings } from "@/lib/settings";
-import { displayUrl, Preloader } from "@/lib/slideshow/media";
+import { displayUrl, Preloader, savesData } from "@/lib/slideshow/media";
 import Avatar from "@/components/Avatar";
 import { Loader, VideoIcon } from "@/components/Loader";
 import { PicturePlace } from "./PicturePlace";
@@ -276,7 +276,8 @@ export function Player({ base, top }: { base: Entry; top: Entry }) {
     if (!queue) return;
     const entries: { url: string; video: boolean }[] = [];
     let videos = 0;
-    for (const p of slides.slice(index + 1, index + 1 + playback.preloadCount)) {
+    const ahead = savesData() ? Math.min(1, playback.preloadCount) : playback.preloadCount;
+    for (const p of slides.slice(index + 1, index + 1 + ahead)) {
       const url = displayUrl(p, playback.quality);
       if (!url) continue;
       if (mediaKind(p) === "video") {

@@ -64,7 +64,7 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
   let verified = (linkCreds ?? saved) === null;
   const adopt = (u: CurrentUser) => {
     store.set((s) => ({ ...s, user: u }));
-    return prefs.syncAccount(u.blacklisted_tags ?? "", store.get().link);
+    return prefs.syncAccount(u.blacklisted_tags ?? "", store.get().link, store.get().remember);
   };
   let verifying: Promise<void> | null = null;
   /**
@@ -148,6 +148,8 @@ export function createSession(linkFragment: string | null, prefs: PrefsApi = get
       }
       verified = true;
       store.set({ creds: null, user: null, remember: false, link: false, shareSignIn: link ? storage.loadShareSignIn() : false, ready: true, checked: true });
+      // after the key is gone, so nothing is asked with it and the shorter list
+      if (!link) prefs.forgetAccount();
     },
     setShareSignIn(on) {
       storage.saveShareSignIn(on);

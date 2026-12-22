@@ -76,7 +76,7 @@ test("two plain words are both asked of both sites; e621 gets red_fox as typed, 
   const { e6, ib } = await setup(page);
   await search(page, "red_fox otter");
   await expect.poll(() => ibSearches(ib).length).toBeGreaterThan(0);
-  expect(e6Tags(e6)).toContain("red_fox otter");
+  await expect.poll(() => e6Tags(e6)).toContain("red_fox otter");
   expect(ibSearches(ib)[0].text).toBe("red fox otter");
 });
 
@@ -95,7 +95,7 @@ test("words only e621 has narrow e621 and one line under the chips names them; I
   const { e6, ib } = await setup(page);
   await search(page, "fox score:>200 rating:s");
   await expect(page.getByTestId("both-note")).toHaveText("score:>200 and rating:s narrow e621 only. Inkbunny has no score.");
-  expect(e6Tags(e6)).toContain("fox score:>200 rating:s");
+  await expect.poll(() => e6Tags(e6)).toContain("fox score:>200 rating:s");
   await expect.poll(() => ibSearches(ib).length).toBeGreaterThan(0);
   expect(ibSearches(ib)[0].text).toBe("fox");
   await expect.poll(async () => (await shown(page)).filter((s) => s.startsWith("ib")).length).toBe(3);

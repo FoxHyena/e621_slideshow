@@ -81,6 +81,18 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+/**
+ * A post link's preview (DESIGN.md "The link's preview"): these crawlers get the tags in the page's
+ * head. Next's own list (`html-bots.js`), copied because setting `htmlLimitedBots` replaces it, plus the
+ * chat apps it lacks: Telegram, Bluesky (Cardyb), Mastodon and its kin, Matrix (synapse), Signal, and
+ * the embed services.
+ */
+const PREVIEW_BOTS =
+  /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|TelegramBot|Bluesky|Cardyb|Mastodon|Pleroma|Akkoma|Misskey|synapse|Signal|Iframely|Embedly/i;
+
+/** The same names for a rewrite's `missing`, whose pattern takes no flags: each letter in both cases. */
+const previewBots = PREVIEW_BOTS.source.replace(/\\w|[a-z]/gi, (c) => (c.length > 1 ? c : `[${c.toLowerCase()}${c.toUpperCase()}]`));
+
 const nextConfig: NextConfig = {
   // the e2e server with the announcement's gate on builds beside the ordinary one (playwright.config.ts); unset, the default
   ...(process.env.E6_DIST_DIR ? { distDir: process.env.E6_DIST_DIR } : {}),
@@ -90,16 +102,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/post/[id]/card": ["./assets/fonts/Fredoka-SemiBold.ttf"] },
   // A pnpm-workspace.yaml further up the tree would otherwise be picked as the root.
   turbopack: { root: import.meta.dirname },
+  // Nothing uses next/image, so its resizer (`/_next/image`, a function that would fetch and resize this site's own paths, `/media/` too) is off.
+  images: { unoptimized: true },
   // The dev badge sits on top of the slideshow corner.
   devIndicators: false,
-  /**
-   * A post link's preview (DESIGN.md "The link's preview"): these crawlers get the tags in the page's
-   * head; everyone else gets them streamed after. Next's own list (`html-bots.js` in next 16.3.8),
-   * copied because setting this replaces it, plus the chat apps it lacks: Telegram, Bluesky
-   * (Cardyb), Mastodon and its kin, Matrix (synapse), Signal, and the embed services.
-   */
-  htmlLimitedBots:
-    /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|TelegramBot|Bluesky|Cardyb|Mastodon|Pleroma|Akkoma|Misskey|synapse|Signal|Iframely|Embedly/i,
+  htmlLimitedBots: PREVIEW_BOTS,
   env: {
     // Settings shows it under the app mark, and with the commit in About; inlined at build time.
     APP_VERSION: version,
@@ -128,14 +135,28 @@ const nextConfig: NextConfig = {
    * Only e621's own file shape (`/data/ab/cd/<md5>.<ext>`): it proxies nothing else. Owner
    * chose this knowing Vercel's use policy names proxying media (DECISIONS 2026-11-27), and chose
    * "Save video" too, so a video's file (webm, mp4) comes through as well (DECISIONS 2026-11-30).
+   * Only this site's own pages may ask (`Sec-Fetch-Site`, which a page can't set): another site's
+   * picture or a plain crawler gets the 404, not a file sent through Vercel.
    */
   async rewrites() {
-    return [
+    const beforeFiles = [
+      {
+        // A post's page runs a function that asks e621, for the preview's tags alone. A browser opening the link (they all say
+        // `Sec-Fetch-Dest: document`; chat apps don't) draws the post itself, so it gets a page made at build time: no function, no ask.
+        source: "/post/:id",
+        has: [{ type: "header" as const, key: "sec-fetch-dest", value: "document" }],
+        missing: [{ type: "header" as const, key: "user-agent", value: `.*(?:${previewBots}).*` }],
+        destination: "/following",
+      },
+    ];
+    const afterFiles = [
       {
         source: "/media/:a([0-9a-f]{2})/:b([0-9a-f]{2})/:file([0-9a-f]{32}\\.(?:png|jpg|jpeg|gif|webp|webm|mp4))",
+        has: [{ type: "header" as const, key: "sec-fetch-site", value: "same-origin" }],
         destination: "https://static1.e621.net/data/:a/:b/:file",
       },
     ];
+    return { beforeFiles, afterFiles, fallback: [] };
   },
   async headers() {
     return [

@@ -7,7 +7,7 @@
  * them to per-feed filters (DECISIONS: Results defaults come from these while the legacy panel exists).
  */
 import { DEFAULT_FILTERS, type Filters } from "@/lib/feed/filters";
-import { syncAccountBlacklist } from "@/lib/query/blacklist";
+import { removeBlacklistLines, syncAccountBlacklist } from "@/lib/query/blacklist";
 import type { PlaybackSettings, SearchSettings } from "@/lib/settings";
 import { pushHistory, storage, type HistoryEntry, type SavedSearch } from "@/lib/storage";
 import type { FeedSite } from "./sources";
@@ -60,7 +60,9 @@ export interface PrefsApi {
    * Replace the previous account lines with the account's current blacklist. A link's sign-in
    * applies it for this visit without saving. Returns the account's rule count.
    */
-  syncAccount(account: string, visit: boolean): number;
+  syncAccount(account: string, visit: boolean, remember?: boolean): number;
+  /** Signed out: the lines the account brought go; yours stay. */
+  forgetAccount(): void;
   /** Leaving a link's sign-in drops its blacklist. */
   endVisit(): void;
   setForYou(f: Filters): void;
@@ -117,17 +119,20 @@ export function createPrefs(): PrefsApi {
       bothHistory: storage.loadBothHistory(),
     },
   });
+  /** Lines the account brought that must not be saved (signed in without Remember); null when saving is fine. */
+  let unsaved: string | null = null;
+  const saveSearch = (s: Prefs["search"]) => storage.saveSearch(unsaved ? { ...s, blacklist: removeBlacklistLines(s.blacklist, unsaved) } : s);
   const setIb = (edit: (ib: IbPrefs) => IbPrefs) => store.set((p) => ({ ...p, ib: edit(p.ib) }));
   return {
     store,
     setSearch(s) {
-      storage.saveSearch(s);
+      saveSearch(s);
       store.set((p) => ({ ...p, search: s, visitBlacklist: s.blacklist === p.search.blacklist ? p.visitBlacklist : null }));
     },
     editBlacklist(edit) {
       const p = store.get();
       const search = { ...p.search, blacklist: edit(p.search.blacklist) };
-      storage.saveSearch(search);
+      saveSearch(search);
       store.set({ ...p, search, visitBlacklist: p.visitBlacklist === null ? null : edit(p.visitBlacklist) });
     },
     setPlayback(pb) {
@@ -169,16 +174,29 @@ export function createPrefs(): PrefsApi {
       storage.saveBothHistory([]);
       setIb((ib) => ({ ...ib, bothHistory: [] }));
     },
-    syncAccount(account, visit) {
+    syncAccount(account, visit, remember = true) {
       const p = store.get();
-      const blacklist = syncAccountBlacklist(p.search.blacklist, storage.loadAccountBlacklist(), account);
+      const before = unsaved ?? storage.loadAccountBlacklist();
+      const blacklist = syncAccountBlacklist(p.search.blacklist, before, account);
       if (visit) store.set({ ...p, visitBlacklist: blacklist });
       else {
-        storage.saveSearch({ ...storage.loadSearch(), blacklist });
-        storage.saveAccountBlacklist(account);
+        // what only the account has: a line that is yours too stays when the account goes
+        const brought = removeBlacklistLines(account, removeBlacklistLines(p.search.blacklist, before));
+        unsaved = remember ? null : brought;
+        saveSearch({ ...storage.loadSearch(), blacklist });
+        storage.saveAccountBlacklist(remember ? brought : "");
         store.set({ ...p, search: { ...p.search, blacklist } });
       }
       return account.split("\n").filter((l) => l.trim()).length;
+    },
+    forgetAccount() {
+      const p = store.get();
+      const search = { ...p.search, blacklist: removeBlacklistLines(p.search.blacklist, unsaved ?? storage.loadAccountBlacklist()) };
+      unsaved = null;
+      storage.saveAccountBlacklist("");
+      if (search.blacklist === p.search.blacklist) return;
+      saveSearch(search);
+      store.set({ ...p, search });
     },
     setForYou(f) {
       const { media, date, minScore } = f;

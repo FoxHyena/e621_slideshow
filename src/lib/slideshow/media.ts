@@ -32,6 +32,12 @@ export function displayUrl(post: Post, quality: PlaybackSettings["quality"]): st
   return post.files.original.url;
 }
 
+/** The browser says to go easy: data saver is on, or the connection is slow. (Safari never says.) */
+export function savesData(): boolean {
+  const c = typeof navigator === "undefined" ? undefined : (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !!c && (c.saveData === true || /2g|3g/.test(c.effectiveType ?? ""));
+}
+
 /**
  * Keeps decoded images / buffered videos for upcoming posts alive so they
  * render instantly. The CDN only sends CORS headers for e621.net, so this
