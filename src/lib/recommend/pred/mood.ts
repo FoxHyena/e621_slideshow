@@ -39,7 +39,9 @@ export function moodOf(felt: readonly Felt[], sure = 1): { n: number; tags: Map<
     const w = SAYS[f.no ? "no" : f.fav ? "fav" : f.said!] * 0.5 ** ((says.length - 1 - i) / HALF);
     for (const t of new Set(f.feats)) tags.set(t, (tags.get(t) ?? 0) + w);
   });
-  return { n: says.length, tags, sure };
+  // stopping at everything alike says nothing about which: a mood takes one look in four that wasn't a long one
+  const other = felt.filter((f) => !f.fav && f.said !== "long").length;
+  return { n: says.length, tags, sure: sure * Math.min(1, (4 * other) / (felt.length || 1)) };
 }
 
 /**

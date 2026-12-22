@@ -19,13 +19,17 @@ describe("tonight's mood", () => {
     expect(ids(out).sort((a, b) => a - b)).toEqual(ids(list));
   });
   it("only nudges: the best of the list stays ahead of its worst", () => {
-    const out = ids(inMood(list, value, moodOf(Array.from({ length: 12 }, () => felt("scarf", "long")))));
+    const out = ids(inMood(list, value, moodOf(Array.from({ length: 12 }, (_, i) => felt("scarf", i % 3 ? "long" : null)))));
+    expect(out).not.toEqual(ids(list));
     expect(out.indexOf(1)).toBeLessThan(out.indexOf(40));
   });
   it("does nothing with nothing said, and little after one look", () => {
     expect(ids(inMood(list, value, moodOf([felt("scarf", null)])))).toEqual(ids(list));
-    const one = ids(inMood(list, value, moodOf([felt("scarf", "long")])));
+    const one = ids(inMood(list, value, moodOf([felt("scarf", "long"), felt("hat", null)])));
     expect(Math.max(...one.map((id, i) => Math.abs(i - (id - 1))))).toBeLessThanOrEqual(3);
+  });
+  it("has nothing to go by when everything is left open alike", () => {
+    expect(ids(inMood(list, value, moodOf(Array.from({ length: 12 }, () => felt("scarf", "long")))))).toEqual(ids(list));
   });
   it("fades: what came after counts more", () => {
     const turn = moodOf([...Array.from({ length: 20 }, () => felt("hat", "long")), ...Array.from({ length: 20 }, () => felt("scarf", "long"))]);
@@ -34,7 +38,7 @@ describe("tonight's mood", () => {
   it("keeps an artist's cap across the join", () => {
     const before = [post(100, ["x"], "big"), post(101, ["x"], "big")];
     const rest = [post(1, ["scarf"], "big"), ...list.slice(1)];
-    const out = inMood(rest, value, moodOf([felt("scarf", "long")]), { before });
+    const out = inMood(rest, value, moodOf([felt("scarf", "long"), felt("hat", null)]), { before });
     expect(ids(out).indexOf(1)).toBeGreaterThanOrEqual(17);
   });
 });

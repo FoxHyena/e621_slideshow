@@ -199,7 +199,7 @@ describe("the mix, the reasons and the older posts", () => {
 
 describe("tonight's mood in the list, and the comparison", () => {
   const found = Array.from({ length: 60 }, (_, i) => post(i + 1, ["fox"], { tags: { general: ["fox", i % 2 ? "scarf" : "hat"], artist: [`a${i}`] } }));
-  const scarf = moodOf(Array.from({ length: 12 }, () => ({ feats: ["scarf"], said: "long" as const, fav: false })));
+  const scarf = moodOf(Array.from({ length: 12 }, (_, i) => ({ feats: ["scarf"], said: i % 3 ? ("long" as const) : null, fav: false })));
 
   it("moves nothing at or above two screens past the furthest seen, and loses nothing", async () => {
     const q = make({ found }).pred();
