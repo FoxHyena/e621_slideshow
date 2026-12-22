@@ -5,7 +5,7 @@ import { e6Number } from "@/lib/ib/ids";
 /** At most this many posts by one artist in any STRETCH in a row. A pinned artist is asked for, so not held back. */
 export const ARTIST_MAX = 2;
 export const STRETCH = 20;
-/** One slot in this many tries something the ranking isn't sure of, out of its first TRY_NEAR. 0: none. (docs/pred-mode/LAB.md, F) */
+/** One slot in this many tries something the ranking isn't sure of, out of its first TRY_NEAR; none in the first STRETCH. 0: none. (docs/pred-mode/LAB.md, F) */
 export const TRY_EVERY = 20;
 export const TRY_NEAR = 500;
 
@@ -78,7 +78,7 @@ export function mix(ranked: readonly Post[], { pinned, tries = [], every = TRY_E
   let i = 0;
   let t = 0;
   for (;;) {
-    if (every > 0 && (out.length + 1) % every === 0) {
+    if (every > 0 && recent.length >= STRETCH && (out.length + 1) % every === 0) {
       while (t < tries.length && !(fresh(tries[t]) && fits(tries[t]))) t++;
       if (t < tries.length) {
         tried.add(e6Number(tries[t].id));

@@ -9,7 +9,7 @@ import type { Said } from "./looks";
 import { mix } from "./mix";
 
 /** The most it adds to or takes from a post's value (blend.ts: taste and quality are 0 to 1 each). */
-export const MOOD = 0.5;
+export const MOOD = 0.25;
 /** A look counts half after this many more. */
 export const HALF = 15;
 /** Looks that said something before it counts in full. */
@@ -26,15 +26,18 @@ export interface Felt {
   no?: boolean;
 }
 
-/** What tonight says of each tag, oldest look first; `n` looks said something. */
-export function moodOf(felt: readonly Felt[]): { n: number; tags: Map<string, number> } {
+/**
+ * What tonight says of each tag, oldest look first; `n` looks said something. `sure`: how far this person's looks have been worth going
+ * by so far (model.ts), 1 while nobody knows.
+ */
+export function moodOf(felt: readonly Felt[], sure = 1): { n: number; tags: Map<string, number>; sure: number } {
   const says = felt.filter((f) => f.said || f.fav || f.no);
   const tags = new Map<string, number>();
   says.forEach((f, i) => {
     const w = SAYS[f.no ? "no" : f.fav ? "fav" : f.said!] * 0.5 ** ((says.length - 1 - i) / HALF);
     for (const t of new Set(f.feats)) tags.set(t, (tags.get(t) ?? 0) + w);
   });
-  return { n: says.length, tags };
+  return { n: says.length, tags, sure };
 }
 
 /**
@@ -47,14 +50,14 @@ export function inMood(
   mood: ReturnType<typeof moodOf>,
   { before = [], pinned, tries = [], w = MOOD }: { before?: readonly Post[]; pinned?: ReadonlySet<string>; tries?: readonly Post[]; w?: number } = {},
 ): Post[] {
-  if (!mood.n || rest.length < 2) return [...rest];
+  if (!mood.n || !mood.sure || rest.length < 2) return [...rest];
   const feats = rest.map(features);
   const df = new Map<string, number>();
   for (const f of feats) for (const t of f) if (mood.tags.has(t)) df.set(t, (df.get(t) ?? 0) + 1);
   // a tag most of the list has says nothing about which of it
   const rare = (t: string) => Math.log(rest.length / df.get(t)!);
   const score = percentiles(feats.map((f) => f.reduce((s, t) => s + (mood.tags.has(t) ? mood.tags.get(t)! * rare(t) : 0), 0) / Math.sqrt(f.length || 1)));
-  const full = Math.min(1, mood.n / MOOD_FULL);
+  const full = mood.sure * Math.min(1, mood.n / MOOD_FULL);
   const asked = new Set(tries);
   const order = rest
     .map((p, i) => ({ p, v: value(p) + w * full * (score[i] - 0.5), i }))

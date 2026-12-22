@@ -128,8 +128,8 @@ export class PredQueue extends RecommendedQueue {
   }
   /** what each post was ranked by */
   private values: ReadonlyMap<number, number> = new Map();
-  /** the first place nobody has come near: the furthest seen, and two screens more */
-  private near = 0;
+  /** the first place nobody has come near: the furthest seen, and two screens more. The first STRETCH stay the best guesses (LAB.md, E) */
+  private near = STRETCH;
 
   reached(index: number, screen = NEAR_MIN) {
     this.near = Math.max(this.near, index + 1 + 2 * Math.max(NEAR_MIN, screen));

@@ -34,14 +34,15 @@ No time, rate or per-day figure anywhere.
 - **When the window has nothing left:** older posts you haven't seen follow a divider, "Older posts". Not when Date was set by hand: then it ends as today.
 - **Why a post is here** (Post info's line), by what really counted most: "For you because you fav X and Y a lot", "For you because you keep stopping at X and
   Y", "People with your taste favorited this", "Trying something new". Never who, or how many. Cards mark tags only for the first two.
-- **Tonight's mood** moves only posts more than two screens below the furthest you've been.
+- **Tonight's mood** moves only posts more than two screens below the furthest you've been. It isn't shown, and is off while comparing.
 - **Twins** loading or failing isn't shown: the feed is what's on hand. New finds wait for the next ranking.
 
 ## The scoreboard (Tune, under the switch, only while Pred mode is on)
 > **Compare with For You** (switch, off)
 > Half your posts come from plain For You, so you can see which you favorite more
 
-"You favorited 14 of Pred mode's 120 picks, and 6 of For You's 118." Then one line: "Too early to tell", "Pred mode is ahead" or "For You is ahead".
+It starts with the next ranking: "Counts start with the next ranking." Then "You favorited 14 of 120 Pred mode picks, and 6 of 118 from plain For You.", and in bold
+"Too early to tell", "About the same so far", "Pred mode is ahead" or "For You is ahead".
 
 ## Never
 Notifications, streaks, counts of time spent, "are you still there", an exit that's hidden, autoplay that wasn't on.

@@ -6,10 +6,10 @@ switch is on, someone is signed in to e621 and the sign-in isn't a share link's.
 
 | Where | What |
 |---|---|
-| `src/state/predDoor.ts` (eager) | the sink `looking(surface, post, n)` and `did(what, post)` call; both do nothing until the chunk installs one. `usePred()` gives the loaded chunk or null |
+| `src/state/pred.ts` (eager) | the sink that `useInFront`, `useTilesInView` and `did` call; all do nothing until the chunk listens. `predStore` holds the loaded chunk or null |
 | `lib/settings.ts` `SearchSettings.pred?: boolean` | the switch. Missing is off, so old saves need no migration. A device setting, like the rest of Tune |
 | `src/pred/index.ts` | the chunk: starts and stops the parts below for one account |
-| `src/lib/recommend/pred/*` | pure logic shared with the lab: `young`, `twins`, `stats`, `looks`, `rank`, `mix`, `mood`, `interleave` |
+| `src/lib/recommend/pred/*` | pure logic shared with the lab: `young`, `twins`, `stats`, `looks`, `memory`, `model`, `blend`, `mix`, `why`, `mood`, `interleave` |
 | `src/pred/queue.ts` `PredQueue extends RecommendedQueue` | pred mode's For You |
 
 `RecommendedQueue` changes only in visibility (`private` to `protected`) and one hook, `rank()`, that the subclass
@@ -35,7 +35,8 @@ IndexedDB, two records per account, so a write stays small:
 - `pred:<user>`: what's kept (`memory.ts` `Kept`): looks (newest 5,000, 180 days), their posts' features, `seen` (newest 20,000), `no` (newest 1,000).
 - `predNews:<user>`: what came since, `{ epoch, looks, feats, no }`. A flush adds to this one only, every 5 s at most and when the page hides. It is
   folded into the first when the log starts, and past 300 looks.
-- `twins:<user>`.
+- `twins:<user>`: who has your taste, how alike, and the posts at least two of them have.
+- `predTaste:<user>`: Pred mode's own fit, made from the favorites and from the looks, so a visit needn't make it again.
 
 **`bigStorage.update(keys, fn)`** reads, decides and writes inside one readwrite transaction. IndexedDB runs those one at a time across tabs, so
 two tabs keep each other's looks with no Web Lock (which plain http on the phone link hasn't got).
@@ -58,25 +59,38 @@ favorites' features and the comparison sample, both without what `isExcludedFeat
    as snoozed, and the registry drops such a feed on any snooze.
 2. Twins' posts: the voted ids are asked for as `id:` lists with the main search's own rating, score and date terms, then go through the same filter,
    mutes and favorites. They need no tag match. This is the only way they come in, so no filter is skipped.
-3. Score: taste, quality, twins and what the looks taught, each with its weight in `rank.ts` `BLEND`. The looks' weight grows from 0 at 0 looks to full at
-   300 *(start)*.
-4. `mix.ts` arranges the order. The list is published whole, once. After that only `mood.ts` may reorder, past `reached + 2 screens`; `reached(index, span)`
-   says how much a screen holds and the queue keeps the maximum.
-5. **Older posts.** `RecommendedQueue` gets `ranked` (the same as `exhausted` there). ForYou.tsx asks `ranked` whether there's a list to show, so a `PredQueue`
-   can be ranked and still have more to come.
+3. Score (`blend.ts`): taste, quality, twins and what the looks taught, each with its weight in `BLEND`. **A twin counts only with company**: nothing for a post one
+   of them has, full at six (LAB.md D). **Looks have to earn it**: their weight grows with how many there are, times how
+   well the fit from one half of them foretells the other half (AUC 0.52: nothing, 0.6: all). Someone who stops at anything teaches nothing. A "Not interested" always counts.
+4. `mix.ts` arranges the order: two posts by one artist in any 20, one per family, and one post in 20 a try from the first 500, none in the first 20. The list is published whole,
+   once. After that only `mood.ts` may reorder, past `reached + 2 screens`; `reached(index, screen)` says how much a screen holds and the queue keeps the
+   maximum. A reorder raises `moved`, so the saved ranking follows it.
+5. **Older posts.** `RecommendedQueue` gets `complete` (the search ended and is in order; the same as `exhausted` there). ForYou.tsx asks `complete` whether
+   there's a list to show, so a `PredQueue` can be ranked and still have more to come. Each older stretch of weeks is a `PredQueue` of its own inside the first.
+6. **Reasons** (`why.ts`): a post is marked as brought by twins, as a try, or by what you stop at, when that added most to its value. No mark means its tags.
 
 **When it's ready.** `Choice` carries `pred`, so the switch moves nothing until Update ranking. With it on, `canRank` waits for the chunk and the log, at most
 3 s; after that it ranks as today. The staleness inputs name `pred` only when it's on, so a ranking saved before isn't stale.
 
-**A reload.** `RankedList` also keeps each pick's source, saved again after a removal. A Pred ranking is restored in its order, by an `IdListQueue` that leaves
+**A reload.** `RankedList` also keeps each pick's source, saved again after a removal. A Pred ranking is restored in its order (it waits up to 12 s for the chunk), by an `IdListQueue` that leaves
 out the "no"s and §3's posts. Older posts, mood and new scoring wait for the next ranking.
 
 **Fits** run in a Web Worker the chunk makes. `learn.ts` gains a weight per example; without one its result is bit for bit today's.
 
 ## Twins (`src/pred/twinSync.ts`)
-In the `bg` lane, weekly, resumable, only with Remember. Seeds need a favorite count, which the app doesn't keep, so one week's run is: up to 5 pages of older
-favorites, 40 seeds, 25 people, and 1 or 2 `id:` pages per ranking: about 72. Kept: twin ids, likeness, and post ids with their votes. Names are never
-read. A failed or hidden list is skipped. For You never waits for it.
+In the `bg` lane, resumable, only with Remember. **Who** they are is found weekly: up to 5 pages of older favorites (seeds need a favorite count, which the app
+doesn't keep) and 40 seeds. **What** they favorited is read daily: 25 lists. A ranking adds 1 or 2 `id:` pages. Kept: twin ids, likeness, and the posts at
+least two of them have, with how many. Names are never read. A failed or hidden list is skipped. For You never waits for it.
+
+## Tonight's mood (`mood.ts`, `src/pred/tonight.ts`)
+This visit's looks, in memory only, the newest 150 of the last 45 minutes. After every 4 looks, at most every 8 seconds, the part of the list two screens below
+the furthest seen is put in order again: what ranked each post, plus at most ±0.125 for how its tags did tonight, fading by half every 15 looks. The mix's
+artist cap goes on across the join. The first 20 posts never move, and someone whose looks are known to foretell nothing has no mood. A Clear or sign-out forgets it. Off while the two rankings are compared.
+
+## The scoreboard (`interleave.ts`)
+`search.predCompare`, off. A ranking is then a team draft of Pred mode's order and plain For You's: each round a coin says who picks first, each adds its best
+post not in yet. Each look keeps who placed its post (`Look.by`), and `RankedList.today` keeps it over a reload. A post counts once, for whoever placed it when
+it was first seen. Nothing is said before 100 picks each and 12 favorites, then only at z ≥ 2.58, because it is looked at again and again.
 
 ## Which posts were in front
 - Feed: an effect of its own in FeedView, from the middle card, with a cleanup, e621 posts only. (`noteHere` says null at the top of the list.)

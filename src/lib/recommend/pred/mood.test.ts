@@ -13,7 +13,9 @@ describe("tonight's mood", () => {
   it("brings up what you've just stopped at, and keeps every post", () => {
     const out = inMood(list, value, moodOf(Array.from({ length: 12 }, (_, i) => felt(i % 2 ? "scarf" : "hat", i % 2 ? "long" : "pass"))));
     const scarves = (xs: typeof list) => xs.slice(0, 10).filter((p) => p.tags.general!.includes("scarf")).length;
-    expect(scarves(out)).toBeGreaterThan(scarves(list) + 1);
+    expect(scarves(out)).toBeGreaterThan(scarves(list));
+    // someone whose looks are known to say nothing has no mood
+    expect(ids(inMood(list, value, moodOf([felt("scarf", "long")], 0)))).toEqual(ids(list));
     expect(ids(out).sort((a, b) => a - b)).toEqual(ids(list));
   });
   it("only nudges: the best of the list stays ahead of its worst", () => {

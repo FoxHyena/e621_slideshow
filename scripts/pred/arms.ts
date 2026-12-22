@@ -5,7 +5,7 @@ import { features, learnedScore } from "../../src/lib/recommend/learn";
 import { cohortQuality, rankAll, type Ranked } from "../../src/lib/recommend/rank";
 import { AGREE_FULL, agreed, BLEND, blend } from "../../src/lib/recommend/pred/blend";
 import { MIN_AGREE, twinCounts } from "../../src/lib/recommend/pred/twins";
-import { mix, TRY_EVERY, TRY_NEAR, unsure } from "../../src/lib/recommend/pred/mix";
+import { mix, TRY_EVERY, TRY_NEAR, unsure, STRETCH } from "../../src/lib/recommend/pred/mix";
 import { fitLooks, looksSay } from "../../src/lib/recommend/pred/model";
 import { inMood, MOOD, moodOf, type Felt } from "../../src/lib/recommend/pred/mood";
 import { DAY } from "./data";
@@ -64,18 +64,29 @@ const looksAt = (who: Viewer, liked: boolean, roll: () => number): "long" | "pas
   if (who === "random") return r < 0.15 ? "long" : r < 0.65 ? "pass" : null;
   return liked ? (r < 0.8 ? "long" : null) : r < 0.08 ? "long" : r < 0.65 ? "pass" : null;
 };
-const MS = { long: 12_000, pass: 700, none: 3000 };
+/** how long that is: spread out, as real looks are */
+const MS = { long: [8000, 20_000], pass: [320, 1400], none: [1600, 6000] };
+const msOf = (said: "long" | "pass" | null, roll: () => number) => {
+  const [lo, hi] = MS[said ?? "none"];
+  return Math.round(lo + roll() * (hi - lo));
+};
 
-/** C: ranks the week by what a viewer's looks at the three weeks before it taught, beside everything else. */
 const months = new WeakMap<Loaded, Promise<Loaded>>();
-const looks = (who: Viewer, w = BLEND.long, shown = 400): Arm => async (x, s) => {
-  if (x.pool.days !== 7) return agree()(x, s);
+/** What a viewer's looks at the three weeks before the last one taught. */
+async function looksFit(x: Loaded, s: number, who: Viewer, shown = 400) {
   if (!months.has(x)) months.set(x, x.month());
   const m = await months.get(x)!;
   const roll = dice(1000 + s);
   const past = (await today(m, s)).filter((p) => Date.parse(p.created_at) < x.at - 7 * DAY).slice(0, shown);
-  const seen = past.map((p, i) => ({ id: x.idOf(p), at: i, s: "feed" as const, m: "image" as const, ms: MS[looksAt(who, m.pool.hidden.has(x.idOf(p)), roll) ?? "none"] }));
-  const fit = fitLooks({ looks: seen, no: {}, feats: Object.fromEntries(past.map((p) => [x.idOf(p), features(p)])) });
+  const seen = past.map((p, i) => ({ id: x.idOf(p), at: i, s: "feed" as const, m: "image" as const, ms: msOf(looksAt(who, m.pool.hidden.has(x.idOf(p)), roll), roll) }));
+  return fitLooks({ looks: seen, no: {}, feats: Object.fromEntries(past.map((p) => [x.idOf(p), features(p)])) });
+}
+
+/** C: ranks the week by those looks, beside everything else. */
+const looks = (who: Viewer, w = BLEND.long): Arm => async (x, s) => {
+  if (x.pool.days !== 7) return agree()(x, s);
+  const fit = await looksFit(x, s, who);
+  if (process.env.LAB_SURE) process.stderr.write(`${who} long ${fit.sure.long.toFixed(2)} pass ${fit.sure.pass.toFixed(2)}\n`);
   const n = twinCounts(x.twins, x.twinFavs);
   const all = [...x.pool.ranked, ...fromTwins(x, (id) => (n.get(id) ?? 0) >= MIN_AGREE)].map((r) => r.post);
   const v = blend(all, (p) => learnedScore(p, x.learned(s)), n, { ...BLEND, quality: 1, long: w, pass: w }, looksSay(fit));
@@ -83,7 +94,9 @@ const looks = (who: Viewer, w = BLEND.long, shown = 400): Arm => async (x, s) =>
 };
 
 /** E: the feed as someone scrolls it, five posts at a time, what's two screens ahead moving with what they stop at. */
-const mood = (who: Viewer, w = MOOD): Arm => async (x, s) => {
+const mood = (who: Viewer, w = MOOD, known = false): Arm => async (x, s) => {
+  // someone whose looks are known by now: what the three weeks before were worth
+  const sure = known && x.pool.days === 7 ? (await looksFit(x, s, who)).sure.long : 1;
   const roll = dice(2000 + s);
   let order = await mixed(agree())(x, s);
   const n = twinCounts(x.twins, x.twinFavs);
@@ -92,8 +105,8 @@ const mood = (who: Viewer, w = MOOD): Arm => async (x, s) => {
   const felt: Felt[] = [];
   for (let at = 0; at < 200 && at < order.length; at += 5) {
     for (const p of order.slice(at, at + 5)) felt.push({ feats: features(p), said: looksAt(who, x.pool.hidden.has(x.idOf(p)), roll), fav: false });
-    const from = at + 5 + 4;
-    order = [...order.slice(0, from), ...inMood(order.slice(from), (p) => value.get(p)!, moodOf(felt), { before: order.slice(0, from), w })];
+    const from = Math.max(STRETCH, at + 5 + 4);
+    order = [...order.slice(0, from), ...inMood(order.slice(from), (p) => value.get(p)!, moodOf(felt, sure), { before: order.slice(0, from), w })];
   }
   return order;
 };
@@ -103,15 +116,11 @@ export const ARMS: Record<string, Arm> = {
   twins: agree(),
   pred: mixed(agree()),
   "looks-keen": looks("keen"),
-  "looks-keen-0.25": looks("keen", 0.25),
-  "looks-keen-1": looks("keen", 1),
   "looks-random": looks("random"),
   "looks-asleep": looks("asleep"),
-  "mood-keen": mood("keen"),
-  "mood-keen-0.25": mood("keen", 0.25),
-  "mood-keen-1": mood("keen", 1),
-  "mood-random": mood("random"),
-  "mood-asleep": mood("asleep"),
+  "mood-keen": mood("keen", MOOD, true),
+  "mood-random": mood("random", MOOD, true),
+  "mood-asleep": mood("asleep", MOOD, true),
   // the control: someone else's twins, used the same way
   placebo: async (x, s) => agree()({ ...x, ...(await x.placebo()) }, s),
 };

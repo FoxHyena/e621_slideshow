@@ -41,6 +41,8 @@ export interface LooksFit {
   nos: number;
   long: [string, number][];
   pass: [string, number][];
+  /** how well half of them foretells the other half, 0 (no better than chance) to 1: someone who stops at anything teaches nothing */
+  sure: { long: number; pass: number };
 }
 /** A long look full screen says more than a pause in the feed; "Not interested" more than any pass. */
 export const VIEWER_LONG = 1.5;
@@ -48,6 +50,23 @@ export const NO_WEIGHT = 5;
 /** Posts that said something before the looks count in full; one "Not interested" goes as far as NO_COUNTS of them. */
 export const FULL_AT = 300;
 const NO_COUNTS = 15;
+/** How often a post looked at long must score above one that wasn't, on looks the fit hasn't seen: chance is 0.5. (LAB.md, C) */
+const SURE_FROM = 0.52;
+const SURE_AT = 0.6;
+
+/** How often a `yes` scores above a `no` (ties count half). */
+export function auc(yes: readonly number[], no: readonly number[]): number {
+  if (!yes.length || !no.length) return 0.5;
+  const all = [...yes.map((v) => ({ v, y: 1 })), ...no.map((v) => ({ v, y: 0 }))].sort((a, b) => a.v - b.v);
+  let ranks = 0;
+  for (let i = 0; i < all.length; ) {
+    let j = i;
+    while (j < all.length && all[j].v === all[i].v) j++;
+    for (let k = i; k < j; k++) if (all[k].y) ranks += (i + j + 1) / 2;
+    i = j;
+  }
+  return (ranks - (yes.length * (yes.length + 1)) / 2) / (yes.length * no.length);
+}
 
 export function fitLooks(kept: Pick<Kept, "looks" | "feats" | "no">): LooksFit {
   const limit = longLimits(kept.looks);
@@ -63,18 +82,32 @@ export function fitLooks(kept: Pick<Kept, "looks" | "feats" | "no">): LooksFit {
     posts.set(l.id, x);
   }
   for (const [id, no] of Object.entries(kept.no)) if (!isExcludedFeatures(no.feats)) posts.set(Number(id), { feats: no.feats, long: 0, pass: NO_WEIGHT });
-  const all = [...posts.values()];
+  // (halves by a scrambled id: every other post would follow any rhythm the feed has)
+  const all = [...posts].map(([id, x]) => ({ ...x, half: (Math.imul(id, 0x9e3779b1) >>> 17) & 1 }));
   // a post looked at long and passed on another time: the long look is what it said
-  const fit = (weight: (x: (typeof all)[number]) => number) => {
-    const [yes, no] = [all.filter((x) => weight(x) > 0), all.filter((x) => weight(x) === 0)];
+  type Say = (x: (typeof all)[number]) => number;
+  const fit = (weight: Say, from = all) => {
+    const [yes, no] = [from.filter((x) => weight(x) > 0), from.filter((x) => weight(x) === 0)];
     if (!yes.length || !no.length) return [];
     return [...learnWeights(yes.map((x) => x.feats), no.map((x) => x.feats), { weights: [...yes.map(weight), ...no.map(() => 1)] })];
   };
+  /** each half judged by what the other half taught */
+  const sure = (weight: Say) => {
+    const at = [0, 1].map((half) => {
+      const w = new Map(fit(weight, all.filter((x) => x.half === half)));
+      const rest = all.filter((x) => x.half !== half).map((x) => ({ yes: weight(x) > 0, v: x.feats.reduce((s, t) => s + (w.get(t) ?? 0), 0) }));
+      return auc(rest.filter((x) => x.yes).map((x) => x.v), rest.filter((x) => !x.yes).map((x) => x.v));
+    });
+    return Math.min(1, Math.max(0, ((at[0] + at[1]) / 2 - SURE_FROM) / (SURE_AT - SURE_FROM)));
+  };
+  const long: Say = (x) => x.long;
+  const pass: Say = (x) => (x.long ? 0 : x.pass);
   return {
     n: all.filter((x) => x.long || x.pass).length,
     nos: Object.keys(kept.no).length,
-    long: fit((x) => x.long),
-    pass: fit((x) => (x.long ? 0 : x.pass)),
+    long: fit(long),
+    pass: fit(pass),
+    sure: { long: sure(long), pass: sure(pass) },
   };
 }
 
@@ -85,5 +118,11 @@ export function looksSay(fit: LooksFit | null): LooksSay | null {
     const w = new Map(weights);
     return (p: Post) => features(p).reduce((s, t) => s + (w.get(t) ?? 0), 0);
   };
-  return { trust: Math.min(1, (fit.n + fit.nos * NO_COUNTS) / FULL_AT), long: score(fit.long), pass: score(fit.pass) };
+  const enough = Math.min(1, fit.n / FULL_AT);
+  // (a "Not interested" is said on purpose: it counts whatever the looks are worth)
+  return {
+    trust: { long: enough * fit.sure.long, pass: Math.min(1, enough * fit.sure.pass + (fit.nos * NO_COUNTS) / FULL_AT) },
+    long: score(fit.long),
+    pass: score(fit.pass),
+  };
 }

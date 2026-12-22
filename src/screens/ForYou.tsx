@@ -85,6 +85,8 @@ const CHECK_MS = 8_000;
 const LEARN_MS = 25_000;
 /** How long a ranking waits for Pred mode's code and what it kept, before it goes as if the switch were off. */
 const PRED_MS = 3_000;
+/** …and longer for the ranking it saved: played back without it, that list has no reasons and "Not interested" can't reach it. */
+const PRED_SAVED_MS = 12_000;
 /** The rankings of other filters kept, so a chip undone brings its list back. */
 const PAST_KEPT = 2;
 /** Within this much of the top, a ranking asked for swaps in by itself. */
@@ -201,12 +203,12 @@ export function ForYouScreen() {
   useEffect(() => {
     if (!predComing) return;
     needPred();
-    const t = setTimeout(() => setPredLate(true), PRED_MS);
+    const t = setTimeout(() => setPredLate(true), name && storage.loadRanked(name)?.pred ? PRED_SAVED_MS : PRED_MS);
     return () => {
       clearTimeout(t);
       setPredLate(false);
     };
-  }, [predComing]);
+  }, [predComing, name]);
   const predWait = predComing && !predLate;
   // it ranks by its own profile and fit (src/pred/taste.ts): never today's
   const mine = useMemo(() => (taste ? { ...r, profile: taste.profile, fit: taste.fit } : r), [taste?.profile, taste?.fit, r]); // eslint-disable-line react-hooks/exhaustive-deps

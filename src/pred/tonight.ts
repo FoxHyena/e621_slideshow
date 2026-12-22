@@ -1,12 +1,15 @@
 /** This visit's looks, for what comes next (src/lib/recommend/pred/mood.ts). In memory only: a reload is a new mood. */
 import { longLimits, saysOf, type Look } from "@/lib/recommend/pred/looks";
 import { MOOD_MS, moodOf } from "@/lib/recommend/pred/mood";
+import type { LooksFit } from "@/lib/recommend/pred/model";
 import type { PredLog } from "./log";
 
 /** The list is put in order again after this many looks, at most this often, by the newest FELT_MAX. */
 export const FEEL_EVERY = 4;
 export const FEEL_MS = 8000;
 const FELT_MAX = 150;
+/** Looks before what they're worth is known. */
+const KNOWN_AT = 150;
 
 export interface Tonight {
   felt(l: Look, feats: string[]): void;
@@ -15,7 +18,7 @@ export interface Tonight {
   stop(): void;
 }
 
-export function openTonight(log: Pick<PredLog, "store">, feel: (mood: ReturnType<typeof moodOf>) => void, now: () => number = Date.now): Tonight {
+export function openTonight(log: Pick<PredLog, "store">, feel: (mood: ReturnType<typeof moodOf>) => void, fit: () => LooksFit | null = () => null, now: () => number = Date.now): Tonight {
   let all: { l: Look; feats: string[]; no?: boolean }[] = [];
   let epoch = log.store.get().epoch;
   let last = 0;
@@ -37,7 +40,8 @@ export function openTonight(log: Pick<PredLog, "store">, feel: (mood: ReturnType
       last = now();
       if (log.store.get().epoch !== epoch) return;
       const limit = longLimits(log.store.get().looks);
-      feel(moodOf(all.filter((f) => f.l.at > now() - MOOD_MS).map((f) => ({ feats: f.feats, said: f.no ? null : saysOf(f.l, limit), fav: !!f.l.did?.includes("fav"), no: f.no }))));
+      const known = fit();
+      feel(moodOf(all.filter((f) => f.l.at > now() - MOOD_MS).map((f) => ({ feats: f.feats, said: f.no ? null : saysOf(f.l, limit), fav: !!f.l.did?.includes("fav"), no: f.no })), known && known.n >= KNOWN_AT ? known.sure.long : 1));
     }, 0);
   };
   return {

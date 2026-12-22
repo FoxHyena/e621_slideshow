@@ -20,9 +20,9 @@ export const FOLD_AT = 300;
 const PENDING_MAX = 1000;
 
 const newEpoch = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-/** Whether the sign-in saved on this device is this account's. */
-/** (typed as they like: e621 takes a space for an underscore, and any case) */
+/** A name as e621 reads it: it takes a space for an underscore, and any case. */
 const plain = (name: string | undefined) => name?.trim().replaceAll(" ", "_").toLowerCase();
+/** Whether the sign-in saved on this device is this account's. */
 const signedInHere = (name: string) => plain(storage.loadCredentials()?.username) === plain(name);
 
 export interface PredLog {

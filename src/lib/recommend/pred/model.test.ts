@@ -6,7 +6,7 @@ import { favKey } from "../model";
 import type { Profile } from "../profile";
 import type { Look } from "./looks";
 import { emptyKept, type Kept } from "./memory";
-import { cleanProfile, fitFavorites, fitLooks, FULL_AT, looksSay } from "./model";
+import { auc, cleanProfile, fitFavorites, fitLooks, FULL_AT, looksSay } from "./model";
 
 const E = "rating:e";
 const profile = (feats: Record<string, string[]>): Profile => {
@@ -73,9 +73,35 @@ describe("what looks teach", () => {
     expect(say.pass(post(2, ["bird"]))).toBeGreaterThan(say.pass(post(1, ["fox"])));
   });
   it("trusts them little by little", () => {
-    const trust = (n: number) => looksSay(fitLooks(viewer(n, ["fox"], ["bird"])))!.trust;
+    const trust = (n: number) => looksSay(fitLooks(viewer(n, ["fox"], ["bird"])))!.trust.long;
     expect(trust(30)).toBeCloseTo(30 / FULL_AT);
     expect(trust(900)).toBe(1);
+  });
+  it("doesn't trust looks that foretell nothing, but a Not interested still counts", () => {
+    const k = viewer(400, ["fox"], ["bird"]);
+    // what it was has nothing to do with how long it was looked at
+    let seed = 3;
+    for (const id of Object.keys(k.feats)) k.feats[id] = [(seed = (seed * 48271) % 2147483647) % 2 ? "fox" : "bird", `noise${seed % 5}`, E];
+    const fit = fitLooks(k);
+    expect(Math.max(fit.sure.long, fit.sure.pass)).toBeLessThan(0.4);
+    const nos = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [2000 + i, { at: 1, feats: ["cat", E] }]));
+    expect(looksSay(fitLooks({ ...k, no: nos }))!.trust.pass).toBeGreaterThanOrEqual(0.5);
+  });
+  it("judges them whatever rhythm they came in", () => {
+    const k = emptyKept("e");
+    for (let i = 1; i <= 400; i++) {
+      const good = i % 4 === 0;
+      k.looks.push({ id: i, at: i, s: "feed", m: "image", ms: good ? 10_000 : 500 } as Look);
+      k.feats[i] = [good ? "fox" : "bird", `noise${i % 7}`, E];
+    }
+    expect(fitLooks(k).sure.long).toBe(1);
+  });
+  it("auc: 1 when every yes is above, 0.5 when they're alike, and ties count half", () => {
+    expect(auc([3, 4], [1, 2])).toBe(1);
+    expect(auc([1, 2], [3, 4])).toBe(0);
+    expect(auc([1, 1], [1, 1])).toBe(0.5);
+    expect(auc([2], [1, 2, 3])).toBe(0.5);
+    expect(auc([], [1])).toBe(0.5);
   });
   it("still tells the videos someone replays from the rest, when most are replayed to the cap", () => {
     const k = viewer(90, ["fox"], ["bird"]);

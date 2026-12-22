@@ -13,9 +13,9 @@ export interface Weights {
 /** Taste is 1. How each was settled: docs/pred-mode/LAB.md. Quality is Tune's Taste ↔ Popular. */
 export const BLEND: Omit<Weights, "quality"> = { twins: 0.5, long: 0.5, pass: 0.5 };
 
-/** What the looks say of a post: how likely a long look is, and a pass; `trust` 0 to 1 grows with how many there are. */
+/** What the looks say of a post: how likely a long look is, and a pass; `trust` in each, 0 to 1, grows with how many there are and how well they foretell each other. */
 export interface LooksSay {
-  trust: number;
+  trust: { long: number; pass: number };
   long: (p: Post) => number;
   pass: (p: Post) => number;
 }
@@ -42,11 +42,11 @@ export interface Parts {
 export function blendParts(posts: Post[], taste: (p: Post) => number, twins: ReadonlyMap<number, number>, w: Weights, looks?: LooksSay | null): Parts[] {
   const tastes = percentiles(posts.map(taste));
   const quality = cohortQuality(posts);
-  const long = looks?.trust ? percentiles(posts.map(looks.long)) : null;
-  const pass = looks?.trust ? percentiles(posts.map(looks.pass)) : null;
+  const long = looks?.trust.long ? percentiles(posts.map(looks.long)) : null;
+  const pass = looks?.trust.pass ? percentiles(posts.map(looks.pass)) : null;
   return posts.map((p, i) => {
     const t = w.twins * agreed(twins.get(e6Number(p.id)) ?? 0);
-    const l = long && pass ? looks!.trust * (w.long * long[i] - w.pass * pass[i]) : 0;
+    const l = (long ? looks!.trust.long * w.long * long[i] : 0) - (pass ? looks!.trust.pass * w.pass * pass[i] : 0);
     return { taste: tastes[i], quality: quality[i], twins: t, looks: l, value: tastes[i] + w.quality * quality[i] + t + l };
   });
 }

@@ -45,7 +45,7 @@ export interface Account {
 export async function startPred({ name, id, creds, remember }: Account): Promise<Pred> {
   performance.mark(PRED_MARK);
   const log = await openLog(name, remember);
-  const tonight = openTonight(log, (mood) => each((q) => q instanceof PredQueue && q.feel(mood)));
+  const tonight = openTonight(log, (mood) => each((q) => q instanceof PredQueue && q.feel(mood)), () => taste.store.get()?.looks ?? null);
   const unwatch = watch(
     (look, post) => {
       const by = teamOf(look.id);

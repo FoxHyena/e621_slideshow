@@ -1,6 +1,8 @@
 // Pred mode's lab, step 2: rank each account's window with every arm and count the hidden favorites found.
 //   node scripts/pred/run.mjs score                     the tuning accounts
 //   node scripts/pred/run.mjs score --arms a,b          only these arms (today's For You always runs)
+//   node scripts/pred/run.mjs score --against twins     gains over that arm instead of over today's For You
+//   node scripts/pred/run.mjs score --saved             from .lab-cache/one-<n>.jsonl, made with `score --one <n>`
 //   node scripts/pred/run.mjs score --held "D: ship?"   the held-out accounts; every look is written down
 // Reads .lab-cache/ only. Prints totals and "account N", never a name or an id.
 import { spawn } from "node:child_process";
@@ -15,6 +17,8 @@ process.env.LAB_OFFLINE = "1";
 const PRIVATE = "docs/pred-mode/private";
 const arg = (k: string) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : undefined);
 const names = [BASELINE, ...(arg("--arms")?.split(",") ?? Object.keys(ARMS)).filter((a) => a !== BASELINE)];
+const against = arg("--against") ?? BASELINE;
+if (!names.includes(against)) names.splice(1, 0, against);
 for (const n of names) if (!ARMS[n]) throw new Error(`No arm called ${n}`);
 
 export interface Row {
@@ -74,6 +78,9 @@ async function all() {
   const t = Date.now();
   const todo = [...mine];
   const rows: Row[] = [];
+  if (process.argv.includes("--saved")) {
+    for (const a of todo.splice(0)) rows.push(...readFileSync(`.lab-cache/one-${a.n}.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Row));
+  }
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let a = todo.shift(); a; a = todo.shift()) rows.push(...(await child(a.n)));
   }));
@@ -91,7 +98,7 @@ async function all() {
   const noise = (days: Days, k: Key) =>
     sd(Array.from({ length: SAMPLES }, (_, s) => mean(rows.filter((r) => r.arm === BASELINE && r.days === days && r.sample === s).map((r) => value(r, k)))));
   const gain = (arm: string, days: Days, k: Key): Gain => {
-    const b = per(BASELINE, days, k);
+    const b = per(against, days, k);
     return { gains: per(arm, days, k).map((v, i) => v - b[i]), noise: noise(days, k) };
   };
   const f = (x: number, d = 2) => x.toFixed(d);
@@ -104,15 +111,16 @@ async function all() {
       const [lo, hi] = bootstrap90(g);
       return [arm, {
         "hits in top 20": f(mean(per(arm, days, "top20"))),
-        gain: arm === BASELINE ? "" : `${f(mean(g))} (${f(lo)} to ${f(hi)})`,
-        "better/worse": arm === BASELINE ? "" : `${g.filter((x) => x > 0).length}/${g.filter((x) => x < 0).length}`,
+        gain: arm === against ? "" : `${f(mean(g))} (${f(lo)} to ${f(hi)})`,
+        "better/worse": arm === against ? "" : `${g.filter((x) => x > 0).length}/${g.filter((x) => x < 0).length}`,
         "top 200 %": f(mean(per(arm, days, "top200")), 1),
+        "gain 200": arm === against ? "" : `${f(mean(gain(arm, days, "top200").gains), 1)} (${bootstrap90(gain(arm, days, "top200").gains).map((x) => f(x, 1)).join(" to ")})`,
         "found %": f(mean(per(arm, days, "found")), 1),
         "one artist": f(mean(per(arm, days, "artist")), 1),
       }];
     })));
   }
-  for (const arm of names.slice(1)) console.log(`${arm}: ${verdict(gain(arm, 30, "top20"), [gain(arm, 7, "top20"), gain(arm, 30, "top200"), gain(arm, 7, "top200")])}`);
+  for (const arm of names.filter((a) => a !== against)) console.log(`${arm} against ${against}: ${verdict(gain(arm, 30, "top20"), [gain(arm, 7, "top20"), gain(arm, 30, "top200"), gain(arm, 7, "top200")])}`);
   console.log(`${((Date.now() - t) / 1000).toFixed(0)} s`);
 }
 

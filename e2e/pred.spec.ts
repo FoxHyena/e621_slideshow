@@ -214,7 +214,7 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, { id: 7, favorite_count: 300 }, { id: 8, favorite_count: 300 }, { id: 6, favorite_count: 300 }];
   // 6 and 7 agree on these: one with none of my tags, and one never let in. 8 hides theirs.
   const extra = [
-    { id: 5001, tags: ["clouds"], artist: "cloud_maker", created_at: day(2) },
+    { id: 5001, tags: ["clouds"], artist: "cloud_maker", created_at: day(2), favs: 900 },
     { id: 5003, tags: ["clouds", "young"], created_at: day(2), rating: "e" as const },
   ];
   mock.favsOf[7] = extra.map(mockPost);
@@ -388,4 +388,47 @@ test("compare: half the picks are plain For You's, counted by whose they were, a
   const score = page.getByTestId("pred-score");
   const theirs = saved.today.includes(saved.ids[6]);
   await expect(score).toHaveText(theirs ? /favorited 0 of \d Pred mode picks, and 1 of \d from plain For You\. Too early to tell\./ : /favorited 1 of \d Pred mode picks, and 0 of \d from plain For You\. Too early to tell\./, { timeout: 10_000 });
+});
+
+test("a visit by share link has no Pred mode, records nothing, and a link never carries it", async ({ page }) => {
+  await setup(page, { remember: false });
+  await page.goto("/for-you#u=tester&k=goodkey");
+  await firstRanked(page);
+  await page.locator('[data-testid="post-card"]').nth(1).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(1500);
+  await leave(page);
+  expect(await stored(page)).toEqual({});
+  expect(await page.evaluate((m) => performance.getEntriesByName(m).length, MARK)).toBe(0);
+  // the switch is left out of Settings, as the rest of what needs a sign-in of your own
+  await page.goto("/settings/for-you");
+  await expect(page.getByTestId("for-you-tune")).toBeVisible();
+  await expect(page.getByTestId("pred-mode")).toHaveCount(0);
+});
+
+test("a long scroll with it on: no console line about it, no error, and no slow task of its own", async ({ page }) => {
+  const lines: string[] = [];
+  page.on("console", (m) => lines.push(m.text()));
+  page.on("pageerror", (e) => lines.push(`error: ${e.message}`));
+  await page.addInitScript(() => {
+    const w = window as unknown as { __long: number[] };
+    w.__long = [];
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) w.__long.push(e.duration);
+    }).observe({ type: "longtask", buffered: true });
+  });
+  const mock = await setup(page);
+  mock.setPosts(Array.from({ length: 120 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans", i % 2 ? "scarf" : "hat"], artist: `artist_${i}`, favs: 100 })));
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  await page.evaluate(() => ((window as unknown as { __long: number[] }).__long.length = 0));
+  for (let i = 0; i < 30; i++) {
+    await page.mouse.wheel(0, 500);
+    await page.waitForTimeout(350);
+  }
+  await leave(page);
+  const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long);
+  console.log(`Long tasks over a 30-step scroll with Pred mode on: ${long.length}${long.length ? ` (longest ${Math.max(...long).toFixed(0)} ms)` : ""}`);
+  expect((await looks(page)).length).toBeGreaterThan(5);
+  expect(lines.filter((l) => /^error|pred|twin|look/i.test(l))).toEqual([]);
 });

@@ -29,7 +29,7 @@ describe("blend", () => {
 
   it("lets the looks in by how much they're trusted", () => {
     const w = { quality: 1, twins: 1, long: 1, pass: 0.5 };
-    const say = (trust: number) => ({ trust, long: (p: Post) => Number(p.id), pass: (p: Post) => -Number(p.id) });
+    const say = (t: number) => ({ trust: { long: t, pass: t }, long: (p: Post) => Number(p.id), pass: (p: Post) => -Number(p.id) });
     const plain = blend(posts, taste, new Map(), w);
     expect(blend(posts, taste, new Map(), w, say(0))).toEqual(plain);
     const v = blend(posts, taste, new Map(), w, say(0.5));

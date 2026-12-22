@@ -36,12 +36,13 @@ describe("a good mix", () => {
     const posts = Array.from({ length: 6 }, (_, i) => p(i + 1, "solo"));
     expect(ids(mix(posts, { every: 0 }).posts)).toEqual(ids(posts));
   });
-  it("tries take every tenth slot, once each, and are named as tries", () => {
+  it("tries take every tenth slot after the first twenty, once each, and are named as tries", () => {
     const posts = Array.from({ length: 40 }, (_, i) => p(i + 1, `a${i}`));
     const tries = [p(3, "a2"), p(100, "z"), p(101, "z2"), p(102, "z3")];
     const { posts: out, tried } = mix(posts, { tries, every: 10 });
-    expect([out[9], out[19], out[29]].map((x) => e6Number(x.id))).toEqual([100, 101, 102]);
-    expect([...tried]).toEqual([100, 101, 102]);
-    expect(new Set(ids(out)).size).toBe(43);
+    expect([out[29], out[39]].map((x) => e6Number(x.id))).toEqual([100, 101]);
+    expect([...tried]).toEqual([100, 101]);
+    expect(ids(out).slice(0, 20)).toEqual(ids(posts).slice(0, 20));
+    expect(new Set(ids(out)).size).toBe(42);
   });
 });
