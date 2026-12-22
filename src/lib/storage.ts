@@ -281,6 +281,9 @@ export const storage = {
   loadFollowing: (): unknown => read<unknown>("following", null),
   saveFollowing: (f: unknown) => write("following", f),
   /** For You's last ranked list for an account. Saved only with Remember on; sign-out removes it. */
+  /** Dev mode (src/state/dev.tsx): null until it's found. Of this browser, not of an account. */
+  loadDev: (): boolean | null => read<boolean | null>("dev", null),
+  saveDev: (on: boolean | null): void => void write("dev", on),
   loadRanked: (username: string): RankedList | null => {
     const r = read<RankedList | null>(`ranked:${username}`, null);
     return r &&

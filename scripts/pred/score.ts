@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { bootstrap90, mean, sd, verdict, type Gain } from "../../src/lib/recommend/pred/stats";
 import { ARMS, BASELINE } from "./arms";
 import { load, SAMPLES } from "./load";
-import { WINDOWS, type Account, type Days } from "./data";
+import { windowsOf, type Account, type Days } from "./data";
 
 process.env.LAB_OFFLINE = "1";
 const PRIVATE = "docs/pred-mode/private";
@@ -47,7 +47,7 @@ async function one(n: number) {
   const { accounts, at } = JSON.parse(readFileSync(join(PRIVATE, "accounts.json"), "utf8")) as { accounts: Account[]; at: number };
   const account = accounts.find((a) => a.n === n)!;
   if (account.set !== "tune" && !process.env.LAB_HELD) throw new Error("A held-out account: only through a question, as in --held");
-  for (const days of WINDOWS) {
+  for (const days of windowsOf(account)) {
     const x = await load(account, at, days);
     if (x.pool.hidden.size < 5) continue;
     for (let sample = 0; sample < SAMPLES; sample++) {
@@ -118,7 +118,7 @@ async function all() {
     return { gains: [...each(arm, days, k)].filter(([n]) => b.has(n)).map(([n, v]) => v - b.get(n)!), noise: noise(days, k) };
   };
   const f = (x: number, d = 2) => x.toFixed(d);
-  for (const days of [30, 7] as const) {
+  for (const days of set === "named" ? [] : ([30, 7] as const)) {
     const n = per(BASELINE, days, "top20").length;
     const hidden = mean([...new Map(rows.filter((r) => r.days === days).map((r) => [r.n, r.hidden])).values()]);
     console.log(`\n${days} days, ${n} ${{ tune: "tuning", held: "held-out", fresh: "fresh", similar: "similar", named: "named" }[set]} accounts, ${f(hidden, 0)} hidden favorites each. Noise: ${f(noise(days, "top20"))} in the top 20, ${f(noise(days, "top200"))} points in the top 200.`);
@@ -140,7 +140,7 @@ async function all() {
   if (set === "named") {
     // (what holds for one person is theirs: no average, no verdict)
     for (const a of mine)
-      for (const days of [30, 7] as const) {
+      for (const days of windowsOf(a)) {
         const hidden = rows.find((r) => r.n === a.n && r.days === days)?.hidden;
         console.log(`account ${a.n}, ${days} days, ${hidden ?? "too few"} hidden: ${names.map((arm) => `${arm} ${f(each(arm, days, "top20").get(a.n) ?? NaN)} in 20, ${f(each(arm, days, "top200").get(a.n) ?? NaN, 1)}% in 200`).join("; ")}`);
       }

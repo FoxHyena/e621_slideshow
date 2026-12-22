@@ -156,9 +156,10 @@ An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn
   posts you haven't seen follow.
 - **Compare with For You** (in Tune) weaves both rankings together and counts which one's posts you favorite more.
 - **Does looking time help?** (in Tune) does the same for Pred mode with and without what it learned from how long you look.
+- **Dev mode**, for working on the ranking: tap the app's mark in Settings seven times, and For You shows how it scored each post ([DEV.md](docs/pred-mode/DEV.md)).
 
-On 10 public accounts it had never seen, Pred mode's first 20 posts held 7.7 later favorites on average, against 5.3 for plain For You. On another 10 it made no clear difference (5.8 against 6.0). The gain is
-uneven: a few people gain a lot, most little. That is people with your taste and the mix; what looks add isn't known yet.
+On 10 public accounts it had never seen, Pred mode's first 20 posts held 7.7 later favorites on average, against 5.3 for plain For You. On another 10 it made no clear difference (5.8 against 6.0),
+nor on 10 picked for being like the owner (2.3 against 2.4). The gain is uneven: a few people gain a lot, most little. That is people with your taste and the mix; what looks add isn't known yet.
 
 Looks are kept on this device only, never sent anywhere, and deleted on sign-out or with **Clear what it learned**. Posts tagged `young` are left out
 unless rated safe; everything else follows your own blacklist, ratings and mutes. How it was measured, and what isn't proven yet:

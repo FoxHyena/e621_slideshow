@@ -4,11 +4,10 @@
 // Safe to stop and start again: every answer is kept. Accounts are numbers in everything it prints.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Post } from "../../src/lib/e621/types";
 import { e6Number } from "../../src/lib/ib/ids";
 import { pickSeeds, pickTwins, type Favoriter } from "../../src/lib/recommend/pred/twins";
 import { isExcluded } from "../../src/lib/recommend/pred/young";
-import { DAY, WINDOWS, NEG_POPULAR, NEG_RANDOM, NEG_RANDOM_PAGES, candidates, prepare, type Account } from "./data";
+import { DAY, NEG_POPULAR, NEG_RANDOM, NEG_RANDOM_PAGES, candidates, prepare, seedsBefore, windowsOf, type Account } from "./data";
 import { CACHE, favoriters, findUser, getFavorites, net, searchPosts } from "./net";
 
 const PRIVATE = "docs/pred-mode/private";
@@ -17,7 +16,8 @@ const FILE = join(PRIVATE, "accounts.json");
 const WANT = 24;
 const TUNE = 14;
 const FRESH = 10;
-const SIMILAR = 10;
+/** for each person named */
+const SIMILAR = 7;
 const log = (m: string) => process.stderr.write(`${new Date().toTimeString().slice(0, 8)} ${m} (${net.sent} sent)\n`);
 
 const shuffle = <T>(xs: T[]): T[] => {
@@ -84,7 +84,7 @@ async function chooseFresh(kept: { at: number; accounts: Account[] }): Promise<{
 }
 
 /**
- * `--named`: the people in BACKTEST_USERS, who said yes, and SIMILAR more with their taste: found as twins are, by who favorited the same
+ * `--named`: the people in BACKTEST_USERS, who said yes, and SIMILAR more each with their taste: found as twins are, by who favorited the same
  * lesser-known posts, with ten favorites from the last month (ten from the last week, as the rest have, left one of 83). Nothing is ever tuned on either. Someone in the lab already keeps their number.
  */
 async function chooseNamed(kept: { at: number; accounts: Account[] }): Promise<{ at: number; accounts: Account[] }> {
@@ -97,7 +97,7 @@ async function chooseNamed(kept: { at: number; accounts: Account[] }): Promise<{
     else if (accounts.some((a) => a.id === id)) log(`one of them is account ${accounts.find((a) => a.id === id)!.n} already`);
     else add(id, "named");
   }
-  const want = SIMILAR - accounts.filter((a) => a.set === "similar").length;
+  const want = SIMILAR * accounts.filter((a) => a.set === "named").length - accounts.filter((a) => a.set === "similar").length;
   if (want > 0) {
     const like = new Map<number, number>();
     for (const a of accounts.filter((x) => x.set === "named")) {
@@ -119,7 +119,7 @@ async function chooseNamed(kept: { at: number; accounts: Account[] }): Promise<{
 const named = process.argv.includes("--named");
 const chosen = await chooseAccounts();
 const { at, accounts: everyone } = named ? await chooseNamed(chosen) : process.argv.includes("--fresh") ? await chooseFresh(chosen) : chosen;
-const accounts = named ? everyone.filter((a) => a.set === "named" || a.set === "similar") : everyone;
+const accounts = named ? [...everyone.filter((a) => a.set === "named"), ...everyone.filter((a) => a.set === "similar")] : everyone;
 if (named) log(`${accounts.filter((a) => a.set === "named").length} named, ${accounts.filter((a) => a.set === "similar").length} with their taste`);
 else log(`${accounts.length} accounts: ${accounts.filter((a) => a.set === "tune").length} to tune on, ${accounts.filter((a) => a.set === "held").length} held out, ${accounts.filter((a) => a.set === "fresh").length} fresh`);
 
@@ -137,18 +137,19 @@ for (const a of accounts) {
   isIn(a.n, false);
   try {
     const x = await prepare(a, at);
-    for (const days of WINDOWS) await candidates(x, days);
-    // seeds come from before the longer window, so they suit both
-    const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < at - 30 * DAY && !isExcluded(p)));
-    const by: { favCount: number; by: Favoriter[] }[] = [];
-    for (const s of seeds) by.push({ favCount: s.stats.fav_count, by: await favoriters(e6Number(s.id)) });
-    const twins = pickTwins(by, a.id);
-    let read = 0;
-    for (const t of twins) {
-      const posts: Post[] = await getFavorites(t.id, 1).catch(() => []);
-      if (posts.length) read++;
+    const windows = windowsOf(a);
+    for (const days of windows) await candidates(x, days);
+    let [nSeeds, nTwins, read] = [0, 0, 0];
+    for (const before of new Set(windows.map((days) => seedsBefore(at, days)))) {
+      const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < before && !isExcluded(p)));
+      const by: { favCount: number; by: Favoriter[] }[] = [];
+      for (const s of seeds) by.push({ favCount: s.stats.fav_count, by: await favoriters(e6Number(s.id)) });
+      const twins = pickTwins(by, a.id);
+      for (const t of twins) if ((await getFavorites(t.id, 1).catch(() => [])).length) read++;
+      nSeeds += seeds.length;
+      nTwins += twins.length;
     }
-    log(`account ${a.n} (${a.set}): ${x.favs.length} favorites, ${seeds.length} seeds, ${twins.length} twins, ${read} readable`);
+    log(`account ${a.n} (${a.set}): ${x.favs.length} favorites, ${nSeeds} seeds, ${nTwins} twins, ${read} readable`);
     isIn(a.n, true);
   } catch (e) {
     log(`account ${a.n}: failed, ${e instanceof Error ? e.message : "unknown"}`);

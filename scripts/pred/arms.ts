@@ -16,6 +16,11 @@ type Arm = (x: Loaded, sample: number) => Post[] | Promise<Post[]>;
 
 const today: Arm = (x, s) => rankAll(x.pool.ranked, 1, (r) => learnedScore(r.post, x.learned(s))).map((r) => r.post);
 
+/** Taste from the favorites made before the hidden ones, the newer counting more (`half`: how many newer ones halve a favorite's say). */
+const past = (half: number, quality = 1): Arm => (x, s) => rankAll(x.pool.ranked, quality, (r) => learnedScore(r.post, x.before(s, half))).map((r) => r.post);
+/** Popularity counting less, or more. */
+const popular = (quality: number): Arm => (x, s) => rankAll(x.pool.ranked, quality, (r) => learnedScore(r.post, x.learned(s))).map((r) => r.post);
+
 /** The window's posts your twins favorited that For You's own search didn't find. */
 function fromTwins(x: Loaded, ok: (id: number) => boolean = () => true): Ranked[] {
   const have = new Set(x.pool.ranked.map((r) => x.idOf(r.post)));
@@ -44,7 +49,7 @@ function asked(x: Loaded, n: Map<number, number>): (id: number) => boolean {
 /** Twins, as far as they've earned it by what they agreed on before the window (the app also has the window itself to go by). */
 function trusted(x: Loaded): number {
   const born = new Map([...x.twinFavs.values()].flat().map((p) => [x.idOf(p), Date.parse(p.created_at)]));
-  const before = [...twinCounts(x.twins, x.twinFavs)].filter(([id]) => !x.seeds.has(id) && born.get(id)! < x.at - x.pool.days * DAY && born.get(id)! >= x.at - 60 * DAY);
+  const before = [...twinCounts(x.twins, x.twinFavs)].filter(([id]) => !x.seeds.has(id) && born.get(id)! < x.at - x.pool.days * DAY && born.get(id)! >= x.at - Math.max(60, x.pool.days + 30) * DAY);
   return twinTrust(before, new Set(x.pool.train.map(x.idOf)));
 }
 const earned = (): Arm => (x, s) => {
@@ -136,6 +141,13 @@ export const ARMS: Record<string, Arm> = {
   twins: earned(),
   pred: mixed(earned()),
 
+  past: past(0),
+  "past-1000": past(1000),
+  "past-300": past(300),
+  "past-100": past(100),
+  "popular-25": popular(0.25),
+  "popular-50": popular(0.5),
+  "popular-150": popular(1.5),
   "looks-keen": looks("keen"),
   "looks-random": looks("random"),
   "looks-asleep": looks("asleep"),

@@ -7,7 +7,7 @@
  * ⋯ › Refresh ranks again in the background, keeping the old list until you swap it in.
  */
 import { dividedRows } from "@/lib/feed/layout";
-import { ArrowUp, Eye, MoreHorizontal, RotateCw, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, Eye, FlaskConical, MoreHorizontal, RotateCw, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader, recSteps } from "@/components/Loader";
 import { searchPosts } from "@/lib/e621/client";
@@ -34,6 +34,7 @@ import { getPrefs } from "@/state/prefs";
 import { needPred, predStore, useKept, useTaste } from "@/state/pred";
 import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, setShownList, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
+import { DevList, DevTop, setDev, useDev } from "@/state/dev";
 import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
 import type { Route } from "@/nav/routes";
@@ -359,10 +360,12 @@ export function ForYouScreen() {
     };
   }, [marks, feed]);
   useEffect(() => (next ? reg.retain(next) : undefined), [reg, next]);
-  useStore(feed?.version ?? reg.generation, (v) => v);
+  const version = useStore(feed?.version ?? reg.generation, (v) => v);
+  const dev = useDev();
   useStore(next?.version ?? reg.generation, (v) => v);
 
   const q = feed?.queue;
+  const devList = useMemo(() => (q ? { q } : null), [q, version]); // eslint-disable-line react-hooks/exhaustive-deps -- (new when the list changes)
   const done = q instanceof RecommendedQueue && q.complete;
   // Taste ↔ Popular moved: a ranking still searching takes the new weight for its order; a finished
   // one re-sorts and starts at the top, like a new ranking. Tune is pushed over For You (hidden: no
@@ -519,6 +522,7 @@ export function ForYouScreen() {
 
   return (
     <GridSet value={setGrid}>
+    <DevList value={devList}>
     <div className="screen-frame" data-grid={grid || undefined}>
       {signedIn && <PullToRefresh enabled={visible && !sheet && !play} onRefresh={pull} />}
       <TitleRow title="For You">
@@ -570,6 +574,7 @@ export function ForYouScreen() {
               </button>
             </div>
           )}
+          <DevTop onRank={() => rerank(true)} />
           <Body r={r} ready={ready} feed={feed} planEmpty={plan.length === 0} grid={grid} route={route} onTag={onTag} marks={marks} />
           {!ranking && <PlayFab feed={feed} route={route} />}
           <FilterSheet
@@ -592,6 +597,9 @@ export function ForYouScreen() {
                   onClick={() => void getNav().back().then(() => getNav().push({ screen: { kind: "tune" }, play: null }, { from: "for-you" }))}
                   data-testid="for-you-pred"
                 />
+                {dev !== null && (
+                  <SheetAction icon={FlaskConical} label="Dev mode" line={dev ? "On" : "Off"} onClick={() => void getNav().back().then(() => setDev(!dev))} data-testid="for-you-dev" />
+                )}
                 <SheetAction icon={RotateCw} label="Refresh" onClick={() => void doRefresh()} disabled={!choice || busy} data-testid="for-you-refresh" />
               </div>
             </Dropdown>
@@ -600,6 +608,7 @@ export function ForYouScreen() {
         </>
       )}
     </div>
+    </DevList>
     </GridSet>
   );
 }

@@ -14,6 +14,7 @@ import { GRID, gridRange, indexAt, layoutGrid, layoutRows, mediaHeight, plainRow
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import { tagTargetsChunk } from "@/shell/lazy";
 import { noteHere, type Feed } from "@/state/feeds";
+import { DevSlot } from "@/state/dev";
 import { useInFront, useTilesInView } from "@/state/pred";
 import type { QueueStats } from "@/lib/slideshow/queue";
 import { ErrorPanel, SitePanel, SlowDownPanel, SlowDownRow } from "@/components/State";
@@ -834,6 +835,7 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
             {pages.count}
           </span>
         )}
+        <DevSlot post={post} as="tile" />
       </span>
       <span className="tile-nums" aria-hidden>
         {!ib && (

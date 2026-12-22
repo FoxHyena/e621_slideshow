@@ -3,7 +3,7 @@ import type { Post } from "@/lib/e621/types";
 import { e6Number, type PostId } from "@/lib/ib/ids";
 import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
-import { BLEND, blendParts } from "@/lib/recommend/pred/blend";
+import { BLEND, blendParts, type Parts } from "@/lib/recommend/pred/blend";
 import { FOR_YOU, LOOKS, teamDraft, type Team } from "@/lib/recommend/pred/interleave";
 import { mix, STRETCH, TRY_NEAR, unsure } from "@/lib/recommend/pred/mix";
 import { inMood, type moodOf } from "@/lib/recommend/pred/mood";
@@ -12,7 +12,7 @@ import { askFor } from "@/lib/recommend/pred/twins";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { IdListQueue } from "@/lib/recommend/restore";
 import { byRank, rankAll, type Ranked } from "@/lib/recommend/rank";
-import { RecommendedQueue, type RecFetch, type TagQuery } from "@/lib/recommend/stream";
+import { RecommendedQueue, type Inside, type RecFetch, type TagQuery } from "@/lib/recommend/stream";
 import { kindOf, whyOf, type Kind, type Why } from "@/lib/recommend/pred/why";
 import { blacklistedBy, type BlacklistRule } from "@/lib/query/blacklist";
 import type { RankedList } from "@/lib/storage";
@@ -100,7 +100,7 @@ export class PredQueue extends RecommendedQueue {
   protected override order(found: Ranked[], quality: number, taste: (r: Ranked) => number = (r) => r.score): Ranked[] {
     const of = new Map(found.map((r) => [r.post, r]));
     const mine = this.arrange(found, of, quality, taste, this.o.looks);
-    this.values = mine.values;
+    this.parts = mine.parts;
     this.kinds.clear();
     for (const [id, k] of mine.kinds) this.kinds.set(id, k);
     if (!this.o.coin) {
@@ -139,7 +139,7 @@ export class PredQueue extends RecommendedQueue {
       const kind = tried.has(id) ? "try" : r.score <= 0 && p.twins > 0 ? "twins" : kindOf(p);
       if (kind) kinds.set(id, kind);
     }
-    return { posts: out, kinds, values: new Map(order.map((x) => [e6Number(x.r.post.id), x.p.value])) };
+    return { posts: out, kinds, parts: new Map(order.map((x) => [e6Number(x.r.post.id), x.p])) };
   }
 
   /** Whose each post is, while the two rankings are compared. */
@@ -151,8 +151,14 @@ export class PredQueue extends RecommendedQueue {
       for (const [id, t] of q.teams ?? []) this.teams?.set(id, t);
     }
   }
-  /** what each post was ranked by */
-  private values: ReadonlyMap<number, number> = new Map();
+  /** what each post was ranked by, the highest value first */
+  private parts: ReadonlyMap<number, Parts> = new Map();
+
+  override inside(id?: PostId): Inside {
+    const older = id !== undefined && !super.matchFor(id) && this.after.find((q) => q.matchFor(id));
+    if (older) return older.inside(id);
+    return { ...super.inside(), pred: { parts: this.parts, twins: this.twins, trust: this.o.trust ?? 1, looks: this.o.looks } };
+  }
   /** the first place nobody has come near: the furthest seen, and two screens more. The first STRETCH stay the best guesses (LAB.md, E) */
   private near = STRETCH;
 
@@ -166,7 +172,7 @@ export class PredQueue extends RecommendedQueue {
     const [head, rest] = [this.ranked.slice(0, this.near), this.ranked.slice(this.near)];
     const of = new Map(rest.map((r) => [r.post, r]));
     const posts = rest.map((r) => r.post);
-    const next = inMood(posts, (p) => this.values.get(e6Number(p.id)) ?? 0, mood, {
+    const next = inMood(posts, (p) => this.parts.get(e6Number(p.id))?.value ?? 0, mood, {
       before: head.slice(-STRETCH).map((r) => r.post),
       pinned: this.o.pinned,
       tries: posts.filter((p) => this.kinds.get(e6Number(p.id)) === "try"),
@@ -182,10 +188,10 @@ export class PredQueue extends RecommendedQueue {
   moved = 0;
 
   // (not the filter's `skip`: that counts as snoozed, and a snooze changing would drop the whole ranking)
-  protected override add(batch: Post[]) {
+  protected override add(batch: Post[], from: string) {
     // (a "no" said while this is searching counts in it)
     const { no } = this.o.kept();
-    super.add(batch.filter((p) => !this.o.shown?.has(p.id) && !isExcluded(p) && !isDone(this.kept, e6Number(p.id)) && !no[e6Number(p.id)]));
+    super.add(batch.filter((p) => !this.o.shown?.has(p.id) && !isExcluded(p) && !isDone(this.kept, e6Number(p.id)) && !no[e6Number(p.id)]), from);
   }
 
   protected override goesOn(): boolean {

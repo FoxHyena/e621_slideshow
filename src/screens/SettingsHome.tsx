@@ -19,6 +19,7 @@ import { GooRow } from "./GooRow";
 import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
+import { devTap } from "@/state/dev";
 import { useStore } from "@/state/store";
 
 /** What each Settings group holds, in a muted line under its name (DESIGN.md "Settings"). */
@@ -75,12 +76,15 @@ function AccountRow({ open }: { open: (e: React.MouseEvent) => void }) {
   );
 }
 
-/** The app mark, the name and the version; tapping the mark pops it. */
+/** The app mark, the name and the version; tapping the mark pops it, and seven taps find dev mode. */
 function AppFoot() {
   const ref = useRef<HTMLButtonElement>(null);
   return (
     <div className="app-foot">
-      <button type="button" ref={ref} aria-label="eLicks21" onClick={() => popMark(ref.current?.querySelector(".mark"))}>
+      <button type="button" ref={ref} aria-label="eLicks21" onClick={() => {
+          popMark(ref.current?.querySelector(".mark"));
+          devTap();
+        }}>
         <AppMark />
       </button>
       <Wordmark />

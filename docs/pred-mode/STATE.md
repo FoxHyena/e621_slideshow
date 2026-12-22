@@ -19,4 +19,4 @@ The owner tries it (MORNING.md) and decides. Nothing is merged or deployed.
 - Collection: `node scripts/pred/run.mjs collect [--fresh]`, restartable, about 4 minutes an account, one at a time.
 
 ## Blocked on
-Nothing. `.env.backtest` is missing, so the owner isn't in the lab. The pane isn't signed in, so Pred mode hasn't been run on a real account.
+Nothing. The owner is in the lab since 2026-12-22 (LAB.md). The pane isn't signed in, so Pred mode hasn't been run on a real account.

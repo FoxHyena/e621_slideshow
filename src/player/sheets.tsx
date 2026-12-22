@@ -29,6 +29,7 @@ import { resultsScreen, sitePostUrl } from "@/nav/siteLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
+import { DevSlot } from "@/state/dev";
 import { getPrefs } from "@/state/prefs";
 import { getRec, reasonsOf, reasonTags, shownMarksOf, shownListOf } from "@/state/rec";
 import type { Why as PredWhy } from "@/lib/recommend/pred/why";
@@ -406,6 +407,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
           }}
         />
       )}
+      {forYou && <DevSlot post={post} as="info" list={shownListOf()} />}
       {/* the description, as on the post's page (owner, 2026-11-27: "hitting I on a post doesn't show
           its description") */}
       {post.description?.trim() && (

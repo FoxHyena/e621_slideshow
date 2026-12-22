@@ -24,3 +24,4 @@ Each has a test before its slice ships. `—` means not written yet.
 | 19 | The scoreboard credits the ranker that placed the post, and says "too early" until the difference is real | `interleave.test.ts` (also "two alike are called ahead in fewer than 1 night in 20"); `queue.test.ts` "weaves in plain For You's picks…"; `pred.spec` "compare…" |
 | 20 | First load stays within budget | `budgets.spec.ts` |
 | 21 | A log write takes under 10 ms, and no Pred task runs over 50 ms on a phone | `memory.test.ts` "adding to a full log stays quick"; `mix.test.ts` "stays quick when a few artists…"; `pred.spec` "a long scroll…" (no task over 50 ms) |
+| 22 | Dev mode: hidden until found, no part of any ranking, and its parts add up to the score a post was ranked by | `dev.spec`; `dev/explain.test.ts` |

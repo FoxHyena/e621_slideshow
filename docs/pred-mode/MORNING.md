@@ -9,14 +9,17 @@ Measured by hiding public accounts' latest favorites and counting how many show 
 |---|---|---|---|
 | 10 new ones, looked at once | 5.3 | **7.7** | proven: 7 better, 1 worse |
 | The 10 held out | 6.0 | 5.8 | no clear difference: 2 better, 3 worse |
+| 10 people with your taste | 2.4 | 2.3 | no clear difference: 0 better, 3 worse |
+| You (account 43) | 2.0 | 2.0 | the same |
 
-- **The gain is uneven.** Of the 20 people, two gained 9 posts each, about half barely changed, and one lost 3.5.
+- **For you it is For You with a better mix, so far.** No similar people have earned a say in your ranking yet (LAB.md), and looks start from nothing.
+- **The gain is uneven.** Of the first 20 people, two gained 9 posts each, about half barely changed, and one lost 3.5.
 - **It took two tries.** The first version made the held-out ten worse. Now it trusts people with your taste only as far as they've been right about you.
 
 ## Not proven yet
 - **Learning from how long you look.** The lab has only made-up looks. They did no harm, and no clear good. Only real use can tell: that's what **Does looking time help?**, in Tune, is for.
 - **Tonight's mood.** It never moves the first 20. Someone stopping at random loses a little far down the list.
-- **A signed-in account and a real phone.** I had neither, and your own favorites weren't in the lab.
+- **A signed-in account and a real phone.** I had neither. (An iPhone simulator, yes.)
 
 ## Try it, five minutes
 Here: <http://localhost:3640>. On a phone on the same Wi-Fi: <http://192.168.1.21:3640>. Sign in first; it's a separate sign-in from the real site.

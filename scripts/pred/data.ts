@@ -13,7 +13,11 @@ import { getFavorites, getImplications, getTags, newestPostId, searchPosts } fro
 
 export const DAY = 24 * 3600_000;
 export const WINDOWS = [7, 30] as const;
-export type Days = (typeof WINDOWS)[number];
+export type Days = (typeof WINDOWS)[number] | 90;
+/** The people named are looked at over 90 days too: not everyone favorites what's new. */
+export const windowsOf = (a: Account): readonly Days[] => (a.set === "named" ? [...WINDOWS, 90] : WINDOWS);
+/** Twins are found by favorites from before this: outside the window, whichever it is. */
+export const seedsBefore = (at: number, days: Days) => at - Math.max(30, days) * DAY;
 /** 5 pages are one sample, as in model.ts NEG_QUERIES; 30 give six samples that share no request */
 export const NEG_RANDOM = "date:<30_days_ago order:random";
 export const NEG_RANDOM_PAGES = 30;

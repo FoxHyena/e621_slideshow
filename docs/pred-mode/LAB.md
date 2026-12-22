@@ -155,6 +155,28 @@ luck (−0.17 to 0.91). That sum was worked out afterwards, and the held-out hal
 - Trust in twins is what keeps it safe: someone else's twins now change next to nothing (−0.02 and −0.07).
 - What looks add is still unknown. **Does looking time help?**, in Tune, is how each person finds out. (Compare with For You can't tell: a win there can come from twins alone.)
 
+## The owner, a friend, and ten people with their taste, 2026-12-22
+The owner asked for it. Read at the lab's usual pace; no one of them was tuned on. The two named are also looked at over 90 days (twins found by older favorites then), because account 35 had one favorite from
+the last 30. A first look at account 35 alone had nothing to score; the second came with the 90 days, and nothing of the ranking had changed in between.
+
+| Account | Window | Hidden | Top 20: today, Pred | Top 200 %: today, Pred |
+|---|---|---|---|---|
+| 43 | 7 days | 8 | 2.83, 2.83 | 62.5, 62.5 |
+| 43 | 30 days | 50 | 2.00, 2.00 | 22.0, 23.3 |
+| 43 | 90 days | 121 | 4.83, 5.00 | 12.4, 12.1 |
+| 35 | 90 days | 52 | 0.00, 0.00 | 9.3, 9.3 |
+
+The ten with their taste, once, against today's:
+
+| Part | 30 days, top 20 | Better / worse | 30 days, top 200 | 7 days (3 people), top 20 | Verdict |
+|---|---|---|---|---|---|
+| Twins | −0.02 (−0.05 to 0.00) | 0 / 1 | +0.5 (−0.4 to 1.9) | 0.00 | **unproven** |
+| All of it | −0.10 (−0.22 to −0.02) | 0 / 3 | −0.4 (−1.5 to 1.2) | 0.00 | **unproven**: no gain; a loss smaller than the noise (0.23) |
+
+**Why nothing moves for the two named:** their twins haven't earned a say. For account 43, 8 of the 221 earlier posts two twins agreed on were favorites (4%; trust starts at 5%), so 7 days gets none and 30 days 8%.
+For account 35 no two twins agree on a recent post at all. That is the safety working, and it leaves them with today's order, the artist limit and the tries. **So the gain the fresh ten had does not hold for people like
+these**, and Pred mode stays off by default. No one's looks are in any of this.
+
 ## Can "Does looking time help?" tell? 2026-12-22
 Tuning accounts 1 to 9, 7 days, one sample, the first 300 posts, 200 coin tosses each. Hidden favorites credited to each side:
 

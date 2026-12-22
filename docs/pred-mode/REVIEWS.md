@@ -141,3 +141,15 @@ Nothing serious in the app; plain For You's comparison is as it was. Taken:
 | 5 | Older posts and a reload weren't tested for it | Tested |
 
 Left: an artist can pass the cap where two lists meet (as before, on both sides alike), and a comparison that stays at "Too early to tell" doesn't say why; the counts beside it do.
+
+## Dev mode (2026-12-22, fresh reviewer)
+Nothing for anyone who hasn't found it, but for the last. Taken:
+
+| # | Finding | What was done |
+|---|---|---|
+| 1 | After a post was dismissed, "by score alone" still counted it: the new first said 6 | Only posts still in the list are counted; tested on both queues |
+| 2 | Plain For You's numbers were kept by queue only, so posts found later had none of their own | Made again when the list has posts they don't know; what was ranked keeps the numbers it was ranked by |
+| 3 | Maps of thousands of tags built again for every card, the panel sorting them at every render | Once for each fit and each state of the list; a tile reads only its place and score |
+| 4 | With dev mode off every card drew again when the list changed | It follows the list only once it's on |
+
+Left: the version in Settings can only be tapped, not reached by keyboard. The mark is a button.

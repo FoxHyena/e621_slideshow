@@ -8,7 +8,7 @@ import { notTaste } from "../../src/lib/recommend/weights";
 import { features, learnWeights } from "../../src/lib/recommend/learn";
 import { pickSeeds, pickTwins, type Favoriter, type Twin } from "../../src/lib/recommend/pred/twins";
 import { isExcluded } from "../../src/lib/recommend/pred/young";
-import { candidates, DAY, NEG_POPULAR, NEG_RANDOM, prepare, type Account, type Days, type Pool, type Prepared } from "./data";
+import { candidates, NEG_POPULAR, NEG_RANDOM, prepare, seedsBefore, type Account, type Days, type Pool, type Prepared } from "./data";
 import { CACHE, favoriters, getFavorites, searchPosts } from "./net";
 
 export const SAMPLES = 6;
@@ -18,6 +18,8 @@ export interface Loaded {
   at: number;
   /** For You's learned weights against comparison sample `s` */
   learned: (s: number) => Map<string, number>;
+  /** the same from only the favorites made before every hidden one, a favorite counting half after `half` newer ones (0: all alike) */
+  before: (s: number, half: number) => Map<string, number>;
   twins: Twin[];
   /** the favorites they were found by */
   seeds: Set<number>;
@@ -46,6 +48,25 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
   const fits = new Map<number, Map<string, number>>();
   const dir = join(CACHE, "fits");
   mkdirSync(dir, { recursive: true });
+  // (a hidden favorite is of a post from the window, so it was made in it, and so was every favorite newer than the oldest of them)
+  const oldest = x.favs.reduce((at, p, i) => (pool.hidden.has(e6Number(p.id)) ? i : at), -1);
+  const pastFavs = x.favs.slice(oldest + 1);
+  const past = new Map<string, Map<string, number>>();
+  const before = (s: number, half: number) => {
+    let w = past.get(`${s} ${half}`);
+    if (w) return w;
+    const all = new Set(x.favs.map((p) => e6Number(p.id)));
+    const negs = [...random[s], ...popular].filter((p, i, a) => !isExcluded(p) && !all.has(e6Number(p.id)) && a.findIndex((q) => q.id === p.id) === i);
+    const file = join(dir, `${createHash("sha1").update(JSON.stringify(["before", half, account.id, days, pastFavs.map((p) => p.id), negs.map((p) => p.id)])).digest("hex")}.json`);
+    if (existsSync(file)) w = new Map(JSON.parse(readFileSync(file, "utf8")) as [string, number][]);
+    else {
+      w = learnWeights(pastFavs.map(features), negs.map(features), half ? { weights: [...pastFavs.map((_, i) => 0.5 ** (i / half)), ...negs.map(() => 1)] } : {});
+      for (const t of [...w.keys()]) if (notTaste(t)) w.delete(t);
+      writeFileSync(file, JSON.stringify([...w]));
+    }
+    past.set(`${s} ${half}`, w);
+    return w;
+  };
   const learned = (s: number) => {
     let w = fits.get(s);
     if (w) return w;
@@ -65,11 +86,11 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
   };
 
   const { twins, seeds, twinFavs } = await twinsOf(x, pool);
-  return { month: () => load(account, at, 30), placebo: () => placebo(account, at, pool), pool, at, learned, twins, seeds, twinFavs, idOf: (p) => e6Number(p.id), isArtist: (t) => !notTaste(t) };
+  return { month: () => load(account, at, 30), placebo: () => placebo(account, at, pool), pool, at, learned, before, twins, seeds, twinFavs, idOf: (p) => e6Number(p.id), isArtist: (t) => !notTaste(t) };
 }
 
 async function twinsOf(x: Prepared, pool: Pool): Promise<{ twins: Twin[]; seeds: Set<number>; twinFavs: Map<number, Post[]> }> {
-  const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < x.at - 30 * DAY));
+  const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < seedsBefore(x.at, pool.days)));
   const by: { favCount: number; by: Favoriter[] }[] = [];
   for (const s of seeds) by.push({ favCount: s.stats.fav_count, by: await favoriters(e6Number(s.id)) });
   const twins = pickTwins(by, x.account.id);

@@ -6,6 +6,8 @@ import { acceptPost, type PostFilter, type QueueStats, type SearchProgress, type
 import { learnedScore } from "./learn";
 import { searchPlan, type Implied, type Overrides } from "./weights";
 import { QUALITY_WEIGHT, rankAll, scorePost, type Ranked } from "./rank";
+import type { Parts } from "./pred/blend";
+import type { LooksFit } from "./pred/model";
 import type { PostId } from "@/lib/ib/ids";
 
 /** Most pages of candidates to fetch (8,000 posts). The search usually ends sooner, on a short page. */
@@ -84,6 +86,24 @@ export function recQueries(s: SearchSettings, tiers: string[][], tagLimit: numbe
   ];
 }
 
+/** What a ranking was made of, for dev mode (src/dev). */
+export interface Inside {
+  /** the posts found, in the list's order */
+  ranked: readonly Ranked[];
+  /** the weights it ranked by; null: tag match, by `weights` */
+  learned: Map<string, number> | null;
+  weights: Map<string, number>;
+  implied?: Implied;
+  /** Taste ↔ Popular */
+  quality: number;
+  /** the post as its taste was scored (Filter artists) */
+  taste: (p: Post) => Post;
+  /** the search that found each post first */
+  from: ReadonlyMap<PostId, string>;
+  /** Pred mode's: each post's parts, the highest value first, and what they were made from */
+  pred?: { parts: ReadonlyMap<number, Parts>; twins: ReadonlyMap<number, number>; trust: number; looks: LooksFit | null };
+}
+
 /**
  * A slideshow source that fetches every candidate page in the background, then
  * shows the whole set ranked by taste (learned weights when given) and quality
@@ -107,6 +127,7 @@ export class RecommendedQueue implements SlideQueue {
 
   protected ranked: Ranked[] = [];
   private matches = new Map<PostId, { score: number; reasons: string[] }>();
+  private from = new Map<PostId, string>();
   private filter: PostFilter;
   /** tags whose results ran out before their budget */
   private done = new Set<string>();
@@ -178,6 +199,13 @@ export class RecommendedQueue implements SlideQueue {
     return this.matches.get(id);
   }
 
+  /** What the list with this post in it was made of (or, without one, this list). */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Pred mode's has older lists too
+  inside(id?: PostId): Inside {
+    const { ranked, learned, weights, implied, from, qualityWeight: quality } = this;
+    return { ranked, learned, weights, implied, quality, from, taste: (p) => this.taste(p) };
+  }
+
   remove(id: PostId) {
     const before = this.ranked.length;
     this.ranked = this.ranked.filter((r) => r.post.id !== id);
@@ -246,7 +274,7 @@ export class RecommendedQueue implements SlideQueue {
           if (next.more && i < next.more.length) this.tier.set(next.tag, { i, from: this.round + 1 });
           else this.done.add(next.tag);
         }
-        this.add(batch);
+        this.add(batch, next.tag);
         this.onChange(); // progress only; posts stay hidden until the end
       }
       this.complete = true;
@@ -263,7 +291,7 @@ export class RecommendedQueue implements SlideQueue {
     }
   }
 
-  protected add(batch: Post[]) {
+  protected add(batch: Post[], from: string) {
     for (const post of batch) {
       if (!acceptPost(post, this.filter)) continue;
       // Already a favorite: seen, and it's part of the profile that ranks everything else.
@@ -273,6 +301,7 @@ export class RecommendedQueue implements SlideQueue {
       if (r.score <= 0 && !this.wants(post)) continue;
       this.ranked.push({ post, ...r });
       this.matches.set(post.id, r);
+      this.from.set(post.id, from);
     }
   }
 
