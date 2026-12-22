@@ -2,13 +2,17 @@
 import type { Post } from "@/lib/e621/types";
 import { openLog, peekLog, type PredLog } from "./log";
 export { peekLog };
+import { openTwins, twinApi } from "./twinSync";
 import { watch } from "./watch";
+import type { Credentials } from "@/lib/e621/client";
 import { PredListQueue, PredQueue, type QueueArgs } from "./queue";
 import type { SlideQueue } from "@/lib/slideshow/queue";
 import type { IdListQueue } from "@/lib/recommend/restore";
 
 /** In no other chunk: a test looks for it to prove that nothing of this was fetched with the switch off. */
 export const PRED_MARK = "pred-mode-chunk";
+
+const TWINS_CHECK_MS = 30 * 60_000;
 
 export interface Pred {
   name: string;
@@ -22,14 +26,27 @@ export interface Pred {
   stop(): Promise<void>;
 }
 
-export async function startPred(name: string, remember: boolean): Promise<Pred> {
+export interface Account {
+  name: string;
+  id: number | null;
+  creds: Credentials;
+  remember: boolean;
+}
+
+export async function startPred({ name, id, creds, remember }: Account): Promise<Pred> {
   performance.mark(PRED_MARK);
   const log = await openLog(name, remember);
   const unwatch = watch((l, post) => log.look(l, post), () => void log.flush());
+  // people with your taste: only with Remember, and only for a log that is kept
+  const twins = log.durable && id !== null ? openTwins(name, id, () => log.store.get().epoch, twinApi(creds)) : null;
+  await twins?.load();
+  // behind the page's own requests (the `bg` lane), and looked at again as often as a list could be due
+  void twins?.run();
+  const again = twins && setInterval(() => void twins.run(), TWINS_CHECK_MS);
   return {
     name,
     log,
-    rank: (...args) => new PredQueue(log.store.get(), ...args),
+    rank: (...args) => new PredQueue(log.store.get(), twins?.store.get()?.votes ?? [], ...args),
     replay: (ids, ...rest) => new PredListQueue(log.store.get(), ids, ...rest),
     notInterested(post, queue) {
       log.no(post);
@@ -41,6 +58,8 @@ export async function startPred(name: string, remember: boolean): Promise<Pred> 
     },
     stop() {
       unwatch();
+      twins?.stop();
+      if (again) clearInterval(again);
       return log.stop();
     },
   };

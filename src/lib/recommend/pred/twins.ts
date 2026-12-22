@@ -66,3 +66,29 @@ export function twinVotes(twins: readonly Twin[], favs: ReadonlyMap<number, read
   }
   return votes;
 }
+
+/** The most of them asked for, 100 to a search. */
+export const ASK_MAX = 300;
+const UNIT: Record<string, number> = { day: 1, week: 7, month: 31, year: 366 };
+
+/** The first day (since 1970) a search's date term lets in, or 0 for one this can't tell. */
+export function firstDay(window: string, now: number): number {
+  const today = Math.floor(now / 86_400_000);
+  const ago = /(?:^| )date:>=(\d+)_(day|week|month|year)s?_ago/.exec(window);
+  if (ago) return today - Number(ago[1]) * UNIT[ago[2]] - 1;
+  const named = /(?:^| )date:(day|week|month|year)(?: |$)/.exec(window);
+  if (named) return today - UNIT[named[1]] - 1;
+  const from = /(?:^| )date:(?:>=)?(\d{4}-\d{2}-\d{2})/.exec(window);
+  return from ? Math.floor(Date.parse(from[1]) / 86_400_000) - 1 : 0;
+}
+
+/**
+ * The searches for the posts your twins back most inside `window` (the feed's own rating, score and date terms): the lists have only
+ * numbers and days, and what comes back goes through the feed's own filters like everything else. `votes` come most backed first.
+ */
+export function askFor(votes: readonly (readonly [id: number, vote: number, day: number])[], window: string, now: number): string[] {
+  const from = firstDay(window, now);
+  const ids = votes.filter(([, , day]) => day >= from).slice(0, ASK_MAX).map(([id]) => id);
+  const terms = window.replace(/(?:^| )order:\S+/g, "").trim();
+  return Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => `${terms} id:${ids.slice(i * 100, i * 100 + 100).join(",")}`.trim());
+}

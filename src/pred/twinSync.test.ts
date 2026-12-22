@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeIdb, fakeLocal } from "@/lib/__tests__/fakeIdb";
+import { makePost } from "@/lib/__tests__/fixtures";
+import { e6Id } from "@/lib/ib/ids";
+import type { TwinApi } from "./twinSync";
+
+const DAY = 86_400_000;
+const NOW = 20_000 * DAY + 5000;
+const ME = 1;
+const post = (id: number, daysOld: number, over: Partial<ReturnType<typeof makePost>> = {}, favs = 40) =>
+  makePost({ id: e6Id(id), tagList: ["fox"], created_at: new Date(NOW - daysOld * DAY).toISOString(), stats: { score: { up: 1, down: 0, total: 1 }, fav_count: favs, is_favorited: false }, ...over } as never);
+
+let idb: ReturnType<typeof fakeIdb>;
+let asked: string[];
+const status = (n: number) => Object.assign(new Error("no"), { status: n });
+
+/** Ten old favorites of mine; people 7 and 8 share them all, 9 only one. */
+function api(over: Partial<TwinApi> = {}): TwinApi {
+  return {
+    favorites: async (user) => {
+      asked.push(`favs ${user}`);
+      if (user === ME) return [post(5, 2), ...Array.from({ length: 10 }, (_, i) => post(100 + i, 90))];
+      if (user === 8) throw status(403);
+      return [post(900, 3), post(901, 3, { tags: { general: ["young"] }, rating: "e" }), post(902, 200)];
+    },
+    favoriters: async (id) => {
+      asked.push(`who ${id}`);
+      return [{ id: ME, favorites: 11 }, { id: 7, favorites: 300 }, { id: 8, favorites: 900 }, ...(id === 100 ? [{ id: 9, favorites: 200 }] : [])];
+    },
+    ...over,
+  };
+}
+async function tab(a = api(), now = () => NOW) {
+  vi.resetModules();
+  const { openLog } = await import("./log");
+  const { openTwins } = await import("./twinSync");
+  const { storage } = await import("@/lib/storage");
+  const log = await openLog("Foxy", true, now);
+  const twins = openTwins("Foxy", ME, () => log.store.get().epoch, a, now);
+  await twins.load();
+  return { log, twins, storage };
+}
+
+beforeEach(() => {
+  idb = fakeIdb();
+  asked = [];
+  vi.stubGlobal("indexedDB", idb.indexedDB);
+  vi.stubGlobal("localStorage", fakeLocal());
+  localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "foxy", apiKey: "k" }));
+});
+
+describe("taste twins", () => {
+  it("come from old favorites, are never you, and leave out young and old posts", async () => {
+    const { twins } = await tab();
+    await twins.run();
+    const t = twins.store.get()!;
+    expect(t.twins.map((x) => x.id)).toEqual([7, 8]);
+    expect(t.votes.map(([id]) => id)).toEqual([900]);
+    expect(asked).not.toContain("who 5");
+    // one page of favorites, ten seeds, two lists: one of them hidden by its owner, and skipped
+    expect(asked).toHaveLength(13);
+  });
+
+  it("are kept: a new visit asks nothing, the next day only their lists, the next week everything", async () => {
+    await (await tab()).twins.run();
+    asked = [];
+    const again = await tab();
+    expect(again.twins.store.get()?.votes).toHaveLength(1);
+    await again.twins.run();
+    expect(asked).toEqual([]);
+    await (await tab(api(), () => NOW + 1.5 * DAY)).twins.run();
+    expect(asked).toEqual(["favs 7", "favs 8"]);
+    asked = [];
+    await (await tab(api(), () => NOW + 8 * DAY)).twins.run();
+    expect(asked).toHaveLength(13);
+  });
+
+  it("asks at most 45 times for twins and 25 for their lists", async () => {
+    const full = Array.from({ length: 320 }, (_, i) => post(10_000 + i, 90));
+    const { twins } = await tab(
+      api({
+        favorites: async (u) => (asked.push(`favs ${u}`), full),
+        favoriters: async (id) => (asked.push(`who ${id}`), Array.from({ length: 100 }, (_, i) => ({ id: 50 + i, favorites: 500 }))),
+      }),
+    );
+    await twins.run();
+    expect(asked.filter((a) => a === `favs ${ME}`)).toHaveLength(5);
+    expect(asked.filter((a) => a.startsWith("who"))).toHaveLength(40);
+    expect(asked).toHaveLength(70);
+  });
+
+  it("a round that fails keeps what was there and goes on next time", async () => {
+    let down = true;
+    const base = api();
+    const a = api({ favorites: async (u, p) => { if (u === 7 && down) throw status(0); return base.favorites(u, p); } });
+    const { twins } = await tab(a);
+    await twins.run();
+    expect(twins.store.get()?.twins).toHaveLength(2);
+    expect(twins.store.get()?.votes).toEqual([]);
+    down = false;
+    asked = [];
+    await twins.run();
+    expect(asked).toEqual(["favs 7", "favs 8"]);
+    expect(twins.store.get()?.votes).toHaveLength(1);
+  });
+
+  it("a sign-out or Clear while it asks leaves nothing behind", async () => {
+    for (const how of ["out", "clear"]) {
+      let release = () => {};
+      const gate = new Promise<void>((r) => (release = r));
+      const base = api();
+      const t = await tab(api({ favoriters: async (id) => { await gate; return base.favoriters(id); } }));
+      const round = t.twins.run();
+      if (how === "out") {
+        t.storage.saveCredentials(null);
+        await t.storage.purgePred();
+      } else await t.log.clear();
+      release();
+      await round;
+      expect(idb.data.get("twins:foxy") ?? idb.data.get("twins:Foxy"), how).toBeUndefined();
+      expect(t.twins.store.get(), how).toBeNull();
+      localStorage.setItem("e6ss:v1:creds", JSON.stringify({ username: "foxy", apiKey: "k" }));
+    }
+  });
+});

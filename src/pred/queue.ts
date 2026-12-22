@@ -3,21 +3,61 @@ import type { Post } from "@/lib/e621/types";
 import { e6Number, type PostId } from "@/lib/ib/ids";
 import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
+import { blend } from "@/lib/recommend/pred/blend";
+import { askFor } from "@/lib/recommend/pred/twins";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { IdListQueue } from "@/lib/recommend/restore";
-import { RecommendedQueue } from "@/lib/recommend/stream";
+import { byRank, type Ranked } from "@/lib/recommend/rank";
+import { RecommendedQueue, type RecFetch, type TagQuery } from "@/lib/recommend/stream";
+import type { Vote } from "./twinSync";
 
 export type QueueArgs = ConstructorParameters<typeof RecommendedQueue>;
 
+/** How much your twins count beside taste's 1 (docs/pred-mode/LAB.md). */
+export const TWIN_WEIGHT = 0.5;
+const TWINS = "twins";
+
+/** Today's searches, and one for what your twins have in the same window, under the same rating, score and date terms. */
+function withTwins(queries: TagQuery[], votes: readonly Vote[]): TagQuery[] {
+  const window = queries.find((q) => q.tag === "popular")?.query;
+  const lists = window === undefined ? [] : askFor(votes, window, Date.now());
+  if (!lists.length) return queries;
+  return [...queries, { tag: TWINS, query: lists[0], pages: lists.length, more: lists.slice(1) }];
+}
+
+/** The twins' lists are an extra: one that fails brings nothing, and the ranking goes on. */
+const softly = (queries: TagQuery[], fetch: RecFetch): RecFetch => {
+  const extra = new Set(queries.filter((q) => q.tag === TWINS).flatMap((q) => [q.query, ...(q.more ?? [])]));
+  return async (query, page, limit) => {
+    if (!extra.has(query)) return fetch(query, page, limit);
+    return fetch(query, page, limit).catch(() => []);
+  };
+};
+
 export class PredQueue extends RecommendedQueue {
-  private hidden = new Hidden<PredQueue["ranked"][number]>((r) => r.post.id);
+  private hidden = new Hidden<Ranked>((r) => r.post.id);
+  private votes: ReadonlyMap<number, number>;
 
   constructor(
     /** what was kept when this ranking began: posts seen while you read it stay in it */
     private kept: Kept,
-    ...args: QueueArgs
+    votes: readonly Vote[],
+    ...[queries, fetch, ...rest]: QueueArgs
   ) {
-    super(...args);
+    const all = withTwins(queries, votes);
+    super(all, softly(all, fetch), ...rest);
+    this.votes = new Map(votes.map(([id, v]) => [id, v]));
+  }
+
+  protected override wants = (post: Post) => this.votes.has(e6Number(post.id));
+
+  protected override order(found: Ranked[], quality: number, taste: (r: Ranked) => number = (r) => r.score): Ranked[] {
+    const of = new Map(found.map((r) => [r.post, r]));
+    const v = blend(found.map((r) => r.post), (p) => taste(of.get(p)!), this.votes, { quality, twins: TWIN_WEIGHT });
+    return found
+      .map((r, i) => ({ r, v: v[i] }))
+      .sort((a, b) => b.v - a.v || byRank(a.r, b.r))
+      .map(({ r }) => r);
   }
 
   // (not the filter's `skip`: that counts as snoozed, and a snooze changing would drop the whole ranking)

@@ -266,7 +266,7 @@ export class RecommendedQueue implements SlideQueue {
       if (post.stats.is_favorited) continue;
       if (this.muted.size && allTags(post).some((t) => this.muted.has(t))) continue;
       const r = scorePost(this.taste(post), this.weights, this.implied);
-      if (r.score <= 0) continue;
+      if (r.score <= 0 && !this.wants(post)) continue;
       this.ranked.push({ post, ...r });
       this.matches.set(post.id, r);
     }
@@ -290,9 +290,17 @@ export class RecommendedQueue implements SlideQueue {
     return true;
   }
 
+  /** A post none of whose tags match, that belongs in the list all the same (Pred mode's twins). */
+  protected wants: (post: Post) => boolean = () => false;
+
   private rank() {
     const learned = this.learned;
-    this.ranked = rankAll(this.ranked, this.qualityWeight, learned ? (r) => learnedScore(this.taste(r.post), learned) : undefined);
+    this.ranked = this.order(this.ranked, this.qualityWeight, learned ? (r) => learnedScore(this.taste(r.post), learned) : undefined);
+  }
+
+  /** The list's order. */
+  protected order(found: Ranked[], quality: number, taste?: (r: Ranked) => number): Ranked[] {
+    return rankAll(found, quality, taste);
   }
 
   /** What a post's taste is scored on: all of it, or (Filter artists) all but who drew it. */

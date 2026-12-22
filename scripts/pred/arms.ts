@@ -2,7 +2,8 @@
 import type { Post } from "../../src/lib/e621/types";
 import { mediaKind } from "../../src/lib/e621/types";
 import { learnedScore } from "../../src/lib/recommend/learn";
-import { cohortQuality, percentiles, rankAll, type Ranked } from "../../src/lib/recommend/rank";
+import { rankAll, type Ranked } from "../../src/lib/recommend/rank";
+import { blend } from "../../src/lib/recommend/pred/blend";
 import { twinVotes } from "../../src/lib/recommend/pred/twins";
 import { DAY } from "./data";
 import type { Loaded } from "./load";
@@ -33,15 +34,10 @@ function fromTwins(x: Loaded): Ranked[] {
 const twins = (w: number, more: boolean, how: "share" | "rare" = "share"): Arm => (x, s) => {
   const all = more ? [...x.pool.ranked, ...fromTwins(x)] : x.pool.ranked;
   const votes = twinVotes(x.twins, x.twinFavs);
-  const taste = percentiles(all.map((r) => learnedScore(r.post, x.learned(s))));
-  const quality = cohortQuality(all.map((r) => r.post));
-  const back = all.map((r) => {
-    const v = votes.get(x.idOf(r.post)) ?? 0;
-    return how === "rare" ? v / Math.log2(4 + r.post.stats.fav_count) : v;
-  });
-  const top = Math.max(...back, 1e-9);
+  if (how === "rare") for (const r of all) votes.set(x.idOf(r.post), (votes.get(x.idOf(r.post)) ?? 0) / Math.log2(4 + r.post.stats.fav_count));
+  const v = blend(all.map((r) => r.post), (p) => learnedScore(p, x.learned(s)), votes, { quality: 1, twins: w });
   return all
-    .map((r, i) => ({ post: r.post, v: taste[i] + quality[i] + w * Math.sqrt(back[i] / top) }))
+    .map((r, i) => ({ post: r.post, v: v[i] }))
     .sort((a, b) => b.v - a.v || x.idOf(b.post) - x.idOf(a.post))
     .map((r) => r.post);
 };

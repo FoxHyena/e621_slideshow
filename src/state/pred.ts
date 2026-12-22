@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import type { Post } from "@/lib/e621/types";
 import type { Did } from "@/lib/recommend/pred/looks";
 import type { Kept } from "@/lib/recommend/pred/memory";
-import type { Pred } from "@/pred";
+import type { Account, Pred } from "@/pred";
 import { afterFirstPictures } from "@/shell/lazy";
 import { getPrefs } from "./prefs";
 import { getSession } from "./session";
@@ -80,10 +80,10 @@ let hurry = () => {};
 export const needPred = (): void => hurry();
 
 /** Whose Pred mode should be running, or null: the switch on, signed in to e621, and not by a share link. */
-function wanted(): { key: string; name: string; remember: boolean } | null {
+function wanted(): { key: string; account: Account } | null {
   const { user, creds, link, remember } = getSession().store.get();
   if (!getPrefs().store.get().search.pred || !creds || !user || link) return null;
-  return { key: `${user.name}\n${remember}`, name: user.name, remember };
+  return { key: `${user.name}\n${user.id}\n${remember}\n${creds.apiKey}`, account: { name: user.name, id: user.id, creds, remember } };
 }
 
 /** Starts and stops it as the switch and the sign-in change (the Shell, once). */
@@ -104,7 +104,7 @@ export function runPred(): () => void {
       if (asked || off) return;
       asked = true;
       import("@/pred")
-        .then((m) => m.startPred(w.name, w.remember))
+        .then((m) => m.startPred(w.account))
         .then(
           (pred) => (off ? void pred.stop() : predStore.set({ on: true, pred, failed: false })),
           () => off || predStore.set({ on: true, pred: null, failed: true }),
