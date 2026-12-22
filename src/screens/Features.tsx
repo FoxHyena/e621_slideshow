@@ -7,7 +7,7 @@
  * in Settings' chunk (a chunk of its own costs the first load its name).
  */
 import { postParam } from "@/nav/routes";
-import { Ban, ChevronLeft, ChevronRight, Download, ExternalLink, Maximize, Play, Rss, Search, ShieldCheck, Sparkle, Users, type LucideIcon } from "lucide-react";
+import { Ban, ChevronLeft, ChevronRight, Download, ExternalLink, Eye, Maximize, Play, Rss, Search, ShieldCheck, Sparkle, Users, type LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { toast } from "@/shell/toast";
 import { getNav } from "@/nav/history";
@@ -31,6 +31,7 @@ function Pages() {
 const ICONS: Record<string, LucideIcon | ComponentType> = {
   "feature-following": Rss,
   "feature-for-you": Sparkle,
+  "feature-pred": Eye,
   "feature-artists": Users,
   "feature-search": Search,
   "feature-play": Play,

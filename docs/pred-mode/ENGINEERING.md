@@ -80,7 +80,8 @@ out the "no"s and §3's posts. Older posts, mood and new scoring wait for the ne
 ## Twins (`src/pred/twinSync.ts`)
 In the `bg` lane, resumable, only with Remember. **Who** they are is found weekly: up to 5 pages of older favorites (seeds need a favorite count, which the app
 doesn't keep) and 40 seeds. **What** they favorited is read daily: 25 lists. A ranking adds 1 or 2 `id:` pages. Kept: twin ids, likeness, and the posts at
-least two of them have, with how many. Names are never read. A failed or hidden list is skipped. For You never waits for it.
+least two of them have, with how many; and, until a round is done, how far it got (a day at most), so a short visit isn't lost. A failed round waits 15 minutes, then
+longer each time. Names are never read. A failed or hidden list is skipped. For You never waits for it.
 
 ## Tonight's mood (`mood.ts`, `src/pred/tonight.ts`)
 This visit's looks, in memory only, the newest 150 of the last 45 minutes. After every 4 looks, at most every 8 seconds, the part of the list two screens below
@@ -90,7 +91,9 @@ artist cap goes on across the join. The first 20 posts never move, and someone w
 ## The scoreboard (`interleave.ts`)
 `search.predCompare`, off. A ranking is then a team draft of Pred mode's order and plain For You's: each round a coin says who picks first, each adds its best
 post not in yet. Each look keeps who placed its post (`Look.by`), and `RankedList.teams` keeps it over a reload. A post counts once, for whoever placed it when
-it was first seen. Nothing is said before 100 picks each and 12 favorites, then only at z ≥ 2.58, because it is looked at again and again.
+it was first seen. Posts one side
+adds after the other has run out are nobody's. Nothing is said before 100 posts each and 12 favorites, then only at 20 to 1 evidence (a running Bayes factor), which
+stays honest however often it is looked at. "Plain For You" is today's formula on Pred mode's own fit.
 
 ## Which posts were in front
 - Feed: an effect of its own in FeedView, from the middle card, with a cleanup, e621 posts only. (`noteHere` says null at the top of the list.)

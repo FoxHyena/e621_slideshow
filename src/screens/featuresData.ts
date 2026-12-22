@@ -21,6 +21,7 @@ export const FEATURE_GROUPS: [string, FeatureRow[]][] = [
     [
       { title: "Following", line: "New posts from the artists you follow", go: { tab: "following" }, testId: "feature-following" },
       { title: "For You", line: "Picked from your favorites, in your browser", go: { tab: "for-you" }, testId: "feature-for-you" },
+      { title: "Pred mode", line: "For You, learning from how long you look", go: { settings: "for-you" }, testId: "feature-pred" },
       { title: "Artists", line: "Finds artists you favorite but do not follow", go: { tab: "artists" }, testId: "feature-artists" },
       { title: "Search", line: "Tags, saved searches and filters", go: { search: true }, testId: "feature-search" },
     ],
