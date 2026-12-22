@@ -359,17 +359,18 @@ export function FeedView({
   // Posts hidden above the view (a new blacklist line), a list read again or a new width move the cards: keep the first
   // card in view where it was, so what's under your finger stays put (UX §5 "hides in place"). If that one is gone (a
   // favorite taken back), the next one that is still here.
-  const keep = useRef<{ id: PostId; top: number }[]>([]);
+  const keep = useRef<{ grid: boolean; cards: { id: PostId; top: number }[] } | null>(null);
   useLayoutEffect(() => {
-    if (!grid && !isLocked())
-      for (const k of keep.current) {
+    const at = grid ? (i: number) => Math.floor(i / tiles.cols) * tiles.pitch : topOf;
+    if (keep.current?.grid === grid && !isLocked())
+      for (const k of keep.current.cards) {
         const i = posts.findIndex((p) => p.id === k.id);
         if (i < 0) continue;
-        if (topOf(i) !== k.top) window.scrollBy(0, topOf(i) - k.top);
+        if (at(i) !== k.top) window.scrollBy(0, at(i) - k.top);
         break;
       }
-    const i = rows.length && view.top > 0 ? postAt(Math.min(indexAt(layout, view.top), rows.length - 1)) : -1;
-    keep.current = i >= 0 && !grid ? posts.slice(i, i + 4).map((p, k) => ({ id: p.id, top: topOf(i + k) })) : [];
+    const i = !rows.length || view.top <= 0 ? -1 : grid ? Math.floor(view.top / tiles.pitch) * tiles.cols : postAt(Math.min(indexAt(layout, view.top), rows.length - 1));
+    keep.current = i >= 0 ? { grid, cards: posts.slice(i, i + 4).map((p, k) => ({ id: p.id, top: at(i + k) })) } : null;
   });
 
   // The grid switched on or off: the page's offset alone would land somewhere else (the grid is far
@@ -443,7 +444,7 @@ export function FeedView({
     if (!Number.isFinite(top)) return;
     const listTop = el.getBoundingClientRect().top + window.scrollY;
     window.scrollTo(0, Math.max(0, listTop + top - REVEAL_GAP));
-    keep.current = [];
+    keep.current = null;
     // a saved place still being looked for doesn't take the view back later
     restored.current = true;
   });

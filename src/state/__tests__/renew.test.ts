@@ -43,7 +43,11 @@ class Fake implements Partial<SlideQueue> {
     private pages: Page[],
     private onChange: () => void = () => {},
   ) {}
-  async ensure(i: number): Promise<void> {
+  private under: Promise<void> | null = null;
+  ensure(i: number): Promise<void> {
+    return (this.under ??= this.fill(i).finally(() => (this.under = null)));
+  }
+  private async fill(i: number): Promise<void> {
     if (this.exhausted || this.error || this.posts.length > i + 1) return;
     this.asks++;
     this.loading = true;
@@ -153,6 +157,19 @@ describe("registry.renew", () => {
     expect(await a).toEqual({ ok: true });
     expect(await b).toEqual({ ok: true });
     expect(made).toHaveLength(2);
+  });
+
+  it("asked while its first page is still loading, it joins that read, which a heart since may not be in", async () => {
+    const { reg, get, made } = setup([]);
+    const old = get();
+    void old.queue.ensure(0);
+    let swapped = 0;
+    const r = reg.renew(old, { swapped: () => void swapped++ });
+    expect(made).toHaveLength(1);
+    made[0].answer([3]);
+    expect(await r).toEqual({ ok: true });
+    expect(get()).toBe(old);
+    expect(swapped).toBe(0);
   });
 
   it("reads on to the reader's place before it takes over", async () => {

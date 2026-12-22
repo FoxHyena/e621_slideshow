@@ -1105,3 +1105,22 @@ artist, Artists, post-more, toast): all pass but the two Chrome-only failures th
 
 **Left out:** no e2e for a re-launch with a saved first page, or for two tabs; both are unit-tested (`snooze-feeds.test.ts`,
 `snooze.test.ts`).
+
+
+## Lists stay while they are read again, round 1 (2026-12-21, audit slice 1)
+
+A fresh reviewer had the diff and the spec only. Nothing important found. Taken:
+
+1. **A heart given while Favorites' first page was still loading counted as read.** `renew` joined that read and said `swapped`, though it
+   had begun before the heart. It joins without saying so now, and the next visit reads the list again. Test: `renew.test.ts`.
+2. **Grid view didn't keep the reader's place** when a favorite above had gone. FeedView keeps the row of the first tile in view, as it
+   keeps a card. Test: `keep-list.spec.ts` (Favorites as a grid).
+
+Not taken, with why:
+
+- **⋯ › Refresh with its sheet still locking the scroll wouldn't go to the top.** `FollowingSheets` waits for `back()` first, so the lock is
+  off; `following.spec.ts` "⋯ › Refresh starts the feed again from the top" passes.
+- **Marking all as seen during Both's read brings New back.** The counts and dots read the marks in the store, not the feed's thresholds;
+  only the divider stands where the refresh began.
+- **An account switched during the scroll to the top (under a second) sends one read with the old key.** Nothing of it is shown.
+- **An empty answer empties the list.** Meant: it is the site's answer, not a failure.

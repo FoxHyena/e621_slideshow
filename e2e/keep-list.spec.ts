@@ -323,6 +323,36 @@ test("the switch mid-refresh: the other site's Following shows, and the first on
   await expect.poll(async () => (await ids(page)).some((n) => n > 0)).toBe(true);
 });
 
+test("Favorites as a grid: favorites above taken back leave the reader's row where it was", async ({ page }) => {
+  const net = await setup(page, "e6", { e6: e6Specs(150) });
+  await page.goto("/favorites");
+  await cards(page).first().getByTestId("card-fav").click();
+  await expect.poll(() => net.e6.favorites.length).toBe(1);
+  await page.getByRole("button", { name: "Show as grid" }).click();
+  const tiles = page.locator("[data-testid=grid-tile]:visible");
+  await expect(tiles.first()).toBeVisible();
+  await page.mouse.move(180, 400);
+  await page.mouse.wheel(0, 2500);
+  await page.waitForTimeout(500);
+  const place = () =>
+    tiles.evaluateAll((els) => {
+      const e = els.find((x) => x.getBoundingClientRect().bottom > 120)!;
+      return { id: e.getAttribute("data-post-id"), top: Math.round(e.getBoundingClientRect().top) };
+    });
+  const before = await place();
+  // two rows' worth gone from the top of e621's list, taken back elsewhere
+  net.e6.favSearch = e6Specs(150).slice(6).map(mockPost);
+  const asked = net.asks;
+  await page.locator(`[data-testid=grid-tile][data-post-id="${before.id}"]`).click({ button: "right" });
+  await page.getByTestId("sheet-post").getByTestId("open-post").click();
+  await expect(page).toHaveURL(/\/post\//);
+  await page.goBack();
+  await expect.poll(() => net.asks).toBeGreaterThan(asked);
+  await page.waitForTimeout(1000);
+  const after = await tiles.evaluateAll((els, id) => Math.round(els.find((x) => x.getAttribute("data-post-id") === id)!.getBoundingClientRect().top), before.id);
+  expect(Math.abs(after - before.top)).toBeLessThanOrEqual(2);
+});
+
 test("Retry on Both's row: the side that answered stays on show while both are read again", async ({ page }) => {
   const net = await setup(page, "both");
   net.down = "ib";

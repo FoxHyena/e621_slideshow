@@ -276,11 +276,8 @@ export function createRegistry(
       const under = renewals.get(f);
       if (under) return under.done;
       const q = f.queue;
-      // still on its first page: that is the fresh list
-      if (q.loading && q.posts.length === 0) {
-        swapped?.(f);
-        return q.ensure(0).then(() => ({ ok: true }));
-      }
+      // still on its first page: that is the fresh list, as of when it began (so not `swapped`: a heart since may not be in it)
+      if (q.loading && q.posts.length === 0) return q.ensure(0).then(() => ({ ok: true }));
       const next = build ? build({ ...api, custom: (key, make, opts) => create(key, null, (onChange) => make(onChange, rules), opts?.keep) }) : create(f.key, f.spec, f.make, f.keep);
       const r = { next, done: Promise.resolve<Renewed>({ ok: false }) };
       renewals.set(f, r);
