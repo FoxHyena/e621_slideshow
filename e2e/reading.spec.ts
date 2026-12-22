@@ -143,44 +143,66 @@ test("More from is asked once a visit: Back shows it as it was", async ({ page }
   expect(asked()).toBe(n);
 });
 
-test("another account's copy of a post isn't used: signed out, the page asks e621", async ({ page }) => {
-  const mock = await setup(page, true);
-  await page.goto("/search?tags=wolf");
-  await expect(cards(page).first()).toBeVisible();
-  const id = await cards(page).nth(1).getAttribute("data-post-id");
-  const to = (path: string) =>
-    page.evaluate((p) => {
-      history.pushState(null, "", p);
-      dispatchEvent(new PopStateEvent("popstate"));
-    }, path);
-  await to("/settings/account");
-  await page.getByTestId("sign-out").click();
-  await page.getByTestId("sign-out-confirm-e6").click();
-  await expect(page.getByTestId("sign-out")).toHaveCount(0);
-  await to(`/post/${id}`);
-  await expect.poll(() => mock.searches.filter((s) => s.tags === `id:${id}`).length).toBeGreaterThan(0);
-});
+for (const link of [false, true])
+  test(`another account's copy of a post isn't used: signed out${link ? " of a shared link" : ""}, the page asks e621`, async ({ page }) => {
+    const mock = await setup(page, !link);
+    // (an account blacklist would leave with the account, and start every list over)
+    await page.route(/users\/me\.json/, (r) =>
+      r.request().headers().authorization ? r.fulfill({ json: { id: 42, name: "tester", blacklisted_tags: "", tag_query_limit: 40 }, headers: { "access-control-allow-origin": "*" } }) : r.fallback(),
+    );
+    await page.goto(`/search?tags=wolf${link ? "#u=tester&k=goodkey" : ""}`);
+    await expect(cards(page).first()).toBeVisible();
+    const id = await cards(page).nth(1).getAttribute("data-post-id");
+    const to = (path: string) =>
+      page.evaluate((p) => {
+        history.pushState(null, "", p);
+        dispatchEvent(new PopStateEvent("popstate"));
+      }, path);
+    await to("/settings/account");
+    await page.getByTestId("sign-out").click();
+    await page.getByTestId("sign-out-confirm-e6").click();
+    await expect(page.getByTestId("sign-out")).toHaveCount(0);
+    await to(`/post/${id}`);
+    await expect.poll(() => mock.searches.filter((x) => x.tags === `id:${id}`).length).toBeGreaterThan(0);
+  });
 
-test("a list that failed offline asks again on coming back to it, once the device is online", async ({ page, context }) => {
-  const mock = await setup(page);
-  await page.goto("/search?tags=wolf");
-  await expect(cards(page).first()).toBeVisible();
-  mock.searchFails = () => true;
-  await context.setOffline(true);
-  await page.mouse.move(180, 400);
-  const failed = page.locator("[data-testid=feed-more-failed]:visible");
-  await expect(async () => {
-    await page.mouse.wheel(0, 4000);
-    await expect(failed).toBeVisible({ timeout: 300 });
-  }).toPass({ timeout: 20_000 });
-  await cards(page).last().getByTestId("card-open").evaluate((e: HTMLElement) => e.click());
-  await expect(page).toHaveURL(/\/post\//);
-  mock.searchFails = () => false;
-  await context.setOffline(false);
-  await page.goBack();
-  await expect(page).toHaveURL(/tags=wolf/);
-  await expect(failed).toHaveCount(0);
-});
+for (const hidden of [false, true])
+  test(`a list whose next page failed offline ${hidden ? "after" : "before"} you opened a post asks again on coming back, once online`, async ({ page, context }) => {
+    const mock = await setup(page);
+    let fail = false;
+    let asked = 0;
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    await page.route(/\/posts\.json/, async (route) => {
+      if (!fail || !new URL(route.request().url()).searchParams.get("tags")?.includes("wolf")) return route.fallback();
+      asked++;
+      if (hidden) await gate;
+      await route.abort("internetdisconnected");
+    });
+    await page.goto("/search?tags=wolf");
+    await expect(cards(page).first()).toBeVisible();
+    fail = true;
+    await page.mouse.move(180, 400);
+    await expect(async () => {
+      await page.mouse.wheel(0, 4000);
+      await page.waitForTimeout(200);
+      expect(asked).toBeGreaterThan(0);
+    }).toPass({ timeout: 20_000 });
+    const failed = page.locator("[data-testid=feed-more-failed]:visible");
+    if (!hidden) await expect(failed).toBeVisible();
+    await cards(page).last().getByTestId("card-open").evaluate((e: HTMLElement) => e.click());
+    await expect(page).toHaveURL(/\/post\//);
+    await context.setOffline(true);
+    release();
+    await page.waitForTimeout(300);
+    fail = false;
+    const before = mock.searches.length;
+    await context.setOffline(false);
+    await page.goBack();
+    await expect(page).toHaveURL(/tags=wolf/);
+    await expect.poll(() => mock.searches.slice(before).filter((x) => x.tags.includes("wolf")).length).toBeGreaterThan(0);
+    await expect(failed).toHaveCount(0);
+  });
 
 test("Following's Play says what it plays: the new posts at the top, from here once scrolled", async ({ page }) => {
   const mock = await setup(page, true);

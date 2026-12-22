@@ -405,12 +405,18 @@ export function getFeeds(): Registry {
       return x.link || !x.creds ? null : `${x.creds.username}\n${x.creds.apiKey}`;
     };
     let account = who();
+    // a link's sign-in too: it is none of the accounts above, yet its posts carry its hearts
+    const whose = () => session.get().creds?.apiKey;
+    let key = whose();
     session.subscribe(() => {
+      if (whose() !== key) {
+        key = whose();
+        reg.accountLeft();
+      }
       const next = who();
       if (next === account) return;
       const had = account;
       account = next;
-      reg.accountLeft();
       if (had !== null) reg.dropKept();
       // Both holds this account too (its e621 child was made with the old key)
       reg.dropWhere("both:");

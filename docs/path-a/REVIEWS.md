@@ -1169,3 +1169,14 @@ A fresh reviewer had the diff and the spec only. Taken:
 4. **"More from" answers were kept without a limit.** The last 40 are.
 
 Not taken: a post opened from a list shows that list's score until the next visit. The card you tapped shows the same one.
+
+### Round 2 (2026-12-21)
+
+A new reviewer had the fixes above. Taken:
+
+1. **Important: the same for a shared link's sign-in.** Signing out of a link wasn't seen as an account leaving. Every change of key counts
+   now. Test: `reading.spec.ts`.
+2. **A page that failed while the list was hidden** still waited for a tap. Coming back online is remembered per list now, so it doesn't
+   matter when the failure landed. Test there.
+
+Not taken: the "More from" limit of 40 is for all accounts together (a sign-out empties it anyway) and has no test of its own.
