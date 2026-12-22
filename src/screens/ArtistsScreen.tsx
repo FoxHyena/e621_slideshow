@@ -6,7 +6,7 @@
  * each as an artist card with three of their newest posts.
  */
 import { ChevronDown, ChevronRight, EyeOff, Heart, CircleMinus, MoreHorizontal, Search, Share } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "@/shell/toast";
 import { ACTION_MS, act } from "@/shell/toastLook";
 import Avatar, { AppMark } from "@/components/Avatar";
@@ -37,9 +37,12 @@ import { getIbFlags } from "@/state/ibFlags";
 import { IbNag, IbWatchRows } from "@/shell/lazy";
 import { getSession } from "@/state/session";
 import { createStore, shallow, useStore } from "@/state/store";
+import { untilLabel, untilNow } from "@/lib/snooze";
+import { getSnoozes } from "@/state/snoozes";
 import { openArtist, openIbSignIn, shareArtist } from "./actions";
 import { NeedsSignIn } from "./feedParts";
 import { Pick, Reading } from "./FirstRun";
+import { SnoozeRow, useToday } from "./snooze";
 
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
 
@@ -171,12 +174,20 @@ interface Row {
   at: number | null;
   fresh: boolean;
   favs: number;
+  /** when their snooze ends (UX "Snooze"): Following leaves them out until then */
+  until: number | null;
 }
 
-/** "posted 2h ago · you faved 48" */
-function rowLine(r: Row, now: number): string {
+/** "posted 2h ago · you faved 48"; asleep: "Snoozed until Mon, Dec 14 · posted 2h ago" */
+function rowLine(r: Row, now: number): ReactNode {
   const when = r.at ? `posted ${ago(new Date(r.at).toISOString(), now)} ago` : "posted a while ago";
-  return r.favs > 0 ? `${when} · you faved ${r.favs}` : when;
+  const line = r.favs > 0 ? `${when} · you faved ${r.favs}` : when;
+  // only "Snoozed until …" is in the link colour: the rest stays muted
+  return r.until === null ? line : (
+    <>
+      <span className="snz">Snoozed until {untilLabel(r.until, Date.now())}</span> · {line}
+    </>
+  );
 }
 
 export function sortRows(rows: Row[], sort: Sort): Row[] {
@@ -199,6 +210,9 @@ function FollowingList({ sort }: { sort: Sort }) {
   // New ends where Following marked seen this session, as its dots do
   const threshold = fl.threshold === null ? null : Math.max(fl.threshold, fl.seenTo ?? 0);
   const profile = useStore(getRec().store, (s) => s.profile);
+  const snoozes = useStore(getSnoozes().store, (m) => m);
+  // (a row that says "today, 3:40 PM" says its date at midnight)
+  useToday();
   // the profile this reads counts Inkbunny favorites: they start with the first screen that reads it (not as the chunk loads)
   useIbSeedsWait();
   const [filter, setFilter] = useState("");
@@ -217,15 +231,18 @@ function FollowingList({ sort }: { sort: Sort }) {
     for (const name of f.followed) {
       if (q && !name.includes(q)) continue;
       const n = l.newest.get(name);
+      const until = untilNow(snoozes, "e6", name);
       out.push({
         name,
         at: n?.at || null,
-        fresh: !!n && threshold !== null && n.id > threshold && !l.opened.has(name),
+        // asleep: Following leaves their posts out, so no gold dot
+        fresh: until === null && !!n && threshold !== null && n.id > threshold && !l.opened.has(name),
         favs: profile?.tags[name]?.n ?? 0,
+        until,
       });
     }
     return sortRows(out, sort);
-  }, [f.followed, l.newest, l.opened, threshold, profile, filter, sort]);
+  }, [f.followed, l.newest, l.opened, threshold, profile, filter, sort, snoozes]);
 
   const pull = () => Promise.all([follows.ensure("user", true), list.ensure(true)]);
 
@@ -304,7 +321,7 @@ function FollowingList({ sort }: { sort: Sort }) {
                 <Avatar seed={r.name} className="row-mark" fresh={r.fresh} />
                 <span className="row-text">
                   <b>{label(r.name)}</b>
-                  <small>{rowLine(r, now)}</small>
+                  <small data-snoozed={r.until !== null || undefined}>{rowLine(r, now)}</small>
                 </span>
               </button>
               <button data-pop-end type="button" className="row-more" aria-label={`More for ${label(r.name)}`} aria-haspopup="dialog" onClick={() => getNav().openSheet(`artist:${r.name}`)} data-testid="artist-more">
@@ -345,7 +362,7 @@ function SortSheet({ sort, setSort }: { sort: Sort; setSort: (s: Sort) => void }
 
 /**
  * ⋯ on an artist (DESIGN.md "the row menus"): a followed one offers Share artist, Open on e621 and
- * Unfollow (not Danger: it has Undo); a suggestion offers Not interested and Open on e621.
+ * Snooze for 7 days (or Wake) and Unfollow (not Danger: it has Undo); a suggestion offers Not interested and Open on e621.
  */
 function ArtistSheet({ name, followed }: { name: string; followed: boolean }) {
   const close = () => getNav().back();
@@ -367,6 +384,7 @@ function ArtistSheet({ name, followed }: { name: string; followed: boolean }) {
               <span>Share artist</span>
             </button>
             {onE621}
+            <SnoozeRow site="e6" name={name} label={label(name)} close={close} />
             <button
               type="button"
               className="well-row"

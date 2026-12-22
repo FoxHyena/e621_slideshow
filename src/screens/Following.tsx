@@ -13,7 +13,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Wordmark } from "@/components/Wordmark";
 import { DEFAULT_FILTERS, filtersOn, isDefaultFilters, type Filters } from "@/lib/feed/filters";
 import type { Post } from "@/lib/e621/types";
-import { dividerIndex, feedRows, isNew, newCountLabel, withSuggestions } from "@/lib/following/feed";
+import { dividerIndex, feedRows, isNew, newCountLabel, SUBSCRIPTIONS, withSuggestions } from "@/lib/following/feed";
 import { scrolledPast, SEEN_IDLE_MS, shouldMarkSeen } from "@/lib/following/marker";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { getNav, openSheetName } from "@/nav/history";
@@ -42,8 +42,6 @@ import { e6Number, idFrom, siteOf, type PostId } from "@/lib/ib/ids";
 const PullToRefresh = lazy(() => import("@/feed/PullToRefresh").then((m) => ({ default: m.PullToRefresh })));
 
 const CHIPS: ChipId[] = ["media", "hideFaved"];
-/** e621's metatag for the tags you follow (one tag toward the search limit). */
-export const SUBSCRIPTIONS = "search:subscriptions";
 const POPULAR: FeedSpec = { kind: "search", tags: "order:rank", filters: DEFAULT_FILTERS };
 
 const NO_POSTS: Post[] = [];
@@ -305,7 +303,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
     }
     // the posts on show are older than the first page already kept
     if (headAt.current.kept) return;
-    const posts = q.posts.slice(0, FEED_HEAD_POSTS).map((p) =>
+    const posts = (q.headPosts?.(FEED_HEAD_POSTS) ?? q.posts.slice(0, FEED_HEAD_POSTS)).map((p) =>
       favState.overlay.has(p.id) ? { ...p, stats: { ...p.stats, is_favorited: favedOf(favState, p), fav_count: favCountOf(favState, p) } } : p,
     );
     const sig = posts.map((p) => `${p.id}${p.stats.is_favorited ? "f" : ""}`).join();
@@ -499,7 +497,7 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
         anchorKey={feed ? `following:${feed.key}` : undefined}
         empty={(stats) =>
           // something was there, and the filters or the blacklist took it: say so, never "nothing yet"
-          filtered || stats.blacklisted + stats.hidden > 0 ? (
+          filtered || stats.blacklisted + stats.hidden + (stats.snoozed ?? 0) > 0 ? (
             <StateBlock
               mood="look"
               screen
@@ -507,11 +505,20 @@ function FollowingFeed({ fs, grid, sheet }: { fs: FollowingState; grid: boolean;
               text={noMatchSentence(filtersOn(filters), stats)}
               testId="following-empty"
               actions={
-                filtered && (
-                  <button type="button" className="btn-tonal" onClick={() => change({ ...DEFAULT_FILTERS })}>
-                    Reset filters
-                  </button>
-                )
+                filtered || stats.snoozed ? (
+                  <>
+                    {filtered && (
+                      <button type="button" className="btn-tonal" onClick={() => change({ ...DEFAULT_FILTERS })}>
+                        Reset filters
+                      </button>
+                    )}
+                    {stats.snoozed ? (
+                      <button type="button" className="btn-tonal" onClick={() => void getNav().goTab("artists")} data-testid="see-artists">
+                        See your artists
+                      </button>
+                    ) : null}
+                  </>
+                ) : undefined
               }
             />
           ) : (

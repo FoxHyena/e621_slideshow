@@ -11,12 +11,14 @@
  */
 import { searchPosts, type Credentials } from "@/lib/e621/client";
 import { searchFor, type Filters } from "@/lib/feed/filters";
+import { SUBSCRIPTIONS } from "@/lib/following/feed";
 import { parseBlacklist, type BlacklistRule } from "@/lib/query/blacklist";
 import { buildQuery, DEFAULT_TAG_LIMIT, favoritesTags } from "@/lib/query/build";
 import type { SearchSettings } from "@/lib/settings";
 import { PostQueue, type PageFetcher, type SlideQueue } from "@/lib/slideshow/queue";
 import { blacklistOf, getPrefs } from "./prefs";
 import { getSession } from "./session";
+import { getSnoozes, hideSnoozed } from "./snoozes";
 import { createStore, type Store } from "./store";
 
 export const MAX_FEEDS = 8;
@@ -101,6 +103,11 @@ export interface Registry {
   size(): number;
   /** Apply a new blacklist to every live feed. */
   setBlacklist(text: string): void;
+  /**
+   * The snoozes changed (UX "Snooze"). A snooze hides the artist's loaded posts in place, as a blacklist line does; one that ended
+   * (a wake, an Undo, the 7 days, an unfollow) puts the posts it kept out back where their time puts them, with nothing fetched.
+   */
+  rehide(): void;
   /** bumps when feeds were dropped, so screens ask again */
   generation: Store<number>;
   /**
@@ -188,7 +195,8 @@ export function createRegistry(
       const key = feedKey(spec, env);
       return add(key, spec, (onChange) => {
         const built = { ...buildQuery(feedSearch(spec, env), tagLimit(env)), rules };
-        return new PostQueue(built, spec.filters.media, fetcher(env.creds), { username: env.user?.name }, onChange);
+        // Following's search (and no other) leaves out the artists you snoozed
+        return new PostQueue(built, spec.filters.media, fetcher(env.creds), { username: env.user?.name }, onChange, spec.tags === SUBSCRIPTIONS ? hideSnoozed : undefined);
       });
     },
     custom(key, make, opts) {
@@ -231,6 +239,14 @@ export function createRegistry(
       if (had.size === has.size) return;
       for (const f of feeds.values()) f.queue.setRules(next);
     },
+    rehide() {
+      for (const f of feeds.values()) {
+        f.queue.rehide?.();
+        f.queue.restore?.();
+      }
+      // a feed that left posts out and can't bring them back starts over (none does today: every queue keeps what it hid)
+      dropMatching((f) => !f.queue.restore && (f.queue.stats.snoozed ?? 0) > 0);
+    },
     bind(entryKey, f) {
       const old = bound.get(entryKey);
       if (old === f) return;
@@ -265,6 +281,8 @@ export function getFeeds(): Registry {
       last = b;
       reg.setBlacklist(b);
     });
+    // A snooze hides loaded posts in place; one that ended puts them back in place (nothing is fetched)
+    getSnoozes().store.subscribe(() => reg.rehide());
     // Signed out, or another account: For You's rankings (made with the old key) stop at once.
     const session = getSession().store;
     const who = () => {

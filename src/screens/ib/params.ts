@@ -99,12 +99,13 @@ export function countLine(total: number | null, segment: Segment): string | null
 }
 
 /** Why an Inkbunny feed shows nothing, in real counts (the e621 sentence names e621; this one counts ratings too). */
-export function ibNoMatch(filtersOn: number, stats: { blacklisted: number; hidden: number; rated?: number }): string {
+export function ibNoMatch(filtersOn: number, stats: { blacklisted: number; hidden: number; rated?: number; snoozed?: number }): string {
   const parts: string[] = [];
   if (filtersOn > 0) parts.push(`${["No", "One", "Two", "Three"][filtersOn] ?? filtersOn} ${filtersOn === 1 ? "filter is" : "filters are"} on`);
   const posts = (n: number) => `${n} ${n === 1 ? "post is" : "posts are"}`;
   if (stats.rated) parts.push(`${posts(stats.rated)} left out by your ratings`);
   if (stats.blacklisted) parts.push(`${posts(stats.blacklisted)} hidden by your blacklist`);
+  if (stats.snoozed) parts.push(stats.snoozed === 1 ? "1 post is hidden because its artist is snoozed" : `${stats.snoozed} posts are hidden because their artists are snoozed`);
   if (stats.hidden) parts.push(`${stats.hidden} ${stats.hidden === 1 ? "post needs" : "posts need"} you signed in to Inkbunny`);
   if (parts.length === 0) return "Nothing on Inkbunny matches this search.";
   // two read "a and b"; three or more take the Oxford comma

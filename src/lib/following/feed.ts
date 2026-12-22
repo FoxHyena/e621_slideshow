@@ -102,3 +102,6 @@ export function newCountLabel(count: number, more: boolean): string {
   if (more) return count > 0 ? `${count}+ new` : "";
   return count > 0 ? `${count} new` : "All caught up";
 }
+
+/** e621's metatag for the tags you follow (one tag toward the search limit): Following's search. */
+export const SUBSCRIPTIONS = "search:subscriptions";

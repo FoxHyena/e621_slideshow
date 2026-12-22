@@ -49,3 +49,16 @@ name, a 70-character tag, a 38-character username, 123,456,789 posts, 500 follow
 ## Console
 
 Only the dev server's HMR socket failing after the server restarted (dev only). No errors from the app.
+
+## Snooze an artist for 7 days: try on the phone (2026-12-07)
+
+Against the real app (not run by hand here; the e2e spec covers it with mocks). Try:
+
+1. Open an artist you follow, tap ⋯, tap "Snooze for 7 days". See the toast with their mark and Undo, and the note under Follow
+   ("Snoozed until …", Wake).
+2. Go to Following: their posts are gone, the first card you were on hasn't moved when you snoozed from a post's ⋯ there.
+3. Artists > Following: the row says "Snoozed until …" and has no gold dot. Its ⋯ says Wake.
+4. Search that artist: their posts are still there. Favorites too.
+5. Tap Wake (or Undo): Following starts over with them back, in place by time, and they are not New just for that.
+6. With Inkbunny on, watch an artist and do 1 to 5 from an Inkbunny post's ⋯, in Following on Both.
+7. Snooze, force-close the app, reopen: still snoozed. (It ends by itself after 7 days: set the phone's clock forward a week to see.)

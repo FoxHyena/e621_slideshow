@@ -2,6 +2,7 @@ import type { Credentials } from "./e621/client";
 import { bigStorage } from "./bigStorage";
 import type { CurrentUser, Post, SavedSearchRow } from "./e621/types";
 import { DEFAULT_BLACKLIST } from "./query/blacklist";
+import { SNOOZE_MS } from "./snooze";
 import type { DateFilter } from "./query/date";
 import type { Profile } from "./recommend/profile";
 import { EMPTY_TAG_CACHE, NO_OVERRIDES } from "./recommend/empty";
@@ -305,8 +306,7 @@ export const storage = {
     return posts.length ? { ...h, posts } : null;
   },
   /** Kept only with Remember on: a this-tab sign-in keeps nothing about its feed on disk. */
-  saveFeedHead: (username: string, head: FeedHead | null, remember: boolean) =>
-    writeAccount(`feedHead:${username}`, remember ? head : null, remember),
+  saveFeedHead: (username: string, head: FeedHead | null, remember: boolean) => writeAccount(`feedHead:${username}`, remember ? head : null, remember),
   loadSubs: (username: string): SubsRecord | null => {
     const r = readAccount<SubsRecord>(`subs:${username}`);
     if (!r || typeof r.at !== "number" || !Array.isArray(r.tags)) return null;
@@ -330,6 +330,22 @@ export const storage = {
     return Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === "number" && Number.isFinite(e[1])));
   },
   saveHiddenArtistsAt: (username: string, at: Record<string, number>) => write(`hiddenArtistsAt:${username}`, Object.keys(at).length ? at : null),
+  /**
+   * Artists snoozed on this device (`site:name` → the time it ends, ms): a choice, kept like the blacklist (never per account,
+   * and sign-out leaves it). Anything of another shape reads as none; an entry that has ended is dropped.
+   */
+  loadSnoozes: (now: number): Record<string, number> => {
+    const v = read<unknown>("snoozes", {});
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    // (an end more than 7 days off was written by a clock that was ahead: it ends 7 days from now at most)
+    const top = now + SNOOZE_MS;
+    return Object.fromEntries(
+      Object.entries(v)
+        .filter((e): e is [string, number] => /^(e6|ib):.+/.test(e[0]) && typeof e[1] === "number" && Number.isFinite(e[1]) && e[1] > now)
+        .map(([k, until]) => [k, Math.min(until, top)]),
+    );
+  },
+  saveSnoozes: (m: Record<string, number>) => write("snoozes", Object.keys(m).length ? m : null),
   /** Following's first run was skipped ("Skip for now"): kept like the marker. */
   loadFirstRunSkipped: (username: string): boolean => readAccount<boolean>(`firstRunSkipped:${username}`) === true,
   saveFirstRunSkipped: (username: string, on: boolean, remember: boolean) => writeAccount(`firstRunSkipped:${username}`, on || null, remember),

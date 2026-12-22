@@ -35,6 +35,7 @@ import { getRec } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { copyText, onFeedTag, shareArtist } from "./actions";
+import { SnoozeNote, SnoozeRow, useCanSnooze, useSnoozedUntil } from "./snooze";
 export { ComicWell } from "@/feed/comics";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar, useFeed } from "./feedParts";
 
@@ -233,7 +234,7 @@ export function ArtistScreen({ name: typed, params }: { name: string; params: st
       <FeedBody feed={feed} grid={grid} route={route} empty={empty} onTag={onFeedTag} />
       <PlayFab feed={feed} route={route} />
       <FilterSheet sheet={sheet} filters={filters} apply={go} />
-      {sheet === MENU && <ArtistMenu name={name} />}
+      {sheet === MENU && <ArtistMenu name={name} isArtist={isArtist} />}
       {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}
     </div>
     </GridSet>
@@ -297,6 +298,8 @@ function Hero({ name, info, isArtist, visible }: { name: string; info: Info; isA
         </span>
         <Stats name={name} tag={tag} loading={info.status === "loading"} visible={visible} />
         <FollowButton name={name} tag={!isArtist} onFollowed={isArtist ? burst : undefined} />
+        {/* asleep: until when, and Wake (the follow stays; only Following leaves their posts out) */}
+        {isArtist && <SnoozeNote site="e6" name={name} label={label(name)} />}
         <div ref={end} />
       </div>
     </>
@@ -373,8 +376,11 @@ function CompactBar({ name, show, isArtist }: { name: string; show: boolean; isA
 
 // ---- ⋯ ------------------------------------------------------------------------------
 
-function ArtistMenu({ name }: { name: string }) {
+function ArtistMenu({ name, isArtist }: { name: string; isArtist: boolean }) {
   const close = () => getNav().back();
+  // Snooze is for an artist you follow; Wake stays on offer to the one asleep
+  const canSnooze = useCanSnooze("e6", name);
+  const asleep = useSnoozedUntil("e6", name) !== null;
   return (
     <Sheet
       title={label(name)}
@@ -399,6 +405,7 @@ function ArtistMenu({ name }: { name: string }) {
           <span>Copy link</span>
         </button>
         <OnE621 href={artistPageUrl(name)} close={close} testId="artist-e621" />
+        {isArtist && (canSnooze || asleep) && <SnoozeRow site="e6" name={name} label={label(name)} close={close} />}
       </div>
     </Sheet>
   );

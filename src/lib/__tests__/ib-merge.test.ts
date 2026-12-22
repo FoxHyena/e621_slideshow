@@ -587,3 +587,44 @@ describe("the reader's place, told to each side (P3's late match)", () => {
     expect(i.told).toEqual([0]);
   });
 });
+
+/** A child that kept one post out (a snoozed artist's) and puts it back by id, as e621's queue does. */
+class Hiding extends Fake {
+  private back: Post | null;
+  constructor(all: Post[], hidden: Post) {
+    super(all);
+    this.back = hidden;
+  }
+  restore(): Post[] {
+    const r = this.back;
+    if (!r) return [];
+    this.back = null;
+    const n = (p: Post) => Number(String(p.id).replace(/\D/g, ""));
+    const i = this.posts.findIndex((p) => n(p) < n(r));
+    this.posts.splice(i < 0 ? this.posts.length : i, 0, r);
+    return [r];
+  }
+}
+
+describe("snooze: a post put back is never stranded (round 2)", () => {
+  it("one that goes below everything emitted, behind a head the merge passed by (twins it dropped), is still reached", async () => {
+    // e621: 10, [9 hidden], 8, 6. 8 and 6 are copies of multi-page Inkbunny submissions, which keep their pages and emit first (they are
+    // newer): the e621 copies are dropped, and the lane has gone past where 9 will be. 9 is older than everything shown.
+    const hidden = e6At(9, 3);
+    const e = new Hiding([e6At(10, 9), e6At(8, 2, hex(800)), e6At(6, 1, hex(600))], hidden);
+    const multi = (sub: number, day: number) => {
+      const p = ibPost(sub, 2);
+      p.ib = { ...p.ib!, created: at(day) };
+      return p;
+    };
+    const i = new Fake([multi(8, 8), multi(6, 5)]);
+    const q = merged(e, i);
+    const names = () => q.posts.map((p) => (p.ib ? `i${p.ib.sub}` : `e${String(p.id).replace(/\D/g, "")}`));
+    await drain(q);
+    expect(names()).toEqual(["e10", "i8", "i6"]);
+    q.restore();
+    await drain(q);
+    expect(names()).toEqual(["e10", "i8", "i6", "e9"]);
+    expect(q.exhausted).toBe(true);
+  });
+});

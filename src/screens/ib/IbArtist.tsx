@@ -29,6 +29,7 @@ import { useStore } from "@/state/store";
 import { copyText, openIbSignIn } from "@/screens/actions";
 import { getIbFlags } from "@/state/ibFlags";
 import { ibArtistUrl } from "@/lib/ib/ids";
+import { SnoozeNote, SnoozeRow, useSnoozedUntil } from "@/screens/snooze";
 import { FeedBody, GridSet, GridToggle, PlayFab, PostMenu, postSheet, Toolbar } from "@/screens/feedParts";
 import { IbArtistBridge } from "./ArtistBridge";
 import { IbChips } from "./IbChips";
@@ -234,6 +235,8 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
               Watch on Inkbunny ↗
             </a>
           )}
+          {/* asleep: until when, and Wake (the watch stays; only Following leaves their posts out) */}
+          <SnoozeNote site="ib" name={key} label={shown.replaceAll("_", " ")} photo={who?.icon ?? null} />
         </div>
         {suggested && suggested.length > 0 && <IbSuggests members={suggested} onHide={() => setSuggested(null)} />}
         <IbArtistBridge name={name} />
@@ -258,7 +261,7 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
         )}
         <FeedBody feed={feed} grid={grid} route={route} empty={emptyState} onTag={onIbTag} siteOut={siteHref ? (lone: boolean) => <OpenOnInkbunny href={siteHref} tonal={lone} /> : undefined} />
         <PlayFab feed={feed} route={route} />
-        {sheet === MENU && <ArtistMenu name={name} shown={shown} icon={who?.icon ?? null} />}
+        {sheet === MENU && <ArtistMenu name={name} shown={shown} icon={who?.icon ?? null} watching={watching === true} />}
         {postSheet(sheet) !== null && <PostMenu feed={feed} id={postSheet(sheet)!} />}
         {unwatchSheetOf(sheet) && <UnwatchSheet name={unwatchSheetOf(sheet)!} icon={unwatchSheetOf(sheet)!.toLowerCase() === key ? (who?.icon ?? null) : knownIcon(unwatchSheetOf(sheet)!)} />}
       </div>
@@ -266,8 +269,9 @@ export function IbArtistScreen({ name, params }: { name: string; params: string 
   );
 }
 
-function ArtistMenu({ name, shown, icon }: { name: string; shown: string; icon: string | null }) {
+function ArtistMenu({ name, shown, icon, watching }: { name: string; shown: string; icon: string | null; watching: boolean }) {
   const close = () => getNav().back();
+  const asleep = useSnoozedUntil("ib", name) !== null;
   const href = siteArtistUrl("ib", name);
   return (
     <Sheet title={shown} testId="sheet-artist-menu" pop head={<SheetContext seed={name.toLowerCase()} title={shown.replaceAll("_", " ")} line="Inkbunny" photo={icon} />}>
@@ -286,6 +290,7 @@ function ArtistMenu({ name, shown, icon }: { name: string; shown: string; icon: 
           <span>Copy link</span>
         </button>
         {href && <OnE621 href={href} close={close} testId="artist-ib" site="ib" />}
+        {(watching || asleep) && <SnoozeRow site="ib" name={name} label={shown.replaceAll("_", " ")} photo={icon} close={close} />}
       </div>
     </Sheet>
   );
