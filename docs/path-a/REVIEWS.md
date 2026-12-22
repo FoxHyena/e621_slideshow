@@ -1180,3 +1180,8 @@ A new reviewer had the fixes above. Taken:
    matter when the failure landed. Test there.
 
 Not taken: the "More from" limit of 40 is for all accounts together (a sign-out empties it anyway) and has no test of its own.
+
+### Round 3 (2026-12-21)
+
+A new reviewer had the fixes above. Nothing important found. Known and harmless: a list that comes back after the device was briefly
+offline, and then fails for another reason, asks once by itself.
