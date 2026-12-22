@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Post } from "@/lib/e621/types";
 import { resetArtistBridge } from "@/lib/ib/artistBridge";
-import { confirmArtist, resetArtistLinks } from "@/lib/ib/artistLink";
+import { confirmArtist, declineArtist, resetArtistLinks } from "@/lib/ib/artistLink";
 import { crossSearch, crossTo, ibNameIn, resetCrossing } from "@/lib/ib/cross";
 import { resetSubmissions } from "@/lib/ib/submission";
 import { carryWords, leftBehind } from "@/lib/query/carry";
@@ -74,8 +74,11 @@ describe("Results", () => {
     expect(crossSearch("tags=wolf+-gore", "both")).toEqual({ kind: "to", screen: { kind: "results", params: "site=both&text=wolf+-gore" } });
   });
   it("say what couldn't come: words, and e621's own filters", () => {
-    expect(crossSearch("tags=wolf+-gore&order=score", "ib")).toMatchObject({ kind: "to", note: "Not used on Inkbunny: -gore, your e621 filters" });
-    expect(crossSearch("tags=wolf&order=score", "both")).toMatchObject({ kind: "to", note: "Not used on Both: your e621 filters" });
+    expect(crossSearch("tags=wolf+-gore&order=score", "ib")).toMatchObject({ kind: "to", note: "Left out: -gore, e621 filters" });
+    expect(crossSearch("tags=wolf&order=score", "both")).toMatchObject({ kind: "to", note: "Left out: e621 filters" });
+  });
+  it("a share link's ratings don't come along, and that is said", () => {
+    expect(crossSearch("tags=wolf&v=1&r=s", "ib")).toMatchObject({ kind: "to", note: "Left out: the link’s ratings" });
   });
   it("with no word for Inkbunny there is no version", () => {
     expect(crossSearch("tags=score%3A%3E200", "ib").kind).toBe("none");
@@ -112,8 +115,19 @@ describe("an artist", () => {
     await expect(to({ kind: "ibArtist", name: "Fox" }, "ib", "e6")).rejects.toThrow();
     by.mockResolvedValue([]);
     vi.spyOn(e621, "getTags").mockResolvedValue([{ name: "fox", post_count: 9, category: 1 }] as never);
-    expect(await to({ kind: "ibArtist", name: "Fox" }, "ib", "e6")).toMatchObject({ kind: "none", why: "Is Fox on e621? Answer on this page first" });
+    expect(await to({ kind: "ibArtist", name: "Fox" }, "ib", "e6")).toMatchObject({ kind: "none", why: "Answer the e621 question on this page first" });
     vi.mocked(artists.getArtistsByUrl).mockResolvedValue([]);
+  });
+});
+
+describe("an artist, there and back", () => {
+  it("a No on the page counts at once: the last answer isn't taken from memory", async () => {
+    const page: Screen = { kind: "ibArtist", name: "Fox" };
+    vi.spyOn(artists, "getArtistsByUrl").mockResolvedValue([{ id: 1, name: "fox", urls: [{ url: "https://inkbunny.net/Fox", normalized_url: "https://inkbunny.net/Fox", is_active: true }] }] as never);
+    expect(await to(page, "ib", "e6")).toEqual({ kind: "to", screen: { kind: "artist", name: "fox" } });
+    expect(await to({ kind: "artist", name: "fox" }, "e6", "ib")).toEqual({ kind: "to", screen: page });
+    declineArtist("Fox");
+    expect((await to(page, "ib", "e6")).kind).toBe("none");
   });
 });
 

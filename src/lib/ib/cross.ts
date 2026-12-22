@@ -40,25 +40,25 @@ const NAME: Record<FeedSite, string> = { e6: "e621", ib: "Inkbunny", both: "Both
 // ---- searches -------------------------------------------------------------------------------------------------
 
 /** A search as every site can say it: its words, and the two chips all three have. `more`: e621 filters the other two don't have. */
-function readSearch(params: string): { site: FeedSite; view: IbResultsView; more?: boolean } {
+function readSearch(params: string): { site: FeedSite; view: IbResultsView; more?: boolean; link?: boolean } {
   const site = isIbResults(params) ? "ib" : isBothResults(params) ? "both" : "e6";
   if (site !== "e6") return { site, view: decodeIbResults(params) };
-  const { tags, filters } = decodeResults(params);
+  const { tags, filters, link } = decodeResults(params);
   const order = filters.order === "favcount" ? "pop" : "new";
   const kept = { ...DEFAULT_FILTERS, media: filters.media, order: filters.order === "favcount" ? filters.order : DEFAULT_FILTERS.order };
-  return { site, view: { text: tags, media: filters.media, order }, more: encodeFilters(filters) !== encodeFilters(kept) };
+  return { site, view: { text: tags, media: filters.media, order }, more: encodeFilters(filters) !== encodeFilters(kept), link: link?.kind === "share" };
 }
 
 /** The same search on `to`. Null when no word of it means anything there. */
 export function crossSearch(params: string, to: FeedSite): Crossing {
-  const { site, view, more } = readSearch(params);
+  const { site, view, more, link } = readSearch(params);
   const text = carryWords(view.text, site, to);
-  if (!text) return { kind: "none", why: view.text ? `${NAME[to]} can't read this search: it has no plain word` : `There's no search to take to ${NAME[to]}` };
+  if (!text) return { kind: "none", why: view.text ? `${NAME[to]} needs a plain word to search` : "No search to take along" };
   const next = { ...view, text };
   const out = to === "ib" ? encodeIbResults(next) : to === "both" ? encodeBothResults(next) : encodeResults({ tags: text, filters: { ...DEFAULT_FILTERS, media: view.media, order: view.order === "pop" ? "favcount" : "newest" }, link: null });
   // said, never dropped in silence
-  const left = [...leftBehind(view.text, site, to), ...(more ? ["your e621 filters"] : [])];
-  return { kind: "to", screen: { kind: "results", params: out }, ...(left.length ? { note: `Not used on ${NAME[to]}: ${left.join(", ")}` } : {}) };
+  const left = [...leftBehind(view.text, site, to), ...(more ? ["e621 filters"] : []), ...(link ? ["the link’s ratings"] : [])];
+  return { kind: "to", screen: { kind: "results", params: out }, ...(left.length ? { note: `Left out: ${left.join(", ")}` } : {}) };
 }
 
 // ---- artists --------------------------------------------------------------------------------------------------
@@ -82,11 +82,11 @@ async function crossArtist(name: string, to: "e6" | "ib", d: CrossDeps): Promise
     const row = await getArtistByName(name, { signal: d.signal });
     const active = row?.urls.filter((u) => u.is_active !== false) ?? [];
     const ib = ibNameIn(active.flatMap((u) => [u.url, u.normalized_url ?? ""]));
-    return ib ? { kind: "to", screen: artistScreen("ib", ib) } : { kind: "none", why: `e621 lists no Inkbunny page for ${words(name)}` };
+    return ib ? { kind: "to", screen: artistScreen("ib", ib) } : { kind: "none", why: `No Inkbunny page known for ${words(name)}` };
   }
   const link = await artistLinkFor(name, (pattern, opts) => getArtistsByUrl(pattern, { ...opts, lane: "user" }), { signal: d.signal, strict: true });
   if (link.kind === "match") return { kind: "to", screen: artistScreen("e6", link.name) };
-  return { kind: "none", why: link.kind === "ask" ? `Is ${name} on e621? Answer on this page first` : `${name} isn't on e621, as far as e621 knows` };
+  return { kind: "none", why: link.kind === "ask" ? "Answer the e621 question on this page first" : `No e621 artist known for ${name}` };
 }
 
 // ---- posts and comics ----------------------------------------------------------------------------------------
@@ -136,7 +136,7 @@ async function e6CopyOf(sub: number, page: number, d: CrossDeps): Promise<PostId
   return cited.filter((p) => siteOf(p.id) === "e6" && citedPage(p, sub) === page).at(-1)?.id ?? null;
 }
 
-const notOn = (what: string, site: string): Crossing => ({ kind: "none", why: `This ${what} isn't on ${site}, as far as we can tell` });
+const notOn = (what: string, site: string): Crossing => ({ kind: "none", why: `No copy of this ${what} found on ${site}` });
 
 async function crossPost(s: Extract<Screen, { kind: "post" | "comic" | "ibPost" | "ibComic" }>, d: CrossDeps): Promise<Crossing> {
   if (s.kind === "ibPost" || s.kind === "ibComic") {
@@ -146,13 +146,13 @@ async function crossPost(s: Extract<Screen, { kind: "post" | "comic" | "ibPost" 
     if (comic) {
       const ids = (await e6Post(e6Number(copy), d))?.pools ?? [];
       // a pool that is a comic, not someone's collection
-      const pool = ids.length ? (await getPools(ids, d.creds)).find((p) => p.category === "series") : undefined;
+      const pool = ids.length ? (await getPools(ids, d.creds, "user", d.signal)).find((p) => p.category === "series") : undefined;
       if (pool) return { kind: "to", screen: { kind: "comic", id: pool.id } };
-      return { kind: "to", screen: postScreen(copy), note: "e621 doesn't have this as a comic. This is its first page" };
+      return { kind: "to", screen: postScreen(copy), note: "No comic on e621: this is its first page" };
     }
     return { kind: "to", screen: postScreen(copy) };
   }
-  const first = s.kind === "post" ? s.id : (await getPools([s.id], d.creds))[0]?.post_ids?.[0];
+  const first = s.kind === "post" ? s.id : (await getPools([s.id], d.creds, "user", d.signal))[0]?.post_ids?.[0];
   const post = first ? await e6Post(first, d) : null;
   const copy = post && (await ibCopyOf(post, d));
   if (s.kind === "post") return copy ? { kind: "to", screen: { kind: "ibPost", sub: copy.sub, page: copy.page } } : notOn("post", "Inkbunny");
@@ -184,7 +184,8 @@ export async function crossTo(screen: Screen, from: FeedSite, to: FeedSite, d: C
   }
   const at = trip;
   const known = at[to];
-  if (known) return { kind: "to", ...known };
+  // an artist's link can change on the page itself (your Yes or No): only the page you started from is taken from memory
+  if (known && (known.screen === origin || !("name" in known.screen))) return { kind: "to", ...known };
   const got = await cross(origin!, to, d);
   if (got.kind === "to" && trip === at) at[to] = { screen: got.screen, note: got.note };
   return got;
@@ -205,7 +206,7 @@ async function cross(s: Screen, to: FeedSite, d: CrossDeps): Promise<Crossing> {
     case "ibComic":
       return crossPost(s, d);
     case "tune":
-      return { kind: "none", why: "Tune is For You's, and For You is e621's" };
+      return { kind: "none", why: "Tune is only for e621" };
     default:
       return { kind: "none", why: `There's no ${NAME[to]} version of this page` };
   }

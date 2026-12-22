@@ -53,7 +53,7 @@ test.describe("on a phone", () => {
     await pickSite(page, "ib");
     await at(page, "/search?site=ib&text=red+fox");
     await face(page, "stInkBunny");
-    await expect(toast(page)).toContainText("Not used on Inkbunny: -gore, your e621 filters");
+    await expect(toast(page)).toContainText("Left out: -gore, e621 filters");
     await expect(page.getByTestId("query-pill")).toContainText("red fox");
     await pickSite(page, "both");
     await at(page, "/search?site=both&text=red_fox+-gore");
@@ -80,7 +80,7 @@ test.describe("on a phone", () => {
     await setup(page);
     await page.goto("/search?tags=score%3A%3E200");
     await pickSite(page, "ib");
-    await expect(toast(page)).toContainText("can't read this search");
+    await expect(toast(page)).toContainText("needs a plain word");
     await face(page, "eLicks21");
     await still(page, "/search?tags=score%3A%3E200", 300);
     expect(await saved(page)).toBe('"e6"');
@@ -92,7 +92,7 @@ test.describe("on a phone", () => {
     await field(page).fill("red_fox -gore");
     await pickSite(page, "ib");
     await expect(field(page)).toHaveValue("red fox");
-    await expect(page.getByTestId("ib-search-note")).toHaveText("Not used on Inkbunny: -gore");
+    await expect(page.getByTestId("ib-search-note")).toHaveText("Left out on Inkbunny: -gore");
     await pickSite(page, "both");
     await expect(field(page)).toHaveValue("red_fox -gore");
     await pickSite(page, "e6");
@@ -125,7 +125,7 @@ test.describe("on a phone", () => {
     await setup(page, TWINS);
     await page.goto("/artist/fox_painter");
     await pickSite(page, "ib");
-    await expect(toast(page)).toContainText("e621 lists no Inkbunny page for fox painter");
+    await expect(toast(page)).toContainText("No Inkbunny page known for fox painter");
     await face(page, "eLicks21");
     await still(page, "/artist/fox_painter", 300);
     expect(await saved(page)).toBe('"e6"');
@@ -151,7 +151,7 @@ test.describe("on a phone", () => {
     await page.goto("/ib-post/78");
     await face(page, "stInkBunny");
     await pickSite(page, "e6");
-    await expect(toast(page)).toContainText("This post isn't on e621, as far as we can tell");
+    await expect(toast(page)).toContainText("No copy of this post found on e621");
     await face(page, "stInkBunny");
     await still(page, "/ib-post/78", 300);
     // a page that follows the switch shows the side you had picked
@@ -252,7 +252,7 @@ test.describe("on a computer", () => {
     await expect(page.getByTestId("post-page")).toBeVisible();
     await expect(sw(page)).toBeVisible();
     await page.keyboard.press("s");
-    await expect(toast(page)).toContainText("This post isn't on Inkbunny");
+    await expect(toast(page)).toContainText("No copy of this post found on Inkbunny");
     await face(page, "eLicks21");
     await page.keyboard.press("s");
     await face(page, "Both");

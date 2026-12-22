@@ -51,7 +51,7 @@ export function IbSearchPane({ initial = "", onText, left = [] }: { initial?: st
         </div>
       </form>
       <p className="ib-note" data-testid="ib-search-note">
-        {left.length ? `Not used on Inkbunny: ${left.join(", ")}` : "Inkbunny matches keywords loosely."}
+        {left.length ? `Left out on Inkbunny: ${left.join(", ")}` : "Inkbunny matches keywords loosely."}
       </p>
 
       {history.length > 0 && (

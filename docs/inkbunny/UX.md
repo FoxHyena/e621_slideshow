@@ -503,13 +503,13 @@ Inkbunny is on (§1); with it off there is no switch and the app is as before. S
   shows that site on the switch, whatever you picked: an artist, a post, a comic, Tune, Results. A page of one site is part of Both, so on
   Both it stays Both; Results are of exactly the side they were searched on. **A pick there takes you to the same thing on that side:**
   - **Results:** the same words, the Media chip and Most favorited. Inkbunny gets the plain words only (`red_fox` as "red fox"); what it can't
-    take is said: "Not used on Inkbunny: -gore, your e621 filters".
+    take is said: "Left out: -gore, e621 filters".
   - **Search with something typed:** the text comes along the same way, and the note under the field names what was left out. Untouched, it is
     as you typed it when you come back.
   - **An artist:** by the link e621 keeps, or your own "Yes, same artist" (§17). A matching name alone is never enough.
   - **A post or comic:** by e621's source link or the same file, on the same page. An Inkbunny comic opens e621's pool of it, else its first page.
   - **Back again is the page you came from**, whole. The change replaces the page, so Back goes to where you were before it.
-  - **None there:** one line says so ("This post isn't on e621, as far as we can tell") and nothing changes. A flick or S from there goes on to
+  - **None there:** one line says so ("No copy of this post found on e621") and nothing changes. A flick or S from there goes on to
     the side after. **Slow:** the page stays, "Looking on Inkbunny…" after half a second; another pick or leaving the page ends the look.
     **Failed**, or no answer in 15 s: "Couldn't look on Inkbunny", with Try again.
 - **What follows the switch.** Colours (§14); the second tab (**Popular** with a flame on stInkBunny, For You with the spark on

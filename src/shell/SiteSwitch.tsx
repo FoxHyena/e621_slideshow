@@ -101,13 +101,15 @@ export default function SiteSwitch({ geo, site }: { geo?: TubeGeo; site: FeedSit
   const [place, setPlace] = useState<Place | null>(null);
   const [hot, setHot] = useState<FeedSite | null>(null);
   // the face rolls in after a flick (up = the next side rises from below)
-  const [roll, setRoll] = useState<1 | -1 | 0>(0);
+  const [roll, setRoll] = useState<{ d: 1 | -1; to: FeedSite } | null>(null);
   // the mark's ears grow in once the side has changed, not on the first paint
   const [was, setWas] = useState(site);
   const [fresh, setFresh] = useState(false);
   if (was !== site) {
     setWas(site);
     setFresh(true);
+    // a page of another side came up by itself: that isn't a flick
+    if (roll && roll.to !== site) setRoll(null);
   }
   const open = place !== null;
   // the live values the native handlers read
@@ -133,14 +135,14 @@ export default function SiteSwitch({ geo, site }: { geo?: TubeGeo; site: FeedSit
     const back = !!document.activeElement?.closest(".sw-bubbles, .drop");
     flushSync(() => close(back));
     void switchTo(next, (change) => {
-      setRoll(0);
+      setRoll(null);
       reveal(change, "switch", at, !geo);
     });
   };
   const flick = (d: 1 | -1) => {
     const next = SWITCH_SITES[(SWITCH_SITES.indexOf(flickFrom(now.current.site)) + d + SWITCH_SITES.length) % SWITCH_SITES.length];
     void switchTo(next, (change) => {
-      setRoll(d);
+      setRoll({ d, to: next });
       reveal(change, "roll", geo ? { x: innerWidth / 2, y: innerHeight } : { x: 0, y: innerHeight / 2 }, !geo);
     });
   };
@@ -355,7 +357,7 @@ export default function SiteSwitch({ geo, site }: { geo?: TubeGeo; site: FeedSit
         data-site-is={site}
         data-mark-only={bar || undefined}
       >
-        <span className="sw-face" key={site} data-roll={roll || undefined}>
+        <span className="sw-face" key={site} data-roll={roll?.d}>
           <SiteMark className={bar ? undefined : "side-mark"} site={site} live={fresh} />
           {/* on a phone's bar the switch is its mark alone (DESIGN.md, owner "Yes, every phone"); the spoken name as ever */}
           {!bar && <SiteName site={site} />}

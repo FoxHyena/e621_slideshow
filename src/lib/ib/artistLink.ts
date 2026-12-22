@@ -91,17 +91,17 @@ export function resetArtistLinks(): void {
  * points to. A name e621 doesn't know isn't worth asking about.
  */
 const asked = new Map<string, Promise<string | null>>();
-function artistTagName(name: string, signal?: AbortSignal): Promise<string | null> {
+function artistTagName(name: string, lane: "user" | "bg", signal?: AbortSignal): Promise<string | null> {
   const k = lower(name);
   let p = asked.get(k);
   if (!p) {
     p = (async () => {
-      const tag = (await getTags([k], null, "bg", true)).find((t) => lower(t.name) === k);
+      const tag = (await getTags([k], null, lane, true)).find((t) => lower(t.name) === k);
       if (!tag) return null;
       if (tag.post_count > 0) return tag.category === 1 ? tag.name : null;
-      const to = await getAlias(k, null, "bg");
+      const to = await getAlias(k, null, lane);
       if (!to || !validE6TagName(to)) return null;
-      const real = (await getTags([to], null, "bg", true)).find((t) => t.name === to);
+      const real = (await getTags([to], null, lane, true)).find((t) => t.name === to);
       return real && real.category === 1 && real.post_count > 0 ? real.name : null;
     })();
     p.catch(() => asked.delete(k));
@@ -146,7 +146,7 @@ export async function artistLinkFor(ibName: string, search?: ArtistSearch, { str
   // the same name as a tag: only worth asking if e621 has it as an artist with posts
   if (!validE6TagName(found.name)) return { kind: "none" };
   try {
-    const real = await artistTagName(found.name, opts.signal);
+    const real = await artistTagName(found.name, strict ? "user" : "bg", opts.signal);
     return real ? { kind: "ask", names: [real] } : { kind: "none" };
   } catch (e) {
     if (strict || opts.signal?.aborted) throw e;

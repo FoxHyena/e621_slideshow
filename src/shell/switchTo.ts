@@ -37,6 +37,10 @@ const here = () => {
   return { entry: e, at: `${e.key}:${screenKey(e.route.screen)}` };
 };
 
+const say = (text: string) => {
+  saying = false;
+  toast(text, { id: ID, duration: TOAST_MS });
+};
 /** Whatever the last pick said goes. */
 const hush = () => {
   saying = false;
@@ -63,18 +67,19 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
     tried = null;
     return hush();
   }
-  const change = (to?: Screen) =>
+  const change = (to?: Screen, note?: string) =>
     commit(() => {
       // the change waits a frame for its motion: the page may have been left in it
-      if (to && (here().at !== at || nav.leaving())) return;
+      if (to && (here().at !== at || nav.leaving())) return hush();
       tried = null;
       getPrefs().setSite(next);
       if (to) nav.replace({ screen: to, play: null });
+      if (note) say(note);
+      else hush();
     });
   const own = ownSite(screen);
   // the page shows on that side as it is: every screen that follows the switch, a page's own side, and Both for a page of one side
   if (own === null || own === next || (next === "both" && screen.kind !== "results" && screen.kind !== "root")) {
-    hush();
     return change();
   }
 
@@ -84,10 +89,6 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
   const stop = nav.store.subscribe(() => {
     if (here().at !== at || isOverlay(nav.current())) ctl.abort();
   });
-  const say = (text: string) => {
-    saying = false;
-    toast(text, { id: ID, duration: TOAST_MS });
-  };
   const slow = setTimeout(() => {
     saying = true;
     toast(`Looking on ${NAME[next]}…`, { id: ID, duration: Infinity });
@@ -113,13 +114,15 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
     clearTimeout(slow);
     if (found.kind === "none") return say(found.why);
     stop();
-    change(found.screen);
-    if (found.note) say(found.note);
-    else hush();
+    // from here the commit has the last word on the line that shows
+    saying = false;
+    change(found.screen, found.note);
   } catch {
     if (ctl.signal.aborted && !late) return;
     saying = false;
-    toast.error(`Couldn't look on ${NAME[next]}`, { ...actionLook(), id: ID, action: act("Try again", () => void switchTo(next, commit, true), RotateCw) });
+    // the toast can outlive the page: then there is nothing to try again
+    const retry = () => void (here().at === at && switchTo(next, commit, true));
+    toast.error(`Couldn't look on ${NAME[next]}`, { ...actionLook(), id: ID, action: act("Try again", retry, RotateCw) });
   } finally {
     clearTimeout(slow);
     clearTimeout(cap);
