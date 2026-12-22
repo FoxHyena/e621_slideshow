@@ -1,6 +1,6 @@
 # State
 Phase: done          Updated: 2026-12-22
-Branch: claude/pred-mode (from origin/main 97667ef)          PR: draft, see MORNING.md
+Branch: claude/pred-mode (from origin/main 97667ef)          PR: draft, https://github.com/FoxHyena/e621_slideshow/pull/102
 
 ## Next step
 The owner tries it (MORNING.md) and decides. Nothing is merged or deployed.

@@ -1,6 +1,6 @@
 # Good morning
 
-**Pred mode works, and it's off until you turn it on.** The draft PR is open. Nothing is merged or deployed.
+**Pred mode works, and it's off until you turn it on.** The draft PR is open: [FoxHyena/e621_slideshow#102](https://github.com/FoxHyena/e621_slideshow/pull/102). Nothing is merged or deployed.
 
 ## Does it beat For You?
 Measured by hiding public accounts' latest favorites and counting how many show up in the first 20 posts, over 30 days.
