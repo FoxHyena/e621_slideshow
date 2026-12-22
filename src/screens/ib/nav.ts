@@ -51,8 +51,10 @@ export function openBothResults(text: string): void {
 
 /**
  * Open Search for an Inkbunny keyword: stInkBunny's Search is Inkbunny's; on Both it is the one box for both sites (S6); from
- * eLicks21 (a cold link) it is Inkbunny's Search as a page of its own, and your pick stays (DECISIONS 2026-12-21).
+ * eLicks21 (a cold link) it is Inkbunny's Search as a page of its own, and your pick stays (DECISIONS 2026-12-21). `only`: from a page
+ * that isn't part of Both (Popular), Inkbunny's on Both too.
  */
-export function openIbSearch(): void {
-  getNav().push({ screen: currentSite() === "e6" ? { kind: "search", site: "ib" } : { kind: "search" }, play: null });
+export function openIbSearch(only = false): void {
+  const site = currentSite();
+  getNav().push({ screen: site === "e6" || (only && site === "both") ? { kind: "search", site: "ib" } : { kind: "search" }, play: null });
 }

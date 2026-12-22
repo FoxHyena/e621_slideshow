@@ -52,7 +52,7 @@ export function IbPopularScreen() {
       <div className="screen-frame" data-grid={grid || undefined} data-testid="ib-popular">
         <TitleRow title="Popular">
           <div className="tools">
-            <button type="button" className="toolbar-circle tool-search" aria-label="Search" onClick={openIbSearch}>
+            <button type="button" className="toolbar-circle tool-search" aria-label="Search" onClick={() => openIbSearch(true)}>
               <Search aria-hidden />
             </button>
             <GridToggle grid={grid} setGrid={setGrid} />

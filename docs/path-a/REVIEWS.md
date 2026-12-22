@@ -1253,3 +1253,12 @@ Not taken: one kept draft for two open Searches. Only the Search on show can be 
 ## For You and Popular each have a place, round 2 (2026-12-21)
 A new reviewer, for round 1's fixes and the whole again. Nothing important. Taken: the line with the Popular button left after 4 s while the
 button's ring counts 6 (it stays 6 now, as every line with a button); two stale lines in STATE and UX §16.
+
+## Popular is stInkBunny's second tab again (2026-12-21, owner)
+The two rounds above were of For You as the second tab on every side. The owner chose Popular on the bottom row the same day, so the line on For
+You, its button, "See Popular" and the rows in Search are gone. A fresh reviewer had the whole change. Nothing important. Taken: tests that Back
+doesn't walk through the picks, for S and a flick on both tabs, and that For You keeps its place; Search from Popular was Both's on Both, where
+the switch says stInkBunny (it is Inkbunny's now).
+
+Not taken: a page still ahead of you (Forward) after a pick lights the tab it was opened from; a tap on that tab puts it right. What's inside's
+"For You" opens For You on stInkBunny too: it is what the row names. The two bars keep a table of labels each: the sidebar is its own chunk.

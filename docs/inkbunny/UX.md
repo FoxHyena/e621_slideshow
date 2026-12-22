@@ -182,7 +182,7 @@ suggestion. Ordered by when they were favorited. Same feed states as §3.
   (`orderby=favs`, `dayslimit=7`), with the chips **Media** and **Today · Week · Month**. Its span and Media are kept while the app is
   open, not in the address (a tab's address has no parameters).
 - **Inkbunny's own Search, `/search?site=ib`**: "Find more artists" and "Search" on an Inkbunny page open it while the switch is on
-  eLicks21. It is Inkbunny's for as long as you are on it, and your pick stays; a pick there turns it into the plain Search.
+  eLicks21 (from Popular, on Both too). It is Inkbunny's for as long as you are on it, and your pick stays; a pick there turns it into the plain Search.
 - Results: the usual Results screen, order chip **Newest · Popular** (no score order on Inkbunny).
 - Recent and Saved searches are per site; the Inkbunny side's
   section headers read "Recent on Inkbunny". Tapping a keyword on an Inkbunny post opens Search on

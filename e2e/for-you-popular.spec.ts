@@ -68,7 +68,9 @@ for (const [where, viewport] of [
 
     test("a pick on For You or on Popular opens the other: the same tab, on the side you picked", async ({ page }) => {
       await setup(page, "e6");
-      await page.goto("/for-you");
+      await page.goto("/following");
+      await page.getByTestId("tab-for-you").click();
+      await at(page, "/for-you");
       await face(page, "eLicks21");
       await pickSite(page, "ib");
       await at(page, "/popular");
@@ -91,6 +93,8 @@ for (const [where, viewport] of [
       }
       // each took the other's place: nothing was said, and Back is not a walk through the picks
       await expect(toast(page)).toHaveCount(0);
+      await page.goBack();
+      await at(page, "/following");
     });
   });
 
@@ -116,6 +120,68 @@ test("a link to Popular or to For You opens that page whatever side is picked, w
   await page.getByTestId("tab-artists").click();
   await face(page, "stInkBunny");
   await expect.poll(() => tabs(page)).toBe(WITH_POPULAR);
+});
+
+test("S goes round the sides from For You through Popular, and For You is where you left it", async ({ page }) => {
+  await setup(page, "e6");
+  await page.goto("/for-you");
+  await expect(page.getByTestId("post-card").first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 1800));
+  await page.waitForTimeout(400);
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(1000);
+  await page.keyboard.press("s");
+  await at(page, "/popular");
+  await face(page, "stInkBunny");
+  await expect(card(page).first()).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(10);
+  await page.waitForTimeout(900);
+  await page.keyboard.press("s");
+  await at(page, "/for-you");
+  await face(page, "Both");
+  await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - y)).toBeLessThan(80);
+  await page.waitForTimeout(900);
+  await page.keyboard.press("s");
+  await face(page, "eLicks21");
+  await at(page, "/for-you");
+});
+
+test("on a phone a flick on For You goes on to Popular, and on from there to For You on Both", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await setup(page, "e6");
+  await page.goto("/for-you");
+  await face(page, "eLicks21");
+  const flick = async () => {
+    await page.waitForTimeout(900);
+    const b = (await sw(page).boundingBox())!;
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 15);
+    await page.mouse.move(x, y - 30);
+    await page.mouse.up();
+  };
+  await flick();
+  await at(page, "/popular");
+  await face(page, "stInkBunny");
+  await flick();
+  await at(page, "/for-you");
+  await face(page, "Both");
+});
+
+test("Search from Popular is Inkbunny's on every pick, and the pick stays", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await setup(page, "both");
+  for (const [pick, path] of [["both", "/search?site=ib"], ["ib", "/search"]] as const) {
+    await page.goto("/following");
+    if (pick === "ib") await pickSite(page, "ib");
+    await page.goto("/popular");
+    await popular(page).getByRole("button", { name: "Search" }).click();
+    await at(page, path);
+    await expect(page.getByTestId("ib-search-text")).toBeVisible();
+    await face(page, "stInkBunny");
+    expect(await saved(page)).toBe(`"${pick}"`);
+  }
 });
 
 test("a post opened from Popular keeps Popular lit, and Popular's tab goes back to it", async ({ page }) => {
