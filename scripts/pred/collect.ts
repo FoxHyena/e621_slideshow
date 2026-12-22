@@ -1,7 +1,7 @@
 // Pred mode's lab, step 1: read what scoring needs from e621, into .lab-cache/ (gitignored).
 //   node scripts/pred/run.mjs collect [--fresh]
 // Safe to stop and start again: every answer is kept. Accounts are numbers in everything it prints.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Post } from "../../src/lib/e621/types";
 import { e6Number } from "../../src/lib/ib/ids";
@@ -89,6 +89,9 @@ for (let p = 1; p <= NEG_RANDOM_PAGES; p++) await searchPosts(NEG_RANDOM, p, 320
 for (let p = 1; p <= 5; p++) await searchPosts(NEG_POPULAR, p, 320);
 log("comparison posts read");
 
+/** who is wholly in: only they can be scored where a look counts */
+const whole: number[] = [];
+rmSync(join(CACHE, "collected"), { force: true });
 for (const a of accounts) {
   try {
     const x = await prepare(a, at);
@@ -104,9 +107,10 @@ for (const a of accounts) {
       if (posts.length) read++;
     }
     log(`account ${a.n} (${a.set}): ${x.favs.length} favorites, ${seeds.length} seeds, ${twins.length} twins, ${read} readable`);
+    whole.push(a.n);
   } catch (e) {
     log(`account ${a.n}: failed, ${e instanceof Error ? e.message : "unknown"}`);
   }
 }
-writeFileSync(join(CACHE, "collected"), new Date().toISOString());
+writeFileSync(join(CACHE, "collected"), JSON.stringify(whole));
 log("collected");

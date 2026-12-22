@@ -79,7 +79,9 @@ async function all() {
     if (!part) throw new Error('Say which part this decides, and what: "D: does it ship?"');
     const looks = join(PRIVATE, "looks.md");
     if (existsSync(looks) && new RegExp(`Z ${set === "fresh" ? "fresh " : ""}${part}: `).test(readFileSync(looks, "utf8"))) throw new Error(`${part} has had its one look`);
-    if (!existsSync(".lab-cache/collected")) throw new Error("Collection hasn't finished");
+    const whole = existsSync(".lab-cache/collected") ? (JSON.parse(readFileSync(".lab-cache/collected", "utf8")) as number[]) : [];
+    const missing = mine.filter((a) => !whole.includes(a.n));
+    if (!mine.length || missing.length) throw new Error(`Not all in yet, and a look can't be taken twice: ${missing.length} of ${mine.length} missing`);
     appendFileSync(join(PRIVATE, "looks.md"), `- ${new Date().toISOString()} ${set === "fresh" ? "fresh " : ""}${why} (${names.join(", ")})\n`);
   }
   const t = Date.now();
