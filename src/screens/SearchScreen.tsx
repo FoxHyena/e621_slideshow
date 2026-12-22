@@ -22,6 +22,7 @@ import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import type { FeedSite } from "@/state/sources";
 import { useStore } from "@/state/store";
+import { useScreen } from "@/shell/context";
 import { defaultFilters, openResults } from "./actions";
 import { SearchForm } from "./SearchForm";
 
@@ -46,8 +47,13 @@ function savedLine(s: { name: string; tags: string; order: Order; date: { enable
 
 const plain = (e: React.MouseEvent) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
 
-export function SearchScreen() {
+/** What was last typed on a Search screen, by its history entry: kept when the switch turns `/search?site=ib` into `/search`. */
+let kept: { key: string; draft: { text: string; site: FeedSite } } | null = null;
+
+/** `site`: Inkbunny's Search opened from one of its pages, whatever side is picked. */
+export function SearchScreen({ site }: { site?: "ib" }) {
   const nav = getNav();
+  const { key } = useScreen().entry;
   const history = useStore(getPrefs().store, (p) => p.history);
   const saved = useStore(getPrefs().store, (p) => p.saved);
   // known once your favorites have been read (Artists › Suggested, For You), as on Settings' account row
@@ -55,12 +61,18 @@ export function SearchScreen() {
   const favCount = useStore(getArtists().store, (a) => (me && a.user === me ? a.favorites : 0));
   // Search follows the app-wide switch (S5): eLicks21 is e621's tags, stInkBunny Inkbunny's keywords, and Both (S6) one box for both sites.
   // With Inkbunny off the switch is e621's alone (UX §1, §5), and the field has no mark.
-  const { choice, shown: ibOn } = useSwitch();
+  const { choice: picked, shown: ibOn } = useSwitch();
+  const choice = site ?? picked;
   const bothHistory = useStore(getPrefs().store, (p) => p.ib.bothHistory);
   const both = choice === "both";
   // what you typed comes along when you change sides, and is as you left it when you come back: only typing makes a new draft (DECISIONS 2026-12-21)
-  const [draft, setDraft] = useState<{ text: string; site: FeedSite }>({ text: "", site: choice });
-  const field = { initial: carryWords(draft.text, draft.site, choice), onText: (text: string) => setDraft({ text, site: choice }) };
+  const [draft, setDraft] = useState(() => (kept?.key === key ? kept.draft : { text: "", site: choice }));
+  const onText = (text: string) => {
+    const now = { text, site: choice };
+    kept = { key, draft: now };
+    setDraft(now);
+  };
+  const field = { initial: carryWords(draft.text, draft.site, choice), onText };
   const recent = both ? bothHistory : history;
   const ibUserNow = useStore(getIbFlags().store, (f) => f.user);
   // only the signed-in account's own count

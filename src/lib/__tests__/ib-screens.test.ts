@@ -98,10 +98,10 @@ describe("names are case-blind in a feed's key (S1f round 1)", () => {
 describe("the address: blank text (S1f round 1)", () => {
   it("a blank text is Search, not Results", async () => {
     const { parseRoute, screenPath } = await import("@/nav/routes");
-    expect(parseRoute("/search", "?site=ib&text=", true).screen).toEqual({ kind: "search" });
-    expect(parseRoute("/search", "?site=ib&text=%20%20", true).screen).toEqual({ kind: "search" });
+    expect(parseRoute("/search", "?site=ib&text=", true).screen).toEqual({ kind: "search", site: "ib" });
+    expect(parseRoute("/search", "?site=ib&text=%20%20", true).screen).toEqual({ kind: "search", site: "ib" });
     expect(parseRoute("/search", "?site=ib&text=fox", true).screen.kind).toBe("results");
-    // Popular's span is no longer in the address (S5: Popular is a tab, whose address has no parameters)
+    // Popular's span is no longer in the address (Popular is a tab, whose address has no parameters)
     expect(parseRoute("/search", "?span=day", true).screen).toEqual({ kind: "search" });
     expect(screenPath({ kind: "search" })).toBe("/search");
   });

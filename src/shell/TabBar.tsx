@@ -3,6 +3,7 @@
 import { Droplets, Flame, Rss, Settings, Sparkle, Users, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Tab } from "@/nav/routes";
+import { barTabs } from "@/nav/theme";
 import { calm } from "@/feed/motion";
 import { getGoo } from "@/state/goo";
 import { useSwitch } from "@/state/site";
@@ -12,12 +13,13 @@ import { LazyCapInk, LazySiteSwitch } from "./LazySiteSwitch";
 import { useRail } from "./rail";
 import { CAP, CAP_GAP, TAB_COUNT, capAngle, tabAngle, tabTransform, trackPath, tubeGeo, type TubeGeo } from "./tube";
 
-const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
-  { tab: "following", label: "Following", Icon: Rss },
-  { tab: "for-you", label: "For You", Icon: Sparkle },
-  { tab: "artists", label: "Artists", Icon: Users },
-  { tab: "settings", label: "Settings", Icon: Settings },
-];
+const LOOK: Record<Tab, { label: string; Icon: LucideIcon }> = {
+  following: { label: "Following", Icon: Rss },
+  "for-you": { label: "For You", Icon: Sparkle },
+  popular: { label: "Popular", Icon: Flame },
+  artists: { label: "Artists", Icon: Users },
+  settings: { label: "Settings", Icon: Settings },
+};
 
 
 /** On a computer: the sidebar, its own chunk (a phone never loads it). */
@@ -99,7 +101,7 @@ function Tube({ current, onTab, hidden, face }: Props) {
   const W = tubeWidth(useViewportWidth());
   // the switch stands at the right end while Inkbunny is on (S5); the four tabs share what is left
   const { shown: sw, choice } = useSwitch();
-  const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? { tab: t.tab, label: "Popular", Icon: Flame } : t)) : TABS;
+  const tabs = barTabs(current, choice).map((tab) => ({ tab, ...LOOK[tab] }));
   const g = useMemo<TubeGeo>(() => tubeGeo(W, undefined, sw ? CAP + CAP_GAP : 0), [W, sw]);
   const uid = useId().replace(/:/g, "");
   const nav = useRef<HTMLElement>(null);

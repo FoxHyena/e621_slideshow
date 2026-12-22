@@ -127,7 +127,7 @@ for (const { tag, viewport } of SIZES) {
       await page.evaluate(() => document.querySelector("[data-testid=feed-end]")?.scrollIntoView({ block: "center" }));
       await shot(page, tag, "30-end-of-feed-gap");
       await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
-      await page.goto("/for-you");
+      await page.goto("/popular");
       await page.getByTestId("chip-ib-days").click();
       await page.getByTestId("days-1").click();
       await page.getByTestId("ib-popular-empty").waitFor();
@@ -137,7 +137,7 @@ for (const { tag, viewport } of SIZES) {
     test("search, autocomplete, popular, results", async ({ page }) => {
       await setup(page);
       await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
-      await page.goto("/for-you");
+      await page.goto("/popular");
       await page.getByTestId("post-card").first().waitFor();
       await shot(page, tag, "05-popular");
       await page.goto("/search");

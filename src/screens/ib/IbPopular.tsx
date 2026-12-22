@@ -1,10 +1,9 @@
 "use client";
 
 /**
- * Popular, the second tab on stInkBunny (S5, docs/inkbunny/UX.md §13): Inkbunny's most favorited, Today · Week · Month,
- * in place of For You. It was Search's empty state until the switch; the feed is the same (`{ kind: "popular", days }`),
- * so Play finds it the same way. The span and the Media chip are kept while the app is open, not in the address (a tab's
- * address has no parameters). Lazily loaded with Inkbunny's other screens.
+ * Popular (`/popular`, docs/inkbunny/UX.md §5): Inkbunny's most favorited, Today · Week · Month. The second tab on stInkBunny, in
+ * For You's place. The span and the Media chip are kept while the app is open, not in the address (a tab's address has no
+ * parameters). Lazily loaded with Inkbunny's other screens.
  */
 import { Search } from "lucide-react";
 import { useState } from "react";
@@ -18,6 +17,7 @@ import { TitleRow } from "@/shell/TitleRow";
 import { getFeeds } from "@/state/feeds";
 import { useStore } from "@/state/store";
 import { IbChips } from "./IbChips";
+import { openIbSearch } from "./nav";
 import { ibNoMatch, POPULAR_HEAD, type Media } from "./params";
 import { onIbTag } from "./tags";
 import { useIbFeed } from "./useIbFeed";
@@ -52,7 +52,7 @@ export function IbPopularScreen() {
       <div className="screen-frame" data-grid={grid || undefined} data-testid="ib-popular">
         <TitleRow title="Popular">
           <div className="tools">
-            <button type="button" className="toolbar-circle tool-search" aria-label="Search" onClick={() => getNav().push({ screen: { kind: "search" }, play: null }, { from: "for-you" })}>
+            <button type="button" className="toolbar-circle tool-search" aria-label="Search" onClick={() => openIbSearch(true)}>
               <Search aria-hidden />
             </button>
             <GridToggle grid={grid} setGrid={setGrid} />
@@ -66,7 +66,7 @@ export function IbPopularScreen() {
           feed={feed}
           grid={grid}
           route={route}
-          anchorKey="for-you:popular"
+          anchorKey="popular"
           onTag={onIbTag}
           empty={(stats) => (
             <StateBlock

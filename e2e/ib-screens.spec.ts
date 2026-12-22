@@ -279,10 +279,10 @@ test("Results with no match: No submissions match", async ({ page }) => {
   await expect(page.getByTestId("ib-results-empty")).toContainText("Inkbunny matched no keywords for “zzzzzz”.");
 });
 
-test("Popular is stInkBunny's second tab: by favorites, with Today · Week · Month (UX §5, §18)", async ({ page }) => {
+test("Popular, stInkBunny's second tab: by favorites, with Today · Week · Month (UX §5)", async ({ page }) => {
   const mock = await setup(page);
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
-  await page.goto("/for-you");
+  await page.goto("/popular");
   const pop = page.getByTestId("ib-popular");
   await expect(pop.getByRole("heading", { name: "Popular" })).toBeVisible();
   await expect(pop.getByTestId("ib-popular-note")).toHaveText("Most favorited on Inkbunny this week.");
@@ -298,16 +298,17 @@ test("Popular is stInkBunny's second tab: by favorites, with Today · Week · Mo
   await expect.poll(() => searches(mock).at(-1)).toMatchObject({ orderby: "favs", dayslimit: "1" });
   await expect(page.locator('[data-post-id="7001"]')).toHaveCount(0);
   // a tab's address has no parameters: the span is kept while the app is open, not in the address
-  await expect(page).toHaveURL(/\/for-you$/);
-  // and Search no longer has a Popular of its own
+  await expect(page).toHaveURL(/\/popular$/);
+  // and Search has no Popular of its own
   await page.goto("/search");
+  await expect(page.getByTestId("ib-search-text")).toBeVisible();
   await expect(page.getByTestId("ib-popular")).toHaveCount(0);
 });
 
 test("Popular with nothing for the span: Nothing popular today yet, and Week", async ({ page }) => {
   await setup(page, [{ id: 7001, artist: "Other_Artist", favs: 40, ageDays: 3 }]);
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
-  await page.goto("/for-you");
+  await page.goto("/popular");
   await expect(cards(page).first()).toBeVisible();
   await page.getByTestId("chip-ib-days").click();
   await page.getByTestId("days-1").click();
@@ -431,13 +432,13 @@ test("the end of a feed says what the ratings left out", async ({ page }) => {
 test("a span tap changes Popular in place: the menu closes and the tab stays (no new address, no new screen)", async ({ page }) => {
   await setup(page, Array.from({ length: 40 }, (_, i) => ({ id: 5000 - i, artist: "Pop_Artist", favs: 100 - i })));
   await page.addInitScript(() => localStorage.setItem("e6ss:v1:site", '"ib"'));
-  await page.goto("/for-you");
+  await page.goto("/popular");
   await expect(cards(page).first()).toBeVisible();
   await page.getByTestId("chip-ib-days").click();
   await expect(page.getByTestId("sheet-ib-days")).toBeVisible();
   await page.getByTestId("days-30").click();
   await expect(page.getByTestId("sheet-ib-days")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/for-you$/);
+  await expect(page).toHaveURL(/\/popular$/);
   await expect(page.getByTestId("ib-popular-note")).toHaveText("Most favorited on Inkbunny this month.");
   await expect(page.getByTestId("chip-ib-days")).toContainText("Month");
 });

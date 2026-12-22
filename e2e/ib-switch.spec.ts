@@ -252,7 +252,7 @@ test.describe("on a phone", () => {
     await page.goto("/following");
     await expect(shell(page)).toHaveAttribute("data-site", "e6");
     await pickSite(page, "ib");
-    for (const tab of ["following", "for-you", "artists", "settings"]) {
+    for (const tab of ["following", "popular", "artists", "settings"]) {
       await page.getByTestId(`tab-${tab}`).click();
       await expect(shell(page), tab).toHaveAttribute("data-site", "ib");
     }
@@ -275,9 +275,10 @@ test.describe("on a phone", () => {
     await page.goto("/following");
     await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
     await pickSite(page, "ib");
-    await expect(page.getByTestId("tab-for-you")).toHaveText("Popular");
-    await page.getByTestId("tab-for-you").click();
-    await expect(page).toHaveURL(/\/for-you$/);
+    await expect(page.getByTestId("tab-popular")).toHaveText("Popular");
+    await expect(page.getByTestId("tab-for-you")).toHaveCount(0);
+    await page.getByTestId("tab-popular").click();
+    await expect(page).toHaveURL(/\/popular$/);
     const pop = page.getByTestId("ib-popular");
     await expect(pop.getByRole("heading", { name: "Popular" })).toBeVisible();
     await expect(pop.getByTestId("post-card").first()).toBeVisible();
@@ -288,7 +289,8 @@ test.describe("on a phone", () => {
     await expect(pop.getByTestId("ib-popular-note")).toContainText("today");
     await pickSite(page, "both");
     await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
-    await expect(page.getByTestId("ib-popular")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/for-you$/);
+    await expect(page.getByTestId("ib-popular")).toBeHidden();
     await pickSite(page, "e6");
     await expect(page.getByTestId("tab-for-you")).toHaveText("For You");
   });
@@ -704,7 +706,7 @@ test.describe("on a computer", () => {
     await expect(menu(page)).toHaveCount(0);
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
     await expect(shell(page)).toHaveAttribute("data-site", "ib");
-    await expect(page.getByTestId("tab-for-you")).toContainText("Popular");
+    await expect(page.getByTestId("tab-popular")).toContainText("Popular");
     await page.reload();
     await expect(sw(page)).toHaveAttribute("data-site-is", "ib");
   });

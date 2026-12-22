@@ -346,7 +346,8 @@ test.describe("round 3", () => {
     await expect(page.getByTestId("ib-artist-missing")).toContainText("No Inkbunny artist called “Nobody_Here”");
     await page.getByTestId("ib-artist-missing").getByRole("button", { name: "Search" }).click();
     await expect(page.locator("[data-sonner-toast]").first()).toContainText("Inkbunny turned on");
-    await expect(page).toHaveURL(/\/search$/);
+    // Inkbunny's own Search, whatever side is picked (DECISIONS 2026-12-21)
+    await expect(page).toHaveURL(/\/search\?site=ib$/);
     await expect(page.getByTestId("ib-search-text")).toBeVisible();
   });
 

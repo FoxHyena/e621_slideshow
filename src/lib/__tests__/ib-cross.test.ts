@@ -175,5 +175,8 @@ describe("a post and a comic", () => {
     await expect(to({ kind: "ibPost", sub: 77, page: 0 }, "ib", "e6")).rejects.toThrow();
     await expect(to({ kind: "post", id: 5 }, "e6", "ib")).rejects.toThrow();
   });
+  it("Inkbunny's own Search becomes the plain one, which follows the pick", async () => {
+    for (const s of ["e6", "both"] as const) expect(await to({ kind: "search", site: "ib" }, "ib", s)).toEqual({ kind: "to", screen: { kind: "search" } });
+  });
   it("Tune has no Inkbunny side", async () => expect((await to({ kind: "tune" }, "e6", "ib")).kind).toBe("none"));
 });

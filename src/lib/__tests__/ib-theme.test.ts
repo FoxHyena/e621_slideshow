@@ -24,7 +24,7 @@ describe("the colours follow the switch; a link keeps its own site's (UX §14, S
   });
 
   it("every screen of the app wears the switch's colours: stInkBunny is Inkbunny's, eLicks21 and Both are navy and gold", () => {
-    const screens = ["/following", "/for-you", "/artists", "/settings", "/settings/content", "/features", "/search", "/favorites", "/"];
+    const screens = ["/following", "/artists", "/settings", "/settings/content", "/features", "/search", "/favorites", "/"];
     for (const u of screens) {
       expect(at(u, { site: "ib", mode: 6 }), u).toBe("ib");
       expect(at(u, { site: "e6", mode: 6 }), u).toBe("e6");
@@ -47,7 +47,7 @@ describe("the colours follow the switch; a link keeps its own site's (UX §14, S
   });
 
   it("e621's own pages keep e621's colours under stInkBunny", () => {
-    for (const u of ["/for-you/tune", "/post/5", "/comic/7", "/artist/x", "/?tags=x"]) expect(at(u, { site: "ib", mode: 6 }), u).toBe("e6");
+    for (const u of ["/for-you", "/for-you/tune", "/post/5", "/comic/7", "/artist/x", "/?tags=x"]) expect(at(u, { site: "ib", mode: 6 }), u).toBe("e6");
   });
 
   it("the player wears the feed's colours, and so does what it opens", () => {

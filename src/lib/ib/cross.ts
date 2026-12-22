@@ -213,6 +213,9 @@ async function cross(s: Screen, to: FeedSite, d: CrossDeps): Promise<Crossing> {
     case "ibPost":
     case "ibComic":
       return crossPost(s, d);
+    // Inkbunny's Search opened from one of its pages: the plain Search follows the switch, with what was typed
+    case "search":
+      return { kind: "to", screen: { kind: "search" } };
     case "tune":
       return { kind: "none", why: "Tune is only for e621" };
     default:

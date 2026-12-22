@@ -22,6 +22,7 @@ import { Pool } from "@/components/Pool";
 import { Wordmark } from "@/components/Wordmark";
 import { LazySiteSwitch } from "./LazySiteSwitch";
 import type { Tab } from "@/nav/routes";
+import { barTabs } from "@/nav/theme";
 import { livePool } from "@/shell/gooLive";
 import { getFollows } from "@/state/follows";
 import { newOnFollowing } from "@/state/following";
@@ -32,15 +33,13 @@ import type { FeedSite } from "@/state/sources";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 
-const TABS: { tab: Tab; label: string; Icon: LucideIcon }[] = [
-  { tab: "following", label: "Following", Icon: Rss },
-  { tab: "for-you", label: "For You", Icon: Sparkle },
-  { tab: "artists", label: "Artists", Icon: Users },
-  { tab: "settings", label: "Settings", Icon: Settings },
-];
-
-/** Popular is the second tab on stInkBunny */
-const POPULAR = { tab: "for-you" as Tab, label: "Popular", Icon: Flame };
+const LOOK: Record<Tab, { label: string; Icon: LucideIcon }> = {
+  following: { label: "Following", Icon: Rss },
+  "for-you": { label: "For You", Icon: Sparkle },
+  popular: { label: "Popular", Icon: Flame },
+  artists: { label: "Artists", Icon: Users },
+  settings: { label: "Settings", Icon: Settings },
+};
 
 const NARROW = "(max-width: 1099px)";
 function useNarrow(): boolean {
@@ -83,7 +82,7 @@ export default function Sidebar({ current, onTab, onSearch, hidden, face }: Side
   const follows = useStore(getFollows().store, (f) => (f.status === "ready" ? f.followed.size : null));
   const followsUser = useStore(getFollows().store, (f) => f.user);
   const { shown: sw, choice } = useSwitch();
-  const tabs = choice === "ib" ? TABS.map((t) => (t.tab === "for-you" ? POPULAR : t)) : TABS;
+  const tabs = barTabs(current, choice).map((tab) => ({ tab, ...LOOK[tab] }));
   const idx = Math.max(0, tabs.findIndex((t) => t.tab === current));
   // the rail scrolled one row past Settings, showing the secret "Goo" row
   const [open, setOpen] = useState(false);

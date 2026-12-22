@@ -7,7 +7,7 @@ import { knownPost } from "@/feed/postCache";
 import { skipBackOff } from "@/lib/e621/client";
 import { getNav, isOverlay } from "@/nav/history";
 import { screenKey, type Screen } from "@/nav/routes";
-import { ownSite, switchFace } from "@/nav/theme";
+import { isExact, ownSite, switchFace } from "@/nav/theme";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { currentSite } from "@/state/site";
@@ -81,9 +81,11 @@ export async function switchTo(next: FeedSite, commit: (change: () => void) => v
     });
   const own = ownSite(screen);
   // the page shows on that side as it is: every screen that follows the switch, a page's own side, and Both for a page of one side
-  if (own === null || own === next || (next === "both" && screen.kind !== "results" && screen.kind !== "root")) {
+  if (own === null || own === next || (next === "both" && !isExact(screen))) {
     return change();
   }
+  // the second tab is For You or Popular, by side: nothing to look up
+  if (screen.kind === "tab") return change({ kind: "tab", tab: next === "ib" ? "popular" : "for-you" });
 
   const ctl = new AbortController();
   looking = ctl;

@@ -15,8 +15,9 @@ export const IB_SIGN_IN_SHEET = "ib-sign-in";
 /** The one-time "Inkbunny is here" sheet (src/screens/IbAnnounce.tsx): named here so the shell can tell a restored entry for it from one it can show. */
 export const IB_ANNOUNCE_SHEET = "ib-announce";
 
-export type Tab = "following" | "for-you" | "artists" | "settings";
-export const TABS: Tab[] = ["following", "for-you", "artists", "settings"];
+/** The tabs' own screens. The bar shows four: Popular (Inkbunny's most favorited) takes For You's place on stInkBunny (`barTabs`, theme.ts). */
+export type Tab = "following" | "for-you" | "popular" | "artists" | "settings";
+export const TABS: Tab[] = ["following", "for-you", "popular", "artists", "settings"];
 
 export const SETTINGS_SECTIONS = ["account", "content", "sources", "slideshow", "for-you", "app"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -28,7 +29,8 @@ export type Screen =
   | { kind: "tune" }
   /** `/features`: "What's inside", the app's features as a list (UX.md "Features") */
   | { kind: "features" }
-  | { kind: "search" }
+  /** `site`: Inkbunny's Search opened from one of its pages, whatever side is picked (`/search?site=ib`) */
+  | { kind: "search"; site?: "ib" }
   | { kind: "results"; params: string }
   | { kind: "favorites"; params: string }
   /** `params`: the chips (the same filter params as Favorites), left out when none is set */
@@ -159,6 +161,8 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
     }
     case "features":
       return parts.length === 1 ? { kind: "features" } : notFound(path);
+    case "popular":
+      return parts.length === 1 && ib ? { kind: "tab", tab: "popular" } : notFound(path);
     case "search": {
       if (parts.length !== 1) return notFound(path);
       const e6Results = new URLSearchParams(params).get("tags") !== null;
@@ -170,7 +174,7 @@ function parseScreen(path: string, parts: string[], params: string, ib: boolean)
         if (!ib && !new URLSearchParams(e6).get("tags")) return { kind: "search" };
         return { kind: "results", params: e6 };
       }
-      return { kind: "search" };
+      return ib && new URLSearchParams(params).get("site") === "ib" ? { kind: "search", site: "ib" } : { kind: "search" };
     }
     case "favorites":
       return parts.length === 1 ? { kind: "favorites", params } : notFound(path);
@@ -245,7 +249,7 @@ export function screenPath(s: Screen): string {
     case "features":
       return "/features";
     case "search":
-      return "/search";
+      return s.site ? `/search?site=${s.site}` : "/search";
     case "results":
       return `/search?${s.params}`;
     case "favorites":

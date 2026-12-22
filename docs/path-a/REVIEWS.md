@@ -1242,3 +1242,27 @@ A new reviewer, for round 1's fixes and the whole again. Nothing important. Take
 - A No to "Also on e621?" counted from the Inkbunny page only; from the e621 artist the switch still went there by e621's link. Both ways now.
 
 Not taken: a page number past the end of a submission carrying its first page's copy. The post page puts the address right by itself first.
+
+## For You and Popular each have a place, round 1 (2026-12-21, audit slice 3, step 3)
+A fresh reviewer with the diff and the spec. Nothing important. Taken: the "Popular on Inkbunny" button of the line on For You could open
+Popular over whatever page you had gone to since (it is bound to its page now, as Try again is); a stale comment; tests for See Popular,
+that button after leaving, and `/popular` and `/search?site=ib` with Inkbunny off.
+
+Not taken: one kept draft for two open Searches. Only the Search on show can be replaced by a pick, and typing there makes the draft its own.
+
+## For You and Popular each have a place, round 2 (2026-12-21)
+A new reviewer, for round 1's fixes and the whole again. Nothing important. Taken: the line with the Popular button left after 4 s while the
+button's ring counts 6 (it stays 6 now, as every line with a button); two stale lines in STATE and UX §16.
+
+## Popular is stInkBunny's second tab again (2026-12-21, owner)
+The two rounds above were of For You as the second tab on every side. The owner chose Popular on the bottom row the same day, so the line on For
+You, its button, "See Popular" and the rows in Search are gone. A fresh reviewer had the whole change. Nothing important. Taken: tests that Back
+doesn't walk through the picks, for S and a flick on both tabs, and that For You keeps its place; Search from Popular was Both's on Both, where
+the switch says stInkBunny (it is Inkbunny's now).
+
+Not taken: a page still ahead of you (Forward) after a pick lights the tab it was opened from; a tap on that tab puts it right. What's inside's
+"For You" opens For You on stInkBunny too: it is what the row names. The two bars keep a table of labels each: the sidebar is its own chunk.
+
+### Round 2 (2026-12-21)
+A new reviewer, for the fixes and the whole again. Nothing important, no code changed. UX §5 now says which Search follows the pick (the sidebar's
+and "/", everywhere) and what a pick on Inkbunny's own Search does. Left: a pick opens the other tab as grid or feed, as the one you were on.
