@@ -24,6 +24,8 @@ export interface FavState {
   changed: number;
   /** the same for Inkbunny: its Favorites reads `changedIb`, Both's reads the two */
   changedIb: number;
+  /** how many of `changed` took an e621 favorite back: For You's profile can't leave one out without reading them all again (rec.ts) */
+  removed: number;
 }
 
 export interface FavsApi {
@@ -107,7 +109,7 @@ export function createFavs(
     open: (sub) => void window.open(ibPageUrl(sub), "_blank", "noopener,noreferrer"),
   },
 ): FavsApi {
-  const store = createStore<FavState>({ overlay: new Map(), changed: 0, changedIb: 0 });
+  const store = createStore<FavState>({ overlay: new Map(), changed: 0, changedIb: 0, removed: 0 });
   /** what the site has, as far as we know */
   const server = new Map<PostId, boolean>();
   const chains = new Map<PostId, Promise<void>>();
@@ -122,7 +124,7 @@ export function createFavs(
   };
   const landed = (id: PostId, want: boolean) => {
     server.set(id, want);
-    store.set((s) => (siteOf(id) === "ib" ? { ...s, changedIb: s.changedIb + 1 } : { ...s, changed: s.changed + 1 }));
+    store.set((s) => (siteOf(id) === "ib" ? { ...s, changedIb: s.changedIb + 1 } : { ...s, changed: s.changed + 1, removed: s.removed + (want ? 0 : 1) }));
   };
 
   const runIb = async (id: PostId, retry: () => void) => {

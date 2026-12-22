@@ -23,14 +23,14 @@ import { storage, type RankedList } from "@/lib/storage";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { PullToRefresh } from "@/feed/PullToRefresh";
 import { getNav, openSheetName } from "@/nav/history";
-import { isLocked, setLockedY } from "@/nav/scroll";
+import { isLocked, setLockedY, whenUnlocked } from "@/nav/scroll";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
 import { Dropdown } from "@/shell/Dropdown";
 import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
-import { getRec, impliedOf, inputsOf, learnedOf, lookingUp, reasonsOf, reasonTags, setShownMarks, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
+import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { shallow, useStore } from "@/state/store";
 import type { TagAction } from "@/components/TagActions";
@@ -61,6 +61,25 @@ interface Choice {
   /** a saved ranking played back by id */
   restore: RankedList | null;
 }
+
+/** A ranking made beside the list on show, to take its place. */
+interface Rerank extends Choice {
+  /** it starts once the favorites are checked (`settling`), with what the profile holds then */
+  wait: boolean;
+  /** Update ranking asked for it: it takes over by itself (⋯ › Refresh and a pull offer the pill) */
+  auto: boolean;
+}
+
+/** The feed key of a ranking: how For You finds it in the registry again. */
+const keyOf = (c: Choice): string => JSON.stringify(c.restore ? ["for-you:saved", c.filterKey, c.restore.at] : ["for-you", c.filterKey, c.inputs, c.nonce]);
+
+/** How long a ranking waits for the favorites check, and for what new ones teach once it's in, before it goes without. */
+const CHECK_MS = 8_000;
+const LEARN_MS = 25_000;
+/** The rankings of other filters kept, so a chip undone brings its list back. */
+const PAST_KEPT = 2;
+/** Within this much of the top, a ranking asked for swaps in by itself. */
+const NEAR_TOP = 80;
 
 /** Every ranking gets its own feed key, so a new one never picks up an old one from the registry. */
 let nonces = 0;
@@ -176,26 +195,51 @@ export function ForYouScreen() {
   }, [inputs]);
 
   const [choice, setChoice] = useState<Choice | null>(null);
-  const [refresh, setRefresh] = useState<Choice | null>(null);
+  const [refresh, setRefresh] = useState<Rerank | null>(null);
+  /** finished rankings of the filters before these, newest first */
+  const [past, setPast] = useState<Choice[]>([]);
   // Signed out: a later sign-in starts over (restored or ranked afresh, with that sign-in's key).
   if (!signedIn && (choice || refresh)) {
     setChoice(null);
     setRefresh(null);
+    setPast([]);
   }
-  // The first ranking waits for a first-ever sync to finish learning, so it isn't stale at once, and for any
-  // favorites a sync just merged to have their tags looked up, so they count in it (rec.ts `lookingUp`).
-  const firstWait = choice === null && r.syncing && (!r.fit || lookingUp(r) > 0);
-  // A new account or new filters: show the saved ranking for them if it's fresh, else rank now.
-  if (canRank && !firstWait && choice?.filterKey !== filterKey) {
-    const saved = storage.loadRanked(name);
+  // A return visit has last time's profile and fit at once, but ranking with them before the sync has looked for new favorites
+  // would offer Update ranking a moment later. A slow e621 can't hold it for long; a first-ever read has nothing to go by.
+  const wait = settling(r);
+  const [late, setLate] = useState<"check" | "learn" | null>(null);
+  useEffect(() => {
+    if (!wait) return;
+    const t = [setTimeout(() => setLate("check"), CHECK_MS), setTimeout(() => setLate("learn"), LEARN_MS)];
+    return () => {
+      t.forEach(clearTimeout);
+      setLate(null);
+    };
+  }, [wait]);
+  const holdFirst = wait && (!r.fit || (late !== "learn" && !(late === "check" && !r.checked)));
+  // A new account or new filters: show the ranking kept for them (this visit's, else the saved one) if it's fresh, else rank now
+  // (the first one once the profile has settled).
+  if (canRank && choice?.filterKey !== filterKey) {
     // eslint-disable-next-line react-hooks/purity -- read once, when the choice is made
-    const fresh = saved && saved.key === filterKey && Date.now() - saved.at < RANKED_TTL ? saved : null;
-    setChoice({ filterKey, inputs: fresh ? fresh.inputs : inputs, nonce: nextNonce(), restore: fresh });
-    setRefresh(null);
+    const recent = (at: number | null) => at !== null && Date.now() - at < RANKED_TTL;
+    const finished = (c: Choice) => {
+      const f = reg.peek(keyOf(c))?.queue;
+      return !!f && f.exhausted && !f.error && recent(rankedAtOf(f));
+    };
+    const saved = storage.loadRanked(name);
+    const fresh = saved && saved.key === filterKey && recent(saved.at) ? saved : null;
+    const kept = past.find((c) => c.filterKey === filterKey && finished(c));
+    if (kept || fresh || choice || !holdFirst) {
+      setChoice(kept ?? { filterKey, inputs: fresh ? fresh.inputs : inputs, nonce: nextNonce(), restore: fresh });
+      setPast([...(choice && finished(choice) ? [choice] : []), ...past.filter((c) => c.filterKey !== filterKey)].slice(0, PAST_KEPT));
+      setRefresh(null);
+    }
   }
+  // ranking again starts once the favorites are checked, with what the profile holds by then (there is a list to look at: it can wait longer)
+  if (refresh?.wait && canRank && !(wait && late !== "learn")) setRefresh({ ...refresh, inputs, wait: false });
 
-  const make = (c: Choice | null): Feed | null => {
-    if (!c || !canRank || c.filterKey !== filterKey || !session.creds) return null;
+  const make = (c: (Choice & { wait?: boolean }) | null): Feed | null => {
+    if (!c || c.wait || !canRank || c.filterKey !== filterKey || !session.creds) return null;
     const creds = session.creds;
     // A restored list is what's on screen; a ranking run reads ahead of it (ENGINEERING §3 lanes).
     const fetch = (q: string, page: number, limit: number) => searchPosts(q, page, limit, creds);
@@ -204,13 +248,13 @@ export function ForYouScreen() {
     if (c.restore) {
       const saved = c.restore;
       return reg.custom(
-        JSON.stringify(["for-you:saved", c.filterKey, saved.at]),
+        keyOf(c),
         (onChange, rules) => new IdListQueue(saved.ids, fetch, { media: applied.media, rules, ctx }, onChange, saved.at),
         { keep: true },
       );
     }
     return reg.custom(
-      JSON.stringify(["for-you", c.filterKey, c.inputs, c.nonce]),
+      keyOf(c),
       (onChange, rules) => {
         const s: SearchSettings = { ...DEFAULT_SEARCH, ratings, media: applied.media, date: applied.date, minScore: applied.minScore, breadth };
         const tagLimit = session.user?.tag_query_limit ?? DEFAULT_TAG_LIMIT;
@@ -285,14 +329,14 @@ export function ForYouScreen() {
   // new ranking instead of handing back a stopped one.
   const live = useRef<Set<Feed>>(new Set());
   useEffect(() => {
-    const keep = new Set([feed, next].filter((f): f is Feed => f !== null));
+    const keep = new Set([feed, next, ...past.map((c) => reg.peek(keyOf(c)))].filter((f): f is Feed => !!f));
     for (const f of live.current) {
       if (keep.has(f)) continue;
       if (!f.queue.exhausted) f.queue.dispose?.();
       if (reg.peek(f.key) === f) reg.drop(f.key);
     }
     live.current = keep;
-  }, [reg, feed, next]);
+  }, [reg, feed, next, past]);
 
   // A saved list e621 won't replay (its first batch failed): forget it and rank afresh.
   const restoreFailed = q instanceof IdListQueue && !!q.error && q.posts.length === 0;
@@ -317,34 +361,73 @@ export function ForYouScreen() {
   const ranking = q instanceof RecommendedQueue && !q.exhausted && !q.error;
   const at = q ? rankedAtOf(q) : null;
 
-  const update = () => {
-    if (refresh && nextReady) setChoice(refresh);
-    else if (choice) setChoice({ ...choice, inputs, nonce: nextNonce(), restore: null });
+  const swap = () => {
+    if (refresh) setChoice({ filterKey: refresh.filterKey, inputs: refresh.inputs, nonce: refresh.nonce, restore: null });
     setRefresh(null);
+  };
+  /** Rank again beside the list on show, with any favorites given since the last sync. */
+  const rerank = (auto: boolean) => {
+    if (!choice) return;
+    if (!auto || rec.behind()) rec.resync();
+    setRefresh({ filterKey: choice.filterKey, inputs: inputsRef.current, nonce: nextNonce(), restore: null, wait: true, auto });
+  };
+  const update = () => {
+    if (nextReady) swap();
+    // the list stays until the new one is ready; with none to keep, the new one shows itself being made
+    else if (q?.posts.length) rerank(true);
+    else if (choice) {
+      setChoice({ ...choice, inputs, nonce: nextNonce(), restore: null });
+      setRefresh(null);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const busy = ranking || (!!refresh && !nextReady && !nextFailed);
+  // A ranking Update ranking asked for takes over once it's ready; if you've scrolled on since, the pill offers it instead.
+  const swapNow = useRef(swap);
+  useEffect(() => {
+    swapNow.current = swap;
+  });
+  const due = nextReady && !!refresh?.auto && visible;
+  useEffect(() => {
+    if (!due) return;
+    let on = true;
+    void (async () => {
+      while (isLocked()) await whenUnlocked();
+      if (!on) return;
+      if (window.scrollY <= NEAR_TOP) swapNow.current();
+      else setRefresh((x) => x && { ...x, auto: false });
+    })();
+    return () => {
+      on = false;
+    };
+  }, [due]);
+  // Hearts given elsewhere in the app: checked on coming back, so the pill can say so. (Taking one back means reading them all
+  // again: that waits for Refresh or the next visit.)
+  useEffect(() => {
+    if (visible && canRank && rec.behind() === "added") rec.resync();
+  }, [visible, canRank, rec]);
+  const again = !!refresh && !nextReady && !nextFailed;
+  const busy = ranking || again;
   const doRefresh = async () => {
     await getNav().back();
-    if (choice) setRefresh({ ...choice, inputs: inputsRef.current, nonce: nextNonce(), restore: null });
+    rerank(false);
   };
 
   // Pull to refresh (UX §5): ranks again only once the ranking is 10 minutes old; the old list
   // stays until the Update ranking pill swaps the new one in. ⋯ › Refresh always ranks again.
   const pull = () => {
     if (!choice || busy) return;
-    if (!outdated && at !== null && Date.now() - at < FRESH_MS) {
+    if (!outdated && !rec.behind() && at !== null && Date.now() - at < FRESH_MS) {
       const m = Math.max(1, Math.round((Date.now() - at) / 60_000));
       toast(`Already fresh, ranked ${m} min ago`);
       return;
     }
-    setRefresh({ ...choice, inputs: inputsRef.current, nonce: nextNonce(), restore: null });
+    rerank(false);
   };
   const subtitle = !signedIn
     ? null
     : nextFailed
       ? `Couldn't rank again: ${next!.queue.error}`
-      : refresh && !nextReady
+      : again
         ? "Ranking again…"
         : ranking
         ? "Ranking…"
@@ -405,7 +488,7 @@ export function ForYouScreen() {
       ) : (
         <>
           <ChipsRow filters={draft} chips={CHIPS} onChange={change} dateAny={DATE_ANY} />
-          {(stale || nextReady) && !ranking && (
+          {(nextReady ? !refresh?.auto : stale && !again) && !ranking && (
             <div className="top-pill-row">
               <button type="button" className="top-pill" onClick={update} data-testid="update-ranking">
                 <ArrowUp aria-hidden /> Update ranking

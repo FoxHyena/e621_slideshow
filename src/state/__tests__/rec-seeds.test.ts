@@ -70,9 +70,9 @@ const seed = (id: number, tags: Seed["tags"] = { general: ["fox", "red_fox"] }):
 const USER = { id: 7, name: "me" };
 const CREDS = { username: "me", apiKey: "k" };
 
-async function make() {
+async function make(hearts?: () => { changed: number; removed: number }) {
   const { createRec } = await import("../rec");
-  const rec = createRec(() => {});
+  const rec = createRec(() => {}, undefined, hearts);
   const idle = async () => {
     for (let i = 0; i < 200; i++) {
       await new Promise((r) => setTimeout(r, 0));
@@ -329,5 +329,71 @@ describe("review round 1: a failed read of the kept data never leads to an overw
     await settle();
     expect([...writes.keys()]).toEqual([]);
     expect(big.kv).toEqual(kept);
+  });
+});
+
+describe("a ranking waits for the sync, and hearts given in the app reach it (audit 2026-12-21)", () => {
+  it("is settling until the favorites are checked, their tags looked up and the matching fit learned", async () => {
+    big.on = true;
+    const { rec, settle } = await make();
+    const { settling, learnedOf } = await import("../rec");
+    rec.setAccount(CREDS, USER);
+    expect(settling(rec.store.get())).toBe(true);
+    await settle();
+    expect(settling(rec.store.get())).toBe(false);
+    expect(learnedOf(rec.store.get())).not.toBeNull();
+    // a new favorite: once it's in the profile the old fit no longer matches it, and that isn't settled yet
+    api.favorites = [makePost({ id: e6Id(9), tagList: ["otter"] }), ...api.favorites];
+    const steps: string[] = [];
+    rec.store.subscribe(() => {
+      const s = rec.store.get();
+      steps.push(`${s.checked ? "checked" : "unchecked"},${learnedOf(s) ? "fit" : "no fit"},${settling(s) ? "settling" : "settled"}`);
+    });
+    rec.resync();
+    expect(settling(rec.store.get())).toBe(true);
+    await settle();
+    expect(steps).toContain("checked,no fit,settling");
+    expect(steps.filter((x) => x.includes("no fit") && x.endsWith("settled"))).toEqual([]);
+    expect(rec.store.get().profile!.favIds).toEqual([9, 3, 2]);
+  });
+
+  it("with nothing new, it is settled as soon as the favorites are checked", async () => {
+    big.on = true;
+    const { rec, settle } = await make();
+    const { settling } = await import("../rec");
+    rec.setAccount(CREDS, USER);
+    await settle();
+    let first: { checked: boolean; syncing: boolean } | null = null;
+    rec.store.subscribe(() => {
+      const s = rec.store.get();
+      if (!first && !settling(s)) first = { checked: s.checked, syncing: s.syncing };
+    });
+    rec.resync();
+    await settle();
+    expect(first).toEqual({ checked: true, syncing: true });
+  });
+
+  it("says when hearts landed since the last sync, and one asked for during a sync follows it only then", async () => {
+    const h = { changed: 0, removed: 0 };
+    const { rec, settle } = await make(() => ({ ...h }));
+    rec.setAccount(CREDS, USER);
+    await settle();
+    expect(rec.behind()).toBeNull();
+    h.changed++;
+    expect(rec.behind()).toBe("added");
+    h.changed++;
+    h.removed++;
+    expect(rec.behind()).toBe("mixed");
+    const n = api.getFavorites.mock.calls.length;
+    rec.resync();
+    expect(rec.behind()).toBeNull();
+    rec.resync();
+    await settle();
+    expect(api.getFavorites.mock.calls.length).toBe(n + 1);
+    rec.resync();
+    h.changed++;
+    rec.resync();
+    await settle();
+    expect(api.getFavorites.mock.calls.length).toBe(n + 3);
   });
 });

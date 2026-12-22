@@ -351,11 +351,18 @@ Header: **For You** · Tune (sliders) · search · grid · ⋯ (Refresh). Subtit
 
 - The existing Recommended engine: ranks the window, then shows. Progress loader on first run and
   whenever it re-ranks with nothing to show.
-- The ranked id list is saved (localStorage, 30 min), so reload and Back restore the same order.
+- The ranked id list is saved (localStorage, 30 min), so reload and Back restore the same order. The rankings of the last two other
+  filter sets are kept for the visit, so undoing a chip brings its list back without ranking again.
+- **The first ranking of a visit waits for the favorites check** (8 s at most; 25 s for what new favorites teach), so it counts
+  favorites given since last time and no pill follows it.
 - Filters: Media, Date (the ranking window, default This week), Score.
 - **Pull to refresh** re-ranks only if the ranking is older than 10 min; otherwise toast "Already fresh,
-  ranked 3 min ago" (⋯ › Refresh forces it). While re-ranking the old list stays; an **Update ranking**
-  pill swaps it in on tap.
+  ranked 3 min ago" (⋯ › Refresh forces it, and so do favorites given in the app since). Both look for new favorites first. While
+  re-ranking the old list stays; an **Update ranking** pill swaps it in on tap.
+- **Update ranking with no new list ready** goes to the top and ranks beside the list on show ("Ranking again…"), then swaps by
+  itself; if you've scrolled on since the tap, the pill offers it instead. If it fails the list stays and the pill comes back.
+- **Favorites given elsewhere in the app** are looked for when you come back to For You, and the pill says so. Taking one back
+  means reading every favorite again, so that waits for Refresh or the next visit.
 - The player plays the ranked list; at the end it loops or stops per Settings › Slideshow › Loop.
 - States: signed out (mascot, "For You learns from your favorites", Sign in, plus Popular today); too
   few favorites ("A tag needs 3 favorites. Favorite a few more posts."); everything muted; error.

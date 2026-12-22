@@ -27,6 +27,7 @@ import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tags
 import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, pickedFor, reasonWeights, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
 import { storage } from "@/lib/storage";
 import { toast } from "@/shell/toast";
+import { getFavs } from "./favs";
 import { getSession } from "./session";
 import { createStore, type Store } from "./store";
 
@@ -39,6 +40,8 @@ export interface RecState {
   fit: Learned | null;
   overrides: Overrides;
   syncing: boolean;
+  /** the running sync has checked the favorites: the profile holds them, though their tags and the fit may still be on the way */
+  checked: boolean;
   /** what a running sync is doing, and how far along it is */
   step: Step | null;
   error: string | null;
@@ -51,6 +54,10 @@ export interface Rec {
   setAccount(creds: Credentials | null, user: CurrentUser | null): void;
   /** Re-read every favorite from scratch. */
   rebuild(): void;
+  /** Check for favorites given since the last sync (one or two requests, unless some were taken back). One running already counts. */
+  resync(): void;
+  /** Hearts given or taken back in the app since the last sync began: "added" when none were taken back. */
+  behind(): "added" | "mixed" | null;
   togglePin(tag: string): void;
   toggleMute(tag: string): void;
   /** Tune's "Filter artists" */
@@ -78,6 +85,7 @@ const learnedKey = (name: string) => `learned:${name}`;
 const NEG_KEY = "negatives";
 /** How long For You waits for last session's fit before ranking without it. */
 const FIT_WAIT_MS = 3000;
+const NO_HEARTS = { changed: 0, removed: 0 };
 const without = (list: string[], tag: string) => list.filter((t) => t !== tag);
 
 /** Every profile tag's weight, covered ones included (Tune lists those apart). */
@@ -105,6 +113,15 @@ export function weightsOf(s: RecState): Map<string, number> {
 export function learnedOf(s: RecState): Map<string, number> | null {
   const p = s.profile;
   return p && s.fit?.favKey === favKey(p) ? withOverrides(s.fit, s.overrides, (t) => p.tags[t]?.cat === "artist") : null;
+}
+
+/**
+ * Whether the running sync may still change what a ranking is made from: the favorites aren't checked yet, new ones' tags aren't
+ * looked up, or the fit for them isn't learned (a ranking then would fall back to plain tag match). With nothing new it is over
+ * as soon as the favorites are checked.
+ */
+export function settling(s: RecState): boolean {
+  return s.syncing && !(s.checked && learnedOf(s) !== null && lookingUp(s) === 0);
 }
 
 /**
@@ -307,7 +324,11 @@ function impliedKey(s: RecState): string {
   return key;
 }
 
-export function createRec(warn: (msg: string) => void, now: () => number = Date.now): Rec {
+export function createRec(
+  warn: (msg: string) => void,
+  now: () => number = Date.now,
+  hearts: () => { changed: number; removed: number } = () => NO_HEARTS,
+): Rec {
   const store = createStore<RecState>({
     name: null,
     profile: null,
@@ -315,6 +336,7 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
     fit: null,
     overrides: NO_OVERRIDES,
     syncing: false,
+    checked: false,
     step: null,
     error: null,
     loaded: true,
@@ -333,6 +355,8 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
   let running = false;
   let merged = false;
   let again = false;
+  /** the hearts landed by the time the last sync began: it reads them */
+  let known = hearts();
 
   function sync(full: boolean) {
     cancel?.();
@@ -344,6 +368,7 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
       cancelled = true;
     };
     running = true;
+    known = hearts();
     merged = false;
     again = false;
     const { name, creds } = a;
@@ -352,7 +377,7 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
       if (!cancelled) store.set((s) => ({ ...s, step: stamp(s.step, next, now()) }));
     };
     void (async () => {
-      patch({ syncing: true, error: null });
+      patch({ syncing: true, checked: false, error: null });
       onProgress({ phase: "favorites" });
       try {
         // The learned ranking needs each favorite's tags, which older profiles never kept:
@@ -375,7 +400,7 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
         // e621's own profile is what is stored; the Inkbunny favorites join it only here, in memory
         const m = withSeeds(p, mine);
         merged = true;
-        patch({ profile: m });
+        patch({ profile: m, checked: true });
         if (keep && !storage.saveProfile(p)) warn("Favorites profile is too big to save on this device; it will be rebuilt next visit");
         let c = await refreshTagCache(storage.loadTagCache(), tagsToLookUp(m), api, now(), onProgress);
         if (cancelled) return;
@@ -466,6 +491,15 @@ export function createRec(warn: (msg: string) => void, now: () => number = Date.
       sync(false);
     },
     rebuild: () => sync(true),
+    resync() {
+      if (!running) sync(false);
+      // one under way may have read the favorites already: another follows it, if hearts landed since it began
+      else if (hearts().changed !== known.changed) again = true;
+    },
+    behind() {
+      const h = hearts();
+      return h.changed === known.changed ? null : h.removed === known.removed ? "added" : "mixed";
+    },
     togglePin(tag) {
       const o = store.get().overrides;
       setOverrides({
@@ -503,7 +537,7 @@ let instance: Rec | null = null;
 /** The app's one profile, following the session's sign-in (never a borrowed one). */
 export function getRec(): Rec {
   if (!instance) {
-    const rec = createRec((m) => toast(m));
+    const rec = createRec((m) => toast(m), undefined, () => getFavs().store.get());
     const session = getSession();
     const follow = () => {
       const s = session.store.get();

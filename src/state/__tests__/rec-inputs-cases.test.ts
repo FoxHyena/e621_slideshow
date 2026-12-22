@@ -48,7 +48,7 @@ const state = (p: Profile | null, extra: Partial<RecState> = {}): RecState => ({
   cache,
   fit: null,
   overrides: NO_OVERRIDES,
-  syncing: false,
+  syncing: false, checked: false,
   step: null,
   error: null,
   loaded: true,
