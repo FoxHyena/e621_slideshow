@@ -1213,3 +1213,10 @@ A fresh reviewer with the diff and the spec. No important finding verified; one 
 A new reviewer had the fixes and the whole change. Nothing important. Seen and left: a tab whose turn was already booked sends that one
 request during another tab's "e621 is busy" pause; in the minute after a frozen tab held the lock, two tabs can go over the limit
 between them; a second open tab keeps the account (and its lines) until it is reloaded, as it did before.
+
+## Next 16.4.6, round 1 (2026-12-21, audit slice 4)
+A fresh reviewer compared the two Next versions' files with every place this app leans on Next's insides: the crawler list, the rewrites
+and their test, the build id, the history keys the app writes. Nothing important, nothing to fix. Checked afterwards on a production
+build: a post link in a browser asks e621 nothing, a chat app's preview asks once, `/media/` refuses other sites.
+- Seen and left: Next now replays a Back pressed before the page is ready. The app reads the address itself, and `nav.spec.ts` passes.
+- `next dev` rewrites the heading in `AGENTS.md`; committed, as that file says to.
