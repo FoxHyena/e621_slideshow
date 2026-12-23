@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Post } from "@/lib/e621/types";
 import { e6Id } from "@/lib/ib/ids";
+import type { Learned } from "@/lib/recommend/model";
 import type { Seed } from "@/lib/recommend/profile";
 import { makePost } from "@/lib/__tests__/fixtures";
 
@@ -413,6 +414,28 @@ describe("a ranking waits for the sync, and hearts given in the app reach it (au
     rec.resync();
     await settle();
     expect(rec.behind()).toBeNull();
+  });
+
+  it("a stored fit from before tags were weighed as now is waited for too, and made again", async () => {
+    big.on = true;
+    const first = await make();
+    first.rec.setAccount(CREDS, USER);
+    await first.settle();
+    const key = [...big.kv.keys()].find((k) => k.startsWith("learned:"))!;
+    big.kv.set(key, { ...(big.kv.get(key) as Learned), telling: undefined });
+    const { settling } = await import("../rec");
+    const { rec, settle } = await make();
+    const steps: string[] = [];
+    rec.store.subscribe(() => {
+      const s = rec.store.get();
+      if (s.fit) steps.push(`${s.fit.telling ? "new" : "old"},${settling(s) ? "settling" : "settled"}`);
+    });
+    rec.setAccount(CREDS, USER);
+    await settle();
+    expect(steps).toContain("old,settling");
+    expect(steps).not.toContain("old,settled");
+    expect(steps.at(-1)).toBe("new,settled");
+    expect((big.kv.get(key) as Learned).telling).toBe(true);
   });
 
   it("a stored fit that no longer matches (Inkbunny's favorites gone since) is waited for, not ranked without", async () => {

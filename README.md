@@ -141,6 +141,35 @@ well liked they are for their age. Posts you've already favorited are left out.
 Every part of this was tested against real favorites first: see
 [Recommendation research](#recommendation-research).
 
+### Pred mode
+
+An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn it on). It also learns from what you look at:
+
+- **How long you look.** A long look counts for a post's tags, a quick scroll past counts a little against them. Leaving the page open,
+  a sheet over the post, or a slideshow turning by itself doesn't count. Looks count only once they've shown that they foretell something.
+- **People with your taste.** It asks e621 who favorited some of your older, lesser-known favorites, and what those people favorited lately. Posts
+  that several of them share get a lift, even without any of your tags, but only as far as they have been right about you before.
+- **Less of what's popular.** What everyone favorites counts a quarter as much beside your taste, half for older posts.
+- **Older posts too.** Unless you set a Date, about three in ten are from before the last week, of any age: the best with your tags, and good ones by the
+  artists you favorite most. Ones you've seen or favorited stay out.
+- **A better mix.** No artist gets more than 2 posts in any 20 (unless you pinned them), and one post in 20 further down is
+  something new to try.
+- **Tonight's mood** nudges posts well below where you are. Nothing near you moves.
+- **Not interested** (a post's ⋯) hides it and shows less like it. **Post info** says why a post is there. When the list runs
+  out, more older posts follow.
+- **Compare with For You** (in Tune) weaves both rankings together and counts which one's posts you favorite more.
+- **Every visit starts new:** after 30 minutes away it begins at the top with posts you haven't seen, and the next ranking comes in below what's on screen. There is no **Update ranking**. A page left open isn't counted as looking.
+- **Does looking time help?** (in Tune) does the same for Pred mode with and without what it learned from how long you look.
+- **Dev mode**, for working on the ranking: tap the app's mark in Settings seven times, and For You shows how it scored each post ([DEV.md](docs/pred-mode/DEV.md)).
+
+In earlier backtests, Pred mode's first 20 posts of a week held 5.1 later favorites on average, against 3.8 for plain For You (23 people); of a month, 5.8 against 4.5 (30 people). The gain is
+uneven: about six in ten people gain, three in ten lose. It comes from popularity counting less, people with your taste, and the mix; what looks add isn't known yet.
+Older posts came later: on 33 other people, the first 200 posts of a week's list held 27 to 34 favorites with them, 20 without. The first 20 stayed about the same.
+See the lab notes for the methodology and limits of these results.
+
+Looks are kept on this device only, never sent anywhere, and deleted on sign-out or with **Clear what it learned**. Pred mode follows your blacklist, ratings and mutes. See the backtest method and its limits in
+[`docs/pred-mode/LAB.md`](docs/pred-mode/LAB.md).
+
 ### e621 account
 
 - Sign in with your username and API key. **Remember** keeps the key on this device; without it,
@@ -385,6 +414,8 @@ Bump `@version` whenever you change it, or installed copies won't update. The bu
 | `src/screens/` | Following, For You, Artists, the artist page, Search and Results, Settings, sign-in |
 | `src/feed/` | Feed and grid, post cards, chips and their menus, pull to refresh |
 | `src/player/` | The slideshow player and its sheets |
+| `src/pred/`, `src/lib/recommend/pred/` | Pred mode: a chunk of its own, loaded only while it's on; the pure logic is shared with its lab |
+| `docs/pred-mode/`, `scripts/pred/` | Pred mode's goal, notes, decisions, reviews and lab |
 | `src/state/` | Stores (session, follows, Following, favorites, For You, prefs, goo) |
 | `src/components/` | Shared parts (v6 parts, Goo, states, tag targets) and the classic app (`App.tsx`, `stages/`) |
 | `src/lib/e621/` | API client and response types |
@@ -444,6 +475,10 @@ Settings go in a gitignored `.env.backtest`; the header of the script lists the 
 4. **Popular posts in the sample.** Comparing favorites against random posts *and* popular posts the
    user passed on teaches the model what they skip, not just what's rare: 65.4% on 7 days and 32.3% on
    30, with 10 of 11 accounts better and none worse.
+5. **Telling tags count more.** Tags nearly every post has used to weigh most, and a rare favorite of yours
+   little. Now each tag weighs as freely as it tells your favorites from other posts, and one you favorite
+   more than most never counts against a post. On 30 other public accounts: 24.8% to 26.3% on 30 days (24
+   better, 4 worse), 33.3% to 34.0% on 7, which could be luck ([LAB.md](docs/pred-mode/LAB.md), U).
 
 Already-favorited posts are left out of the results too: the user has seen them.
 
@@ -466,7 +501,7 @@ hidden favorites, but they are broad tags, so the search took about 5× the requ
 | Profile from recent favorites only (last 250, 500 or 1,000, or the last 2 years) | Same or worse: 30-day top 200 was 21.9% for all favorites, 21.7% for 2 years, 18.0% for the last 250 |
 | More than 3 pages of popular posts | No better: 5 and 10 pages gave 22.0% and 21.8% on 30 days |
 | Picking search tags by sequential covering ([`cover.ts`](src/lib/recommend/cover.ts)) | A small gain, less than popular posts at the same number of requests |
-| Quality weight 0.5 or 0.75 instead of 1 | Within noise |
+| Quality weight 0.5 or 0.75 instead of 1 | Within noise on 30 days. On 7 days less looked better later (14 accounts it was tried on), and Pred mode does it |
 | 25 pages of random posts instead of 10 | No gain |
 
 ### Caveats

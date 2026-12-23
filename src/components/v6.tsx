@@ -193,9 +193,12 @@ export function SwitchRow({
   icon,
   className,
   describedBy,
+  wrap,
 }: {
   title: string;
   line?: string;
+  /** the line is read whole, over as many lines as it takes */
+  wrap?: boolean;
   on: boolean;
   set: (on: boolean) => void;
   disabled?: boolean;
@@ -207,7 +210,7 @@ export function SwitchRow({
   return (
     <label className={className ? `list-row ${className}` : "list-row"}>
       {icon}
-      <span className="row-text">
+      <span className="row-text" data-wrap={wrap || undefined}>
         <b>{title}</b>
         {line && <small>{line}</small>}
       </span>

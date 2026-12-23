@@ -196,6 +196,38 @@ describe("session", () => {
     expect(prefs.store.get().visitBlacklist).toBeNull();
   });
 
+  it("Pred mode is off for whoever signs in next, and stays for the same account", async () => {
+    const prefs = createPrefs();
+    const s = createSession("", prefs);
+    getCurrentUser.mockResolvedValue({ ...user(""), id: 1, name: "Foxy" });
+    await s.signIn(KEY, true);
+    const on = () => prefs.setSearch({ ...prefs.store.get().search, pred: true, predCompare: true });
+    on();
+    // the same account with a new key
+    getCurrentUser.mockResolvedValue({ ...user(""), id: 1, name: "foxy" });
+    await s.signIn({ ...KEY, apiKey: "new" }, true);
+    expect(prefs.store.get().search.pred).toBe(true);
+    getCurrentUser.mockResolvedValue({ ...user(""), id: 2, name: "otter" });
+    await s.signIn({ username: "otter", apiKey: "k" }, true);
+    expect(prefs.store.get().search).not.toHaveProperty("pred");
+    expect(prefs.store.get().search).not.toHaveProperty("predCompare");
+    // someone who didn't choose Remember closed the tab; the next to sign in didn't turn it on
+    on();
+    const later = createSession("", prefs);
+    later.store.set((x) => ({ ...x, creds: null, user: null }));
+    await later.signIn({ username: "otter", apiKey: "k" }, true);
+    expect(prefs.store.get().search).not.toHaveProperty("pred");
+    // the same person after a key e621 refused: their looks are still here, and so is the switch
+    on();
+    ls.set("e6ss:v1:pred-owner", JSON.stringify("Otter"));
+    later.store.set((x) => ({ ...x, creds: null, user: null }));
+    await later.signIn({ username: "otter", apiKey: "k2" }, true);
+    expect(prefs.store.get().search.pred).toBe(true);
+    s.signOut();
+    expect(prefs.store.get().search).not.toHaveProperty("pred");
+    expect((saved("search") as { pred?: boolean } | null)?.pred).toBeUndefined();
+  });
+
   it("a link's tab never writes this browser's goo", async () => {
     const { getGoo } = await import("../goo");
     ls.set("e6ss:v1:creds", JSON.stringify({ username: "me", apiKey: "mine" }));

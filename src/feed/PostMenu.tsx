@@ -23,6 +23,7 @@ import type { Post } from "@/lib/e621/types";
 import type { Feed } from "@/state/feeds";
 import { getGoo } from "@/state/goo";
 import { useStore } from "@/state/store";
+import { NotInterested } from "./notInterested";
 import { siteOf, type PostId, type Site } from "@/lib/ib/ids";
 
 /** `page`: the post page's own ⋯ (no Open post, no Play: the page has none), given its `post`. */
@@ -90,6 +91,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
             <span>Play from here</span>
           </button>
           {onSite}
+          <NotInterested post={post} queue={feed?.queue} close={close} />
         </div>
       ) : (
       <div className="well-group">
@@ -111,6 +113,7 @@ export function PostMenu({ feed, id, post: given, page }: { feed: Feed | null; i
           <span>Share post</span>
         </button>
         {onSite}
+        <NotInterested post={post} queue={feed?.queue} close={close} />
         {artist && <PostSnooze site={site} post={post} photo={post.ib?.icon} close={close} />}
         {artist && (
           <button

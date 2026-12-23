@@ -388,6 +388,13 @@ export async function getFavorites(
   return postList(res);
 }
 
+/** Who favorited a post, up to 100 of them (e621's most a page): their number and how much they favorite. Public, so no sign-in rides along. */
+export async function postFavoriters(postId: number, lane: Lane = "user"): Promise<{ id: number; favorites: number }[]> {
+  const res = await request<unknown>(`/posts/${postId}/favorites.json`, { params: { limit: 100 }, creds: null, anonymous: true, lane });
+  if (!Array.isArray(res)) return [];
+  return (res as { id: number; favorite_count: number }[]).map((r) => ({ id: r.id, favorites: r.favorite_count }));
+}
+
 /**
  * Post counts for exact tag names. Names e621 doesn't know are simply absent. `withEmpty`: e621 leaves
  * out tags with no posts unless asked (`search[hide_empty]`), which the artist page needs to tell "no

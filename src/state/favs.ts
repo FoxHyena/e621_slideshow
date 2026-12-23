@@ -9,6 +9,7 @@
  * post, its own site's, even when the post is also on e621 (owner, 2026-11-30: "in Inkbunny mode it should
  * be just Inkbunny"; a mixed feed's heart favoriting both is S4's).
  */
+import { did } from "./pred";
 import { addFavorite, E621Error, removeFavorite, type Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { e6Number, ibKey, ibPageUrl, siteOf, submissionOf, type PostId } from "@/lib/ib/ids";
@@ -214,6 +215,7 @@ export function createFavs(
     store,
     toggle(post) {
       const want = !favedOf(store.get(), post);
+      did(want ? "fav" : "unfav", post);
       side(heartOf(post), want, post, true);
       // a post in Both that is on both sites: the same state on the other (a site that already has it is not asked again)
       if (post.both) side({ id: post.both.id, stats: { ...post.stats, is_favorited: post.both.faved } }, want, post, false);

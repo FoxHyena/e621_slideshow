@@ -11,6 +11,7 @@
 import { postParam } from "@/nav/routes";
 import { askPost, hasKnownPost, knownPost, onAccountLeft, rememberPosts } from "@/feed/postCache";
 import { getFeeds } from "@/state/feeds";
+import { useInFront } from "@/state/pred";
 import { revealed } from "@/feed/revealed";
 import { DText } from "@/lib/e621/dtext";
 import { ArrowRightLeft, ArrowUp, Ban, ChevronRight, ExternalLink, Heart, Link2, Lock, MoreHorizontal, Search, Share } from "lucide-react";
@@ -302,6 +303,8 @@ export function PostBody({ post }: { post: Post }) {
         </button>
       </Gate>
     ) : null;
+
+  useInFront("page", gate ? null : post);
 
   return (
     <div className="post-page-cols">

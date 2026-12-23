@@ -26,7 +26,7 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { level:
 test.describe("on a phone", () => {
   test.use(phone);
 
-  test("signed out: the landing's quiet button opens it; three groups, eleven rows, two of them plain; Back returns", async ({ page }) => {
+  test("signed out: the landing's quiet button opens it; three groups, twelve rows, two of them plain; Back returns", async ({ page }) => {
     await mockE621(page);
     await page.goto("/following");
     const quiet = page.getByTestId("following-features");
@@ -43,6 +43,7 @@ test.describe("on a phone", () => {
     await expect(page_(page).locator(".row-text > b")).toHaveText([
       "Following",
       "For You",
+      "Pred mode",
       "Artists",
       "Search",
       "Play",
@@ -53,8 +54,8 @@ test.describe("on a phone", () => {
       "Install",
       "e621 button",
     ]);
-    // nine lead somewhere; Pictures and Comics are plain rows: no button, no chevron
-    await expect(page_(page).locator("button.list-row")).toHaveCount(9);
+    // ten lead somewhere; Pictures and Comics are plain rows: no button, no chevron
+    await expect(page_(page).locator("button.list-row")).toHaveCount(10);
     for (const id of ["feature-pictures", "feature-comics"]) {
       await expect(page.getByTestId(id).locator("button, .row-chev")).toHaveCount(0);
     }

@@ -49,3 +49,7 @@ next-env.d.ts
 /worker/node_modules
 /worker/.wrangler
 /worker/.dev.vars
+
+# pred mode: test profiles and lab results (docs/pred-mode/GOAL.md §3), never committed
+/docs/pred-mode/private/
+/.lab-cache/

@@ -3,6 +3,7 @@
  * tag, artist and post actions (UX §5 "Feed card").
  */
 import { toast } from "@/shell/toast";
+import { didKeep } from "@/state/pred";
 import type { Post } from "@/lib/e621/types";
 import { encodeResults, normTags, type Filters } from "@/lib/feed/filters";
 import type { SearchSettings } from "@/lib/settings";
@@ -109,10 +110,12 @@ export async function sharePost(post: Post): Promise<void> {
   if (navigator.share) {
     try {
       await navigator.share({ url });
+      didKeep("share", post);
       return;
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
     }
   }
+  didKeep("share", post);
   await copyText(url, "Link copied");
 }

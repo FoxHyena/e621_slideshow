@@ -88,6 +88,14 @@ function followDown(y: number): void {
   for (const t of stops) window.addEventListener(t, stop, { capture: true, passive: true });
 }
 
+/** The page's list has started over: to the top, and no place kept for `key` brings it back down. */
+export function startAtTop(key: string): void {
+  following?.();
+  forgetOffset(key);
+  if (locked) locked.land = 0;
+  else window.scrollTo(0, 0);
+}
+
 export function forgetOffset(key: string): void {
   offsets.delete(key);
   keepOffsets();

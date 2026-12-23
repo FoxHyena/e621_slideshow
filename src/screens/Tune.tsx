@@ -19,6 +19,7 @@ import { allWeightsOf, coveredOf, getRec, impliedOf } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { countsOf } from "@/lib/recommend/sync";
+import { PredCompare, PredNote, PredSwitch } from "./PredMode";
 import { Pips, pipsOf, TunePicture, type TagShare } from "./TunePicture";
 
 /** Rows shown before Filter tags is needed. */
@@ -281,9 +282,14 @@ export function TuneScreen() {
               <span>Taste</span>
               <span>Popular</span>
             </div>
-            <p className="tune-note">How much a post&rsquo;s favorites count beside how well its tags match yours. Moving it re-sorts the list.</p>
+            <p className="tune-note">How much a post&rsquo;s favorites count beside how well its tags match yours. Moving it re-sorts the list.{search.pred && " Pred mode counts them less than plain For You."}</p>
           </section>
 
+          <div className="list-group tune-switches">
+            <PredSwitch />
+          </div>
+          <PredNote />
+          <PredCompare />
           <div className="list-group tune-switches">
             {/* the owner's ask (2026-11-27): the wider search made the feed less tuned; off by default */}
             <SwitchRow

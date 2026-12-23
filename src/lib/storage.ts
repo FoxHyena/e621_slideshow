@@ -6,6 +6,7 @@ import { SNOOZE_MS } from "./snooze";
 import type { DateFilter } from "./query/date";
 import type { Profile } from "./recommend/profile";
 import { EMPTY_TAG_CACHE, NO_OVERRIDES } from "./recommend/empty";
+import type { Team } from "./recommend/pred/interleave";
 import type { TagCache } from "./recommend/sync";
 import type { Overrides } from "./recommend/weights";
 import {
@@ -93,6 +94,16 @@ export interface RankedList {
   at: number;
   /** Tune's Taste ↔ Popular it was ordered by (missing: the even 1); another offers Update ranking */
   qw?: number;
+  /** Pred mode's (missing: today's) */
+  /** (Pred mode's) why the posts that aren't here for their tags are (src/lib/recommend/pred/why.ts) */
+  by?: [id: number, kind: "twins" | "try" | "looks"][];
+  /** (Pred mode's, while two rankings are compared) whose pick each post is */
+  teams?: Partial<Record<Team, number[]>>;
+  pred?: boolean;
+  /** how many of the posts found had each tag, for the marked tags (weights.ts `sharesIn`) */
+  shares?: [tag: string, share: number][];
+  /** (Pred mode's) when the visit it was opened for began: its place in the list is kept under this */
+  opened?: number;
 }
 
 /** Following's "new since" threshold for a session (UX §5), so a reload shows the same dots. */
@@ -274,6 +285,9 @@ export const storage = {
   loadFollowing: (): unknown => read<unknown>("following", null),
   saveFollowing: (f: unknown) => write("following", f),
   /** For You's last ranked list for an account. Saved only with Remember on; sign-out removes it. */
+  /** Dev mode (src/state/dev.tsx): null until it's found. Of this browser, not of an account. */
+  loadDev: (): boolean | null => read<boolean | null>("dev", null),
+  saveDev: (on: boolean | null): void => void write("dev", on),
   loadRanked: (username: string): RankedList | null => {
     const r = read<RankedList | null>(`ranked:${username}`, null);
     return r &&
@@ -282,7 +296,7 @@ export const storage = {
       Array.isArray(r.ids) &&
       r.ids.every((id) => Number.isInteger(id) && id > 0) &&
       typeof r.at === "number"
-      ? { ...r, qw: qualityWeightOf(r.qw) }
+      ? { ...r, qw: qualityWeightOf(r.qw), shares: Array.isArray(r.shares) && r.shares.every((s) => Array.isArray(s) && Number.isFinite(s[1])) ? r.shares : undefined }
       : null;
   },
   saveRanked: (username: string, r: RankedList | null) => write(`ranked:${username}`, r),
@@ -349,8 +363,34 @@ export const storage = {
   /** Following's first run was skipped ("Skip for now"): kept like the marker. */
   loadFirstRunSkipped: (username: string): boolean => readAccount<boolean>(`firstRunSkipped:${username}`) === true,
   saveFirstRunSkipped: (username: string, on: boolean, remember: boolean) => writeAccount(`firstRunSkipped:${username}`, on || null, remember),
+  /** Whose looks Pred mode keeps here, as e621 spells the name (docs/pred-mode/ENGINEERING.md "Who it belongs to"). */
+  loadPredOwner: (): string | null => {
+    const n = read<unknown>("pred-owner", null);
+    return typeof n === "string" && n ? n : null;
+  },
+  savePredOwner: (username: string) => write("pred-owner", username),
+  /**
+   * Delete what Pred mode kept, whoever's it is; with `unless`, only another account's. A delete that fails is remembered, and
+   * tried again at the next launch (`finishPredPurge`).
+   */
+  purgePred: (unless?: string): Promise<void> => {
+    const owner = storage.loadPredOwner();
+    if (owner === null || owner.toLowerCase() === unless?.toLowerCase()) return Promise.resolve();
+    write("pred-gone", owner);
+    write("pred-owner", null);
+    return storage.finishPredPurge();
+  },
+  finishPredPurge: async (): Promise<void> => {
+    const gone = read<unknown>("pred-gone", null);
+    if (typeof gone !== "string") return;
+    const keys = predKeys(gone);
+    // (the same account may have started over since: then these are its new ones)
+    const mine = () => storage.loadPredOwner() === gone;
+    if (mine() || (await bigStorage.update(keys, () => (mine() ? null : Object.fromEntries(keys.map((k) => [k, undefined])))))) write("pred-gone", null);
+  },
   /** Everything kept for an account (sign-out, or a sign-in without Remember). */
   purgeAccount: (username: string) => {
+    void storage.purgePred();
     writeAccount(`subs:${username}`, null, false);
     write(`account:${username}`, null);
     writeAccount(`feedHead:${username}`, null, false);
@@ -366,6 +406,9 @@ export const storage = {
     dropAnchors();
   },
 };
+
+/** Pred mode's records for an account: what's kept, what came since, and its taste twins. */
+export const predKeys = (username: string): [kept: string, news: string, twins: string, taste: string] => [`pred:${username}`, `predNews:${username}`, `twins:${username}`, `predTaste:${username}`];
 
 /** Where each feed was scrolled to (FeedView), kept a day. */
 /** The sign-in sheet's username, for this tab (a convenience, never the key). */

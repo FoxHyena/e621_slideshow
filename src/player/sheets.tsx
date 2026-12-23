@@ -4,6 +4,7 @@
  * The player's sheets (DESIGN.md "Player sheets"): Quick settings (the sliders button) and Post info
  * (ⓘ). Both are the app's Panel sheet, not glass; opening one pauses the slideshow.
  */
+import { NotInterested } from "@/feed/notInterested";
 import { ArrowUp, ChevronDown, ChevronRight, ExternalLink, Heart, Sparkles } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/shell/toast";
@@ -28,8 +29,11 @@ import { resultsScreen, sitePostUrl } from "@/nav/siteLinks";
 import { Dropdown } from "@/shell/Dropdown";
 import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
+import { DevSlot } from "@/state/dev";
 import { getPrefs } from "@/state/prefs";
-import { getRec, reasonsOf, reasonTags, shownMarksOf } from "@/state/rec";
+import { predStore } from "@/state/pred";
+import { getRec, reasonsOf, reasonTags, shownMarksOf, shownListOf } from "@/state/rec";
+import type { Why as PredWhy } from "@/lib/recommend/pred/why";
 import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { StyleRow } from "./styles";
@@ -224,16 +228,20 @@ export const KINDS: [TagCategoryName, string][] = [
 ];
 export const RATING: Record<Rating, string> = { s: "Safe", q: "Questionable", e: "Explicit" };
 
+type Why = PredWhy | { kind: "favs"; tags: string[] };
+
 /**
  * "For you because you fav otter and cozy a lot": the post's two tags that counted most in its ranking
  * and say most about it: the ones its card marks, from the list For You has on show (rec.ts `shownMarksOf`).
  */
-function useWhy(post: Post, forYou: boolean): string[] {
+function useWhy(post: Post, forYou: boolean): Why {
   const rec = useStore(getRec().store, (r) => r);
   const shown = forYou ? shownMarksOf() : null;
   const reasons = useMemo(() => (forYou && !shown ? reasonsOf(rec) : null), [forYou, shown, rec]);
-  if (shown) return shown(post);
-  return reasons ? reasonTags(post, reasons) : [];
+  // Pred mode's list says when it's for something else
+  const other = forYou ? shownListOf()?.why?.(post) : null;
+  if (other) return other;
+  return { kind: "favs", tags: shown ? shown(post) : reasons ? reasonTags(post, reasons) : [] };
 }
 
 export const fileSize = (bytes: number) => (bytes >= 1 << 20 ? `${(bytes / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
@@ -281,7 +289,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
     if (action === "pin") {
       if (getRec().store.get().overrides.pinned.includes(tag)) return void toast(named(`${tag.replaceAll("_", " ")} is already pinned`, tag.replaceAll("_", " ")));
       getRec().togglePin(tag);
-      return void toast(named(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`, tag.replaceAll("_", " ")));
+      return void toast(named(`Pinned ${tag.replaceAll("_", " ")}. ${predStore.get().pred ? "It counts from the next ranking." : "Update ranking to use it."}`, tag.replaceAll("_", " ")));
     }
     // an Inkbunny feed opened with Inkbunny off turns it on first, with its toast (UX §13); if it can't, nothing more happens
     if (site === "ib" && !(await ensureInkbunnyOn())) return;
@@ -367,21 +375,40 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
           <small>rating</small>
         </div>
       </div>
-      {why.length > 0 && (
+      {(why.kind === "twins" || why.kind === "try") && (
+        <p className="info-why" data-testid="info-why">
+          <Sparkles aria-hidden />
+          <span>{why.kind === "twins" ? "People with your taste favorited this." : "Trying something new."}</span>
+        </p>
+      )}
+      {why.tags.length > 0 && (
         <p className="info-why" data-testid="info-why">
           <Sparkles aria-hidden />
           <span>
-            For you because you fav <b>{why[0].replaceAll("_", " ")}</b>
-            {why[1] && (
+            For you because you {why.kind === "looks" ? "keep stopping at" : "fav"} <b>{why.tags[0].replaceAll("_", " ")}</b>
+            {why.tags[1] && (
               <>
                 {" "}
-                and <b>{why[1].replaceAll("_", " ")}</b>
+                and <b>{why.tags[1].replaceAll("_", " ")}</b>
               </>
-            )}{" "}
-            a lot.
+            )}
+            {why.kind === "looks" ? "." : " a lot."}
           </span>
         </p>
       )}
+      {forYou && (
+        <NotInterested
+          post={post}
+          queue={shownListOf()}
+          close={async () => {
+            // the sheet, and the viewer or reader it's over: back in the feed, where the post was. Play goes on with the next one.
+            const { view, read } = getNav().current().route;
+            await getNav().back();
+            if (view || read) await getNav().back();
+          }}
+        />
+      )}
+      {forYou && <DevSlot post={post} as="info" list={shownListOf()} />}
       {/* the description, as on the post's page (owner, 2026-11-27: "hitting I on a post doesn't show
           its description") */}
       {post.description?.trim() && (

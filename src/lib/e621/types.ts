@@ -66,6 +66,8 @@ export interface Post {
   /** DText */
   description?: string;
   flags?: { deleted?: boolean; pending?: boolean; flagged?: boolean };
+  /** the post this is an alternate version of, or a sequel to */
+  relationships?: { parent_id?: number | null };
   /** an Inkbunny post's own fields (src/lib/ib/adapt.ts, PLAN P5); e621 posts have none */
   ib?: IbPostExtra;
   /**

@@ -111,6 +111,15 @@ export function recommendedWindow(date: DateFilter): DateFilter {
   return dateMetatag(date) ? date : REC_DEFAULT_WINDOW;
 }
 
+/** The days before Recommended's default window, further back each time: 1 to 5 weeks ago, then to 6 months. Null after that. */
+export function olderWindow(i: number, now: number): DateFilter | null {
+  const back = [7, 35, 180];
+  if (i + 1 >= back.length) return null;
+  const day = (n: number) => new Date(now - n * 86_400_000).toISOString().slice(0, 10);
+  // (`between` lets its last day in, which the window before has in part: a post in both is shown once)
+  return { ...DEFAULT_DATE_FILTER, enabled: true, mode: "between", date: day(back[i + 1]), date2: day(back[i]) };
+}
+
 interface RecommendedQuery extends BuiltQuery {
   /** profile tags actually OR'd in, after capping breadth to the tag budget */
   candidates: string[];

@@ -26,6 +26,7 @@ Success: Following is the first thing the owner opens each day, and catching up 
 
 - Runs entirely in the browser and talks to e621 directly; the API key never touches another server.
 - Recommendations (For You, suggested artists) are learned in the browser from the user's own favorites.
+- Pred mode, off by default, also learns from how long posts are looked at. Looks stay on the device, are never sent, and go on sign-out or Clear.
 - Shares e621's own "new since last visit" marker, so the app and e621.net agree.
 - Five slideshow styles for lean-back viewing, launched from any feed.
 

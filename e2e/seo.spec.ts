@@ -78,7 +78,7 @@ test.describe("without scripts", () => {
     await expect(crawl).toBeVisible();
     await expect(crawl.getByRole("heading", { level: 1 })).toHaveText("What’s inside");
     await expect(crawl.getByRole("heading", { level: 2 })).toHaveText(["Feeds", "Watch", "Yours"]);
-    await expect(crawl.getByRole("listitem")).toHaveCount(11);
+    await expect(crawl.getByRole("listitem")).toHaveCount(12);
     await expect(crawl.getByRole("link", { name: "Artists" })).toHaveAttribute("href", "/artists");
     await expect(crawl.getByRole("link", { name: "eLicks21" })).toHaveAttribute("href", "/");
   });

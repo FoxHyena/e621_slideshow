@@ -1,3 +1,6 @@
+import type { Team } from "../recommend/pred/interleave";
+import type { Kind, Why } from "@/lib/recommend/pred/why";
+import type { Shares } from "../recommend/weights";
 import { isAbort, type Lane } from "../e621/client";
 import { mediaKind, type Post } from "../e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "../query/blacklist";
@@ -53,8 +56,19 @@ export interface SlideQueue {
    * The furthest post the reader has had on screen (a card or tile in view, the player's slide), apart from `ensure`'s index,
    * which reaches ahead. A source that changes posts after they were shown (Inkbunny's late e621 match) leaves it and those before.
    */
-  reached?(index: number): void;
+  reached?(index: number, screen?: number): void;
   remove(id: PostId): void;
+  /** For You's: how many of the posts found have each tag (weights.ts `sharesIn`), once ranked */
+  readonly shares?: Shares;
+  /** Pred mode's For You: why a post is here when it isn't for its tags, and which ones those are */
+  why?: (p: Post) => Why | null;
+  kinds?: ReadonlyMap<number, Kind>;
+  /** …whose pick each post is while the two rankings are compared, and how often its far end changed order */
+  teams?: ReadonlyMap<number, Team>;
+  moved?: number;
+  /** …take a post out for "Not interested", and put it back where it was (Undo). A list without these isn't Pred mode's. */
+  dismiss?(id: PostId): void;
+  undismiss?(id: PostId): void;
   patch(id: PostId, patch: Partial<Post>): void;
   retry(): void;
   /** "Try now": lift the site's own back-off, then retry (a site with one; e621's is lifted by its lane) */
@@ -113,6 +127,8 @@ export interface PostFilter {
   only?: Site;
   seen: Set<PostId>;
   media: SearchSettings["media"];
+  /** For You also checks returned posts, since saved rankings fetch by id alone. */
+  ratings?: SearchSettings["ratings"];
   rules: BlacklistRule[];
   ctx: MatchContext;
   stats: QueueStats;
@@ -147,6 +163,7 @@ export function acceptPost(post: Post, f: PostFilter): boolean {
   const kind = mediaKind(post);
   if (kind === "other") return false;
   if (!f.media[kind]) return false;
+  if (f.ratings && !f.ratings[post.rating]) return false;
   if (blacklistedBy(f.rules, post, f.ctx)) {
     f.stats.blacklisted++;
     return false;

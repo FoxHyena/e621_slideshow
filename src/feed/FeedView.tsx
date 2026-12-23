@@ -14,6 +14,8 @@ import { GRID, gridRange, indexAt, layoutGrid, layoutRows, mediaHeight, plainRow
 import { tagTargets, useTagHold, type TagAction } from "@/components/TagActions";
 import { tagTargetsChunk } from "@/shell/lazy";
 import { noteHere, type Feed } from "@/state/feeds";
+import { DevSlot } from "@/state/dev";
+import { useInFront, useTilesInView } from "@/state/pred";
 import type { QueueStats } from "@/lib/slideshow/queue";
 import { ErrorPanel, SitePanel, SlowDownPanel, SlowDownRow } from "@/components/State";
 import { skipBackOff } from "@/lib/e621/client";
@@ -474,8 +476,8 @@ export function FeedView({
     if (!m) return;
     const at = (y: number) => (grid ? Math.floor(y / tiles.pitch) * tiles.cols : postAt(Math.min(indexAt(layout, y), rows.length - 1)));
     const last = Math.min(posts.length - 1, at(m.top + m.height) + (grid ? tiles.cols - 1 : 0));
-    q.reached?.(last);
     const first = Math.max(0, Math.min(last, at(m.top)));
+    q.reached?.(last, last - first + 1);
     const mid = Math.max(first, Math.min(last, at(m.top + m.height / 2) + (grid ? tiles.cols >> 1 : 0)));
     noteHere(feed, m.top > 0 ? { id: posts[first].id, index: last, span: last - first, mid: posts[mid].id } : null);
   });
@@ -508,6 +510,10 @@ export function FeedView({
   const [start, end] = grid ? gridRange(tiles, view.top, view.height) : visibleRange(layout, view.top, view.height);
   const mid = grid ? -1 : indexAt(layout, view.top + view.height / 2);
   const live = rows[mid]?.kind === "post" ? (rows[mid] as { index: number }).index : -1;
+  // Pred mode (src/state/pred.ts): the card in front, or the tiles wholly in view
+  useInFront("feed", posts[live], live);
+  const wholeRow = (y: number) => Math.max(0, Math.min(posts.length, Math.floor(y / tiles.pitch) * tiles.cols));
+  useTilesInView(posts, grid ? wholeRow(Math.max(0, view.top) + tiles.pitch - 1) : 0, grid ? wholeRow(view.top + view.height) : 0);
 
   // Following: where the view and the divider are (rule 1 of marking seen). In the grid, the divider
   // is the top of the tile row holding the first post after it.
@@ -826,6 +832,7 @@ function Tile({ post, fresh, style, onOpen, onMenu }: { post: Post; fresh: boole
             {pages.count}
           </span>
         )}
+        <DevSlot post={post} as="tile" />
       </span>
       <span className="tile-nums" aria-hidden>
         {!ib && (

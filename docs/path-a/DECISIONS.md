@@ -3477,3 +3477,14 @@ Built overnight without the owner; every item below is on MORNING.md to approve 
   features they are in, but 16.4.5 and later have them all fixed. No code changed for it.
 - **Not 16.5.3**: it was four days old, and brings a newer line for nothing this needs. React stays 19.2.8.
 - The crawler list `htmlLimitedBots` copies is the same in 16.4.6 (`html-bots.js`).
+
+## 2026-12-22 — For You's marked tags are the ones that did most
+- Owner, on a card marked with a rare tag, whose biggest reasons were its artist and a commoner tag: "The sparkle tags should show the most
+  influential tags that got it in front of the user". They were picked by the learned weight times how rare the tag is on e621
+  (2026-12-07), so a rare tag that did less came first; and an artist among the two took a place and wasn't shown.
+- **Now (`weights.ts` `reasonWeights`, `sharesIn`):** a tag's weight, less the more of the posts found have it too. It is the sum dev mode's
+  "Raised by" shows. "male" still isn't on every card: nearly every post found has it, so it moves none of them. A tag they all have comes last.
+- **The artist** takes neither of the row's two places. Post info's "For you because" names them first when they did most.
+- **Kept:** a broader tag isn't named beside its narrower one, and a pin counts in full. The rating isn't a tag, so it's never marked.
+- **After a reload the marks are the same:** the shares are kept with the saved list (tags on 5% of the posts or more). A list saved before
+  this goes by how common a tag is on e621 until it's ranked again. The order of the posts doesn't change.

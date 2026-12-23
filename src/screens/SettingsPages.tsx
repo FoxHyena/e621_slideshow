@@ -4,6 +4,7 @@
  * Settings' sub-pages (UX.md "Settings", DESIGN.md "Settings" and "Settings: Account, Content, For
  * You, App"): each a pushed screen with Back, the large title, then groups. Their own chunk.
  */
+import { PredKept, PredNote, PredSwitch } from "./PredMode";
 import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Heart, Keyboard, KeyRound, Link2, Minus, Plus, RefreshCw, Send, Share, SlidersHorizontal, SquarePlus, Smartphone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { ibCore } from "@/shell/lazy";
@@ -32,6 +33,7 @@ import { getIbFlags } from "@/state/ibFlags";
 import { getPrefs } from "@/state/prefs";
 import { getSession } from "@/state/session";
 import { promptInstall, pwa, reloadToUpdate, type InstallWay } from "@/shell/pwa";
+import { devTap } from "@/state/dev";
 import { shallow, useStore } from "@/state/store";
 import { copyText, openArtist, openIbSignIn, openSignIn } from "./actions";
 import { GooRow } from "./GooRow";
@@ -648,7 +650,14 @@ function ForYouPage() {
             <ChevronRight aria-hidden className="row-chev" />
           </button>
         </li>
+        {signedIn && (
+          <li>
+            <PredSwitch />
+          </li>
+        )}
       </ul>
+      {signedIn && <PredNote />}
+      <PredKept />
       {signedIn && (
         <>
           <div className="list-label">
@@ -898,7 +907,7 @@ function AppPage() {
               Reload
             </button>
           ) : (
-            <span className="row-value" data-testid="app-version">
+            <span className="row-value" onClick={() => devTap()} data-testid="app-version">
               {process.env.APP_VERSION_LONG}
             </span>
           )}

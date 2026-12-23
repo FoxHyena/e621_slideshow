@@ -136,6 +136,15 @@ export interface E621Mock {
   popularArtists: { name: string; post_count: number }[];
   /** page numbers of each GET /favorites.json request */
   favoritePages: number[];
+  /** who favorited a post (GET /posts/<id>/favorites.json), and other people's favorites by their number (Pred mode's taste twins) */
+  favoriters: Record<number, { id: number; favorite_count: number }[]>;
+  favsOf: Record<number, ReturnType<typeof mockPost>[]>;
+  /** each of those two asked for, in order */
+  twinReads: string[];
+  /** when set, what a search between two dates finds, in place of `posts` (Pred mode's older posts) */
+  between: ReturnType<typeof mockPost>[] | null;
+  /** what a search for everything before a date finds (Pred mode mixes these in) */
+  before: ReturnType<typeof mockPost>[];
   /** when set, plain tags in /posts.json queries must match (off by default: older tests search freely) */
   filterPositive: boolean;
   /** artificial latency for a /posts.json request, in ms */
@@ -212,6 +221,11 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
     tagAliases: {},
     aliasAuth: [],
     favoritePages: [],
+    favoriters: {},
+    between: null,
+    before: [],
+    favsOf: {},
+    twinReads: [],
     filterPositive: false,
     searchDelay: () => 0,
     favoritesDelay: 0,
@@ -267,7 +281,7 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
       state.searches.push({ tags, page: pageParam, auth, limit });
       if (tags.includes("nothing_matches")) return postList([]);
       if (tags.includes("server_error") || state.searchFails(tags)) return json(route, { success: false, message: "Mock search failure" }, 422);
-      let list = state.posts;
+      let list = state.between && /(?:^| )date:\S+\.\.\S+/.test(tags) ? state.between : /(?:^| )date:<\d{4}-/.test(tags) ? state.before : state.posts;
       if (state.favSearch && /(?:^| )fav:\S+/.test(tags)) list = state.favSearch;
       // `search:subscriptions`: posts with any followed tag (nothing without the anchor, like e621)
       if (tags.split(" ").includes("search:subscriptions")) {
@@ -437,6 +451,16 @@ export async function mockE621(page: Page, specs: MockPostSpec[] = defaultSpecs(
       return json(route, { id: 42, name: "tester", favorite_count: state.favPosts.length });
     }
 
+    const who = url.pathname.match(/^\/posts\/(\d+)\/favorites\.json$/);
+    if (who) {
+      state.twinReads.push(`who ${who[1]}`);
+      return json(route, state.favoriters[Number(who[1])] ?? []);
+    }
+    const theirs = Number(url.searchParams.get("user_id") ?? 42);
+    if (url.pathname === "/favorites.json" && req.method() === "GET" && theirs !== 42) {
+      state.twinReads.push(`favs ${theirs}`);
+      return state.favsOf[theirs] ? postList(state.favsOf[theirs]) : json(route, { success: false, reason: "Access denied" }, 403);
+    }
     if (url.pathname === "/favorites.json" && req.method() === "GET") {
       const n = Number(url.searchParams.get("page") ?? 1);
       const limit = Number(url.searchParams.get("limit") ?? 75);

@@ -6,6 +6,10 @@ import { decodeLaunch, decodeShare, decodeShareCreds, encodeShare, encodeShareCr
 const decode = (qs: string) => decodeShare(new URLSearchParams(qs));
 
 describe("share links", () => {
+  it("never carries Pred mode: it's this device's", () => {
+    const link = encodeShare({ ...DEFAULT_SEARCH, pred: true, predCompare: true }, DEFAULT_PLAYBACK);
+    expect(link).toBe(encodeShare(DEFAULT_SEARCH, DEFAULT_PLAYBACK));
+  });
   it("defaults encode to just the version", () => {
     expect(encodeShare(DEFAULT_SEARCH, DEFAULT_PLAYBACK)).toBe("v=1");
   });

@@ -5,6 +5,7 @@
  *
  * A borrowed sign-in (a share link's) never reads or stores the sharer's profile.
  */
+import type { SlideQueue } from "@/lib/slideshow/queue";
 import { bigStorage } from "@/lib/bigStorage";
 import { getFavorites, getImplications, getTags, getUser, newestPostId, searchPosts, type Credentials } from "@/lib/e621/client";
 import type { CurrentUser, Post } from "@/lib/e621/types";
@@ -24,7 +25,7 @@ import type { Profile, Seed } from "@/lib/recommend/profile";
 import { sameSeeds, seedKey, withSeeds } from "@/lib/recommend/seeds";
 import { e6Id } from "@/lib/ib/ids";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
-import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, pickedFor, reasonWeights, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
+import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, pickedFor, reasonWeights, topTags, withoutCovered, type Implied, type Overrides, type Shares } from "@/lib/recommend/weights";
 import { storage } from "@/lib/storage";
 import { toast } from "@/shell/toast";
 import { getFavs } from "./favs";
@@ -54,6 +55,8 @@ export interface Rec {
   setAccount(creds: Credentials | null, user: CurrentUser | null): void;
   /** Re-read every favorite from scratch. */
   rebuild(): void;
+  /** What the last fit was made from: each favorite's features and the sample (Pred mode makes its own from them). */
+  learnedFrom(): Promise<{ favs?: FavFeatures; neg?: Negatives }>;
   /** Check for favorites given since the last sync (one or two requests, unless some were taken back). One running already counts. */
   resync(): void;
   /** Hearts given or taken back in the app since the last sync began: "added" when none were taken back. */
@@ -117,11 +120,11 @@ export function learnedOf(s: RecState): Map<string, number> | null {
 
 /**
  * Whether the running sync may still change what a ranking is made from: the favorites aren't checked yet, new ones' tags aren't
- * looked up, or the fit for them isn't learned (a ranking then would fall back to plain tag match). With nothing new it is over
- * as soon as the favorites are checked.
+ * looked up, or the fit for them isn't learned (a ranking then would fall back to plain tag match), or the one kept
+ * is from before tags were weighed as now (model.ts TELLING). With nothing new it is over as soon as the favorites are checked.
  */
 export function settling(s: RecState): boolean {
-  return s.syncing && !(s.checked && learnedOf(s) !== null && lookingUp(s) === 0);
+  return s.syncing && !(s.checked && learnedOf(s) !== null && !!s.fit?.telling && lookingUp(s) === 0);
 }
 
 /**
@@ -147,7 +150,7 @@ export function inputsOf(s: RecState, tune: readonly unknown[] = []): string {
     overrides: s.overrides,
     tune: [...tune],
     looking: lookingUp(s) > 0,
-    quiet: [fit?.negAt ?? null, impliedKey(s)],
+    quiet: [fit?.negAt ?? null, impliedKey(s), !!fit?.telling],
   };
   return JSON.stringify(asked);
 }
@@ -206,7 +209,7 @@ function parseLegacy(s: string, now: Inputs): Inputs | null {
 export type Stale =
   | { why: "favs"; n: number }
   | { why: "ib"; n: number }
-  | { why: "pins" | "mutes" | "tune" | "learned" };
+  | { why: "pins" | "mutes" | "tune" | "learned" | "predOn" | "predOff" | "predCleared" };
 
 /**
  * How the inputs a ranking was made from (`was`) differ from the profile's now (`now`), both
@@ -228,10 +231,20 @@ export function staleOf(was: string, now: string): Stale | "quiet" | null {
   const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
   if (!same(a.overrides.pinned, b.overrides.pinned)) return { why: "pins" };
   if (!same(a.overrides.muted, b.overrides.muted)) return { why: "mutes" };
+  // Pred mode's part of `tune` (ForYou.tsx) is its name and what it had learned from: an id, new after Clear
+  const [was1, now1] = [a.tune.includes("pred"), b.tune.includes("pred")];
+  if (was1 !== now1) return { why: now1 ? "predOn" : "predOff" };
+  if (now1 && !same(a.tune.slice(-1), b.tune.slice(-1))) return { why: "predCleared" };
   if (!same(a.overrides, b.overrides) || !same(a.tune, b.tune)) return { why: "tune" };
   // ranked while new favorites' tags were being looked up: those tags weighed nothing in it
   if (a.looking && !b.looking) return { why: "learned" };
   return "quiet";
+}
+
+/** Whether what differs is Tune's: pins, mutes or its settings, and not only the favorites. */
+export function tunedSince(was: string, now: string): boolean {
+  const [a, b] = [parseInputs(was), parseInputs(now)];
+  return !!a && !!b && JSON.stringify([a.overrides.pinned, a.overrides.muted, a.overrides.noArtists, a.tune]) !== JSON.stringify([b.overrides.pinned, b.overrides.muted, b.overrides.noArtists, b.tune]);
 }
 
 /** The pill's few words for a `Stale` ("3 new favorites"). */
@@ -250,13 +263,19 @@ export function staleWords(s: Stale): string {
       return "Tune changed";
     case "learned":
       return "Taste updated";
+    case "predOn":
+      return "Pred mode on";
+    case "predOff":
+      return "Pred mode off";
+    case "predCleared":
+      return "Pred mode cleared";
   }
 }
 
 /**
  * The weights For You names a post's reasons by (its marked tags, Post info's "For you because"), and
  * the implications that keep a broader tag from being named beside its narrower one. The learned ones
- * when fit, by how specific each is on e621 (weights.ts `reasonWeights`), else tag match's own.
+ * when fit, by what each did beside the other posts found (weights.ts `reasonWeights`), else tag match's own.
  */
 export interface Reasons {
   weights: Map<string, number>;
@@ -265,11 +284,14 @@ export interface Reasons {
   held: "weighted" | "named";
 }
 
-export function reasonsOf(s: RecState): Reasons {
+/** `shares`: the list's (queue.ts `shares`); without them, how common a tag is on e621 stands in. */
+export function reasonsOf(s: RecState, shares?: Shares): Reasons {
   const implied = exceptPinned(impliedOf(s), s.overrides.pinned);
   const learned = learnedOf(s);
   if (!learned) return { weights: weightsOf(s), implied, held: "weighted" };
-  return { weights: reasonWeights(learned, countsOf(s.cache), s.cache.site?.n ?? 0, s.overrides.pinned), implied, held: "named" };
+  const [counts, site] = [countsOf(s.cache), s.cache.site?.n ?? 0];
+  const share = (t: string) => (shares ? (shares.get(t) ?? 0) : site ? Math.min(1, (counts[t] ?? 0) / site) : 0);
+  return { weights: reasonWeights(learned, share, s.overrides.pinned), implied, held: "named" };
 }
 
 /** A post's `n` reasons by `reasonsOf`, strongest first. */
@@ -282,6 +304,17 @@ export function reasonTags(post: Pick<Post, "tags">, r: Reasons, n = 2): string[
  * "For you because" names the same ones; null when For You hasn't made one. For You sets it.
  */
 let shownMarks: ((post: Post) => string[]) | null = null;
+/** The list For You has on show: Pred mode's says why a post is there, and whose pick it is while the two rankings are compared. */
+let shownList: SlideQueue | null = null;
+/** …whose picks outlive it by a moment: the look that leaving For You ends is told of after the list has gone. Looks elsewhere are nobody's. */
+let shownTeams: SlideQueue["teams"];
+export function setShownList(q: SlideQueue | null): void {
+  shownList = q;
+  if (q) shownTeams = q.teams;
+  else setTimeout(() => shownList ?? (shownTeams = undefined));
+}
+export const shownListOf = () => shownList;
+export const shownTeamOf = (id: number) => shownTeams?.get(id);
 export const setShownMarks = (m: ((post: Post) => string[]) | null) => void (shownMarks = m);
 export const shownMarksOf = () => shownMarks;
 
@@ -494,6 +527,12 @@ export function createRec(
       sync(false);
     },
     rebuild: () => sync(true),
+    async learnedFrom() {
+      const a = account;
+      if (!a) return {};
+      const [favs, neg] = await Promise.all([ownFeats ?? bigStorage.get<FavFeatures>(featKey(a.name)), bigStorage.get<Negatives>(NEG_KEY)]);
+      return account === a ? { favs, neg } : {};
+    },
     resync() {
       if (!running) sync(false);
       // one under way may have read the favorites already: another follows it, if hearts landed since it began

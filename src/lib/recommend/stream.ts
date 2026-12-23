@@ -4,8 +4,10 @@ import { buildRecommendedQuery } from "../query/build";
 import type { SearchSettings } from "../settings";
 import { acceptPost, type PostFilter, type QueueStats, type SearchProgress, type SlideQueue } from "../slideshow/queue";
 import { learnedScore } from "./learn";
-import { searchPlan, type Implied, type Overrides } from "./weights";
+import { searchPlan, sharesIn, type Implied, type Overrides, type Shares } from "./weights";
 import { QUALITY_WEIGHT, rankAll, scorePost, type Ranked } from "./rank";
+import type { Parts } from "./pred/blend";
+import type { LooksFit } from "./pred/model";
 import type { PostId } from "@/lib/ib/ids";
 
 /** Most pages of candidates to fetch (8,000 posts). The search usually ends sooner, on a short page. */
@@ -31,6 +33,8 @@ export interface TagQuery {
    * the budget (`searchTiers`: the next tags by weight once the first ones are used up).
    */
   more?: string[];
+  /** After this many pages it ends as soon as it has brought this many posts, `pages` or not (Pred mode's older posts, most of which you may know). */
+  enough?: { pages: number; posts: number };
 }
 
 export type RecFetch = (query: string, page: number, limit: number) => Promise<Post[]>;
@@ -84,6 +88,24 @@ export function recQueries(s: SearchSettings, tiers: string[][], tagLimit: numbe
   ];
 }
 
+/** What a ranking was made of, for dev mode (src/dev). */
+export interface Inside {
+  /** the posts found, in the list's order */
+  ranked: readonly Ranked[];
+  /** the weights it ranked by; null: tag match, by `weights` */
+  learned: Map<string, number> | null;
+  weights: Map<string, number>;
+  implied?: Implied;
+  /** what popularity counted for beside taste: Taste ↔ Popular, in Pred mode a share of it */
+  quality: number;
+  /** the post as its taste was scored (Filter artists) */
+  taste: (p: Post) => Post;
+  /** the search that found each post first */
+  from: ReadonlyMap<PostId, string>;
+  /** Pred mode's: each post's parts, in the order they gave, and what they were made from; `plain`: Taste ↔ Popular, whole; `old`: the older posts mixed in, and what popularity counts for among them */
+  pred?: { plain: number; parts: ReadonlyMap<number, Parts>; twins: ReadonlyMap<number, number>; trust: number; looks: LooksFit | null; old: { quality: number; has: (p: Post) => boolean } };
+}
+
 /**
  * A slideshow source that fetches every candidate page in the background, then
  * shows the whole set ranked by taste (learned weights when given) and quality
@@ -99,12 +121,15 @@ export function recQueries(s: SearchSettings, tiers: string[][], tagLimit: numbe
 export class RecommendedQueue implements SlideQueue {
   posts: Post[] = [];
   exhausted = false;
+  /** Its search has ended and the list is in order: the same as `exhausted`, unless there is more after it (Pred mode's older posts). */
+  complete = false;
   loading = false;
   error: string | null = null;
   stats: QueueStats = { hidden: 0, blacklisted: 0 };
 
-  private ranked: Ranked[] = [];
+  protected ranked: Ranked[] = [];
   private matches = new Map<PostId, { score: number; reasons: string[] }>();
+  private from = new Map<PostId, string>();
   private filter: PostFilter;
   /** tags whose results ran out before their budget */
   private done = new Set<string>();
@@ -118,7 +143,7 @@ export class RecommendedQueue implements SlideQueue {
   private startedAt = Date.now();
   private at = this.startedAt;
   private running = false;
-  private disposed = false;
+  protected disposed = false;
   private waiters: { ready: () => boolean; resolve: () => void }[] = [];
 
   constructor(
@@ -164,15 +189,30 @@ export class RecommendedQueue implements SlideQueue {
   }
 
   /** Resolves once the search has ended (or failed), when every post is in place. */
-  ensure(): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Pred mode's goes on past the end by it
+  ensure(index?: number): Promise<void> {
     void this.run();
-    const ready = () => this.exhausted || !!this.error || this.disposed;
+    const ready = () => this.complete || !!this.error || this.disposed;
     if (ready()) return Promise.resolve();
     return new Promise((resolve) => this.waiters.push({ ready, resolve }));
   }
 
+  private common?: Shares;
+  /** …as first ranked: the marks they decide stay as they are. */
+  get shares(): Shares | undefined {
+    if (this.complete) this.common ??= sharesIn(this.ranked.map((r) => this.taste(r.post)));
+    return this.common;
+  }
+
   matchFor(id: PostId): { score: number; reasons: string[] } | undefined {
     return this.matches.get(id);
+  }
+
+  /** What the list with this post in it was made of (or, without one, this list). */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Pred mode's has older lists too
+  inside(id?: PostId): Inside {
+    const { ranked, learned, weights, implied, from, qualityWeight: quality } = this;
+    return { ranked, learned, weights, implied, quality, from, taste: (p) => this.taste(p) };
   }
 
   remove(id: PostId) {
@@ -225,7 +265,7 @@ export class RecommendedQueue implements SlideQueue {
   }
 
   private async run() {
-    if (this.running || this.disposed || this.error || this.exhausted) return;
+    if (this.running || this.disposed || this.error || this.complete) return;
     this.running = true;
     this.loading = true;
     this.onChange();
@@ -243,10 +283,12 @@ export class RecommendedQueue implements SlideQueue {
           if (next.more && i < next.more.length) this.tier.set(next.tag, { i, from: this.round + 1 });
           else this.done.add(next.tag);
         }
-        this.add(batch);
+        this.add(batch, next.tag);
+        if (next.enough && this.round >= next.enough.pages && [...this.from.values()].filter((t) => t === next.tag).length >= next.enough.posts) this.done.add(next.tag);
         this.onChange(); // progress only; posts stay hidden until the end
       }
-      this.exhausted = true;
+      this.complete = true;
+      this.exhausted = !this.goesOn();
     } catch (e) {
       if (!this.disposed) this.error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -259,16 +301,17 @@ export class RecommendedQueue implements SlideQueue {
     }
   }
 
-  private add(batch: Post[]) {
+  protected add(batch: Post[], from: string) {
     for (const post of batch) {
       if (!acceptPost(post, this.filter)) continue;
       // Already a favorite: seen, and it's part of the profile that ranks everything else.
       if (post.stats.is_favorited) continue;
       if (this.muted.size && allTags(post).some((t) => this.muted.has(t))) continue;
       const r = scorePost(this.taste(post), this.weights, this.implied);
-      if (r.score <= 0) continue;
+      if (r.score <= 0 && !this.wants(post)) continue;
       this.ranked.push({ post, ...r });
       this.matches.set(post.id, r);
+      this.from.set(post.id, from);
     }
   }
 
@@ -284,15 +327,35 @@ export class RecommendedQueue implements SlideQueue {
   reweigh(w: number): boolean {
     if (w === this.qualityWeight) return false;
     this.qualityWeight = w;
-    if (this.disposed || !(this.exhausted || this.error)) return false;
+    if (this.disposed || !(this.complete || this.error)) return false;
     this.rank();
     this.changed();
     return true;
   }
 
+  /** A post none of whose tags match, that belongs in the list all the same (Pred mode's twins). */
+  protected wants: (post: Post) => boolean = () => false;
+
   private rank() {
     const learned = this.learned;
-    this.ranked = rankAll(this.ranked, this.qualityWeight, learned ? (r) => learnedScore(this.taste(r.post), learned) : undefined);
+    this.ranked = this.order(this.ranked, this.qualityWeight, learned ? (r) => learnedScore(this.taste(r.post), learned) : undefined);
+  }
+
+  /** The list's order. */
+  protected order(found: Ranked[], quality: number, taste?: (r: Ranked) => number): Ranked[] {
+    return rankAll(found, quality, taste);
+  }
+
+  /** A post of an earlier list, as a row of this one. */
+  protected rowOf(post: Post): Ranked {
+    const r = scorePost(this.taste(post), this.weights, this.implied);
+    this.matches.set(post.id, r);
+    return { post, ...r };
+  }
+
+  /** The search that found it first. */
+  protected foundBy(post: Post): string | undefined {
+    return this.from.get(post.id);
   }
 
   /** What a post's taste is scored on: all of it, or (Filter artists) all but who drew it. */
@@ -303,10 +366,19 @@ export class RecommendedQueue implements SlideQueue {
   }
 
   /** Publish posts, but only once the search is over (or failed, so what was found still plays). */
-  private changed() {
-    this.posts = this.exhausted || this.error ? this.ranked.map((r) => r.post) : [];
+  protected changed() {
+    this.posts = this.list();
     this.wake();
     this.onChange();
+  }
+
+  protected list(): Post[] {
+    return this.complete || this.error ? this.ranked.map((r) => r.post) : [];
+  }
+
+  /** Whether there is more to come once the search has ended. */
+  protected goesOn(): boolean {
+    return false;
   }
 
   private wake() {

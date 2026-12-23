@@ -2,6 +2,7 @@ import type { Post } from "../e621/types";
 import { blacklistedBy, type BlacklistRule } from "../query/blacklist";
 import { acceptPost, type PostFilter, type QueueStats, type SlideQueue } from "../slideshow/queue";
 import { e6Number, siteOf, type PostId } from "@/lib/ib/ids";
+import type { Shares } from "./weights";
 
 /** Ids per request: e621's page size, so one `id:a,b,…` search returns the whole batch. */
 export const ID_BATCH = 100;
@@ -21,6 +22,9 @@ export class IdListQueue implements SlideQueue {
   loading = false;
   error: string | null = null;
   stats: QueueStats = { hidden: 0, blacklisted: 0 };
+
+  /** the ranking's it was saved from */
+  shares?: Shares;
 
   private next = 0;
   private filter: PostFilter;
@@ -63,6 +67,10 @@ export class IdListQueue implements SlideQueue {
 
   retry() {
     this.error = null;
+    this.onChange();
+  }
+
+  protected changed() {
     this.onChange();
   }
 

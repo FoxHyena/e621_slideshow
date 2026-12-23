@@ -20,6 +20,7 @@ import { favCountOf, favedOf, getFavs, heartOf, heartPops, opensInstead } from "
 import { getGoo } from "@/state/goo";
 import { getSession } from "@/state/session";
 import { liveGoo, livePool } from "@/shell/gooLive";
+import { DevSlot } from "@/state/dev";
 import { useStore } from "@/state/store";
 import Avatar from "@/components/Avatar";
 import { AlsoWords, hasAlso, PostIdWords, SiteWord } from "@/components/PostFoot";
@@ -233,6 +234,7 @@ function CardMedia({ post, index, height, live, still, onOpen, onFaved }: { post
           <span aria-hidden className="post-mute-glyph" data-muted={muted || undefined} />
         </button>
       )}
+      <DevSlot post={post} as="card" />
       {burst > 0 && <Heart key={burst} className="heart-burst post-burst" aria-hidden />}
     </div>
   );
