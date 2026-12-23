@@ -65,13 +65,11 @@ export function removeBlacklistLines(text: string, remove: string): string {
 }
 
 /**
- * Sync the local blacklist with the account's. e621's anonymous defaults and
- * whatever the account contributed last time are swapped for the account's
- * current list; lines the user added locally are kept.
+ * Replace the rules contributed only by the account with its current list.
+ * Locally owned rules stay even when they match a preset or an account rule.
  */
 export function syncAccountBlacklist(current: string, previousAccount: string, account: string): string {
-  const custom = removeBlacklistLines(removeBlacklistLines(current, LEGACY_ANONYMOUS_BLACKLIST), previousAccount);
-  return mergeBlacklists(custom, account);
+  return mergeBlacklists(removeBlacklistLines(current, previousAccount), account);
 }
 
 export interface MatchContext {
@@ -196,7 +194,7 @@ export function blacklistedBy(rules: BlacklistRule[], post: Post, ctx?: MatchCon
   return null;
 }
 
-/** The exact list older versions prefilled, kept for saved settings and account sync. */
+/** The exact list older versions prefilled, kept for reading legacy saved settings. */
 export const LEGACY_ANONYMOUS_BLACKLIST = [
   "gore",
   "snuff",

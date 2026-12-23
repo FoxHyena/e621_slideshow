@@ -182,10 +182,9 @@ function readSearchHistory(key: string): HistoryEntry[] {
 
 export const storage = {
   loadSearch: (): SearchSettings => {
-    const s = read("search", DEFAULT_SEARCH);
-    // Earlier versions pre-filled e621's anonymous default blacklist. Clear it
-    // if it was never edited; any change the user made is kept as-is.
-    const blacklist = s.blacklist.trim() === LEGACY_ANONYMOUS_BLACKLIST ? "" : s.blacklist;
+    const { blacklistSaved, ...s } = read<SearchSettings & { blacklistSaved?: true }>("search", DEFAULT_SEARCH);
+    // An unmarked exact match can be the list prefilled by an older version.
+    const blacklist = !blacklistSaved && s.blacklist.trim() === LEGACY_ANONYMOUS_BLACKLIST ? "" : s.blacklist;
     return {
       ...s,
       blacklist,
@@ -197,7 +196,7 @@ export const storage = {
     };
   },
   saveSearch: (s: SearchSettings) => {
-    write("search", s);
+    write("search", { ...s, blacklistSaved: true });
   },
   loadPlayback: (): PlaybackSettings => read("playback", DEFAULT_PLAYBACK),
   savePlayback: (p: PlaybackSettings) => write("playback", p),

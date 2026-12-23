@@ -3,6 +3,7 @@ import { makePost } from "@/lib/__tests__/fixtures";
 import { E621Error } from "@/lib/e621/client";
 import { DEFAULT_FILTERS } from "@/lib/feed/filters";
 import { e6Id } from "@/lib/ib/ids";
+import { LEGACY_ANONYMOUS_BLACKLIST } from "@/lib/query/blacklist";
 
 const getCurrentUser = vi.fn();
 /** the lane's first requests have gone (src/lib/e621/client.ts whenSettled): at once, unless a test holds it */
@@ -35,6 +36,14 @@ const user = (blacklist = "gore") => ({ id: 1, name: "fox", blacklisted_tags: bl
 const saved = (k: string) => JSON.parse(ls.get(`e6ss:v1:${k}`) ?? "null");
 
 describe("session", () => {
+  it("distinguishes an explicitly saved list from the legacy prefill", () => {
+    ls.set("e6ss:v1:search", JSON.stringify({ blacklist: LEGACY_ANONYMOUS_BLACKLIST }));
+    const prefs = createPrefs();
+    expect(blacklistOf(prefs.store.get())).toBe("");
+    prefs.editBlacklist(() => LEGACY_ANONYMOUS_BLACKLIST);
+    expect(blacklistOf(createPrefs().store.get())).toBe(LEGACY_ANONYMOUS_BLACKLIST);
+  });
+
   it("verifies a remembered key and syncs the account blacklist into saved prefs", async () => {
     ls.set("e6ss:v1:creds", JSON.stringify(KEY));
     getCurrentUser.mockResolvedValue(user("gore\nscat"));
@@ -61,6 +70,34 @@ describe("session", () => {
     expect(saved("search").blacklist).toBe("mine\ngore\nlater");
     expect(saved("accountBlacklist")).toBeNull();
     expect([...ls.values()].join()).not.toContain("scat");
+  });
+
+  it.each([true, false])("keeps manually added legacy rules through sync and sign-out with Remember = %s", async (remember) => {
+    const local = "young -rating:s\nGore";
+    const prefs = createPrefs();
+    prefs.editBlacklist(() => local);
+    const s = createSession(null, prefs);
+    getCurrentUser.mockResolvedValue(user("gore\naccount_only"));
+    await s.signIn(KEY, remember);
+    expect(blacklistOf(prefs.store.get())).toBe(`${local}\naccount_only`);
+    getCurrentUser.mockResolvedValue(user("replacement"));
+    await s.importBlacklist();
+    expect(blacklistOf(prefs.store.get())).toBe(`${local}\nreplacement`);
+    s.signOut();
+    expect(blacklistOf(createPrefs().store.get())).toBe(local);
+  });
+
+  it.each([true, false])("keeps a rule removed and then re-added locally with Remember = %s", async (remember) => {
+    const prefs = createPrefs();
+    const s = createSession(null, prefs);
+    getCurrentUser.mockResolvedValue(user("gore\naccount_only"));
+    await s.signIn(KEY, remember);
+    prefs.editBlacklist(() => "account_only");
+    prefs.editBlacklist((lines) => `${lines}\ngore`);
+    getCurrentUser.mockResolvedValue(user("account_only"));
+    await s.importBlacklist();
+    s.signOut();
+    expect(blacklistOf(createPrefs().store.get())).toBe("gore");
   });
 
   it("without Remember the account's lines are in force but never on the device, whatever is saved meanwhile", async () => {
