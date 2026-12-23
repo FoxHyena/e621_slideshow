@@ -140,12 +140,13 @@ describe("Pred mode's log", () => {
     await a.stop();
     expect(Object.keys((await (await tab()).open()).store.get().seen)).toEqual(["1", "2"]);
   });
-  it("never notes a post the one rule leaves out", async () => {
+  it("records looks and dismissals without treating tags as exclusions", async () => {
     const a = await (await tab()).open();
-    const p = { ...post(5, ["young"]), rating: "e" as const };
+    const p = { ...post(5, ["adult_focus"]), rating: "q" as const };
     a.look(look(e6Number(p.id)), p);
     a.no(p);
-    expect(a.store.get()).toMatchObject({ looks: [], seen: {}, no: {}, feats: {} });
+    expect(a.store.get().looks.map((l) => l.id)).toEqual([5]);
+    expect(a.store.get().no[5].feats).toContain("adult_focus");
   });
   it("folds a long night into the main record without losing any", async () => {
     const a = await (await tab()).open();
@@ -178,14 +179,15 @@ describe("Pred mode's log", () => {
     signIn("good doggy");
     expect((await (await tab()).open("Good_Doggy")).durable).toBe(true);
   });
-  it("keeps a save or a share, not of a young post, until Clear", async () => {
+  it("keeps saves and shares until Clear", async () => {
     const a = await (await tab()).open();
     a.yes(post(5));
-    a.yes(post(6, ["fox", "young"], "e"));
+    a.yes(post(6, ["fox", "adult_focus"], "q"));
     await a.stop();
     const b = await (await tab()).open();
-    expect(Object.keys(b.store.get().yes ?? {})).toEqual(["5"]);
+    expect(Object.keys(b.store.get().yes ?? {})).toEqual(["5", "6"]);
     expect(b.store.get().yes![5].feats).toContain("fox");
+    expect(b.store.get().yes![6].feats).toContain("adult_focus");
     await b.clear();
     expect((await (await tab()).open()).store.get().yes ?? {}).toEqual({});
   });

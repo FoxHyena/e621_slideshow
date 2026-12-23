@@ -1,6 +1,6 @@
 /**
- * Pred mode's own read of you (docs/pred-mode/ENGINEERING.md "Learning"): the profile and the fit without what `young.ts` names, and
- * what your looks taught. Made in the background and kept, so a visit ranks at once with the last one. Today's are never changed.
+ * Pred mode's favorite profile, fit, and what your looks taught (docs/pred-mode/ENGINEERING.md "Learning").
+ * Made in the background and kept so a visit can rank with the last fit.
  */
 import { bigStorage } from "@/lib/bigStorage";
 import { favKey, type FavFeatures, type Learned, type Negatives } from "@/lib/recommend/model";
@@ -12,8 +12,10 @@ import { createStore, type Store } from "@/state/store";
 import type { Fitter } from "./fits";
 import type { PredLog } from "./log";
 
+const PRED_TASTE_VERSION = 2;
+
 export interface Taste {
-  v: 1;
+  v: typeof PRED_TASTE_VERSION;
   /** the log's own (log.ts): nothing of before a Clear or a sign-out comes back */
   epoch: string;
   /** whose favorites and which sample `profile` and `fit` were made from: today's favKey, and the sample's time */
@@ -79,10 +81,10 @@ export function openTaste(name: string, log: PredLog, rec: Source, fitter: Fitte
     const yes = yesKey(log);
     if (r.name === name && of && r.profile && (t?.of !== of || (t.yes ?? "") !== yes)) {
       const { favs, neg } = await rec.learnedFrom();
-      // (a favorite whose tags aren't in yet can't be told apart: the sync that brings them comes round again)
+      // The next sync can fill in any favorite tags that haven't loaded yet.
       if (favs && neg && r.profile.favIds.every((id) => favs.feats[id])) {
         const { profile, fit } = await fitter.fit({ what: "favs", profile: r.profile, favs, neg, yes: log.store.get().yes });
-        t = { v: 1, epoch: mine, of, yes, profile, fit, looks: t?.looks ?? null, seen: t?.seen ?? -1 };
+        t = { v: PRED_TASTE_VERSION, epoch: mine, of, yes, profile, fit, looks: t?.looks ?? null, seen: t?.seen ?? -1 };
         await keep(t);
       }
     }
@@ -129,7 +131,7 @@ export function openTaste(name: string, log: PredLog, rec: Source, fitter: Fitte
     store,
     async load() {
       const t = log.durable ? ((await bigStorage.get(TASTE)) as Taste | undefined) : undefined;
-      if (t && t.v === 1 && t.epoch === epoch() && t.profile && t.fit?.telling) store.set(t);
+      if (t && t.v === PRED_TASTE_VERSION && t.epoch === epoch() && t.profile && t.fit?.telling) store.set(t);
       soon();
     },
     fresh: (r) => {

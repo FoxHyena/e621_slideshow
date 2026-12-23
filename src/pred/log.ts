@@ -8,7 +8,6 @@ import { e6Number } from "@/lib/ib/ids";
 import { features } from "@/lib/recommend/learn";
 import { withoutFav, type Look } from "@/lib/recommend/pred/looks";
 import { addNews, emptyKept, emptyNews, hasNews, joinNews, readKept, readNews, type Kept, type News } from "@/lib/recommend/pred/memory";
-import { isExcluded } from "@/lib/recommend/pred/young";
 import { predKeys, storage } from "@/lib/storage";
 import { createStore, type Store } from "@/state/store";
 
@@ -159,13 +158,13 @@ export async function openLog(name: string, remember: boolean, now: () => number
       return durable;
     },
     look(l, post) {
-      if (!isExcluded(post)) add({ looks: [l], feats: { [l.id]: features(post) } });
+      add({ looks: [l], feats: { [l.id]: features(post) } });
     },
     no(post, off) {
-      if (!isExcluded(post)) add({ no: { [e6Number(post.id)]: off ? null : { at: now(), feats: features(post) } } });
+      add({ no: { [e6Number(post.id)]: off ? null : { at: now(), feats: features(post) } } });
     },
     yes(post) {
-      if (!isExcluded(post)) add({ yes: { [e6Number(post.id)]: { at: now(), feats: features(post) } } });
+      add({ yes: { [e6Number(post.id)]: { at: now(), feats: features(post) } } });
     },
     unfav(id) {
       settle();

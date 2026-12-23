@@ -11,7 +11,6 @@ import { features, learnedScore, learnWeights } from "../../src/lib/recommend/le
 import { isUpload, TELLING } from "../../src/lib/recommend/model";
 import { BLEND, blendParts, POPULAR } from "../../src/lib/recommend/pred/blend";
 import { mix } from "../../src/lib/recommend/pred/mix";
-import { isExcluded } from "../../src/lib/recommend/pred/young";
 import { topArtists } from "../../src/lib/recommend/pred/old";
 import { NO_OVERRIDES, notTaste } from "../../src/lib/recommend/weights";
 import { candidates, NEG_POPULAR, NEG_RANDOM, prepare, type Account, type Pool } from "./data";
@@ -37,7 +36,7 @@ const read = async (query: string, pages: number) => {
   const out = new Map<number, Post>();
   for (let p = 1; p <= pages; p++) {
     const batch = await searchPosts(query, p, 320);
-    for (const x of batch) if (!isExcluded(x)) out.set(e6Number(x.id), x);
+    for (const x of batch) out.set(e6Number(x.id), x);
     if (batch.length < 320) break;
   }
   return [...out.values()];

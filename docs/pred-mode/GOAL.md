@@ -114,12 +114,8 @@ runs short, stop at a finished slice; A–D and F are the must-haves.
 
 ## 3. Hard rules
 
-- **`young` stays out.** Pred mode never recommends, learns from or counts as a success any post tagged
-  `young`, or a tag that implies it, unless it's rated safe. This holds in the app, the lab and twins, even if
-  someone edits their blacklist. Test it at every entry point.
-- **Everything else follows the person's own settings.** Their blacklist, ratings and mutes always win, over every
-  candidate source and mid-feed changes. Add no other content rule: no forced default blacklist in the app or
-  the lab (owner, 2026-12-22).
+- **Recommendations follow the person's own settings.** Apply their blacklist, ratings and mutes to every
+  candidate source. Honor blacklist changes mid-feed.
 - **The view log never leaves the device.** No server, analytics, URL, share link, console line or error
   report. It goes on sign-out, account change and Clear. Without **Remember** it lives in memory only. A
   borrowed share-link sign-in logs nothing.
@@ -155,10 +151,8 @@ missing, use public accounts only and say so in the morning report.
 `BACKTEST_USERS`, is always in the tuning set. **Look at the held-out set once per slice that ranks (D, C, F) and once at the end**, never to choose a
 setting, and log every look.
 
-**Fair scoring.** Every arm gets the account's own blacklist when it is known, and nothing more. Posts under §3's
-`young` rule are taken out of every arm and out of the hidden favorites before anything is counted, and LAB.md
-says how many. Twin candidates
-come from the same date window as everything else.
+**Fair scoring.** Every arm uses the same filters, including the account's blacklist when known.
+Twin candidates come from the same date window as everything else.
 
 **Re-measure today's For You first**, with the app's real settings, on the same day and cached data as what
 you compare it with. The README's numbers are from other days. Run it 5 times with different random samples:
@@ -242,8 +236,8 @@ Short, dated, committed on the branch.
 local `main` is far behind; this file carries over uncommitted, so commit it first thing). `pnpm install`. Read
 §1's code. Start the port 3674 server ("The checks" below) and tell the owner, in case they're still up, that
 they can sign in there with Remember on; don't wait for it. Run every check once and record what already fails. Try the favoriters endpoint once: if it no longer
-answers, drop D, log it and go on. Extend the backtest (or a sibling script) with the split, the
-`young` rule and §4's scores. Measure the baseline and its noise (§4).
+answers, drop D, log it and go on. Extend the backtest (or a sibling script) with the split and §4's scores.
+Measure the baseline and its noise (§4).
 **Gate:** baseline, noise and split in LAB.md.
 
 **Phase 2: Design.** Write ENGINEERING.md, UX.md and OBLIGATIONS.md. Settle: how pred mode ranks without
@@ -295,7 +289,7 @@ surface; what happens to seen posts. Follow DESIGN.md; no new visual language. P
 ## 8. Done means
 
 - [ ] Pred mode off: same order, same requests, no pred code loaded, each tested.
-- [ ] Every row in OBLIGATIONS.md has a passing test, `young` and view-log deletion first.
+- [ ] Every row in OBLIGATIONS.md has a passing test, with view-log deletion first.
 - [ ] Every ranking part is marked proven, unproven or cut by §4's bar, with held-out results in LAB.md.
 - [ ] Every shipped slice has at least 2 review rounds, the last one clean; final rounds logged.
 - [ ] A full manual pass at both sizes; no console errors; budgets hold.

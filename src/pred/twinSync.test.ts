@@ -14,14 +14,14 @@ let idb: ReturnType<typeof fakeIdb>;
 let asked: string[];
 const status = (n: number) => Object.assign(new Error("no"), { status: n });
 
-/** Ten old favorites of mine; people 6, 7 and 8 share them all, 9 only one. 8 hides theirs; 6 and 7 agree on 900, and 6 alone has 903. */
+/** Ten old favorites of mine. People 6, 7 and 8 share them all, 9 only one. 8 hides theirs, and 6 alone has 903. */
 function api(over: Partial<TwinApi> = {}): TwinApi {
   return {
     favorites: async (user) => {
       asked.push(`favs ${user}`);
       if (user === ME) return [post(5, 2), ...Array.from({ length: 10 }, (_, i) => post(100 + i, 90))];
       if (user === 8) throw status(403);
-      return [post(900, 3), post(901, 3, { tags: { general: ["young"] }, rating: "e" }), post(902, 200), ...(user === 6 ? [post(903, 3)] : [])];
+      return [post(900, 3), post(901, 3, { tags: { general: ["adult_focus"] }, rating: "q" }), post(902, 200), ...(user === 6 ? [post(903, 3)] : [])];
     },
     favoriters: async (id) => {
       asked.push(`who ${id}`);
@@ -50,15 +50,25 @@ beforeEach(() => {
 });
 
 describe("taste twins", () => {
-  it("come from old favorites, are never you, and leave out young posts, old ones, and what one has alone", async () => {
+  it("finds other accounts from old favorites and counts recent posts those accounts agree on", async () => {
     const { twins } = await tab();
     await twins.run();
     const t = twins.store.get()!;
     expect(t.twins.map((x) => x.id)).toEqual([7, 8, 6]);
-    expect(t.votes.map(([id]) => id)).toEqual([900]);
+    expect(t.votes.map(([id]) => id)).toEqual([901, 900]);
     expect(asked).not.toContain("who 5");
     // one page of favorites, ten seeds, three lists: one of them hidden by its owner, and skipped
     expect(asked).toHaveLength(14);
+  });
+
+  it("rebuilds a saved round from the version that excluded tags", async () => {
+    const { twins } = await tab();
+    await twins.run();
+    idb.data.set("twins:Foxy", { ...twins.store.get(), v: 2, votes: [[900, 2, 20_000]] });
+    const again = await tab();
+    expect(again.twins.store.get()).toBeNull();
+    await again.twins.run();
+    expect(again.twins.store.get()?.votes.map(([id]) => id)).toEqual([901, 900]);
   });
 
   it("the favorites they were found by never count, today or when the lists are read again", async () => {
@@ -76,7 +86,7 @@ describe("taste twins", () => {
   it("have no say, and nothing to ask for, until what they agreed on before this week is yours", () => {
     const day = Math.floor(NOW / DAY);
     const votes = Array.from({ length: 40 }, (_, i) => [i, 4, i < 20 ? day - 20 : day - 1] as [number, number, number]);
-    const t: Twins = { v: 2, epoch: "e", at: NOW, lists: NOW, twins: [], seeds: [], votes };
+    const t: Twins = { v: 3, epoch: "e", at: NOW, lists: NOW, twins: [], seeds: [], votes };
     expect(sayOf(t, "e", new Set(), NOW)).toEqual({ votes: [], trust: 0 });
     // this week's alone don't judge it
     expect(sayOf(t, "e", new Set(Array.from({ length: 20 }, (_, i) => 20 + i)), NOW)).toEqual({ votes: [], trust: 0 });
@@ -90,7 +100,7 @@ describe("taste twins", () => {
     await (await tab()).twins.run();
     asked = [];
     const again = await tab();
-    expect(again.twins.store.get()?.votes).toHaveLength(1);
+    expect(again.twins.store.get()?.votes).toHaveLength(2);
     await again.twins.run();
     expect(asked).toEqual([]);
     await (await tab(api(), () => NOW + 1.5 * DAY)).twins.run();
@@ -137,7 +147,7 @@ describe("taste twins", () => {
     const next = await tab(a, () => t);
     await next.twins.run();
     expect(asked).toEqual(["who 105", "who 106", "who 107", "who 108", "who 109", "favs 7", "favs 8", "favs 6"]);
-    expect(next.twins.store.get()?.votes).toHaveLength(1);
+    expect(next.twins.store.get()?.votes).toHaveLength(2);
     expect(next.twins.store.get()?.part).toBeUndefined();
   });
 
@@ -156,7 +166,7 @@ describe("taste twins", () => {
     asked = [];
     await two.twins.run();
     expect(asked).toEqual([]);
-    expect(two.twins.store.get()?.votes).toHaveLength(1);
+    expect(two.twins.store.get()?.votes).toHaveLength(2);
   });
 
   it("a sign-out or Clear while it asks leaves nothing behind", async () => {

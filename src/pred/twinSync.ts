@@ -8,7 +8,6 @@ import { getFavorites, postFavoriters, type Credentials } from "@/lib/e621/clien
 import type { Post } from "@/lib/e621/types";
 import { e6Number } from "@/lib/ib/ids";
 import { MIN_AGREE, pickSeeds, pickTwins, twinTrust, type Favoriter } from "@/lib/recommend/pred/twins";
-import { isExcluded } from "@/lib/recommend/pred/young";
 import { predKeys } from "@/lib/storage";
 import { createStore, type Store } from "@/state/store";
 
@@ -28,8 +27,10 @@ export const RETRY_MS = 15 * 60_000;
 
 /** A post twins agree on: its number, how many of them have it, and the day it was posted. */
 export type Vote = [id: number, twins: number, day: number];
+const TWINS_VERSION = 3;
+
 export interface Twins {
-  v: 2;
+  v: typeof TWINS_VERSION;
   /** the log's own, so twins of before a Clear or a sign-out never come back (log.ts) */
   epoch: string;
   /** when they were found, and when their lists were read */
@@ -54,7 +55,7 @@ export const twinApi = (creds: Credentials): TwinApi => ({
 
 export const readTwins = (raw: unknown, epoch: string): Twins | null => {
   const t = raw as Twins | undefined;
-  return t && t.v === 2 && t.epoch === epoch && Array.isArray(t.twins) && Array.isArray(t.votes) ? t : null;
+  return t && t.v === TWINS_VERSION && t.epoch === epoch && Array.isArray(t.twins) && Array.isArray(t.votes) ? t : null;
 };
 
 /** What they agree on, and how far that goes: judged on posts from before the last week, as the lab did (LAB.md, D), so the week being ranked doesn't judge itself. */
@@ -96,7 +97,7 @@ export async function findTwins(api: TwinApi, me: number, now: number, part: Par
       favs.push(...got);
       if (got.length < PAGE) break;
     }
-    seeds = pickSeeds(favs.filter((p) => !isExcluded(p) && Date.parse(p.created_at) < now - SEED_AGE)).map((s) => [e6Number(s.id), s.stats.fav_count]);
+    seeds = pickSeeds(favs.filter((p) => Date.parse(p.created_at) < now - SEED_AGE)).map((s) => [e6Number(s.id), s.stats.fav_count]);
     if (!(await save({ since: part.since, seeds, by }))) return null;
   }
   for (let i = by.length; i < seeds.length; i++) {
@@ -124,7 +125,7 @@ export async function readLists(api: TwinApi, twins: Twins["twins"], now: number
     }
     for (const p of new Map(got.map((p) => [p.id, p])).values()) {
       const day = Math.floor(Date.parse(p.created_at) / DAY);
-      if (isExcluded(p) || !(day * DAY > now - VOTE_AGE)) continue;
+      if (!(day * DAY > now - VOTE_AGE)) continue;
       const id = e6Number(p.id);
       const v = votes.get(id) ?? [id, 0, day];
       v[1]++;
@@ -178,7 +179,7 @@ export function openTwins(name: string, me: number, epoch: () => string, ask: Tw
     const mine = epoch();
     await load();
     if (stopped || epoch() !== mine) return;
-    let t: Twins = store.get() ?? { v: 2, epoch: mine, at: 0, lists: 0, twins: [], seeds: [], votes: [] };
+    let t: Twins = store.get() ?? { v: TWINS_VERSION, epoch: mine, at: 0, lists: 0, twins: [], seeds: [], votes: [] };
     /** what was left of a round of this kind */
     const left = (kind: "seeds" | "read"): Part => (t.part?.[kind] !== undefined && now() - t.part.since < PART_MS ? t.part : { since: now() });
     const save: Save = (part) => keep((t = { ...t, part }));

@@ -127,6 +127,8 @@ export interface PostFilter {
   only?: Site;
   seen: Set<PostId>;
   media: SearchSettings["media"];
+  /** For You also checks returned posts, since saved rankings fetch by id alone. */
+  ratings?: SearchSettings["ratings"];
   rules: BlacklistRule[];
   ctx: MatchContext;
   stats: QueueStats;
@@ -161,6 +163,7 @@ export function acceptPost(post: Post, f: PostFilter): boolean {
   const kind = mediaKind(post);
   if (kind === "other") return false;
   if (!f.media[kind]) return false;
+  if (f.ratings && !f.ratings[post.rating]) return false;
   if (blacklistedBy(f.rules, post, f.ctx)) {
     f.stats.blacklisted++;
     return false;

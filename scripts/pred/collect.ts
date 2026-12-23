@@ -6,7 +6,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { e6Number } from "../../src/lib/ib/ids";
 import { pickSeeds, pickTwins, type Favoriter } from "../../src/lib/recommend/pred/twins";
-import { isExcluded } from "../../src/lib/recommend/pred/young";
 import { DAY, NEG_POPULAR, NEG_RANDOM, NEG_RANDOM_PAGES, candidates, prepare, seedsBefore, windowsOf, type Account } from "./data";
 import { CACHE, favoriters, findUser, getFavorites, net, searchPosts } from "./net";
 
@@ -47,7 +46,7 @@ async function active(from: number[], at: number, want: number, not: ReadonlySet
     if (out.length >= want) break;
     if (not.has(id)) continue;
     const first = await getFavorites(id, 1).catch(() => []);
-    if (first.filter((p) => !isExcluded(p) && Date.parse(p.created_at) >= at - days * DAY).length >= 10) out.push(id);
+    if (first.filter((p) => Date.parse(p.created_at) >= at - days * DAY).length >= 10) out.push(id);
   }
   return out;
 }
@@ -142,7 +141,7 @@ for (const a of accounts) {
     for (const days of windows) await candidates(x, days);
     let [nSeeds, nTwins, read] = [0, 0, 0];
     for (const before of new Set(windows.map((days) => seedsBefore(at, days)))) {
-      const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < before && !isExcluded(p)));
+      const seeds = pickSeeds(x.favs.filter((p) => Date.parse(p.created_at) < before));
       const by: { favCount: number; by: Favoriter[] }[] = [];
       for (const s of seeds) by.push({ favCount: s.stats.fav_count, by: await favoriters(e6Number(s.id)) });
       const twins = pickTwins(by, a.id);

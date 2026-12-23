@@ -243,7 +243,7 @@ export function ForYouScreen() {
   // (one that isn't kept has a new one each visit, which says nothing)
   const predEpoch = useKept(pred?.log.durable ? pred.log : null, (k) => k?.epoch ?? null);
   // (off reads as before the switch, so a ranking saved then isn't offered as stale)
-  const inputs = inputsOf(r, [breadth, rounds, ...(pred ? [...(compare ? [compare === "looks" ? "compare looks" : "compare"] : []), "pred", predEpoch] : [])]);
+  const inputs = inputsOf(r, [breadth, rounds, ...(pred ? [...(compare ? [compare === "looks" ? "compare looks" : "compare"] : []), "pred", 2, predEpoch] : [])]);
   const canRank = ready && !!name && plan.length > 0;
   const inputsRef = useRef(inputs);
   useEffect(() => {
@@ -317,7 +317,7 @@ export function ForYouScreen() {
       return reg.custom(
         keyOf(c),
         (onChange, rules) => {
-          const args = [fetch, { media: applied.media, rules, ctx }, onChange, saved.at] as const;
+          const args = [fetch, { media: applied.media, ratings, rules, ctx }, onChange, saved.at] as const;
           const list = c.pred && pred ? pred.replay(saved, { muted: new Set(r.overrides.muted), fresh: c.begin }, ...args) : new IdListQueue(saved.ids, ...args);
           list.shares = saved.shares && new Map(saved.shares);
           return list;
@@ -335,7 +335,7 @@ export function ForYouScreen() {
           recQueries(s, plan, tagLimit),
           rankFetch,
           weights,
-          { media: applied.media, rules, ctx },
+          { media: applied.media, ratings, rules, ctx },
           new Set(r.overrides.muted),
           () => {
             const x = holder.q;

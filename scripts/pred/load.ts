@@ -7,7 +7,6 @@ import { e6Number } from "../../src/lib/ib/ids";
 import { notTaste } from "../../src/lib/recommend/weights";
 import { features, learnWeights, type LearnOptions } from "../../src/lib/recommend/learn";
 import { pickSeeds, pickTwins, type Favoriter, type Twin } from "../../src/lib/recommend/pred/twins";
-import { isExcluded } from "../../src/lib/recommend/pred/young";
 import { isUpload } from "../../src/lib/recommend/model";
 import { nearness } from "./near";
 import { candidates, NEG_POPULAR, NEG_RANDOM, prepare, seedsBefore, type Account, type Days, type Pool, type Prepared } from "./data";
@@ -40,7 +39,7 @@ export interface Loaded {
   twins: Twin[];
   /** the favorites they were found by */
   seeds: Set<number>;
-  /** each twin's newest favorites, §3's rule applied and the account's own favorite taken off each count */
+  /** each twin's newest favorites, with the account's own favorite taken off each count */
   twinFavs: Map<number, Post[]>;
   /** the same account with its last 30 days hidden */
   month: () => Promise<Loaded>;
@@ -73,7 +72,7 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
     let w = past.get(`${s} ${half}`);
     if (w) return w;
     const all = new Set(x.favs.map((p) => e6Number(p.id)));
-    const negs = [...random[s], ...popular].filter((p, i, a) => !isExcluded(p) && !all.has(e6Number(p.id)) && a.findIndex((q) => q.id === p.id) === i);
+    const negs = [...random[s], ...popular].filter((p, i, a) => !all.has(e6Number(p.id)) && a.findIndex((q) => q.id === p.id) === i);
     const file = join(dir, `${createHash("sha1").update(JSON.stringify(["before", half, account.id, days, pastFavs.map((p) => p.id), negs.map((p) => p.id)])).digest("hex")}.json`);
     if (existsSync(file)) w = new Map(JSON.parse(readFileSync(file, "utf8")) as [string, number][]);
     else {
@@ -87,7 +86,7 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
   const others = new Map<string, Map<string, number>>();
   const sampleOf = (s: number) => {
     const seen = new Set<number>();
-    return [...random[s], ...popular].filter((p) => !isExcluded(p) && !mine.has(e6Number(p.id)) && !seen.has(e6Number(p.id)) && seen.add(e6Number(p.id)));
+    return [...random[s], ...popular].filter((p) => !mine.has(e6Number(p.id)) && !seen.has(e6Number(p.id)) && seen.add(e6Number(p.id)));
   };
   const nears = new Map<number, ReturnType<typeof nearness>>();
   const near = (s: number, k: number, against: number) => {
@@ -120,7 +119,7 @@ export async function load(account: Account, at: number, days: Days): Promise<Lo
     let w = fits.get(s);
     if (w) return w;
     const seen = new Set<number>();
-    const negs = [...random[s], ...popular].filter((p) => !isExcluded(p) && !mine.has(e6Number(p.id)) && !seen.has(e6Number(p.id)) && seen.add(e6Number(p.id)));
+    const negs = [...random[s], ...popular].filter((p) => !mine.has(e6Number(p.id)) && !seen.has(e6Number(p.id)) && seen.add(e6Number(p.id)));
     const key = createHash("sha1").update(JSON.stringify([account.id, days, [...mine], negs.map((p) => p.id)])).digest("hex");
     const file = join(dir, `${key}.json`);
     if (existsSync(file)) w = new Map(JSON.parse(readFileSync(file, "utf8")) as [string, number][]);
@@ -151,7 +150,7 @@ async function twinsOf(x: Prepared, pool: Pool): Promise<{ twins: Twin[]; seeds:
       return [];
     });
     for (const p of posts) if (pool.hidden.has(e6Number(p.id))) p.stats.fav_count -= 1;
-    twinFavs.set(t.id, posts.filter((p) => !isExcluded(p)));
+    twinFavs.set(t.id, posts);
   }
   return { twins, seeds: new Set(seeds.map((p) => e6Number(p.id))), twinFavs };
 }

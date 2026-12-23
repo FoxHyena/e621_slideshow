@@ -8,6 +8,7 @@ import { moodOf } from "@/lib/recommend/pred/mood";
 import { askFor, ASK_MAX, firstDay } from "@/lib/recommend/pred/twins";
 import { RecommendedQueue } from "@/lib/recommend/stream";
 import { POPULAR } from "@/lib/recommend/pred/blend";
+import { IdListQueue } from "@/lib/recommend/restore";
 import { PredListQueue, PredQueue, type PredOptions, type QueueArgs } from "./queue";
 import type { Vote } from "./twinSync";
 
@@ -67,27 +68,54 @@ describe("Pred mode's queue", () => {
     expect(pred.inside()).toMatchObject({ quality: 2 * POPULAR.week, pred: { plain: 2 } });
   });
 
-  it("leaves out what was seen or said no to, and young posts not rated safe", async () => {
+  it("applies the same ratings and blacklist to fresh and restored rankings in both modes", async () => {
+    const found = [
+      post(1, ["fox"], { rating: "s" }),
+      post(2, ["fox"], { rating: "q" }),
+      post(3, ["fox", "rain"], { rating: "s" }),
+      post(4, ["fox"], { rating: "e" }),
+    ];
+    const m = make({ found, blacklist: "rain" });
+    const filter = { ...m.args[3], ratings: { s: true, q: false, e: false } };
+    m.args[3] = filter;
+    const saved = [4, 3, 2, 1];
+    const fetch = async () => found;
+    const queues = [
+      new RecommendedQueue(...m.args),
+      m.pred(),
+      new IdListQueue(saved, fetch, filter),
+      new PredListQueue(() => emptyKept("e"), null, { ids: saved }, { muted: new Set() }, fetch, filter),
+    ];
+    for (const q of queues) {
+      await q.ensure(0);
+      expect(ids(q)).toEqual([1]);
+      q.setRules(parseBlacklist("fox"));
+      expect(ids(q)).toEqual([]);
+    }
+  });
+
+  it("leaves out what was seen or said no to", async () => {
     const kept: Kept = { ...emptyKept("e"), seen: { 1: NOW }, no: { 2: { at: NOW, feats: [] } } } as never;
-    const q = make({ found: [post(1), post(2), post(3), post(4, ["fox", "young"], { rating: "e" }), post(5, ["fox", "young"], { rating: "s" })] }).pred(kept);
+    const q = make({ found: [post(1), post(2), post(3), post(4, ["fox", "adult_focus"], { rating: "q" })] }).pred(kept);
     await q.ensure();
-    expect(ids(q).sort()).toEqual([3, 5]);
+    expect(ids(q).sort()).toEqual([3, 4]);
   });
 
   it("asks for twins' posts in the feed's window, and passes them through every filter", async () => {
-    const votes: Vote[] = [[10, 3, today - 1], [11, 2, today - 1], [12, 2, today - 1], [13, 2, today - 1], [14, 2, today - 1], [15, 9, today - 30]];
+    const votes: Vote[] = [[10, 3, today - 1], [11, 2, today - 1], [12, 2, today - 1], [13, 2, today - 1], [14, 2, today - 1], [15, 9, today - 30], [16, 2, today - 1]];
     const m = make({
       votes,
       muted: ["bird"],
       blacklist: "gore",
       kept: { ...emptyKept("e"), seen: { 13: NOW } } as never,
-      twinPosts: [post(10, ["cat"]), post(11, ["bird"]), post(12, ["gore"]), post(13, ["cat"]), post(14, ["young"], { rating: "q" })],
+      twinPosts: [post(10, ["cat"]), post(11, ["bird"]), post(12, ["gore"]), post(13, ["cat"]), post(14, ["adult_focus"], { rating: "q" }), post(16, ["cat"], { rating: "e" })],
     });
+    m.args[3] = { ...m.args[3], ratings: { s: true, q: true, e: false } };
     const q = m.pred();
     await q.ensure();
     const asked = m.fetch.mock.calls.map((c) => c[0]).filter((s) => s.includes("id:"));
-    expect(asked).toEqual(["date:>=7_days_ago score:>=5 id:10,11,12,13,14"]);
-    expect(ids(q).sort((a, b) => a - b)).toEqual([1, 2, 3, 10]);
+    expect(asked).toEqual(["date:>=7_days_ago score:>=5 id:10,11,12,13,14,16"]);
+    expect(ids(q).sort((a, b) => a - b)).toEqual([1, 2, 3, 10, 14]);
   });
 
   it("goes on without them when their search fails", async () => {
@@ -105,15 +133,15 @@ describe("Pred mode's queue", () => {
     expect(ids(q).sort()).toEqual([1, 3]);
   });
 
-  it("played back from its ids, leaves out what became young, and the no's", async () => {
+  it("skips dismissed posts when replaying a saved ranking", async () => {
     const kept = { ...emptyKept("e"), no: { 1: { at: NOW, feats: [] } } };
     const filter = { media: { image: true, gif: true, video: true }, rules: [], ctx: {} } as never;
     let now: Kept = kept;
-    const q = new PredListQueue(() => now, null, { ids: [1, 2, 3, 4] }, { muted: new Set() }, async () => [post(1), post(2, ["fox", "young"], { rating: "e" }), post(3), post(4)], filter);
+    const q = new PredListQueue(() => now, null, { ids: [1, 2, 3, 4] }, { muted: new Set() }, async () => [post(1), post(2, ["fox", "adult_focus"], { rating: "q" }), post(3), post(4)], filter);
     // said in another tab before this batch came
     now = { ...kept, no: { ...kept.no, 4: { at: NOW, feats: [] } } };
     await q.ensure(0);
-    expect(ids(q)).toEqual([3]);
+    expect(ids(q)).toEqual([2, 3]);
   });
 
   it("gives twins who have earned less a smaller lift", async () => {
@@ -245,6 +273,19 @@ describe("older posts mixed in", () => {
     return q;
   };
   const isOld = (id: number) => id >= 100;
+
+  it("applies the user's ratings and blacklist to older candidates", async () => {
+    const { args } = make({ blacklist: "rain" });
+    args[1] = async (query) => query === "OLD best" ? [
+      post(100, ["fox", "adult_focus"], { ...at(900), rating: "q" }),
+      post(101, ["fox", "rain"], { ...at(900), rating: "q" }),
+      post(102, ["fox"], { ...at(900), rating: "e" }),
+    ] : fresh;
+    args[3] = { ...args[3], ratings: { s: true, q: true, e: false } };
+    const q = new PredQueue({ kept: () => emptyKept("e"), votes: [], looks: null, pinned: new Set(), old: { queries: ["OLD best"], pages: 1 } }, ...args);
+    await q.ensure();
+    expect(ids(q).filter(isOld)).toEqual([100]);
+  });
 
   it("are three in ten, spread evenly, from the best of them on, and then whatever is left", async () => {
     const q = await open();

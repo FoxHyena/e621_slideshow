@@ -7,7 +7,7 @@ import { favKey } from "../model";
 import type { Profile } from "../profile";
 import type { Look } from "./looks";
 import { emptyKept, type Kept } from "./memory";
-import { auc, cleanProfile, fitFavorites, fitLooks, FULL_AT, looksSay } from "./model";
+import { auc, fitFavorites, fitLooks, FULL_AT, looksSay } from "./model";
 
 const E = "rating:e";
 const profile = (feats: Record<string, string[]>): Profile => {
@@ -29,29 +29,18 @@ describe("learn.ts with weights", () => {
   });
 });
 
-describe("Pred mode's own profile and fit", () => {
-  const feats = { 1: ["fox", E], 2: ["fox", E], 3: ["fox", "young", "hat", E], 4: ["young", "rating:s"], 5: ["wolf", E] };
-  it("count no young favorite, unless it's rated safe", () => {
+describe("Pred mode's favorite fit", () => {
+  it("fits all favorite features and removes the account's favorites from the comparison sample", () => {
+    const feats = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, i < 6 ? ["fox", E] : ["adult_focus", "hat", E]]));
     const p = profile(feats);
-    const c = cleanProfile(p, { username: "u", feats });
-    expect(c.favIds).toEqual([1, 2, 4, 5]);
-    expect(c.tags.fox.n).toBe(2);
-    expect(c.tags.hat).toBeUndefined();
-    expect(c.tags.young.n).toBe(1);
-    expect(p.favIds).toHaveLength(5);
-  });
-  it("are today's own when there is none to leave out", () => {
-    const rest = { 1: feats[1], 2: feats[2] };
-    const p = profile(rest);
-    expect(cleanProfile(p, { username: "u", feats: rest })).toBe(p);
-  });
-  it("aren't fitted on one either, on either side", () => {
-    const many = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, i < 6 ? ["fox", E] : ["young", "hat", E]]));
-    const clean = cleanProfile(profile(many), { username: "u", feats: many });
-    const neg = { at: 7, ids: Array.from({ length: 12 }, (_, i) => 100 + i), feats: Array.from({ length: 12 }, (_, i) => (i % 2 ? ["dog", E] : ["child", "shoe", E])) };
-    const fit = fitFavorites(clean, { username: "u", feats: many }, neg);
-    expect(fit.favKey).toBe(favKey(clean));
-    expect(fit.weights.map(([t]) => t).filter((t) => t !== E).sort()).toEqual(["dog", "fox"]);
+    const neg = {
+      at: 7,
+      ids: [1, ...Array.from({ length: 12 }, (_, i) => 100 + i)],
+      feats: [["favorite_only", E], ...Array.from({ length: 12 }, (_, i) => (i % 2 ? ["dog", E] : ["young", "shoe", E]))],
+    };
+    const fit = fitFavorites(p, { username: "u", feats }, neg);
+    expect(fit.favKey).toBe(favKey(p));
+    expect(fit.weights.map(([t]) => t).filter((t) => t !== E).sort()).toEqual(["adult_focus", "dog", "fox", "hat", "shoe", "young"]);
   });
   it("weigh a tag by how telling it is, not by how common, and its year and resolution not at all", () => {
     // everyone's posts have sky; hat is on a few favorites and nothing else
@@ -93,12 +82,11 @@ describe("saved and shared posts", () => {
   const fit = (yes?: Kept["yes"]) => fitFavorites(profile(favs), { username: "u", feats: favs }, neg, yes).weights;
   const kept = (ids: number[], feats: string[]) => Object.fromEntries(ids.map((id) => [id, { at: 1, feats }]));
   it("teach what a favorite does", () => {
-    const w = new Map(fit(kept(Array.from({ length: 12 }, (_, i) => 2000 + i), ["hat", E])));
+    const w = new Map(fit(kept(Array.from({ length: 12 }, (_, i) => 2000 + i), ["hat", "adult_focus", E])));
     expect(w.get("hat")!).toBeGreaterThan(new Map(fit()).get("hat") ?? 0);
   });
-  it("count once when they're favorites too, and not at all when they can't be learned from", () => {
+  it("count once when they are favorites too", () => {
     expect(fit(kept([1, 2], ["hat", E]))).toEqual(fit());
-    expect(fit(kept([2001, 2002], ["hat", "young", E]))).toEqual(fit());
   });
 });
 
@@ -164,17 +152,17 @@ describe("what looks teach", () => {
     idle.looks.forEach((l) => (l.ms = 3000));
     expect(looksSay(fitLooks(idle))).toBeNull();
   });
-  it("one Not interested outweighs passes, and never comes from a young post", () => {
+  it("gives Not interested weight independently of the tags", () => {
     const k = viewer(90, ["fox"], ["bird"]);
     const with_ = (feats: string[]) => fitLooks({ ...k, no: Object.fromEntries([1001, 1002, 1003].map((id) => [id, { at: 1, feats }])) });
     const w = (f: ReturnType<typeof fitLooks>, t: string) => new Map(f.pass).get(t) ?? 0;
     expect(w(with_(["cat", E]), "cat")).toBeGreaterThan(0.1);
-    expect(w(with_(["cat", "young", E]), "cat")).toBe(0);
+    expect(w(with_(["cat", "adult_focus", E]), "cat")).toBeGreaterThan(0.1);
   });
-  it("skips looks at young posts", () => {
+  it("keeps looks when a tag was formerly excluded", () => {
     const k = viewer(90, ["fox"], ["bird"]);
-    for (const id of Object.keys(k.feats)) k.feats[id] = [...k.feats[id], "child"];
-    expect(fitLooks(k).n).toBe(0);
+    for (const id of Object.keys(k.feats)) k.feats[id] = [...k.feats[id], "adult_focus"];
+    expect(fitLooks(k).n).toBe(90);
   });
   it("an open they stayed on teaches less than a long look, and one they left at once teaches nothing", () => {
     const k = (ms: number) => {

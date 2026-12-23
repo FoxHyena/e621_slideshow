@@ -10,7 +10,6 @@ import { ARTIST } from "@/lib/recommend/pred/blend";
 import { looksSay } from "@/lib/recommend/pred/model";
 import { OLD_DEEP, OLD_ENOUGH, OLD_PAGES, oldQueries, topArtists } from "@/lib/recommend/pred/old";
 import { isDone } from "@/lib/recommend/pred/memory";
-import { isExcluded } from "@/lib/recommend/pred/young";
 import type { SlideQueue } from "@/lib/slideshow/queue";
 import { artists } from "@/lib/feed/format";
 import { getFollows, isFollowed } from "@/state/follows";
@@ -89,12 +88,12 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
       const by = shownTeamOf(look.id);
       const l = by ? { ...look, by } : look;
       log.look(l, post);
-      if (!isExcluded(post)) tonight.felt(l, features(post));
+      tonight.felt(l, features(post));
     },
     (id, saved) => {
       if (saved) {
         log.yes(saved);
-        if (!isExcluded(saved)) tonight.yes(id, features(saved));
+        tonight.yes(id, features(saved));
         return;
       }
       log.unfav(id);
@@ -153,7 +152,7 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
     idsOf: (q) => (q instanceof PredQueue || q instanceof PredListQueue ? q.every() : q.posts.map((p) => e6Number(p.id))),
     notInterested(post) {
       log.no(post);
-      if (!isExcluded(post)) tonight.no(e6Number(post.id), features(post));
+      tonight.no(e6Number(post.id), features(post));
       each((q) => q.dismiss(post.id));
       return () => {
         log.no(post, true);

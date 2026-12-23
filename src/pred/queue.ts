@@ -9,7 +9,6 @@ import { mix, oldShare, STRETCH, TRY_NEAR, unsure, weave } from "@/lib/recommend
 import { inMood, type moodOf } from "@/lib/recommend/pred/mood";
 import { looksSay, type LooksFit } from "@/lib/recommend/pred/model";
 import { askFor } from "@/lib/recommend/pred/twins";
-import { isExcluded } from "@/lib/recommend/pred/young";
 import { IdListQueue } from "@/lib/recommend/restore";
 import { byRank, rankAll, type Ranked } from "@/lib/recommend/rank";
 import { RecommendedQueue, type Inside, type RecFetch, type TagQuery } from "@/lib/recommend/stream";
@@ -298,7 +297,7 @@ export class PredQueue extends RecommendedQueue {
   protected override add(batch: Post[], from: string) {
     // (a "no" said while this is searching counts in it)
     const { no } = this.o.kept();
-    super.add(batch.filter((p) => !this.o.shown?.has(p.id) && !isExcluded(p) && !isDone(this.kept, e6Number(p.id)) && !no[e6Number(p.id)]), from);
+    super.add(batch.filter((p) => !this.o.shown?.has(p.id) && !isDone(this.kept, e6Number(p.id)) && !no[e6Number(p.id)]), from);
   }
 
   protected override goesOn(): boolean {
@@ -416,7 +415,7 @@ export interface Replay {
   fresh?: boolean;
 }
 
-/** A Pred ranking played back from its ids after a reload: in its order, without what was said no to since, or is `young` by now. */
+/** A Pred ranking played back in its saved order, skipping posts dismissed since it was made. */
 export class PredListQueue extends IdListQueue {
   private hidden = new Hidden<Post>((p) => p.id);
   readonly why: (p: Post) => Why | null;
@@ -426,7 +425,7 @@ export class PredListQueue extends IdListQueue {
     super(
       all,
       // (a "no" said since, in another list or tab, counts for what is still to come)
-      async (...a) => (await fetch(...a)).filter((p) => !isExcluded(p) && !kept().no[e6Number(p.id)] && !(fresh && p.stats.is_favorited) && !allTags(p).some((t) => muted.has(t))),
+      async (...a) => (await fetch(...a)).filter((p) => !kept().no[e6Number(p.id)] && !(fresh && p.stats.is_favorited) && !allTags(p).some((t) => muted.has(t))),
       ...rest,
     );
     this.all = all;

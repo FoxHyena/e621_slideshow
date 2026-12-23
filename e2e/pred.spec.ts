@@ -436,10 +436,11 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   const ours = Array.from({ length: 12 }, (_, i) => ({ id: 2100 + i, tags: ["pawpads", "toebeans", "solo"], favs: 900, created_at: day(40) }));
   mock.setFavorites([...ours, ...Array.from({ length: 10 }, (_, i) => ({ id: 2000 + i, tags: ["pawpads", "toebeans", "solo"], favs: 40, created_at: day(90) }))]);
   for (let i = 0; i < 10; i++) mock.favoriters[2000 + i] = [{ id: 42, favorite_count: 10 }, ...[7, 8, 6, 61, 62, 63, 64].map((id) => ({ id, favorite_count: 300 }))];
-  // six agree on these, so they have their full say: one with none of my tags, and one never let in. 8 hides theirs.
+  // Six accounts agree on these posts. The account blacklist hides 5004.
   const extra = [
     { id: 5001, tags: ["clouds"], artist: "cloud_maker", created_at: day(2), favs: 900 },
-    { id: 5003, tags: ["clouds", "young"], created_at: day(2), rating: "e" as const },
+    { id: 5003, tags: ["clouds", "adult_focus"], artist: "second_cloud_maker", created_at: day(2), rating: "q" as const },
+    { id: 5004, tags: ["clouds", "account_rule"], artist: "third_cloud_maker", created_at: day(2) },
   ];
   for (const id of [7, 6, 61, 62, 63, 64]) mock.favsOf[id] = [...extra, ...ours].map(mockPost);
   mock.setPosts([...mock.posts.map((p) => ({ id: p.id, tags: ["pawpads", "toebeans"], artist: `artist_${p.id}` })), ...extra]);
@@ -453,10 +454,11 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   await page.getByTestId("for-you-more").click();
   await page.getByTestId("for-you-refresh").click();
   await expect.poll(() => mock.searches.some((s) => /date:>=7_days_ago.* id:[\d,]+$/.test(s.tags)), { timeout: 15_000 }).toBe(true);
-  expect(mock.searches.filter((s) => / id:/.test(s.tags)).every((s) => !s.tags.includes("5003"))).toBe(true);
+  expect(mock.searches.some((s) => / id:/.test(s.tags) && s.tags.includes("5003"))).toBe(true);
   // none of its tags are mine: twins brought it
   await expect.poll(async () => (await ranked(page)).ids.includes(5001), { timeout: 15_000 }).toBe(true);
-  expect((await ranked(page)).ids).not.toContain(5003);
+  await expect.poll(async () => (await ranked(page)).ids).toContain(5003);
+  expect((await ranked(page)).ids).not.toContain(5004);
   // what brought it is said, on a list played back after a reload too
   const says = async () => {
     // (it's below what was on screen when it came: the feed draws only what's near)

@@ -69,11 +69,22 @@ describe("Pred mode's own taste", () => {
     expect((store.get("predTaste:tester") as Taste).fit.weights).toEqual([["fox", 1]]);
     next.stop();
   });
-  it("waits for a favorite whose tags aren't in yet: it could be one that isn't learned from", async () => {
+  it("waits until all favorites have their tags", async () => {
     const { keeper, asked } = open({ feats: { 1: ["fox"] } });
     await keeper.load();
     await settled();
     expect([asked, keeper.store.get()]).toEqual([[], null]);
+    keeper.stop();
+  });
+  it("refits a saved profile from the version that excluded tags", async () => {
+    const { keeper, rec, asked } = open();
+    const { profile, fit } = rec.store.get();
+    store.set("predTaste:tester", { v: 1, epoch: "a", profile, fit: { ...fit, telling: true }, of: `${fit?.favKey}@${fit?.negAt}`, looks: null, seen: -1 });
+    await keeper.load();
+    expect(keeper.store.get()).toBeNull();
+    await settled();
+    expect(asked).toContain("favs");
+    expect(keeper.store.get()?.fit.weights).toEqual([["fox", 1]]);
     keeper.stop();
   });
   it("learns from looks again only after enough new ones, and drops them on Clear", async () => {

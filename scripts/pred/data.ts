@@ -4,7 +4,6 @@ import { e6Number } from "../../src/lib/ib/ids";
 import { DEFAULT_TAG_LIMIT } from "../../src/lib/query/build";
 import { addFavorites, emptyProfile, type Profile } from "../../src/lib/recommend/profile";
 import type { Ranked } from "../../src/lib/recommend/rank";
-import { isExcluded } from "../../src/lib/recommend/pred/young";
 import { RecommendedQueue, recQueries, searchTiers } from "../../src/lib/recommend/stream";
 import { countsOf, EMPTY_TAG_CACHE, FAV_PAGE, impliedBy, refreshImplied, refreshTagCache, tagsToLookUp, type RecApi, type TagCache } from "../../src/lib/recommend/sync";
 import { computeWeights, coveredTags, isName, NO_OVERRIDES, topTags, withoutCovered } from "../../src/lib/recommend/weights";
@@ -32,10 +31,8 @@ export interface Account {
 export interface Prepared {
   account: Account;
   at: number;
-  /** newest-favorited first, with §3's rule applied */
+  /** newest-favorited first */
   favs: Post[];
-  /** favorites that rule took out */
-  dropped: number;
 }
 
 export async function prepare(account: Account, at: number): Promise<Prepared> {
@@ -46,9 +43,8 @@ export async function prepare(account: Account, at: number): Promise<Prepared> {
     if (batch.length < FAV_PAGE) break;
   }
   const seen = new Set<number>();
-  const uniq = all.filter((p) => !seen.has(e6Number(p.id)) && seen.add(e6Number(p.id)));
-  const favs = uniq.filter((p) => !isExcluded(p));
-  return { account, at, favs, dropped: uniq.length - favs.length };
+  const favs = all.filter((p) => !seen.has(e6Number(p.id)) && seen.add(e6Number(p.id)));
+  return { account, at, favs };
 }
 
 export interface Pool {
@@ -102,8 +98,7 @@ export async function candidates(x: Prepared, days: Days): Promise<Pool> {
       return batch;
     },
     weights,
-    // (as the queue's own skip: a page shortened before it gets here would read as the last one)
-    { media: settings.media, rules: [], ctx: {}, skip: isExcluded },
+    { media: settings.media, ratings: settings.ratings, rules: [], ctx: {} },
     new Set(),
     () => {},
     null,

@@ -162,12 +162,12 @@ An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn
 - **Does looking time help?** (in Tune) does the same for Pred mode with and without what it learned from how long you look.
 - **Dev mode**, for working on the ranking: tap the app's mark in Settings seven times, and For You shows how it scored each post ([DEV.md](docs/pred-mode/DEV.md)).
 
-On public accounts it wasn't tuned on, Pred mode's first 20 posts of a week held 5.1 later favorites on average, against 3.8 for plain For You (23 people); of a month, 5.8 against 4.5 (30 people). The gain is
+In earlier backtests, Pred mode's first 20 posts of a week held 5.1 later favorites on average, against 3.8 for plain For You (23 people); of a month, 5.8 against 4.5 (30 people). The gain is
 uneven: about six in ten people gain, three in ten lose. It comes from popularity counting less, people with your taste, and the mix; what looks add isn't known yet.
 Older posts came later: on 33 other people, the first 200 posts of a week's list held 27 to 34 favorites with them, 20 without. The first 20 stayed about the same.
+See the lab notes for the methodology and limits of these results.
 
-Looks are kept on this device only, never sent anywhere, and deleted on sign-out or with **Clear what it learned**. Posts tagged `young` are left out
-unless rated safe; everything else follows your own blacklist, ratings and mutes. How it was measured, and what isn't proven yet:
+Looks are kept on this device only, never sent anywhere, and deleted on sign-out or with **Clear what it learned**. Pred mode follows your blacklist, ratings and mutes. See the backtest method and its limits in
 [`docs/pred-mode/LAB.md`](docs/pred-mode/LAB.md).
 
 ### e621 account

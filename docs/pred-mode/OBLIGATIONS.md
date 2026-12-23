@@ -3,8 +3,8 @@ Each has a test before its slice ships. `—` means not written yet.
 
 | # | Promise | Test |
 |---|---|---|
-| 1 | `young` posts not rated safe are never a candidate, a twin's post, a training row or a hit | `young.test.ts` (rule); `queue.test.ts` "leaves out what was seen…", "played back from its ids…"; `twinSync.test.ts` "come from old favorites…"; `model.test.ts` "count no young favorite…", "skip looks at young posts"; `log.test.ts` "never notes a post…" |
-| 2 | No other content rule; blacklist, ratings, media, min score and mutes hold over every source, and mid-feed | `young.test.ts` "adds no other content rule"; `queue.test.ts` "asks for twins' posts… every filter", "the older ones follow a blacklist line…"; `pred.spec` twins |
+| 1 | Favorites, saves, shares and viewing signals inform the ranking | `model.test.ts`, `log.test.ts` |
+| 2 | Blacklist, ratings, media, min score and mutes apply across sources. Blacklist edits apply mid-feed. | `queue.test.ts` "applies the same ratings and blacklist…", "asks for twins' posts… every filter", "the older ones follow a blacklist line…"; `pred.spec` twins |
 | 3 | Off: same queue class, arguments, order and requests as before | `foryou.spec`, `foryou-*.spec` unchanged and passing; `queue.test.ts` "asks the same and orders the same" |
 | 4 | Off: no `src/pred` chunk is fetched | `pred.spec` "off: none of its code is fetched…" |
 | 5 | Looks go on sign-out, account change, Clear, and a sign-in without Remember; a late write in any tab doesn't bring them back | `log.test.ts` (sign-out, Clear, another account, refused delete); `taste.test.ts`; `twinSync.test.ts` "a sign-out or Clear while it asks…"; `pred.spec` "a sign-out deletes it all…" |

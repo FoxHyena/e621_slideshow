@@ -9,7 +9,7 @@ switch is on, someone is signed in to e621 and the sign-in isn't a share link's.
 | `src/state/pred.ts` (eager) | the sink that `useInFront`, `useTilesInView` and `did` call; all do nothing until the chunk listens. `predStore` holds the loaded chunk or null |
 | `lib/settings.ts` `SearchSettings.pred?: boolean` | the switch. Missing is off, so old saves need no migration. A device setting, like the rest of Tune |
 | `src/pred/index.ts` | the chunk: starts and stops the parts below for one account |
-| `src/lib/recommend/pred/*` | pure logic shared with the lab: `young`, `twins`, `stats`, `looks`, `memory`, `model`, `blend`, `mix`, `why`, `mood`, `interleave` |
+| `src/lib/recommend/pred/*` | pure logic shared with the lab: `twins`, `stats`, `looks`, `memory`, `model`, `blend`, `mix`, `why`, `mood`, `interleave` |
 | `src/pred/queue.ts` `PredQueue extends RecommendedQueue` | pred mode's For You |
 
 `RecommendedQueue` changes only in visibility (`private` to `protected`) and one hook, `rank()`, that the subclass
@@ -57,11 +57,10 @@ same person with a new key. Settings shows Clear while anything is kept, signed 
 Without Remember: memory only, and no twins.
 
 ## Ranking
-**Learning (§3's rule).** The profile, its counts, the search tags, the reasons and the fit are built a second time for Pred mode, from the stored
-favorites' features and the comparison sample, both without what `isExcludedFeatures` names. Today's own are never used and never changed. Tags are weighed as For You weighs them, by how telling they are
-(`TELLING` in `src/lib/recommend/model.ts`; LAB.md T and U). A fit kept from before that lacks `telling`, and is made again in both.
+**Learning.** Pred mode starts with the stored favorite profile and fits weights from favorites, saves, shares, and a comparison sample.
+It weighs tags as For You does (`TELLING` in `src/lib/recommend/model.ts`, LAB.md T and U).
 
-1. `RecommendedQueue` finds candidates. `PredQueue` overrides `add` to leave out §3's posts, seen ones and the "no"s. Not the filter's `skip`: that counts
+1. `RecommendedQueue` finds candidates and applies the user's filters. `PredQueue` overrides `add` to leave out seen posts and dismissals. Not the filter's `skip`: that counts
    as snoozed, and the registry drops such a feed on any snooze.
 2. Twins' posts: the voted ids are asked for as `id:` lists with the main search's own rating, score and date terms, then go through the same filter,
    mutes and favorites. They need no tag match. This is the only way they come in, so no filter is skipped.
@@ -90,7 +89,7 @@ the new ranking, less the head and what has been seen since it began. Tune's cha
 3 s; after that it ranks as today. The staleness inputs name `pred` only when it's on, so a ranking saved before isn't stale.
 
 **A reload.** `RankedList` also keeps each pick's source, saved again after a removal. A Pred ranking is restored in its order (it waits up to 12 s for the chunk), by an `IdListQueue` that leaves
-out the "no"s and §3's posts. Older posts, mood and new scoring wait for the next ranking.
+out dismissed posts. Older posts, mood and new scoring wait for the next ranking.
 
 **Fits** run in a Web Worker the chunk makes (`fits.ts`; its work is in `runFit.ts`, because a worker that imports its maker hangs the production build). `learn.ts` gains a weight per example; without one its result is bit for bit today's.
 
