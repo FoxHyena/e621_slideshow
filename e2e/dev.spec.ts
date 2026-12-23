@@ -70,7 +70,7 @@ test("each card says its place, its score and why; a tap opens it all, and doesn
   await expect(page.getByText("Copied the breakdown")).toBeVisible();
   const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
   expect(copied).toMatchObject({ place: 1, of: 40 });
-  expect(copied.taste + copied.popular + copied.similar + copied.looks).toBeCloseTo(copied.value, 6);
+  expect(copied.taste + copied.popular + copied.similar + copied.looks + copied.artist).toBeCloseTo(copied.value, 6);
 });
 
 test("the grid's badges, Post info, hiding it from the panel and showing it again from \u22ef", async ({ page }) => {
@@ -150,6 +150,32 @@ test("after a reload it says the scores weren't kept, and Rank again brings them
   await page.getByTestId("dev-top-open").click();
   await page.getByTestId("dev-rank").click();
   await expect(page.getByTestId("dev-note").first()).toContainText("#1", { timeout: 15_000 });
+});
+
+test("an artist you follow comes up and one you snoozed goes down, from the first list, and the notes say so", async ({ page }) => {
+  const mock = await setup(page, { dev: true });
+  mock.subscriptions = ["artist_20"];
+  await page.addInitScript((until) => localStorage.setItem("e6ss:v1:snoozes", JSON.stringify({ "e6:artist_3": until })), Date.now() + 86_400_000);
+  await page.goto("/for-you");
+  await ready(page);
+  await expect.poll(() => page.evaluate(() => !!JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester") ?? "{}").pred)).toBe(true);
+  const ids = await page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!).ids as number[]);
+  expect(ids).toHaveLength(40);
+  // (by favorites alone, all fitting alike: 21st and 4th)
+  expect(ids.indexOf(1020)).toBeLessThan(15);
+  expect(ids.indexOf(1003)).toBeGreaterThan(5);
+  await page.getByTestId("dev-top-open").click();
+  await expect(page.getByTestId("dev-top")).toContainText("One you follow adds 0.20, one you snoozed takes 0.30");
+  for (const [id, says] of [[1020, "+0.20You follow them"], [1003, "\u22120.30You snoozed them"]] as const) {
+    const card = page.locator(`[data-testid="post-card"][data-post-id="${id}"]`);
+    for (let i = 0; i < 60 && !(await card.count()); i++) {
+      await page.mouse.wheel(0, 700);
+      await page.waitForTimeout(80);
+    }
+    await card.getByRole("button", { name: "Open the score breakdown" }).evaluate((e) => (e as HTMLElement).click());
+    await expect(card.getByTestId("dev-note")).toContainText(says);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
 });
 
 test("reading a post's breakdown isn't looking at the post", async ({ page }) => {

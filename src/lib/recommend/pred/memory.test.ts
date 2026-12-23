@@ -69,4 +69,13 @@ describe("a look told twice", () => {
     // (about 5 ms each on a laptop; growing with the square it was 40)
     expect((performance.now() - t) / 10).toBeLessThan(60);
   });
+  it("keeps what was saved or shared, and reads a record from before it did", () => {
+    const { yes, ...before } = addNews(emptyKept(), news([look(1)]), NOW);
+    expect(yes).toBeUndefined();
+    expect(readKept(before)).toEqual(before);
+    const k = addNews(before, news([], { yes: { 7: { at: NOW, feats: ["x"] } } }), NOW);
+    expect(readKept(structuredClone(k)).yes).toEqual({ 7: { at: NOW, feats: ["x"] } });
+    expect(addNews(k, news([look(2)]), NOW).yes).toEqual(k.yes);
+    expect(isDone(k, 7)).toBe(false);
+  });
 });

@@ -23,3 +23,6 @@ Most important first. Each can be changed in one place.
 - **Where the browser keeps nothing** (no IndexedDB, or Remember off) it works from memory for the visit, without twins.
 - **The scoreboard waits for 100 posts each and 20 to 1 evidence.** Looked at after every favorite, it should name a wrong winner less than
   about 1 time in 20: roughly, because favorites come in clusters and the rule treats each as its own.
+- **What's done on purpose counts at once, looks have to earn it** (2026-12-22, owner). Follow +0.2 and snooze -0.3, for that artist alone; a save or a share is as good as a favorite; a favorite taken back is just gone.
+  Opening a post is half a like if they stay 3 seconds, else nothing: many open one only to see it whole. Small on purpose, and none of it can be tested on past favorites, so dev mode shows each.
+- **Left out:** opening Post info, reading a description, unmuting. They are as often doubt as liking. **Next, if these feel right:** tapping or searching a tag.

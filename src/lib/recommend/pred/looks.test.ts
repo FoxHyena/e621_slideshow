@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { AWAY_MS, FLUNG_MS, GridSeen, IDLE_MS, LookClock, SKIP_MS, TILE_MS, longLimits, saysOf, type Front, type Look } from "./looks";
+import { likedBy, OPENED,
+  AWAY_MS, FLUNG_MS, GridSeen, IDLE_MS, LookClock, SKIP_MS, TILE_MS, longLimits, saysOf, type Front, type Look } from "./looks";
 
 const pic = (id: number, more: Partial<Front> = {}): Front => ({ id, s: "feed", m: "image", ...more });
 function clock() {
@@ -187,5 +188,32 @@ describe("what a look says", () => {
     expect(saysOf(look(400, { did: ["fav"] }), limit)).toBe("long");
     expect(saysOf(look(60_000, { did: ["open", "no"] }), limit)).toBe("pass");
     expect(saysOf({ id: 1, at: 0, s: "play", m: "image", did: ["skip"] }, limit)).toBe("pass");
+  });
+  it("an open counts for half once they stay, and for nothing when they leave at once", () => {
+    const limit = longLimits([]);
+    const opened = (ms: number, s: Look["s"] = "viewer") => look(ms, { s, did: ["open"] });
+    expect([saysOf(opened(900), limit), likedBy(opened(900), limit)]).toEqual([null, 0]);
+    expect([saysOf(opened(4000), limit), likedBy(opened(4000), limit)]).toEqual(["long", OPENED]);
+    expect(likedBy(opened(20_000), limit)).toBe(1);
+    // …whatever is long for them
+    expect(likedBy(opened(900), () => 500)).toBe(0);
+    // the look in the feed it was opened from: no pass, and no like either
+    expect(saysOf(opened(400, "feed"), limit)).toBeNull();
+    // swiped to in the viewer, not opened
+    expect(saysOf(look(4000, { s: "viewer" }), limit)).toBeNull();
+    for (const did of ["save", "share", "zoom", "artist"] as const) expect(likedBy(look(400, { did: [did] }), limit)).toBe(1);
+  });
+  it("a favorite taken back isn't told", () => {
+    const out: Look[] = [];
+    const clock = new LookClock((l) => out.push(l), 0);
+    clock.front({ id: 1, s: "feed", m: "image" }, 0);
+    clock.did("fav", 500, 1);
+    clock.unfav(2);
+    clock.unfav(1);
+    clock.close(1000);
+    expect(out.map((l) => l.did)).toEqual([["unfav"]]);
+    // …nor is it a pass, however short; a long look is still one
+    expect(saysOf(out[0], longLimits([]))).toBeNull();
+    expect(saysOf({ ...out[0], ms: 20_000 }, longLimits([]))).toBe("long");
   });
 });

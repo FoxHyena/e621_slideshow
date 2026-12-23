@@ -22,7 +22,7 @@ import { blacklistedBy, parseBlacklist } from "@/lib/query/blacklist";
 import { revealed } from "@/feed/revealed";
 import { askPost, hasKnownPost, knownPost } from "@/feed/postCache";
 import { blacklistOf, getPrefs } from "@/state/prefs";
-import { did, useInFront } from "@/state/pred";
+import { did, didKeep, useInFront } from "@/state/pred";
 import Avatar from "@/components/Avatar";
 import { ImageIcon, Loader } from "@/components/Loader";
 import { getNav, type Entry } from "@/nav/history";
@@ -840,6 +840,7 @@ function ViewerPage({ base, top, turned, reading }: { base: Entry; top: Entry; t
     setSaving(true);
     const r = await savePost(post, by).finally(() => setSaving(false));
     // DESIGN.md, the viewer's Save: two-line toasts; the failed one offers "Open" (6 s, with the ring)
+    if (r === "shared" || r === "downloaded") didKeep("save", post);
     if (r === "again") toast(video ? "The video is ready" : "The picture is ready", { description: "Tap Save again", icon: <Download /> });
     else if (r === "failed") {
       const url = fullUrl(post);

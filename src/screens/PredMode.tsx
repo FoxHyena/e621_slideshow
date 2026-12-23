@@ -33,7 +33,7 @@ export function PredSwitch() {
 export function PredNote() {
   return (
     <p className="tune-note" data-testid="pred-note">
-      Mixes older posts in with the last week&rsquo;s, about three in ten, unless you set a Date. Gets sharper as you scroll; slideshows turning by themselves don&rsquo;t count.
+      Mixes older posts in with the last week&rsquo;s, about three in ten, unless you set a Date. Gets sharper as you scroll; slideshows turning by themselves don&rsquo;t count. A post you save or share counts like a favorite, and artists you follow come up more.
       To find people with your taste, it asks e621, signed in as you, who favorited some of your older favorites, and what else they favorited.
     </p>
   );
@@ -151,7 +151,8 @@ export function PredKept() {
   if (!log || !kept) return null;
   const n = new Set(kept.looks.map((l) => l.id)).size;
   const hidden = Object.keys(kept.no).length;
-  if (!on && n === 0 && hidden === 0 && !cleared) return null;
+  const saved = Object.keys(kept.yes ?? {}).length;
+  if (!on && n === 0 && hidden === 0 && saved === 0 && !cleared) return null;
   return (
     <>
       <ul className="list-group" data-testid="pred-kept">
@@ -178,7 +179,7 @@ export function PredKept() {
             </button>
           </li>
         )}
-        {(n > 0 || hidden > 0) &&
+        {(n > 0 || hidden > 0 || saved > 0) &&
           (asking ? (
             <li className="list-row row-ask" onKeyDown={(e) => e.key === "Escape" && (e.preventDefault(), e.stopPropagation(), keep())}>
               <span className="row-text" data-wrap role="alert">

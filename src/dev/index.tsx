@@ -7,6 +7,8 @@ import type { Post } from "@/lib/e621/types";
 import { e6Number } from "@/lib/ib/ids";
 import type { SlideQueue } from "@/lib/slideshow/queue";
 import { features } from "@/lib/recommend/learn";
+import { ARTIST } from "@/lib/recommend/pred/blend";
+import type { Did } from "@/lib/recommend/pred/looks";
 import { copyText } from "@/screens/actions";
 import { setDev } from "@/state/dev";
 import { predStore, useKept, useNoted } from "@/state/pred";
@@ -44,11 +46,11 @@ function Tags({ of, n = 99 }: { of: readonly Weighed[]; n?: number }) {
   ));
 }
 
-/** The four things a score is made of, as lengths. What takes from it is drawn hollow. */
+/** The things a score is made of, as lengths. What takes from it is drawn hollow. */
 function Bar({ x }: { x: Explained }) {
-  const parts = [["taste", x.taste], ["popular", x.popular], ["similar", x.similar], ["looks", x.looks]] as const;
+  const parts = [["taste", x.taste], ["popular", x.popular], ["similar", x.similar], ["looks", x.looks], ["artist", x.artist]] as const;
   // (the most a post could have: 1 for taste, the slider's weight, and half each for the rest)
-  const most = 1 + x.weight + (x.pred ? 1 : 0);
+  const most = 1 + x.weight + (x.pred ? 1 + ARTIST.follow : 0);
   return (
     <span className="dev-bar" aria-hidden>
       {parts.map(([k, v]) => v !== 0 && <span key={k} data-part={k} data-down={v < 0 || undefined} style={{ width: `${(100 * Math.abs(v)) / most}%` }} />)}
@@ -97,13 +99,15 @@ const looksWords = (p: NonNullable<Explained["pred"]>) =>
       ? `No say yet. From ${num(p.looked)} posts you looked at, it can\u2019t tell yet which tags make you stop`
       : "No say yet. It learns which tags make you stop, and has no looks to go by";
 
-function lookWords({ look, said, limit, times }: Seen): string {
+const DID: Record<Did, string> = { open: "opened it", zoom: "zoomed in", pause: "paused on it", back: "went back to it", skip: "skipped it", fav: "favorited it", artist: "went to the artist", save: "saved it", share: "shared it", no: "said not interested", unfav: "took the favorite back" };
+
+function lookWords({ look, said, half, limit, times }: Seen): string {
   const part = look.m === "video" && look.part !== undefined;
   const long = part ? pct(look.part!) : look.ms === undefined ? null : `${(look.ms / 1000).toFixed(1)} s`;
   const from = part ? pct(limit) : `${(limit / 1000).toFixed(1)} s`;
-  const took = said === "long" ? "Counts as liking it" : said === "pass" ? "Counts as passing on it" : "Says nothing either way";
+  const took = half ? "Counts as liking it, by half: you opened it and stayed a while" : said === "long" ? "Counts as liking it" : said === "pass" ? "Counts as passing on it" : "Says nothing either way";
   const left = look.away ? ". You left the page open on it, and that time isn\u2019t counted" : "";
-  return `${long ? `${long} ` : "Seen "}${WHERE[look.s]}${times > 1 ? `, ${num(times)} looks` : ""}. ${took}${long ? ` (a long look is ${from} here)` : ""}${look.did?.length ? `. You did: ${look.did.join(", ")}` : ""}${left}`;
+  return `${long ? `${long} ` : "Seen "}${WHERE[look.s]}${times > 1 ? `, ${num(times)} looks` : ""}. ${took}${long ? ` (a long look is ${from} here)` : ""}${look.did?.length ? `. You ${look.did.map((d) => DID[d]).join(", ")}` : ""}${left}`;
 }
 
 /** All of it. `x` null: a list played back after a reload, which kept its order and nothing else. */
@@ -132,6 +136,11 @@ function Breakdown({ post, x, tags, look }: { post: Post; x: Explained | null; t
                 <Row part="looks" name="Looking time" v={x.looks}>
                   {looksWords(x.pred)}
                 </Row>
+                {x.artist !== 0 && (
+                  <Row part="artist" name="Artist" v={x.artist}>
+                    {x.artist > 0 ? "You follow them" : "You snoozed them"}
+                  </Row>
+                )}
               </>
             )}
           </>
@@ -238,6 +247,8 @@ export function DevPanel({ here, onRank }: { here: { q: SlideQueue }; onRank: ()
   const { q } = here;
   const [open, setOpen] = useState(false);
   const o = useMemo(() => overview(here.q), [here]);
+  const pred = useStore(predStore, (s) => s.pred);
+  const yes = Object.keys(useKept(pred?.log, (k) => k?.yes) ?? {}).length;
   const copy = () =>
     copyText(
       JSON.stringify({ overview: o && { ...o, up: o.up.map(short), down: o.down.map(short), pred: o.pred && { ...o.pred, looks: o.pred.looks && { n: o.pred.looks.n, nos: o.pred.looks.nos, sure: o.pred.looks.sure } } }, posts: q.posts.slice(0, COPY_POSTS).map((p) => { const x = explain(q, p); return bare(p, x, x?.tags ?? tagsSay(features(p), weightsNow(), q.shares ?? sharesOf(q.posts)), null); }) }),
@@ -279,6 +290,10 @@ export function DevPanel({ here, onRank }: { here: { q: SlideQueue }; onRank: ()
                   <Row part="looks" name="Looking time">
                     {o.pred.looks?.n ? `Learned from ${num(o.pred.looks.n)} posts, ${num(o.pred.looks.nos)} not interested. ` : "Nothing learned yet. "}
                     Trusted {pct(o.pred.longTrust)} for likes, {pct(o.pred.passTrust)} for passes
+                  </Row>
+                  <Row name="Saved, shared">{yes ? `${num(yes)} ${yes === 1 ? "post" : "posts"}, each as good as a favorite` : "None since Pred mode was on"}</Row>
+                  <Row part="artist" name="Artists">
+                    One you follow adds {two(ARTIST.follow)}, one you snoozed takes {two(-ARTIST.snooze)}
                   </Row>
                 </>
               )}

@@ -30,12 +30,15 @@ visible, whether anything covers it, and input. It emits a row when the post cha
 - **Under 300 ms** nothing is recorded. **Play** records no time at all, only what was done.
 - A look of one post split by a sheet or a hidden page is one row: it closes when another post comes in front.
 - **Video:** watched seconds over length, capped at 2.
+- **What was done there counts beside the time** (`likedBy`, 0 to 1). A zoom, a pause, going back, visiting the artist, a favorite, a save or a share: 1, however short the look. **Opening it full screen: half**, once they
+  stayed 3 seconds, and a whole one at a long look. Left sooner, it says nothing, and so does scrolling on from it in the feed. Full screen shows a moment before its post does: the feed's look waits, clock stopped, to hear which it was.
+- **A favorite taken back** comes off the looks that had it. It isn't a pass.
 
 ## Storage (`src/pred/log.ts`)
 IndexedDB, two records per account, so a write stays small:
 
-- `pred:<user>`: what's kept (`memory.ts` `Kept`): looks (newest 5,000, 180 days), their posts' features, `seen` (newest 20,000), `no` (newest 1,000).
-- `predNews:<user>`: what came since, `{ epoch, looks, feats, no }`. A flush adds to this one only, every 5 s at most and when the page hides. It is
+- `pred:<user>`: what's kept (`memory.ts` `Kept`): looks (newest 5,000, 180 days), their posts' features, `seen` (newest 20,000), `no` and `yes` (Not interested; saved or shared; newest 1,000 each).
+- `predNews:<user>`: what came since, `{ epoch, looks, feats, no, yes }`. A flush adds to this one only, every 5 s at most and when the page hides. It is
   folded into the first when the log starts, and past 300 looks.
 - `twins:<user>`: who has your taste, how alike, and the posts at least two of them have.
 - `predTaste:<user>`: Pred mode's own fit, made from the favorites and from the looks, so a visit needn't make it again.
@@ -67,6 +70,8 @@ favorites' features and the comparison sample, both without what `isExcludedFeat
    of them has, full at six (LAB.md D). **And only as far as they've been right about you** (`twinTrust`): the share of what they agree on that is already a favorite of
    yours, from before the last week, the favorites they were found by left out: 5% or less, nothing (and nothing is asked for); 25%, all. **Looks have to earn it**: their weight grows with how many there are, times how
    well the fit from one half of them foretells the other half (AUC 0.52: nothing, 0.6: all). Someone who stops at anything teaches nothing. A "Not interested" always counts.
+   **A saved or shared post teaches the favorites' fit** as one more favorite (`fitFavorites`), once if it is a favorite too, some seconds after. It asks for no Update ranking.
+   **Who made it** (`ARTIST`): +0.2 for an artist you follow, -0.3 for one you snoozed while that lasts, read from the app's own lists as the ranking is made. Guesses: follows are private, so the lab can't test them.
    **Older posts are scored apart** (LAB.md Y). Two more searches (`old.ts`), for posts from before the last 7 days: the best-scored with For You's tags, and others at random by the artists favorited most. Two pages each, up to six while
    fewer than 150 of what a search brought are new to you. One that fails brings nothing. They have their own ranks for taste and popularity, then `weave` puts three in every ten (fewer when under 60 were found). Not when Date was set by hand, and never in For You's
    side of a comparison. Mood moves an older post by the value of the new one before it, so the share holds.
@@ -98,7 +103,7 @@ longer each time. Names are never read. A failed or hidden list is skipped. For 
 ## Tonight's mood (`mood.ts`, `src/pred/tonight.ts`)
 This visit's looks, in memory only, the newest 150 of the last 45 minutes. After every 4 looks, at most every 8 seconds, the part of the list two screens below
 the furthest seen is put in order again: what ranked each post, plus at most ±0.125 for how its tags did tonight, fading by half every 15 looks. The mix's
-artist cap goes on across the join. The first 20 posts never move, and someone whose looks are known to foretell nothing has no mood. A Clear or sign-out forgets it. Off while the two rankings are compared.
+artist cap goes on across the join. The first 20 posts never move, and someone whose looks are known to foretell nothing gets no mood from them: only what they said on purpose (a favorite, a save, a share, Not interested) counts, whole. A Clear or sign-out forgets it. Off while the two rankings are compared.
 
 ## The scoreboard (`interleave.ts`)
 `search.predCompare`, off. A ranking is then a team draft of Pred mode's order and plain For You's: each round a coin says who picks first, each adds its best

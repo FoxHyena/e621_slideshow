@@ -50,6 +50,8 @@ export interface PredOptions {
   trust?: number;
   /** what your looks taught */
   looks: LooksFit | null;
+  /** what a post gets for who made it: followed or snoozed (blend.ts `ARTIST`) */
+  artist?: (p: Post) => number;
   /** tags pinned in Tune: an artist among them isn't held back */
   pinned: ReadonlySet<string>;
   /** the searches for the posts before the window, further back each time, or null when that was all; none when Date was set by hand */
@@ -171,7 +173,7 @@ export class PredQueue extends RecommendedQueue {
   }
   private lane(rows: Ranked[], quality: number, taste: (r: Ranked) => number, looks: LooksFit | null) {
     const of = new Map(rows.map((r) => [r.post, r]));
-    const parts = blendParts(rows.map((r) => r.post), (p) => taste(of.get(p)!), this.twins, { ...BLEND, twins: BLEND.twins * (this.o.trust ?? 1), quality }, looksSay(looks));
+    const parts = blendParts(rows.map((r) => r.post), (p) => taste(of.get(p)!), this.twins, { ...BLEND, twins: BLEND.twins * (this.o.trust ?? 1), quality }, looksSay(looks), this.o.artist);
     return rows.map((r, i) => ({ r, p: parts[i] })).sort((a, b) => b.p.value - a.p.value || byRank(a.r, b.r));
   }
   private isOld(p: Post): boolean {

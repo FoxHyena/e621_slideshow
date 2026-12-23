@@ -41,4 +41,13 @@ describe("tonight's mood", () => {
     const out = inMood(rest, value, moodOf([felt("scarf", "long"), felt("hat", null)]), { before });
     expect(ids(out).indexOf(1)).toBeGreaterThanOrEqual(17);
   });
+  it("holds the looks back when they've been worth nothing, not what was said on purpose", () => {
+    const looks = Array.from({ length: 9 }, (_, i) => felt("hat", i % 3 ? "long" : null));
+    const m = moodOf([...looks, { ...felt("scarf", null), fav: true }], 0);
+    expect(m.sure).toBeGreaterThan(0);
+    expect(m.sure).toBeLessThan(0.2);
+    expect(m.tags.get("scarf")).toBeGreaterThan(0);
+    expect(m.tags.get("hat")).toBe(0);
+    expect(moodOf(looks, 0).sure).toBe(0);
+  });
 });

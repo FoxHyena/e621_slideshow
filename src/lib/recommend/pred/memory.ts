@@ -9,7 +9,7 @@ const DAY = 24 * 3600_000;
 
 /** When a post was last seen, how many times, and its longest look over what counts as long (1 and up: a long one). */
 export type SeenRow = [at: number, times: number, best: number];
-/** A "Not interested": when, and the post's features to learn from. */
+/** A "Not interested", or a post saved or shared: when, and its features to learn from. */
 export interface No {
   at: number;
   feats: string[];
@@ -25,6 +25,8 @@ export interface Kept {
   feats: Record<string, string[]>;
   seen: Record<string, SeenRow>;
   no: Record<string, No>;
+  /** saved or shared: learned from as a favorite is (missing in a record from before it was kept) */
+  yes?: Record<string, No>;
 }
 /** What came since `Kept` was last put together: a tab's own, and (summed) the small record tabs add theirs to. */
 export interface News {
@@ -33,18 +35,19 @@ export interface News {
   feats: Record<string, string[]>;
   /** ids said no to; null takes it back */
   no: Record<string, No | null>;
+  yes?: Record<string, No>;
 }
 
 export const emptyKept = (epoch = ""): Kept => ({ v: 1, epoch, since: null, looks: [], feats: {}, seen: {}, no: {} });
 export const emptyNews = (epoch: string): News => ({ epoch, looks: [], feats: {}, no: {} });
-export const hasNews = (n: News) => n.looks.length > 0 || Object.keys(n.no).length > 0;
+export const hasNews = (n: News) => n.looks.length > 0 || Object.keys(n.no).length > 0 || Object.keys(n.yes ?? {}).length > 0;
 
 /** A stored record, or an empty one when it's missing or not of this shape. */
 export function readKept(x: unknown): Kept {
   const k = x as Partial<Kept> | null | undefined;
   const obj = (o: unknown): o is object => !!o && typeof o === "object" && !Array.isArray(o);
   if (!obj(k) || k.v !== 1 || !Array.isArray(k.looks) || !obj(k.seen) || !obj(k.no) || !obj(k.feats)) return emptyKept();
-  return { v: 1, epoch: typeof k.epoch === "string" ? k.epoch : "", since: typeof k.since === "number" ? k.since : null, looks: k.looks, feats: k.feats, seen: k.seen, no: k.no };
+  return { v: 1, epoch: typeof k.epoch === "string" ? k.epoch : "", since: typeof k.since === "number" ? k.since : null, looks: k.looks, feats: k.feats, seen: k.seen, no: k.no, ...(obj(k.yes) && { yes: k.yes }) };
 }
 
 /** The stored news, or null when there is none of this shape (never started, or purged). */
@@ -54,7 +57,7 @@ export function readNews(x: unknown): News | null {
 }
 
 /** Two lots of news as one, `b` the later. */
-export const joinNews = (a: News, b: News): News => ({ epoch: a.epoch, looks: [...a.looks, ...b.looks], feats: { ...a.feats, ...b.feats }, no: { ...a.no, ...b.no } });
+export const joinNews = (a: News, b: News): News => ({ epoch: a.epoch, looks: [...a.looks, ...b.looks], feats: { ...a.feats, ...b.feats }, no: { ...a.no, ...b.no }, ...((a.yes || b.yes) && { yes: { ...a.yes, ...b.yes } }) });
 
 /** The newest `max`; not until there are `slack` more, so a full record isn't sorted at every write. */
 const newest = <T>(rows: Record<string, T>, at: (t: T) => number, max: number, slack = 0): Record<string, T> => {
@@ -113,6 +116,7 @@ export function addNews(kept: Kept, news: News, now: number): Kept {
     feats,
     seen: newest(seen, (s) => s[0], SEEN_MAX, SEEN_MAX / 20),
     no: newest(no, (n) => n.at, NO_MAX),
+    ...(news.yes && { yes: newest({ ...kept.yes, ...news.yes }, (y) => y.at, NO_MAX) }),
   };
 }
 

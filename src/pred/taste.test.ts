@@ -108,4 +108,28 @@ describe("Pred mode's own taste", () => {
     expect(store.has("predTaste:tester")).toBe(false);
     two.keeper.stop();
   });
+  it("a save teaches the favorites' part at once, and isn't an update to ask for", async () => {
+    vi.useFakeTimers();
+    const { keeper, log, asked, rec, fitter } = open();
+    await keeper.load();
+    await vi.advanceTimersByTimeAsync(100);
+    const n = asked.filter((a) => a === "favs").length;
+    const yes = { 9: { at: 5, feats: ["fox"] } };
+    log.store.set((k) => addNews(k, { ...emptyNews(k.epoch), yes }, Date.now()));
+    expect(keeper.fresh(rec.store.get())).toBe(true);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(asked.filter((a) => a === "favs")).toHaveLength(n + 1);
+    expect(vi.mocked(fitter.fit).mock.calls.map(([j]) => j).filter((j) => j.what === "favs").at(-1)).toMatchObject({ yes });
+    // nothing new, nothing done; Clear takes it back
+    looks(log, 1);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(asked.filter((a) => a === "favs")).toHaveLength(n + 1);
+    log.store.set(emptyKept("b"));
+    expect(keeper.store.get()).toBeNull();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(asked.filter((a) => a === "favs")).toHaveLength(n + 2);
+    expect(keeper.store.get()).toMatchObject({ epoch: "b", yes: "" });
+    keeper.stop();
+    vi.useRealTimers();
+  });
 });

@@ -299,6 +299,52 @@ test("Not interested takes the post out, Undo puts it back in its place, and it 
   await expect(page.getByTestId("pred-kept")).toContainText("1 post hidden");
 });
 
+test("a save and a share are remembered as favorites are, a favorite taken back isn't, and Clear forgets it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const mock = await setup(page);
+  mock.setPosts(Array.from({ length: N }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans", "solo"], artist: `artist_${i}`, favs: 500 - i, realPath: true })));
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  const kept = async () => {
+    const all = Object.values(await stored(page)).filter((r) => Array.isArray(r.looks)) as unknown as { yes?: Record<string, unknown>; looks?: { id: number; s: string; did?: string[] }[] }[];
+    return { yes: [...new Set(all.flatMap((r) => Object.keys(r.yes ?? {})))].map(Number), looks: all.flatMap((r) => r.looks ?? []) };
+  };
+  const [first, second] = await cardIds(page);
+  // a share, from the card's own menu
+  await page.getByTestId("card-menu").first().click();
+  await page.getByRole("button", { name: /^Share/ }).click();
+  await expect(page.locator("[data-sonner-toast]")).toContainText("Link copied");
+  await expect.poll(async () => (await kept()).yes).toEqual([first]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("sheet-post")).toHaveCount(0);
+  // a save, full screen; favorited there and taken back
+  const card = page.locator(`[data-testid="post-card"][data-post-id="${second}"]`);
+  await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(600);
+  await card.getByTestId("card-media").click();
+  const viewer = page.locator(".viewer");
+  await expect(viewer).toHaveAttribute("data-post-id", String(second));
+  const down = page.waitForEvent("download");
+  await viewer.getByTestId("save-button").click();
+  await down;
+  await expect.poll(async () => (await kept()).yes.sort()).toEqual([first, second].sort());
+  const heart = viewer.getByTestId("favorite-button");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await leave(page);
+  await expect.poll(async () => (await kept()).looks.find((l) => l.id === second && l.s === "viewer")?.did?.toSorted()).toEqual(["open", "save", "unfav"]);
+  await page.goto("/settings/for-you");
+  await page.getByTestId("pred-clear").click();
+  await page.getByTestId("pred-clear-yes").click();
+  await expect(page.getByTestId("pred-count")).toHaveText("Nothing remembered yet");
+  expect(await kept()).toEqual({ yes: [], looks: [] });
+});
+
 test("Not interested is in Post info too: over the viewer it leads back to the feed, in Play to the next post", async ({ page }) => {
   await setup(page);
   await page.goto("/for-you");

@@ -18,6 +18,8 @@ export interface Taste {
   epoch: string;
   /** whose favorites and which sample `profile` and `fit` were made from: today's favKey, and the sample's time */
   of: string;
+  /** …and which saved or shared posts (`yesKey`) */
+  yes?: string;
   profile: Profile;
   fit: Learned;
   looks: LooksFit | null;
@@ -43,6 +45,11 @@ interface Source {
 }
 
 const ofState = (r: RecState): string | null => (r.profile && r.fit && r.fit.favKey === favKey(r.profile) ? `${r.fit.favKey}@${r.fit.negAt}` : null);
+/** The saved and shared posts there are, in short: how many, and the newest. Empty: none. */
+const yesKey = (log: PredLog) => {
+  const at = Object.values(log.store.get().yes ?? {}).map((y) => y.at);
+  return at.length ? `${at.length}:${Math.max(...at)}` : "";
+};
 const count = (log: PredLog) => {
   const k = log.store.get();
   return k.looks.length + 100_000 * Object.keys(k.no).length;
@@ -69,12 +76,13 @@ export function openTaste(name: string, log: PredLog, rec: Source, fitter: Fitte
     const of = ofState(r);
     const mine = epoch();
     let t = store.get();
-    if (r.name === name && of && r.profile && t?.of !== of) {
+    const yes = yesKey(log);
+    if (r.name === name && of && r.profile && (t?.of !== of || (t.yes ?? "") !== yes)) {
       const { favs, neg } = await rec.learnedFrom();
       // (a favorite whose tags aren't in yet can't be told apart: the sync that brings them comes round again)
       if (favs && neg && r.profile.favIds.every((id) => favs.feats[id])) {
-        const { profile, fit } = await fitter.fit({ what: "favs", profile: r.profile, favs, neg });
-        t = { v: 1, epoch: mine, of, profile, fit, looks: t?.looks ?? null, seen: t?.seen ?? -1 };
+        const { profile, fit } = await fitter.fit({ what: "favs", profile: r.profile, favs, neg, yes: log.store.get().yes });
+        t = { v: 1, epoch: mine, of, yes, profile, fit, looks: t?.looks ?? null, seen: t?.seen ?? -1 };
         await keep(t);
       }
     }
@@ -110,8 +118,8 @@ export function openTaste(name: string, log: PredLog, rec: Source, fitter: Fitte
     log.store.subscribe(() => {
       const t = store.get();
       if (t && t.epoch !== epoch()) {
-        // Clear: the favorites' part is not from looks, so it stays
-        store.set({ ...t, epoch: epoch(), looks: null, seen: -1 });
+        // Clear: the favorites' part is not from looks, so it stays, unless saved or shared posts are in it
+        store.set(t.yes ? null : { ...t, epoch: epoch(), looks: null, seen: -1 });
         soon();
       } else soon(LOOK_MS);
     }),

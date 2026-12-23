@@ -10,8 +10,8 @@ const SURFACE: Record<Layer, Surface> = { feed: "feed", page: "page", viewer: "v
 /** Input that says someone is there. (Not `scroll`: a list changing above the view fires it too.) */
 const INPUT = ["pointerdown", "pointermove", "keydown", "wheel", "touchmove"] as const;
 
-/** `emit`: a look has ended, or is told so far. `hidden`: the page was hidden, maybe for good, all of it told. `back`: it can be seen again. */
-export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, back: () => void, now: () => number = Date.now): () => void {
+/** `acted`: saved, shared, or a favorite taken back, wherever that was. `emit`: a look has ended, or is told so far. `hidden`: the page was hidden, maybe for good, all of it told. `back`: it can be seen again. */
+export function watch(emit: (l: Look, post: Post) => void, acted: (id: number, saved?: Post) => void, hidden: () => void, back: () => void, now: () => number = Date.now): () => void {
   const nav = getNav();
   /** posts by id, for the looks that end after their post has gone */
   let last: InFront | null = null;
@@ -35,14 +35,22 @@ export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, b
     const covered = nav.current().sheet !== null;
     const l = top();
     const f = inFront[l];
+    // on its way to full screen, with no post there yet: the one in the feed waits, its clock stopped, to hear whether it's the one opened
+    if (!f && last && layer === "feed" && (l === "viewer" || l === "auto")) {
+      clock.setCovered(true, t);
+      return grid.inView([], t);
+    }
     const e6 = f && siteOf(f.post.id) === "e6" && mediaKind(f.post) !== "other" ? f : null;
     // opened from the feed: the post in front there is the one on top now
-    if (e6 && last && layer === "feed" && l !== "feed" && l !== "play" && last.post.id === e6.post.id) clock.did("open", t);
+    const opened = !!e6 && !!last && layer === "feed" && l !== "feed" && l !== "play" && last.post.id === e6.post.id;
+    if (opened) clock.did("open", t);
     if (!e6) clock.front(null, t);
     else if (last?.post.id !== e6.post.id || layer !== l) clock.front(null, t);
     last = e6;
     layer = l;
     if (e6) clock.front({ id: e6Number(e6.post.id), s: SURFACE[l], m: mediaKind(e6.post) as Media, n: e6.n, length: e6.post.files.meta.duration ?? undefined }, t);
+    // …and there, too: how long they stay says whether they meant it
+    if (opened && l !== "auto") clock.did("open", t);
     clock.setCovered(covered || (!!e6 && isNoted(e6.post.id)), t);
     const shown = l === "feed" && !covered && document.visibilityState === "visible" ? (inFront.grid ?? []).filter((p) => siteOf(p.id) === "e6" && mediaKind(p) !== "other") : [];
     for (const p of shown) tiles.set(e6Number(p.id), p);
@@ -82,7 +90,15 @@ export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, b
   };
   const onInput = () => clock.touched(now());
 
-  const unlisten = listen({ changed: soon, did: (what, post) => siteOf(post.id) === "e6" && clock.did(what, now(), e6Number(post.id)) });
+  const unlisten = listen({
+    changed: soon,
+    did(what, post, whole) {
+      if (siteOf(post.id) !== "e6") return;
+      if (what === "unfav") clock.unfav(e6Number(post.id));
+      else clock.did(what, now(), e6Number(post.id));
+      if (what === "save" || what === "share" || what === "unfav") acted(e6Number(post.id), whole);
+    },
+  });
   const unNav = nav.store.subscribe(onNav);
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("pagehide", onLeave);

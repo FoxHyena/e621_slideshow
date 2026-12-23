@@ -505,3 +505,18 @@ describe("askFor", () => {
     expect(firstDay("rating:e", NOW)).toBe(0);
   });
 });
+
+describe("who made it", () => {
+  it("an artist you follow comes up, one you snoozed goes down, in the next ranking and only there", async () => {
+    const found = Array.from({ length: 40 }, (_, i) => post(i + 1, ["fox"], { tags: { general: ["fox"], artist: [`a${i}`] }, stats: { ...post(1).stats, fav_count: 400 - 10 * i } }));
+    const by = (p: { tags: { artist?: string[] } }) => (p.tags.artist?.[0] === "a20" ? 0.2 : p.tags.artist?.[0] === "a3" ? -0.3 : 0);
+    const plain = make({ found }).pred();
+    const q = make({ found }).pred(undefined, { artist: by as never });
+    await Promise.all([plain.ensure(), q.ensure()]);
+    const at = (x: typeof q, id: number) => ids(x).indexOf(id);
+    expect(at(q, 21)).toBeLessThan(at(plain, 21));
+    expect(at(q, 4)).toBeGreaterThan(at(plain, 4));
+    expect(q.inside().pred!.parts.get(21)).toMatchObject({ artist: 0.2 });
+    expect(ids(q)).toHaveLength(40);
+  });
+});

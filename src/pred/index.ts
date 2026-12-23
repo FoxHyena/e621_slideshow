@@ -6,13 +6,17 @@ import { openFitter } from "./fits";
 import { openTaste, type TasteKeeper } from "./taste";
 import { e6Number } from "@/lib/ib/ids";
 import { features } from "@/lib/recommend/learn";
+import { ARTIST } from "@/lib/recommend/pred/blend";
 import { looksSay } from "@/lib/recommend/pred/model";
 import { OLD_DEEP, OLD_ENOUGH, OLD_PAGES, oldQueries, topArtists } from "@/lib/recommend/pred/old";
 import { isDone } from "@/lib/recommend/pred/memory";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import type { SlideQueue } from "@/lib/slideshow/queue";
+import { artists } from "@/lib/feed/format";
+import { getFollows, isFollowed } from "@/state/follows";
 import { VISIT_MS } from "@/state/pred";
 import { getRec, shownTeamOf } from "@/state/rec";
+import { getSnoozes } from "@/state/snoozes";
 import { openTonight } from "./tonight";
 import { openTwins, sayOf, twinApi } from "./twinSync";
 import { watch } from "./watch";
@@ -71,6 +75,9 @@ export interface Account {
   remember: boolean;
 }
 
+/** What a post gets for who made it, as things stand now. */
+const byArtist = (p: Post) => (getSnoozes().hides(p) ? ARTIST.snooze : artists(p).some((a) => isFollowed(getFollows().store.get(), a)) ? ARTIST.follow : 0);
+
 /** `wanted`: still to be started; a sign-out or the switch while it loads sends nothing more. */
 export async function startPred({ name, id, creds, remember }: Account, wanted: () => boolean = () => true): Promise<Pred> {
   performance.mark(PRED_MARK);
@@ -84,6 +91,15 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
       log.look(l, post);
       if (!isExcluded(post)) tonight.felt(l, features(post));
     },
+    (id, saved) => {
+      if (saved) {
+        log.yes(saved);
+        if (!isExcluded(saved)) tonight.yes(id, features(saved));
+        return;
+      }
+      log.unfav(id);
+      tonight.unfav(id);
+    },
     () => void log.flush(),
     () => void log.check(),
   );
@@ -93,7 +109,11 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
   const taste = openTaste(name, log, getRec(), openFitter());
   await taste.load();
   // behind the page's own requests (the `bg` lane), and looked at again as often as a list could be due
-  if (wanted()) void twins?.run();
+  if (wanted()) {
+    // who you follow, ahead of the ranking's searches: it counts in the first list too (every card asks for it anyway)
+    void getFollows().ensure("page");
+    void twins?.run();
+  }
   const again = twins && setInterval(() => void twins.run(), TWINS_CHECK_MS);
   // every list of this visit still in use: a "no" leaves the one being made beside the one on show, too
   let lists: WeakRef<PredQueue | PredListQueue>[] = [];
@@ -118,7 +138,7 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
       // the same coin through a ranking, so a re-sort weaves alike
       const flips: boolean[] = [];
       const coin = compare ? (round: number) => (flips[round] ??= Math.random() < 0.5) : undefined;
-      return list(new PredQueue({ ...how, old, coin, against: compare === "looks" ? compare : undefined, kept: log.store.get, ...byTwins(), looks: taste.store.get()?.looks ?? null }, ...args));
+      return list(new PredQueue({ ...how, artist: byArtist, old, coin, against: compare === "looks" ? compare : undefined, kept: log.store.get, ...byTwins(), looks: taste.store.get()?.looks ?? null }, ...args));
     },
     replay: (saved, how, ...rest) => list(new PredListQueue(log.store.get, taste.store.get()?.looks ?? null, saved, how, ...rest)),
     sameVisit: (now = Date.now()) => now - (log.store.get().looks.at(-1)?.at ?? 0) < VISIT_MS,

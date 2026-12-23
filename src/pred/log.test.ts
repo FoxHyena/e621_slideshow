@@ -5,7 +5,7 @@ import { e6Id, e6Number } from "@/lib/ib/ids";
 import type { Look } from "@/lib/recommend/pred/looks";
 
 const NOW = 1_800_000_000_000;
-const post = (id: number, tagList = ["fox"]) => makePost({ id: e6Id(id), tagList });
+const post = (id: number, tagList = ["fox"], rating = "s") => makePost({ id: e6Id(id), tagList, rating } as never);
 const look = (id: number, ms = 5000): Look => ({ id, at: NOW, s: "feed", m: "image", ms });
 
 let idb: ReturnType<typeof fakeIdb>;
@@ -177,5 +177,27 @@ describe("Pred mode's log", () => {
   it("knows its account however the name was typed", async () => {
     signIn("good doggy");
     expect((await (await tab()).open("Good_Doggy")).durable).toBe(true);
+  });
+  it("keeps a save or a share, not of a young post, until Clear", async () => {
+    const a = await (await tab()).open();
+    a.yes(post(5));
+    a.yes(post(6, ["fox", "young"], "e"));
+    await a.stop();
+    const b = await (await tab()).open();
+    expect(Object.keys(b.store.get().yes ?? {})).toEqual(["5"]);
+    expect(b.store.get().yes![5].feats).toContain("fox");
+    await b.clear();
+    expect((await (await tab()).open()).store.get().yes ?? {}).toEqual({});
+  });
+  it("a favorite taken back is off its looks, the length and the rest stay", async () => {
+    const a = await (await tab()).open();
+    a.look({ ...look(1), did: ["zoom", "fav"] }, post(1));
+    a.look({ ...look(2), did: ["fav"] }, post(2));
+    a.look({ ...look(3), did: ["fav"] }, post(3));
+    a.unfav(1);
+    a.unfav(2);
+    await a.stop();
+    const b = await (await tab()).open();
+    expect(b.store.get().looks).toEqual([{ ...look(1), did: ["zoom", "unfav"] }, { ...look(2), did: ["unfav"] }, { ...look(3), did: ["fav"] }]);
   });
 });

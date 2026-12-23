@@ -9970,6 +9970,9 @@ li:has(> :is(button.list-row, a.list-row, label.list-row):active) + li > .list-r
 [data-part="looks"] {
   --dev: var(--color-heart);
 }
+[data-part="artist"] {
+  --dev: var(--color-tag-artist);
+}
 .dev-body {
   padding: 0 12px 12px;
 }

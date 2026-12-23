@@ -144,4 +144,15 @@ describe("seen", () => {
     expect(seen(all, 1)).toMatchObject({ look: { ms: 8000 }, said: "long", limit: 6000, times: 2 });
     expect(seen(all, 3)).toBeNull();
   });
+
+  it("names what who made it did, and an open that counts by half", async () => {
+    const q = pred({ artist: (p) => (e6Number(p.id) === 7 ? 0.2 : 0) });
+    await q.ensure();
+    const at = (id: number) => explain(q, q.posts.find((p) => e6Number(p.id) === id)!)!;
+    expect([at(7).artist, at(8).artist]).toEqual([0.2, 0]);
+    const x = at(7);
+    expect(x.taste + x.popular + x.similar + x.looks + x.artist).toBeCloseTo(x.value, 10);
+    const opened = (ms: number) => seen([{ id: 1, at: 1, s: "viewer", m: "image", ms, did: ["open"] }], 1)!;
+    expect([opened(900), opened(4000), opened(30_000)].map((s) => [s.said, s.half])).toEqual([[null, false], ["long", true], ["long", false]]);
+  });
 });

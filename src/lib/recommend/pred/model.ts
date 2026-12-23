@@ -7,7 +7,7 @@ import { features, learnWeights } from "../learn";
 import { favKey, learnedAs, TELLING, type FavFeatures, type Learned, type Negatives } from "../model";
 import type { Profile } from "../profile";
 import type { LooksSay } from "./blend";
-import { longLimits, saysOf } from "./looks";
+import { likedBy, longLimits, saysOf } from "./looks";
 import type { Kept } from "./memory";
 import { isExcludedFeatures } from "./young";
 
@@ -27,10 +27,12 @@ export function cleanProfile(p: Profile, favs: FavFeatures): Profile {
   return { ...p, tags, favIds: p.favIds.filter((id) => !gone.has(id)), ...(ib && { ib }) };
 }
 
-/** For You's fit (model.ts `fitLearned`) on the clean profile and a sample as clean. */
-export function fitFavorites(clean: Profile, favs: FavFeatures, neg: Negatives): Learned {
+/** For You's fit (model.ts `fitLearned`) on the clean profile and a sample as clean. `yes`: posts saved or shared, each as good as a favorite. */
+export function fitFavorites(clean: Profile, favs: FavFeatures, neg: Negatives, yes: NonNullable<Kept["yes"]> = {}): Learned {
   const mine = new Set(clean.favIds);
-  const positives = clean.favIds.flatMap((id) => (favs.feats[id] ? [favs.feats[id]] : []));
+  const also = Object.entries(yes).filter(([id, y]) => !mine.has(Number(id)) && !isExcludedFeatures(y.feats));
+  const positives = [...clean.favIds.flatMap((id) => (favs.feats[id] ? [favs.feats[id]] : [])), ...also.map(([, y]) => y.feats)];
+  for (const [id] of also) mine.add(Number(id));
   const others = neg.feats.filter((f, i) => !mine.has(neg.ids[i]) && !isExcludedFeatures(f));
   return learnedAs(favKey(clean), neg.at, learnWeights(positives, others, TELLING));
 }
@@ -72,13 +74,15 @@ export function fitLooks(kept: Pick<Kept, "looks" | "feats" | "no">): LooksFit {
   const limit = longLimits(kept.looks);
   /** each post once, by the strongest thing it said */
   const posts = new Map<number, { feats: string[]; long: number; pass: number }>();
+  // (back from a post that was opened, scrolling on isn't passing on it)
+  const opened = new Set(kept.looks.filter((l) => l.did?.includes("open")).map((l) => l.id));
   for (const l of kept.looks) {
     const feats = kept.feats[l.id];
     if (!feats || isExcludedFeatures(feats)) continue;
     const x = posts.get(l.id) ?? { feats, long: 0, pass: 0 };
     const said = saysOf(l, limit);
-    if (said === "long") x.long = Math.max(x.long, l.s === "viewer" || l.s === "page" ? VIEWER_LONG : 1);
-    if (said === "pass") x.pass = 1;
+    if (said === "long") x.long = Math.max(x.long, likedBy(l, limit) * (l.s === "viewer" || l.s === "page" ? VIEWER_LONG : 1));
+    if (said === "pass" && (l.did?.length || !opened.has(l.id))) x.pass = 1;
     posts.set(l.id, x);
   }
   for (const [id, no] of Object.entries(kept.no)) if (!isExcludedFeatures(no.feats)) posts.set(Number(id), { feats: no.feats, long: 0, pass: NO_WEIGHT });

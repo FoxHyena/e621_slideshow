@@ -23,6 +23,9 @@ const WEEK_MS = 8 * 86_400_000;
 export const popularShare = (posts: readonly Pick<Post, "created_at">[], now: number): number =>
   posts.every((p) => now - Date.parse(p.created_at) <= WEEK_MS) ? POPULAR.week : POPULAR.older;
 
+/** What an artist you follow adds to a post, and one you snoozed takes away while it lasts. Yours to say, so not learned; small, as nothing can test it. */
+export const ARTIST = { follow: 0.2, snooze: -0.3 };
+
 /** What the looks say of a post: how likely a long look is, and a pass; `trust` in each, 0 to 1, grows with how many there are and how well they foretell each other. */
 export interface LooksSay {
   trust: { long: number; pass: number };
@@ -45,11 +48,13 @@ export interface Parts {
   quality: number;
   twins: number;
   looks: number;
+  /** you follow who made it, or snoozed them (`ARTIST`) */
+  artist: number;
   value: number;
 }
 
 /** How well each post fits you, how well it's doing for its age, how many like you have it (`twins`: how many, by post), and your looks. */
-export function blendParts(posts: Post[], taste: (p: Post) => number, twins: ReadonlyMap<number, number>, w: Weights, looks?: LooksSay | null): Parts[] {
+export function blendParts(posts: Post[], taste: (p: Post) => number, twins: ReadonlyMap<number, number>, w: Weights, looks?: LooksSay | null, artist: (p: Post) => number = () => 0): Parts[] {
   const tastes = percentiles(posts.map(taste));
   const quality = cohortQuality(posts);
   const long = looks?.trust.long ? percentiles(posts.map(looks.long)) : null;
@@ -57,7 +62,8 @@ export function blendParts(posts: Post[], taste: (p: Post) => number, twins: Rea
   return posts.map((p, i) => {
     const t = w.twins * agreed(twins.get(e6Number(p.id)) ?? 0);
     const l = (long ? looks!.trust.long * w.long * long[i] : 0) - (pass ? looks!.trust.pass * w.pass * pass[i] : 0);
-    return { taste: tastes[i], quality: quality[i], twins: t, looks: l, value: tastes[i] + w.quality * quality[i] + t + l };
+    const a = artist(p);
+    return { taste: tastes[i], quality: quality[i], twins: t, looks: l, artist: a, value: tastes[i] + w.quality * quality[i] + t + l + a };
   });
 }
 

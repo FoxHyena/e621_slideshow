@@ -6,7 +6,7 @@ import type { Post } from "@/lib/e621/types";
 import { bigStorage } from "@/lib/bigStorage";
 import { e6Number } from "@/lib/ib/ids";
 import { features } from "@/lib/recommend/learn";
-import type { Look } from "@/lib/recommend/pred/looks";
+import { withoutFav, type Look } from "@/lib/recommend/pred/looks";
 import { addNews, emptyKept, emptyNews, hasNews, joinNews, readKept, readNews, type Kept, type News } from "@/lib/recommend/pred/memory";
 import { isExcluded } from "@/lib/recommend/pred/young";
 import { predKeys, storage } from "@/lib/storage";
@@ -33,6 +33,10 @@ export interface PredLog {
   look(l: Look, post: Post): void;
   /** Not interested; `off` takes it back */
   no(post: Post, off?: boolean): void;
+  /** saved or shared */
+  yes(post: Post): void;
+  /** the favorite was taken back: its looks don't say it any more */
+  unfav(id: number): void;
   /** every "Not interested" taken back */
   forgetNos(): void;
   /** Forget everything. False when the device didn't take it. */
@@ -93,8 +97,8 @@ export async function openLog(name: string, remember: boolean, now: () => number
     if (stopped) return;
     const news = { ...emptyNews(store.get().epoch), ...n };
     held = joinNews(held, news);
-    // Not interested is answered at once
-    if (Object.keys(news.no).length) settle();
+    // what was said on purpose is answered at once
+    if (Object.keys(news.no).length || news.yes) settle();
     if (durable) pending = joinNews(pending, news);
     timer ??= setTimeout(() => void flush(), FLUSH_MS);
   };
@@ -159,6 +163,15 @@ export async function openLog(name: string, remember: boolean, now: () => number
     },
     no(post, off) {
       if (!isExcluded(post)) add({ no: { [e6Number(post.id)]: off ? null : { at: now(), feats: features(post) } } });
+    },
+    yes(post) {
+      if (!isExcluded(post)) add({ yes: { [e6Number(post.id)]: { at: now(), feats: features(post) } } });
+    },
+    unfav(id) {
+      settle();
+      // told again without it: the later telling is the one kept
+      const looks = store.get().looks.filter((l) => l.id === id && l.did?.includes("fav")).map((l): Look => ({ ...l, did: withoutFav(l.did!) }));
+      if (looks.length) add({ looks });
     },
     forgetNos() {
       add({ no: Object.fromEntries(Object.keys(store.get().no).map((id) => [id, null])) });

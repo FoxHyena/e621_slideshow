@@ -22,7 +22,8 @@ export interface InFront {
 }
 export interface Listener {
   changed(): void;
-  did(what: Did, post: Pick<Post, "id">): void;
+  /** `whole`: the post itself, for what is learned from wherever it was done (a save, a share) */
+  did(what: Did, post: Pick<Post, "id">, whole?: Post): void;
 }
 
 /** What each layer has in front now, so a listener that comes late knows. `grid`: the tiles wholly in view. */
@@ -80,7 +81,9 @@ export function useTilesInView(posts: readonly Post[], from: number, to: number)
   }, [posts, from, to]);
 }
 
-export const did = (what: Did, post: Pick<Post, "id"> | null | undefined): void => void (post && listener?.did(what, post));
+/** Saved or shared: it needn't be in front (a tile's menu). */
+export const didKeep = (what: "save" | "share", post: Post): void => listener?.did(what, post, post);
+export const did = (what: Exclude<Did, "save" | "share">, post: Pick<Post, "id"> | null | undefined): void => void (post && listener?.did(what, post));
 
 /** `on`: the switch, for someone it can work for. `pred`: its code and what it keeps, once in. `failed`: it couldn't come. */
 export interface PredState {

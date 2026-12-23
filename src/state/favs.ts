@@ -215,7 +215,7 @@ export function createFavs(
     store,
     toggle(post) {
       const want = !favedOf(store.get(), post);
-      if (want) did("fav", post);
+      did(want ? "fav" : "unfav", post);
       side(heartOf(post), want, post, true);
       // a post in Both that is on both sites: the same state on the other (a site that already has it is not asked again)
       if (post.both) side({ id: post.both.id, stats: { ...post.stats, is_favorited: post.both.faved } }, want, post, false);

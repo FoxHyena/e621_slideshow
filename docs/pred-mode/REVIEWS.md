@@ -212,3 +212,12 @@ By a reviewer who hadn't seen the work. The order of the posts is untouched.
 2. **Fixed:** a damaged saved list could have stopped For You from opening. What can't be read is left out.
 3. **Fixed:** at most 300 tags' shares are kept with a saved list, so it stays small.
 4. **No change:** a list saved before this goes by e621's counts until it's ranked again.
+
+## Follows, saves, shares and opens, 2026-12-22
+By a reviewer who hadn't seen the work.
+
+1. **Fixed:** a favorite taken back after a glance became a pass. Now it says nothing; a long look is still one.
+2. **Fixed:** a save or share of a post that isn't in front didn't reach tonight's mood. It does, once.
+3. **Fixed:** after Clear, what saves had taught stayed in memory until the next fit. It goes at once.
+4. **No change:** who you follow is asked for before the ranking's searches, so the first list has it. A browser test holds that.
+5. **Found on the way:** opening a post was mostly not noticed: full screen shows a moment before its post does. The feed's look now waits to hear.

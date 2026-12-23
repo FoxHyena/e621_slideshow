@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../../e621/types";
 import { rankAll } from "../rank";
-import { AGREE_FULL, blend, POPULAR, popularShare } from "./blend";
+import { AGREE_FULL, ARTIST, blend, blendParts, POPULAR, popularShare } from "./blend";
 
 const post = (id: number, favs = id, at = id): Post =>
   ({ id, created_at: new Date(at * 3600_000).toISOString(), stats: { fav_count: favs, score: { total: 0 } }, tags: {}, rating: "s" }) as unknown as Post;
@@ -44,5 +44,14 @@ describe("blend", () => {
     const v = blend(posts, taste, new Map(), w, say(0.5));
     expect(v[29] - plain[29]).toBeCloseTo(0.5);
     expect(v[0] - plain[0]).toBeCloseTo(-0.25);
+  });
+
+  it("adds what an artist is worth to that post alone", () => {
+    const w = { quality: 1, twins: 1, long: 1, pass: 1 };
+    const [plain, v] = [blendParts(posts, taste, new Map(), w), blendParts(posts, taste, new Map(), w, null, (p) => (Number(p.id) === 3 ? ARTIST.follow : Number(p.id) === 4 ? ARTIST.snooze : 0))];
+    expect([v[2].artist, v[3].artist]).toEqual([ARTIST.follow, ARTIST.snooze]);
+    expect(v[2].value - plain[2].value).toBeCloseTo(ARTIST.follow);
+    expect(v[3].value - plain[3].value).toBeCloseTo(ARTIST.snooze);
+    expect(v.filter((_, i) => i !== 2 && i !== 3)).toEqual(plain.filter((_, i) => i !== 2 && i !== 3));
   });
 });

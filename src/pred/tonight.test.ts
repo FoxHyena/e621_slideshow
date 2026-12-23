@@ -54,4 +54,31 @@ describe("this visit's looks", () => {
     some(t, 1, 50, "hat");
     expect(feel.mock.calls.at(-1)?.[0].tags.has("scarf") ?? false).toBe(false);
   });
+  it("a save says it whatever looks are worth, a favorite taken back doesn't, and scrolling on from an opened post isn't a pass", () => {
+    const store = createStore<Kept>(emptyKept("a"));
+    const feel = vi.fn();
+    const t = openTonight({ store }, feel, () => ({ n: 200, nos: 0, long: [], pass: [], sure: { long: 0, pass: 0 } }));
+    t.felt(look(1, { did: ["save"], ms: 500 }), ["scarf"]);
+    t.felt(look(2, { did: ["fav"], ms: 400 }), ["hat"]);
+    t.unfav(2);
+    t.felt(look(3, { did: ["open"], ms: 500 }), ["bell"]);
+    t.felt(look(3, { at: Date.now() + 50, ms: 400 }), ["bell"]);
+    t.felt(look(4, { ms: 3000 }), ["rain"]);
+    vi.runAllTimers();
+    const mood = feel.mock.calls[0][0];
+    expect(mood.sure).toBeGreaterThan(0);
+    expect([...mood.tags.keys()]).toEqual(["scarf"]);
+  });
+  it("a share of a post that isn't in front counts, and a save in front counts once", () => {
+    const one = open();
+    one.t.yes(9, ["bell"]);
+    some(one.t, FEEL_EVERY - 1);
+    expect(one.feel.mock.calls[0][0].tags.get("bell")).toBeGreaterThan(0);
+    const two = open();
+    two.t.yes(1, ["scarf"]);
+    two.t.yes(1, ["scarf"]);
+    two.t.felt(look(1, { did: ["save"] }), ["scarf"]);
+    some(two.t, FEEL_EVERY, 50, "hat");
+    expect(two.feel.mock.calls[0][0].n).toBe(FEEL_EVERY + 1);
+  });
 });

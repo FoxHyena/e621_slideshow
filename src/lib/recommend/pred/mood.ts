@@ -23,6 +23,9 @@ const SAYS = { fav: 2, long: 1, pass: -0.3, no: -2 };
 export interface Felt {
   feats: readonly string[];
   said: Said;
+  /** how surely a long look says it (looks.ts `likedBy`); 1 when missing */
+  much?: number;
+  /** favorited, saved or shared: said on purpose, whatever this person's looks are worth */
   fav: boolean;
   /** said no to */
   no?: boolean;
@@ -30,18 +33,22 @@ export interface Felt {
 
 /**
  * What tonight says of each tag, oldest look first; `n` looks said something. `sure`: how far this person's looks have been worth going
- * by so far (model.ts), 1 while nobody knows.
+ * by so far (model.ts), 1 while nobody knows. It holds back the looks alone: what was said on purpose (a favorite, a save, a no) counts whole.
  */
 export function moodOf(felt: readonly Felt[], sure = 1): { n: number; tags: Map<string, number>; sure: number } {
   const says = felt.filter((f) => f.said || f.fav || f.no);
-  const tags = new Map<string, number>();
-  says.forEach((f, i) => {
-    const w = SAYS[f.no ? "no" : f.fav ? "fav" : f.said!] * 0.5 ** ((says.length - 1 - i) / HALF);
-    for (const t of new Set(f.feats)) tags.set(t, (tags.get(t) ?? 0) + w);
-  });
   // stopping at everything alike says nothing about which: a mood takes one look in four that wasn't a long one
   const other = felt.filter((f) => !f.fav && f.said !== "long").length;
-  return { n: says.length, tags, sure: sure * Math.min(1, (4 * other) / (felt.length || 1)) };
+  const worth = sure * Math.min(1, (4 * other) / (felt.length || 1));
+  const meant = says.filter((f) => f.fav || f.no).length;
+  // (on their own the looks are only held back as a whole, by `sure`)
+  const look = meant ? worth : 1;
+  const tags = new Map<string, number>();
+  says.forEach((f, i) => {
+    const w = (f.no ? SAYS.no : f.fav ? SAYS.fav : look * SAYS[f.said!] * (f.said === "long" ? (f.much ?? 1) : 1)) * 0.5 ** ((says.length - 1 - i) / HALF);
+    for (const t of new Set(f.feats)) tags.set(t, (tags.get(t) ?? 0) + w);
+  });
+  return { n: says.length, tags, sure: says.length ? (meant + worth * (says.length - meant)) / says.length : 0 };
 }
 
 /**

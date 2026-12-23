@@ -4,7 +4,7 @@ import { e6Number } from "@/lib/ib/ids";
 import { features, learnedScore } from "@/lib/recommend/learn";
 import { blendParts, type Parts } from "@/lib/recommend/pred/blend";
 import type { Team } from "@/lib/recommend/pred/interleave";
-import { longLimits, saysOf, type Look, type Said } from "@/lib/recommend/pred/looks";
+import { likedBy, longLimits, OPENED, saysOf, type Look, type Said } from "@/lib/recommend/pred/looks";
 import { looksSay, type LooksFit } from "@/lib/recommend/pred/model";
 import type { Kind } from "@/lib/recommend/pred/why";
 import { TOP_MATCHES } from "@/lib/recommend/rank";
@@ -47,6 +47,8 @@ export interface Explained {
   popular: number;
   similar: number;
   looks: number;
+  /** you follow who made it, or snoozed them */
+  artist: number;
   /** its favorites beat this share of the posts of its age, 0 to 1 */
   quality: number;
   /** what popularity counts for beside taste */
@@ -194,6 +196,7 @@ export function explain(q: Explains, post: Post): Explained | null {
     popular: weight * p.quality,
     similar: p.twins,
     looks: p.looks,
+    artist: p.artist,
     quality: p.quality,
     weight,
     tags: x.learned ? tagsSay(features(x.taste(post)), x.learned, q.shares ?? sharesOf(x.ranked, x.taste)) : matchSay(x.taste(post), x.weights, x.implied),
@@ -260,6 +263,8 @@ export function overview(q: Explains, first = 100, n = 12): Overview | null {
 export interface Seen {
   look: Look;
   said: Said;
+  /** opened and stayed a while: liked, for less than a long look */
+  half: boolean;
   limit: number;
   times: number;
 }
@@ -269,5 +274,5 @@ export function seen(looks: readonly Look[], id: number): Seen | null {
   const look = mine.at(-1);
   if (!look) return null;
   if (limits?.looks !== looks) limits = { looks, of: longLimits(looks) };
-  return { look, said: saysOf(look, limits.of), limit: limits.of(look), times: mine.length };
+  return { look, said: saysOf(look, limits.of), half: likedBy(look, limits.of) === OPENED, limit: limits.of(look), times: mine.length };
 }

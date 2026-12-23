@@ -6,7 +6,10 @@ import type { Team } from "./interleave";
 
 export type Surface = "feed" | "grid" | "viewer" | "play" | "page";
 export type Media = "image" | "gif" | "video";
-export type Did = "open" | "zoom" | "pause" | "back" | "skip" | "fav" | "artist" | "no";
+export type Did = "open" | "zoom" | "pause" | "back" | "skip" | "fav" | "artist" | "save" | "share" | "no" | "unfav";
+
+/** What was done, with the favorite taken back: said so, so a short look isn't taken for a pass instead. */
+export const withoutFav = (did: readonly Did[]): Did[] => (did.includes("fav") ? [...did.filter((d) => d !== "fav" && d !== "unfav"), "unfav"] : [...did]);
 
 /** One look. Short keys: up to LOOKS_MAX of them are stored. */
 export interface Look {
@@ -103,6 +106,11 @@ export class LookClock {
     if (!o || (id !== undefined && id !== o.id)) return;
     if (what === "skip" && now - o.at > SKIP_MS) return;
     if (!o.did.includes(what)) o.did.push(what);
+  }
+
+  /** The favorite of the post in front was taken back. */
+  unfav(id: number) {
+    if (this.open?.id === id) this.open.did = withoutFav(this.open.did);
   }
 
   /** Any input: a scroll, a tap, a key. */
@@ -247,15 +255,29 @@ export function longLimits(looks: readonly Look[]): (l: Look) => number {
 export type Said = "long" | "pass" | null;
 /** A pass is a short look with nothing done, in a feed where the next post was a choice. */
 const PASS_AT = 0.25;
-const ACTIVE: readonly Did[] = ["open", "zoom", "pause", "back", "fav", "artist"];
+const ACTIVE: readonly Did[] = ["zoom", "pause", "back", "fav", "artist", "save", "share"];
+/** Opened, and stayed this long: liked, but less surely than what takes more than a tap (some open a post just to see it whole). */
+export const OPEN_MS = 3000;
+export const OPENED = 0.5;
+
+/** How surely a look says "liked it", 0 to 1. */
+export function likedBy(l: Look, limit: (l: Look) => number): number {
+  if (l.did?.includes("no")) return 0;
+  if (l.did?.some((d) => ACTIVE.includes(d))) return 1;
+  const x = lengthOf(l);
+  if (l.did?.includes("skip") || x === null) return 0;
+  const opened = l.did?.includes("open") && (l.s === "viewer" || l.s === "page");
+  // (left right away says nothing, however short this person's looks usually are)
+  if (opened && l.ms! < OPEN_MS) return 0;
+  // (at the limit counts: videos stop at VIDEO_MAX, so someone who replays most of them has it as their limit)
+  return x >= limit(l) ? 1 : opened ? OPENED : 0;
+}
 
 export function saysOf(l: Look, limit: (l: Look) => number): Said {
   if (l.did?.includes("no")) return "pass";
-  if (l.did?.some((d) => ACTIVE.includes(d))) return "long";
+  if (likedBy(l, limit) > 0) return "long";
   if (l.did?.includes("skip")) return "pass";
   const x = lengthOf(l);
-  if (x === null) return null;
-  // (at the limit counts: videos stop at VIDEO_MAX, so someone who replays most of them has it as their limit)
-  if (x >= limit(l)) return "long";
+  if (x === null || l.did?.includes("open") || l.did?.includes("unfav")) return null;
   return l.s === "feed" && !l.away && x < limit(l) * PASS_AT ? "pass" : null;
 }

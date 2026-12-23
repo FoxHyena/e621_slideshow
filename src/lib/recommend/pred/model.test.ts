@@ -86,6 +86,22 @@ function viewer(n: number, long: string[], short: string[]): Kept {
 }
 const post = (id: number, tagList: string[]) => makePost({ id: e6Id(id), tagList, rating: "e" } as never);
 
+describe("saved and shared posts", () => {
+  const favs = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [i + 1, ["fox", `n${i % 9}`, E]]));
+  const other = Array.from({ length: 120 }, (_, i) => [i % 3 ? "dog" : "hat", `n${i % 9}`, E]);
+  const neg = { at: 7, ids: other.map((_, i) => 1000 + i), feats: other };
+  const fit = (yes?: Kept["yes"]) => fitFavorites(profile(favs), { username: "u", feats: favs }, neg, yes).weights;
+  const kept = (ids: number[], feats: string[]) => Object.fromEntries(ids.map((id) => [id, { at: 1, feats }]));
+  it("teach what a favorite does", () => {
+    const w = new Map(fit(kept(Array.from({ length: 12 }, (_, i) => 2000 + i), ["hat", E])));
+    expect(w.get("hat")!).toBeGreaterThan(new Map(fit()).get("hat") ?? 0);
+  });
+  it("count once when they're favorites too, and not at all when they can't be learned from", () => {
+    expect(fit(kept([1, 2], ["hat", E]))).toEqual(fit());
+    expect(fit(kept([2001, 2002], ["hat", "young", E]))).toEqual(fit());
+  });
+});
+
 describe("what looks teach", () => {
   it("likes what gets long looks, and passes on what doesn't", () => {
     const say = looksSay(fitLooks(viewer(120, ["fox"], ["bird"])))!;
@@ -159,5 +175,24 @@ describe("what looks teach", () => {
     const k = viewer(90, ["fox"], ["bird"]);
     for (const id of Object.keys(k.feats)) k.feats[id] = [...k.feats[id], "child"];
     expect(fitLooks(k).n).toBe(0);
+  });
+  it("an open they stayed on teaches less than a long look, and one they left at once teaches nothing", () => {
+    const k = (ms: number) => {
+      const v = viewer(120, ["fox"], ["bird"]);
+      // every good post: a glance in the feed, opened from there
+      v.looks = v.looks.flatMap((l) => (l.ms! > 1000 ? [{ ...l, ms: 500, did: ["open"] }, { ...l, at: l.at + 0.5, s: "viewer", ms, did: ["open"] }] : [l])) as Look[];
+      // (and some that were looked at long, in both places: what long is there)
+      for (let i = 1; i <= 40; i++) {
+        for (const s of ["feed", "viewer"] as const) v.looks.push({ id: 5000 + i, at: 5000 + i, s, m: "image", ms: 20_000 });
+        v.feats[5000 + i] = ["rain", `noise${i % 7}`, E];
+      }
+      return fitLooks(v);
+    };
+    const w = (f: ReturnType<typeof fitLooks>) => new Map(f.long).get("fox") ?? 0;
+    expect(w(k(900))).toBeLessThanOrEqual(0);
+    expect(w(k(4000))).toBeGreaterThan(0);
+    expect(w(k(20_000))).toBeGreaterThan(w(k(4000)));
+    // …nor is it a pass
+    expect(new Map(k(900).pass).get("fox") ?? 0).toBeLessThanOrEqual(0);
   });
 });
