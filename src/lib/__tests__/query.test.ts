@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blacklistedBy, mergeBlacklists, parseBlacklist, removeBlacklistLines, syncAccountBlacklist, DEFAULT_BLACKLIST } from "../query/blacklist";
+import { blacklistedBy, mergeBlacklists, parseBlacklist, removeBlacklistLines, syncAccountBlacklist, LEGACY_ANONYMOUS_BLACKLIST } from "../query/blacklist";
 import { buildQuery, buildRecommendedQuery, countTags, favoritesTags } from "../query/build";
 import { dateMetatag, DEFAULT_DATE_FILTER, nextDay } from "../query/date";
 import { inRange, parseRange } from "../query/range";
@@ -78,12 +78,18 @@ describe("blacklist parsing + matching", () => {
   });
 
   it("account sync swaps defaults and stale account lines, keeps local ones", () => {
-    const first = syncAccountBlacklist(`mine\n${DEFAULT_BLACKLIST}`, "", "acct_a\nacct_b");
+    const first = syncAccountBlacklist(`mine\n${LEGACY_ANONYMOUS_BLACKLIST}`, "", "acct_a\nacct_b");
     expect(first).toBe("mine\nacct_a\nacct_b");
     // acct_a was removed on e621; a local line was added meanwhile
     expect(syncAccountBlacklist(`${first}\nlocal2`, "acct_a\nacct_b", "acct_b\nacct_c")).toBe(
       "mine\nlocal2\nacct_b\nacct_c",
     );
+  });
+
+  it("keeps a rule supplied by the signed-in account even when the preset omits it", () => {
+    const rule = "young -rating:s";
+    expect(syncAccountBlacklist("mine", "", rule)).toBe(`mine\n${rule}`);
+    expect(syncAccountBlacklist(`mine\n${rule}`, rule, rule)).toBe(`mine\n${rule}`);
   });
 
 });

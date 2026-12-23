@@ -70,7 +70,7 @@ export function removeBlacklistLines(text: string, remove: string): string {
  * current list; lines the user added locally are kept.
  */
 export function syncAccountBlacklist(current: string, previousAccount: string, account: string): string {
-  const custom = removeBlacklistLines(removeBlacklistLines(current, DEFAULT_BLACKLIST), previousAccount);
+  const custom = removeBlacklistLines(removeBlacklistLines(current, LEGACY_ANONYMOUS_BLACKLIST), previousAccount);
   return mergeBlacklists(custom, account);
 }
 
@@ -196,8 +196,8 @@ export function blacklistedBy(rules: BlacklistRule[], post: Post, ctx?: MatchCon
   return null;
 }
 
-/** e621's anonymous default blacklist. */
-export const DEFAULT_BLACKLIST = [
+/** The exact list older versions prefilled, kept for saved settings and account sync. */
+export const LEGACY_ANONYMOUS_BLACKLIST = [
   "gore",
   "snuff",
   "rape",
@@ -209,3 +209,6 @@ export const DEFAULT_BLACKLIST = [
   "realistic_feral rating:e",
   "politics",
 ].join("\n");
+
+/** Starter rules added only when the user imports the preset. */
+export const BLACKLIST_PRESET = removeBlacklistLines(LEGACY_ANONYMOUS_BLACKLIST, "young -rating:s");

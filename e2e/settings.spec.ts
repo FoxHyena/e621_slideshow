@@ -121,7 +121,7 @@ test("Account: who you are, Your favorites, Sign-in links with its warning, API 
   expect(await page.evaluate(() => localStorage.getItem("e6ss:v1:creds"))).toBeNull();
 });
 
-test("Content: ratings keep one on; blacklist lines add, remove and import e621's defaults", async ({ page }) => {
+test("Content: ratings keep one on; blacklist lines add, remove and import the preset", async ({ page }) => {
   await mockE621(page);
   await page.goto("/settings/content");
   await page.getByTestId("rating-e").uncheck();
@@ -138,17 +138,38 @@ test("Content: ratings keep one on; blacklist lines add, remove and import e621'
   await expect(page.getByTestId("blacklist-line").first()).toContainText("gore · -cute");
   await expect(page.getByTestId("blacklist-count")).toHaveText("1 line");
   await page.getByTestId("blacklist-import").click();
-  await expect(toast(page).filter({ hasText: "from e621's default list" })).toBeVisible();
+  await expect(toast(page).filter({ hasText: "from the preset" })).toBeVisible();
   const n = await page.getByTestId("blacklist-line").count();
   expect(n).toBeGreaterThan(1);
   await shot(page, "settings-content");
-  // (the last: what's left mustn't be exactly e621's defaults, which a load clears as an untouched old list)
   await page.getByTestId("blacklist-remove").last().click();
   await expect(page.getByTestId("blacklist-line")).toHaveCount(n - 1);
   // kept across a reload
   await page.reload();
   await expect(page.getByTestId("blacklist-line")).toHaveCount(n - 1);
   await expect(page.getByTestId("rating-e")).not.toBeChecked();
+});
+
+test("Content: importing the preset preserves rules already on the blacklist", async ({ page }) => {
+  await mockE621(page);
+  await page.goto("/settings/content");
+  const lines = page.getByTestId("blacklist-line");
+  const existingRule = page.getByRole("button", { name: "Remove young -rating:s", exact: true });
+  const importPreset = page.getByTestId("blacklist-import");
+  await importPreset.click();
+  await expect(lines).toHaveCount(9);
+  await expect(existingRule).toHaveCount(0);
+  await page.reload();
+  await expect(lines).toHaveCount(9);
+
+  await page.getByTestId("blacklist-field").fill("young -rating:s");
+  await page.getByTestId("blacklist-add").click();
+  await page.reload();
+  await expect(existingRule).toBeVisible();
+  await importPreset.click();
+  await expect(toast(page)).toContainText("You already have the preset rules");
+  await expect(existingRule).toBeVisible();
+  await expect(lines).toHaveCount(10);
 });
 
 test("Slideshow: style, seconds, fit, choices in a sheet, mute, loop; all kept", async ({ page }) => {
