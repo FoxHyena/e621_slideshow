@@ -17,6 +17,10 @@ It belongs to who turned it on: a sign-out, or signing in as someone else, turns
 Turning it on or off: For You offers **Update ranking · Pred mode on** (or off); nothing moves until it's tapped. That is the only time: with Pred mode on, a visit begins with new posts, and a change in Tune is taken below what you've come near ("Finding new posts…").
 Signed out, or on a share link's sign-in: no row, as with the rest of Tune.
 
+## How Pred mode picks (Tune, under the note)
+A card like For You's own, for what Pred mode does its own way (DESIGN.md "Tune"): what you do, similar taste, the order, the mix, For You. Folded while Pred mode is off, open while it's on, until
+**Hide** or **Show** is tapped. It says when it goes without people of similar taste (no Remember, or a browser that keeps nothing) and, with Date set by hand, that nothing older is mixed in.
+
 ## Settings › For You, while it's on or has kept anything
 > **412 posts remembered on this device**
 > Oldest: Dec 22, 2026

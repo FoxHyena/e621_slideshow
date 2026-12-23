@@ -20,6 +20,8 @@ import { getSession } from "@/state/session";
 import { useStore } from "@/state/store";
 import { countsOf } from "@/lib/recommend/sync";
 import { PredCompare, PredNote, PredSwitch } from "./PredMode";
+import { GooFilter } from "./pictureParts";
+import { PredPicture } from "./PredPicture";
 import { Pips, pipsOf, TunePicture, type TagShare } from "./TunePicture";
 
 /** Rows shown before Filter tags is needed. */
@@ -289,6 +291,7 @@ export function TuneScreen() {
             <PredSwitch />
           </div>
           <PredNote />
+          <PredPicture on={!!search.pred} date={forYou.date} qw={qw} />
           <PredCompare />
           <div className="list-group tune-switches">
             {/* the owner's ask (2026-11-27): the wider search made the feed less tuned; off by default */}
@@ -366,6 +369,7 @@ export function TuneScreen() {
               </ul>
             </section>
           )}
+          <GooFilter />
         </>
       )}
     </div>

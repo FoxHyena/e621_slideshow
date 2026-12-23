@@ -160,6 +160,7 @@ An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn
 - **Compare with For You** (in Tune) weaves both rankings together and counts which one's posts you favorite more.
 - **Every visit starts new:** after 30 minutes away it begins at the top with posts you haven't seen, and the next ranking comes in below what's on screen. There is no **Update ranking**. A page left open isn't counted as looking.
 - **Does looking time help?** (in Tune) does the same for Pred mode with and without what it learned from how long you look.
+- **How Pred mode picks** (in Tune) is a picture of all this.
 - **Dev mode**, for working on the ranking: tap the app's mark in Settings seven times, and For You shows how it scored each post ([DEV.md](docs/pred-mode/DEV.md)).
 
 In earlier backtests, Pred mode's first 20 posts of a week held 5.1 later favorites on average, against 3.8 for plain For You (23 people); of a month, 5.8 against 4.5 (30 people). The gain is

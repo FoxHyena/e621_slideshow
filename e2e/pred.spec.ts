@@ -168,6 +168,74 @@ test("the switch is in Tune and in Settings, says what it does, and moves nothin
   await expect(page.getByTestId("pred-mode")).toBeChecked();
 });
 
+/** Tune's picture of how Pred mode picks (DESIGN.md "Tune"): folded until the switch is on, five stops, and Hide or Show is kept. */
+test("Tune: How Pred mode picks opens with the switch, follows Taste or popular, and Hide is kept", async ({ page }) => {
+  await setup(page, { on: false });
+  await page.goto("/for-you/tune");
+  const card = page.getByTestId("pred-picture");
+  const fold = page.getByTestId("pred-picture-fold");
+  const stops = card.getByTestId("tg-stop");
+  await expect(fold).toHaveText("Show", { timeout: 15_000 });
+  await expect(stops).toHaveCount(0);
+  // For You's own card is as it was
+  await expect(page.getByTestId("tune-picture").getByTestId("tg-stop")).toHaveCount(5);
+  // under the note, which stays right under the switch
+  expect(await card.evaluate((c) => c.previousElementSibling?.getAttribute("data-testid"))).toBe("pred-note");
+  const sw = page.getByTestId("pred-mode");
+  await sw.click();
+  await expect(stops).toHaveCount(5);
+  await expect(stops.locator("h3")).toHaveText(["What you do", "Similar taste", "The order", "The mix", "For You"]);
+  await expect(stops.locator(".tg-head > span")).toHaveText(["As you browse", "Found on e621", "Taste or popular", "2 per artist in 20", "New every visit"]);
+  // one's say lifts nothing, six's the most
+  await expect(card.getByTestId("pp-people").first().locator(".b i")).toHaveCSS("width", "0px");
+  await expect(card.getByTestId("pp-slots").locator('[data-slot="old"]')).toHaveCount(11);
+  // the order follows the slider: a quarter of it, for a week's posts
+  const popular = card.locator('.mx [data-of="popular"]');
+  await expect(popular).toHaveCSS("flex-grow", "0.25");
+  await expect(card.getByTestId("pp-order-text")).toContainText("Popular counts a quarter of what it does in plain For You, half for older posts.");
+  await page.getByTestId("rec-taste").focus();
+  await page.getByTestId("rec-taste").press("Home");
+  await expect(popular).toHaveCount(0);
+  await expect(card.getByTestId("pp-order-text")).not.toContainText("Popular");
+  await expect(card.getByTestId("pp-mix-text")).toContainText("Up to 3 in 10 are from before the last week.");
+  // nothing wider than the card on a small phone
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await card.evaluate((c) => [...c.querySelectorAll<HTMLElement>(".tg-head, .pp-did > div, .pp-people > div, .pp-key")].filter((e) => e.scrollWidth > e.clientWidth).length)).toBe(0);
+  // both cards' goo is melted by the one filter
+  await expect(page.locator("#tg-goo")).toHaveCount(1);
+  await fold.click();
+  await expect(stops).toHaveCount(0);
+  await page.reload();
+  await expect(sw).toBeChecked();
+  await expect(fold).toHaveText("Show");
+  await fold.click();
+  await expect(stops).toHaveCount(5);
+});
+
+test("Tune: How Pred mode picks says when it goes without people of similar taste, and with a Date, without older posts", async ({ page }) => {
+  await setup(page, { on: false, remember: false });
+  await page.addInitScript(() => {
+    localStorage.setItem("e6ss:v1:forYou", JSON.stringify({ date: { enabled: true, mode: "preset", preset: "month", date: "", date2: "", amount: 30, unit: "days" } }));
+  });
+  await page.goto("/settings/account");
+  await page.getByTestId("account-sign-in").click();
+  await page.getByTestId("sign-in-remember").uncheck();
+  await page.getByTestId("sign-in-username").fill("tester");
+  await page.getByTestId("sign-in-key").fill("goodkey");
+  await page.getByTestId("sign-in-submit").click();
+  await page.getByRole("link", { name: "For You" }).first().click();
+  await page.getByTestId("open-tune").click();
+  await page.getByTestId("pred-mode").click();
+  const card = page.getByTestId("pred-picture");
+  await expect(card.getByTestId("tg-stop")).toHaveCount(5, { timeout: 15_000 });
+  await expect(card).toContainText("Finding them needs \u201cRemember on this device\u201d");
+  await expect(card.getByTestId("pp-people")).toHaveCount(0);
+  await expect(card.locator('.mx [data-of="people"]')).toHaveCount(0);
+  await expect(card.getByTestId("pp-order-text")).toHaveText("Looks count up to half as much as taste, once they\u2019ve proven right about you. Not interested counts at once. Popular counts half of what it does in plain For You.");
+  await expect(card.getByTestId("pp-mix-text")).toContainText("You set a Date, so nothing older is mixed in.");
+  await expect(card.getByTestId("pp-slots").locator('[data-slot="old"]')).toHaveCount(0);
+});
+
 test("looks are kept, a seen post isn't in the next ranking, and a reload keeps the order", async ({ page }) => {
   await setup(page);
   await page.goto("/for-you");
