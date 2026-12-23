@@ -121,18 +121,33 @@ export function createPrefs(): PrefsApi {
   });
   /** Lines the account brought that must not be saved (signed in without Remember); null when saving is fine. */
   let unsaved: string | null = null;
+  const accountOnlyRules = () => unsaved ?? storage.loadAccountBlacklist();
   const saveSearch = (s: Prefs["search"]) => storage.saveSearch(unsaved ? { ...s, blacklist: removeBlacklistLines(s.blacklist, unsaved) } : s);
+  const saveEditedSearch = (s: SearchSettings, previousBlacklist: string) => {
+    if (s.blacklist !== previousBlacklist) {
+      // Re-adding a rule locally makes it local, even if an earlier sync brought it in.
+      const added = removeBlacklistLines(s.blacklist, previousBlacklist);
+      const accountOnly = accountOnlyRules();
+      const remaining = removeBlacklistLines(accountOnly, added);
+      if (remaining !== accountOnly) {
+        if (unsaved === null) storage.saveAccountBlacklist(remaining);
+        else unsaved = remaining;
+      }
+    }
+    saveSearch(s);
+  };
   const setIb = (edit: (ib: IbPrefs) => IbPrefs) => store.set((p) => ({ ...p, ib: edit(p.ib) }));
   return {
     store,
     setSearch(s) {
-      saveSearch(s);
-      store.set((p) => ({ ...p, search: s, visitBlacklist: s.blacklist === p.search.blacklist ? p.visitBlacklist : null }));
+      const p = store.get();
+      saveEditedSearch(s, p.search.blacklist);
+      store.set({ ...p, search: s, visitBlacklist: s.blacklist === p.search.blacklist ? p.visitBlacklist : null });
     },
     editBlacklist(edit) {
       const p = store.get();
       const search = { ...p.search, blacklist: edit(p.search.blacklist) };
-      saveSearch(search);
+      saveEditedSearch(search, p.search.blacklist);
       store.set({ ...p, search, visitBlacklist: p.visitBlacklist === null ? null : edit(p.visitBlacklist) });
     },
     setPlayback(pb) {
@@ -176,7 +191,7 @@ export function createPrefs(): PrefsApi {
     },
     syncAccount(account, visit, remember = true) {
       const p = store.get();
-      const before = unsaved ?? storage.loadAccountBlacklist();
+      const before = accountOnlyRules();
       const blacklist = syncAccountBlacklist(p.search.blacklist, before, account);
       if (visit) store.set({ ...p, visitBlacklist: blacklist });
       else {
@@ -195,7 +210,7 @@ export function createPrefs(): PrefsApi {
       delete search.pred;
       delete search.predCompare;
       if (signedOut) {
-        search.blacklist = removeBlacklistLines(p.search.blacklist, unsaved ?? storage.loadAccountBlacklist());
+        search.blacklist = removeBlacklistLines(p.search.blacklist, accountOnlyRules());
         unsaved = null;
         storage.saveAccountBlacklist("");
       }
