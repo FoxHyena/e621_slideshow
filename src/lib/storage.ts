@@ -1,7 +1,7 @@
 import type { Credentials } from "./e621/client";
 import { bigStorage } from "./bigStorage";
 import type { CurrentUser, Post, SavedSearchRow } from "./e621/types";
-import { DEFAULT_BLACKLIST } from "./query/blacklist";
+import { LEGACY_ANONYMOUS_BLACKLIST } from "./query/blacklist";
 import { SNOOZE_MS } from "./snooze";
 import type { DateFilter } from "./query/date";
 import type { Profile } from "./recommend/profile";
@@ -185,7 +185,7 @@ export const storage = {
     const s = read("search", DEFAULT_SEARCH);
     // Earlier versions pre-filled e621's anonymous default blacklist. Clear it
     // if it was never edited; any change the user made is kept as-is.
-    const blacklist = s.blacklist.trim() === DEFAULT_BLACKLIST ? "" : s.blacklist;
+    const blacklist = s.blacklist.trim() === LEGACY_ANONYMOUS_BLACKLIST ? "" : s.blacklist;
     return {
       ...s,
       blacklist,

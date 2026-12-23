@@ -16,7 +16,7 @@ import { StateBlock } from "@/components/State";
 import { Seg, Stepper, SwitchRow } from "@/components/v6";
 import TagInput from "@/components/TagInput";
 import { StyleRow } from "@/player/styles";
-import { DEFAULT_BLACKLIST, mergeBlacklists } from "@/lib/query/blacklist";
+import { BLACKLIST_PRESET, mergeBlacklists } from "@/lib/query/blacklist";
 import { DEFAULT_PLAYBACK, type PlaybackSettings } from "@/lib/settings";
 import type { SettingsSection } from "@/nav/routes";
 import { getNav } from "@/nav/history";
@@ -377,10 +377,10 @@ function Content() {
         .join("\n"),
     );
   const count = (t: string) => t.split("\n").filter((l) => l.trim()).length;
-  const importDefaults = () => {
-    const added = count(mergeBlacklists(search.blacklist, DEFAULT_BLACKLIST)) - count(search.blacklist);
-    prefs.editBlacklist((b) => mergeBlacklists(b, DEFAULT_BLACKLIST));
-    toast(added > 0 ? `Added ${added} line${added === 1 ? "" : "s"} from e621's default list` : "You already have e621's default list", { id: "bl-import" });
+  const importPreset = () => {
+    const added = count(mergeBlacklists(search.blacklist, BLACKLIST_PRESET)) - count(search.blacklist);
+    prefs.editBlacklist((b) => mergeBlacklists(b, BLACKLIST_PRESET));
+    toast(added > 0 ? `Added ${added} line${added === 1 ? "" : "s"} from the preset` : "You already have the preset rules", { id: "bl-import" });
   };
   const sync = async () => {
     setBusy(true);
@@ -476,10 +476,10 @@ function Content() {
         )}
         <li className="list-row">
           <span className="row-text">
-            <b>e621&rsquo;s default list</b>
-            <small>For new e621 accounts</small>
+            <b>Blacklist preset</b>
+            <small>Add starter rules to your list</small>
           </span>
-          <button type="button" className="btn-tonal" data-size="compact" onClick={importDefaults} data-testid="blacklist-import">
+          <button type="button" className="btn-tonal" data-size="compact" onClick={importPreset} data-testid="blacklist-import">
             <Download aria-hidden className="state-icon" />
             Import
           </button>

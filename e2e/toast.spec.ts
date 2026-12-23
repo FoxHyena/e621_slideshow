@@ -53,7 +53,7 @@ test("a plain toast still has its mark; a new toast replaces the one showing", a
     )
     .toEqual([128, 0]);
   await page.getByTestId("blacklist-import").click();
-  await expect(toast(page).filter({ hasText: "default list" })).toBeVisible();
+  await expect(toast(page).filter({ hasText: "from the preset" })).toBeVisible();
   await expect(page.locator("[data-sonner-toast][data-visible=true]")).toHaveCount(1);
   // the one it replaced is gone for the keyboard too
   const hidden = page.locator("[data-sonner-toast][data-visible=false]");
