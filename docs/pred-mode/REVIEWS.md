@@ -196,3 +196,19 @@ By a reviewer who hadn't seen the work. Rerank loops, feed keys and disposal, si
 6. **Tested, no change:** while comparing, what you'd come near before the comparison is nobody's pick. The rest stays within a few posts of even.
 7. **No change:** 40 seconds on a still picture and then straight to another app looks the same as a phone locking itself, so it says nothing. A favorite or a tap there still counts.
 8. **Found on the way:** a list saved before Pred mode had loaded kept the old button after a reload. It ranks again by itself.
+
+## Dev mode's scores after a reload, 2026-12-22
+By a reviewer who hadn't seen the work. No rerank loop, and dev mode never changes an order.
+
+1. **Fixed:** when a ranking found nothing new, posts carried over from this week were scored as old ones.
+2. **As meant:** a carried post from before the window counts as old when Tune's slider sorts the list again. Before, one of them made the whole week's popularity count as an older list's.
+3. **No change:** a carried post is scored among the posts now in the list, so it can be a hair off from the score it had.
+4. **No change:** with dev mode on, a pull within 10 minutes ranks again too. The scores need it.
+
+## The sparkle tags, 2026-12-22
+By a reviewer who hadn't seen the work. The order of the posts is untouched.
+
+1. **Fixed:** a search that failed and then went on kept the marks made from e621's own counts. They are made again once the list is whole.
+2. **Fixed:** a damaged saved list could have stopped For You from opening. What can't be read is left out.
+3. **Fixed:** at most 300 tags' shares are kept with a saved list, so it stays small.
+4. **No change:** a list saved before this goes by e621's counts until it's ranked again.

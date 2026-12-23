@@ -3,7 +3,7 @@ import { makePost } from "@/lib/__tests__/fixtures";
 import { favKey, type Learned } from "@/lib/recommend/model";
 import type { Profile } from "@/lib/recommend/profile";
 import type { TagCache } from "@/lib/recommend/sync";
-import { reasonWeights, NO_OVERRIDES, SITE_HALF } from "@/lib/recommend/weights";
+import { reasonWeights, NO_OVERRIDES, sharesIn } from "@/lib/recommend/weights";
 
 /**
  * For You's ranking inputs in two parts (rec.ts `inputsOf`, `staleOf`), and the reasons it names a post by
@@ -116,8 +116,26 @@ describe("reasonsOf", () => {
   // the learned ranking weighs the everyday tags most: the favorites are compared with all of e621
   const fit: Learned = { favKey: favKey(p), negAt: 1, weights: [["male/male", 3], ["male", 2.5], ["otter", 1.2], ["mustelid", 1]] };
 
-  it("names the specific tags that counted, not the everyday ones", () => {
-    expect(reasonTags(post, reasonsOf(state(p, { fit })), 2)).toEqual(["otter", "male/male"]);
+  // nearly every post found has the everyday ones
+  const shares = new Map([["male/male", 0.8], ["male", 0.95], ["otter", 0.05]]);
+
+  it("names the tags that put it above the other posts found, not the everyday ones", () => {
+    expect(reasonTags(post, reasonsOf(state(p, { fit }), shares), 2)).toEqual(["otter", "male/male"]);
+  });
+
+  it("names a common tag first when it did more than a rare one", () => {
+    const loud: Learned = { ...fit, weights: [["male/male", 6], ["otter", 1]] };
+    expect(reasonTags(post, reasonsOf(state(p, { fit: loud }), shares), 1)).toEqual(["male/male"]);
+  });
+
+  it("names the artist where they stand, and gives their place in the row to the next tag", () => {
+    const by = makePost({ tags: { general: ["male", "otter", "fox"], artist: ["painter", "sound_warning"] } });
+    const drawn: Learned = { ...fit, weights: [["painter", 3], ["sound_warning", 3], ["otter", 2], ["fox", 1], ["male", 0.5]] };
+    expect(reasonTags(by, reasonsOf(state(p, { fit: drawn }), shares), 2)).toEqual(["painter", "otter", "fox"]);
+  });
+
+  it("goes by e621's own counts while the list's aren't known", () => {
+    expect(reasonsOf(state(p, { fit })).weights.get("otter")).toBeGreaterThan(1.1);
   });
 
   it("doesn't name a broader tag beside the narrower one that implies it", () => {
@@ -136,10 +154,24 @@ describe("reasonsOf", () => {
 });
 
 describe("reasonWeights", () => {
-  it("damps each learned weight by the tag's share of e621, as tag match does", () => {
-    const w = reasonWeights(new Map([["a", 1], ["b", 1], ["c", -1]]), { a: SITE * SITE_HALF }, SITE);
-    expect(w.get("a")).toBeCloseTo(0.5);
-    expect(w.get("b")).toBeCloseTo(0.5); // unknown breadth: halved
-    expect(w.has("c")).toBe(false);
+  it("counts a tag for less the more of the posts found have it, and a pin in full", () => {
+    const share = (t: string) => (t === "c" ? 0 : 0.75);
+    expect([...reasonWeights(new Map([["a", 1], ["b", 1], ["c", -1]]), share, ["b"])]).toEqual([["a", 0.25], ["b", 1]]);
+  });
+
+  it("still names a tag every post has, last", () => {
+    expect([...reasonWeights(new Map([["all", 2]]), () => 1)]).toEqual([["all", 0.02]]);
+  });
+});
+
+describe("sharesIn", () => {
+  it("says how many of the posts have a tag, leaving out the rare", () => {
+    const posts = Array.from({ length: 40 }, (_, i) => makePost({ tagList: ["all", ...(i % 3 ? [] : ["third"]), ...(i === 1 ? ["one"] : [])] }));
+    const of = sharesIn(posts);
+    expect(of.get("all")).toBe(1);
+    expect(of.get("third")).toBe(0.35);
+    expect(of.has("one")).toBe(false);
+    expect(sharesIn([]).size).toBe(0);
+    expect(sharesIn([makePost({ tagList: Array.from({ length: 900 }, (_, i) => `t${i}`) })]).size).toBe(300);
   });
 });

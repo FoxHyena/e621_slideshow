@@ -5,7 +5,7 @@ For working on the ranking: For You with its working shown. Nobody sees it who h
 **Find it:** Settings, tap the app's mark (or the version, in Settings › App) seven times. Seven more put it away. Once found, For You's ⋯ has a **Dev mode** row, on or off. It is kept in this
 browser (`e6ss:v1:dev`), also through a sign-out: it says nothing about anyone.
 
-It works on plain For You and on Pred mode. It changes no ranking and asks e621 for nothing.
+It works on plain For You and on Pred mode. It changes no order. The one thing it asks e621 for is a ranking after a reload in Pred mode, for the scores (next to last point below).
 
 ## What it shows
 - **On each card**, over the picture: its place, its score, how well it fits you, what the score is made of (yellow taste, green popularity, pink similar people, red looking time; hollow takes away), and the
@@ -21,8 +21,10 @@ It works on plain For You and on Pred mode. It changes no ranking and asks e621 
 - **"97% fit" is not a chance.** It means the post's tags fit you better than 97% of the posts found. The model's order means something; its number was never set against how often you do favorite.
 - Score = fit + popularity × its weight (Tune's slider; in Pred mode a quarter of it when every post found but the older ones mixed in is from the last week, else half; half for those older ones, which are scored among themselves) + similar people (at most 0.5) ± looking time (at most 0.5). The last two are multiplied by how far they're trusted.
 - A place that differs from "by score alone" was moved by the artist limit, a try, tonight's mood, or a comparison.
+- **Raised by** and a card's sparkle tags are the same sum: the sparkle is its first two, without the artist, the rating, and a broader tag beside its narrower one.
+- **Looking time** is about the post's tags: what all your looks say of them. **This post** is your own look at it. Time spent reading an open breakdown doesn't count as looking at the post.
 - While **Compare** or **Does looking time help?** is on, the score is Pred mode's own, also on the other side's picks.
-- After a reload the list comes back in its order without its scores: **Rank again**. In Pred mode a visit begins that way too, for the seconds until its ranking is in.
+- After a reload the list comes back in its order without its scores. In Pred mode it ranks again by itself, and the scores come in after some seconds, also for posts you've seen; what is below your place may change. In plain For You: **Rank again**.
 - **Didn't load:** the page is from before an update, and the notes' file is gone. A tap reloads it.
 
 ## Where it is

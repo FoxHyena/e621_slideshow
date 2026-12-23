@@ -1,7 +1,7 @@
 /** Why a post is in Pred mode's list, for its card's marks and Post info: only what isn't "the tags you favorite". */
 import type { Post } from "../../e621/types";
 import { features } from "../learn";
-import { notTaste } from "../weights";
+import { firstShown, notTaste } from "../weights";
 import type { LooksFit } from "./model";
 
 /** `twins`: people with your taste have it. `try`: the model can't tell, so it asks. `looks`: what you stop at. */
@@ -31,10 +31,13 @@ export function whyOf(kinds: ReadonlyMap<number, Kind>, looks: LooksFit | null, 
     if (w?.kind !== kind) {
       const tags =
         kind === "looks"
-          ? features(p)
-              .filter((t) => (long.get(t) ?? 0) > 0 && !notTaste(t))
-              .sort((a, b) => long.get(b)! - long.get(a)!)
-              .slice(0, 2)
+          ? firstShown(
+              p,
+              features(p)
+              .filter((t) => (long.get(t) ?? 0) > 0 && !notTaste(t) && !t.startsWith("rating:"))
+              .sort((a, b) => long.get(b)! - long.get(a)!),
+              2,
+            )
               // (a second that counts far less is likely on every post you see)
               .filter((t, _, [first]) => long.get(t)! >= long.get(first)! / 2)
           : [];

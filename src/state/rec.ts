@@ -25,7 +25,7 @@ import type { Profile, Seed } from "@/lib/recommend/profile";
 import { sameSeeds, seedKey, withSeeds } from "@/lib/recommend/seeds";
 import { e6Id } from "@/lib/ib/ids";
 import { countsOf, impliedBy, refreshImplied, refreshTagCache, syncProfile, tagsToLookUp, type RecApi, type TagCache } from "@/lib/recommend/sync";
-import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, pickedFor, reasonWeights, topTags, withoutCovered, type Implied, type Overrides } from "@/lib/recommend/weights";
+import { computeWeights, coveredTags, exceptPinned, NO_OVERRIDES, pickedFor, reasonWeights, topTags, withoutCovered, type Implied, type Overrides, type Shares } from "@/lib/recommend/weights";
 import { storage } from "@/lib/storage";
 import { toast } from "@/shell/toast";
 import { getFavs } from "./favs";
@@ -275,7 +275,7 @@ export function staleWords(s: Stale): string {
 /**
  * The weights For You names a post's reasons by (its marked tags, Post info's "For you because"), and
  * the implications that keep a broader tag from being named beside its narrower one. The learned ones
- * when fit, by how specific each is on e621 (weights.ts `reasonWeights`), else tag match's own.
+ * when fit, by what each did beside the other posts found (weights.ts `reasonWeights`), else tag match's own.
  */
 export interface Reasons {
   weights: Map<string, number>;
@@ -284,11 +284,14 @@ export interface Reasons {
   held: "weighted" | "named";
 }
 
-export function reasonsOf(s: RecState): Reasons {
+/** `shares`: the list's (queue.ts `shares`); without them, how common a tag is on e621 stands in. */
+export function reasonsOf(s: RecState, shares?: Shares): Reasons {
   const implied = exceptPinned(impliedOf(s), s.overrides.pinned);
   const learned = learnedOf(s);
   if (!learned) return { weights: weightsOf(s), implied, held: "weighted" };
-  return { weights: reasonWeights(learned, countsOf(s.cache), s.cache.site?.n ?? 0, s.overrides.pinned), implied, held: "named" };
+  const [counts, site] = [countsOf(s.cache), s.cache.site?.n ?? 0];
+  const share = (t: string) => (shares ? (shares.get(t) ?? 0) : site ? Math.min(1, (counts[t] ?? 0) / site) : 0);
+  return { weights: reasonWeights(learned, share, s.overrides.pinned), implied, held: "named" };
 }
 
 /** A post's `n` reasons by `reasonsOf`, strongest first. */

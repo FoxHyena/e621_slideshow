@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockE621 } from "./mock";
+import { mockE621, type MockPostSpec } from "./mock";
 
 /** Dev mode (docs/pred-mode/DEV.md): hidden until found; then For You shows how it ranked each post. */
 test.use({ viewport: { width: 375, height: 812 } });
 
-async function setup(page: Page, { pred = true, dev }: { pred?: boolean; dev?: boolean } = {}) {
-  const mock = await mockE621(page, Array.from({ length: 40 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans", i % 2 ? "scarf" : "hat"], artist: `artist_${i}`, favs: 500 - i })));
+const POSTS: MockPostSpec[] = Array.from({ length: 40 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", "toebeans", i % 2 ? "scarf" : "hat"], artist: `artist_${i}`, favs: 500 - i }));
+async function setup(page: Page, { pred = true, dev, posts = POSTS }: { pred?: boolean; dev?: boolean; posts?: MockPostSpec[] } = {}) {
+  const mock = await mockE621(page, posts);
   mock.setFavorites(Array.from({ length: 10 }, (_, i) => ({ id: 2000 + i, tags: ["pawpads", "toebeans", "solo"] })));
   mock.tagCounts = { pawpads: 5, toebeans: 5 };
   await page.addInitScript(
@@ -18,6 +19,7 @@ async function setup(page: Page, { pred = true, dev }: { pred?: boolean; dev?: b
     },
     [pred, dev ?? null] as const,
   );
+  return mock;
 }
 const cards = (page: Page) => page.getByTestId("post-card");
 const ready = (page: Page) => expect(cards(page).first()).toBeVisible({ timeout: 15_000 });
@@ -110,6 +112,32 @@ test("when its notes can't be fetched (the page is from before an update) it say
   await expect(page.getByTestId("dev-note").first()).toBeVisible({ timeout: 15_000 });
 });
 
+test("Pred mode: after a reload the scores come back by themselves, once, also for posts already seen, and nothing in view moves", async ({ page }) => {
+  await setup(page, { dev: true });
+  await page.goto("/for-you");
+  await ready(page);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester") ?? "{}") as { pred?: boolean; ids: number[] });
+  await expect.poll(async () => (await saved()).pred ?? false, { timeout: 20_000 }).toBe(true);
+  // looked at long enough to be left out of the next ranking
+  await page.waitForTimeout(2500);
+  const first = await cards(page).first().getAttribute("data-post-id");
+  const asked: string[] = [];
+  page.on("request", (r) => {
+    const tags = new URL(r.url()).searchParams.get("tags") ?? "";
+    if (/^~/.test(tags) && /order:score/.test(tags)) asked.push(tags);
+  });
+  await page.reload();
+  await ready(page);
+  await expect(page.getByTestId("dev-note").first()).toContainText(/#1 \d\.\d\d/, { timeout: 20_000 });
+  expect(await cards(page).first().getAttribute("data-post-id")).toBe(first);
+  await expect(page.getByTestId("dev-note").filter({ hasText: "no score" })).toHaveCount(0);
+  await expect(page.getByTestId("update-ranking")).toHaveCount(0);
+  const n = asked.length;
+  expect(n).toBeGreaterThan(0);
+  await page.waitForTimeout(2500);
+  expect(asked).toHaveLength(n);
+});
+
 test("after a reload it says the scores weren't kept, and Rank again brings them back", async ({ page }) => {
   await setup(page, { dev: true, pred: false });
   await page.goto("/for-you");
@@ -123,3 +151,78 @@ test("after a reload it says the scores weren't kept, and Rank again brings them
   await page.getByTestId("dev-rank").click();
   await expect(page.getByTestId("dev-note").first()).toContainText("#1", { timeout: 15_000 });
 });
+
+test("reading a post's breakdown isn't looking at the post", async ({ page }) => {
+  await setup(page, { dev: true });
+  await page.goto("/for-you");
+  await ready(page);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester") ?? "{}").pred ?? false), { timeout: 20_000 }).toBe(true);
+  // (at the very top no post is in front)
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(300);
+  const card = cards(page).filter({ has: page.getByTestId("dev-note") }).first();
+  const id = Number(await card.getAttribute("data-post-id"));
+  await card.getByRole("button", { name: "Open the score breakdown" }).click();
+  await expect(card.getByTestId("dev-note")).toContainText("No say yet");
+  await page.waitForTimeout(5000);
+  await card.getByRole("button", { name: "Close the score breakdown" }).click();
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  const ms = () =>
+    page.evaluate(
+      (id) =>
+        new Promise<number>((resolve) => {
+          const open = indexedDB.open("e6ss", 1);
+          open.onsuccess = () => {
+            const get = open.result.transaction("kv").objectStore("kv").getAll();
+            get.onsuccess = () => {
+              open.result.close();
+              const looks = get.result.flatMap((v: { looks?: unknown }) => (Array.isArray(v?.looks) ? (v.looks as { id: number; ms?: number }[]) : []));
+              resolve(looks.filter((l) => l.id === id).reduce((s, l) => s + (l.ms ?? 0), 0));
+            };
+          };
+        }),
+      id,
+    );
+  await expect.poll(ms).toBeGreaterThan(800);
+  expect(await ms()).toBeLessThan(4000);
+});
+
+for (const pred of [false, true])
+  test(`${pred ? "Pred mode" : "For You"}: a card's marked tags are the ones the breakdown says raised it most, the artist aside, also after a reload`, async ({ page }) => {
+    // everyone has pawpads; the painter's are liked most of all; the rare gem says less than the common scarf
+    const mock = await setup(page, {
+      dev: true,
+      pred,
+      posts: Array.from({ length: 40 }, (_, i) => ({ id: 1000 + i, tags: ["pawpads", ...(i % 2 ? ["scarf"] : ["hat"]), ...(i % 3 ? [] : ["toebeans"]), ...(i % 5 ? [] : ["gem"])], artist: i % 4 === 1 ? "painter" : `artist_${i}`, favs: 500 - i })),
+    });
+    mock.setFavorites(Array.from({ length: 24 }, (_, i) => ({ id: 2000 + i, tags: ["pawpads", ...(i % 4 ? ["scarf"] : []), ...(i % 2 ? ["toebeans"] : []), ...(i % 6 ? [] : ["gem"])], artist: i % 2 ? "painter" : "someone" })));
+    // (the site is as big as its newest id: 1039)
+    mock.tagCounts = { pawpads: 100, scarf: 60, toebeans: 20, gem: 2, hat: 60, painter: 3, someone: 3 };
+    await page.goto("/for-you");
+    await ready(page);
+    await expect(page.getByTestId("dev-note").first()).toContainText("#1", { timeout: 20_000 });
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester") ?? "null")?.shares?.length ?? 0), { timeout: 20_000 }).toBeGreaterThan(0);
+    const marks = () =>
+      cards(page).evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute("data-post-id")!, [...e.querySelectorAll("[data-testid=card-tag][data-marked]")].map((t) => t.getAttribute("data-tag")!)])));
+    const first = await marks();
+    expect(Object.keys(first).length).toBeGreaterThan(1);
+    let painted = false;
+    for (const id of Object.keys(first)) {
+      const card = cards(page).and(page.locator(`[data-post-id="${id}"]`));
+      await card.scrollIntoViewIfNeeded();
+      await card.getByRole("button", { name: "Open the score breakdown" }).click();
+      const row = await card.getByTestId("dev-note").locator("dt", { hasText: "Raised by" }).locator("xpath=following-sibling::dd[1]").locator(".dev-tag").allTextContents();
+      await card.getByRole("button", { name: "Close the score breakdown" }).click();
+      const raised = row.map((t) => t.replace(/\s*\+[\d.]+$/, "").replaceAll(" ", "_"));
+      painted ||= raised.includes("painter");
+      const shown = raised.filter((t) => !/^rating|^painter$|^artist_|^someone$/.test(t));
+      expect(first[id], `post ${id}: ${row}`).toEqual(shown.slice(0, 2));
+    }
+    expect(painted).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.reload();
+    await ready(page);
+    const again = await marks();
+    for (const id of Object.keys(again)) if (first[id]) expect(again[id]).toEqual(first[id]);
+  });

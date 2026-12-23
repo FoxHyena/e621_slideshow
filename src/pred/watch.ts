@@ -4,7 +4,7 @@ import { mediaKind, type Post } from "@/lib/e621/types";
 import { e6Number, siteOf } from "@/lib/ib/ids";
 import { GridSeen, LookClock, type Look, type Media, type Surface } from "@/lib/recommend/pred/looks";
 import { getNav } from "@/nav/history";
-import { inFront, listen, type InFront, type Layer } from "@/state/pred";
+import { inFront, isNoted, listen, type InFront, type Layer } from "@/state/pred";
 
 const SURFACE: Record<Layer, Surface> = { feed: "feed", page: "page", viewer: "viewer", auto: "play", play: "play" };
 /** Input that says someone is there. (Not `scroll`: a list changing above the view fires it too.) */
@@ -43,7 +43,7 @@ export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, b
     last = e6;
     layer = l;
     if (e6) clock.front({ id: e6Number(e6.post.id), s: SURFACE[l], m: mediaKind(e6.post) as Media, n: e6.n, length: e6.post.files.meta.duration ?? undefined }, t);
-    clock.setCovered(covered, t);
+    clock.setCovered(covered || (!!e6 && isNoted(e6.post.id)), t);
     const shown = l === "feed" && !covered && document.visibilityState === "visible" ? (inFront.grid ?? []).filter((p) => siteOf(p.id) === "e6" && mediaKind(p) !== "other") : [];
     for (const p of shown) tiles.set(e6Number(p.id), p);
     grid.inView(shown.map((p) => e6Number(p.id)), t);

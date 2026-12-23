@@ -27,6 +27,20 @@ export interface Listener {
 
 /** What each layer has in front now, so a listener that comes late knows. `grid`: the tiles wholly in view. */
 export const inFront: { [L in Layer]?: InFront } & { grid?: readonly Post[] } = {};
+/** Posts whose dev mode note is open over them: that is read then, not the post. */
+const noted = new Set<Post["id"]>();
+export const isNoted = (id: Post["id"]) => noted.has(id);
+export function useNoted(id: Post["id"], on: boolean): void {
+  useEffect(() => {
+    if (!on) return;
+    noted.add(id);
+    listener?.changed();
+    return () => {
+      noted.delete(id);
+      listener?.changed();
+    };
+  }, [id, on]);
+}
 let listener: Listener | null = null;
 /** Answers how to stop: a listener that was replaced since has nothing to stop. */
 export function listen(l: Listener): () => void {

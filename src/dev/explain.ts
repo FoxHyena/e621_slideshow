@@ -59,7 +59,7 @@ export interface Explained {
   kind: Kind | null;
   team: Team | null;
   /** Pred mode's: how many similar people have it and how far they're trusted, and what your looks say of its tags */
-  pred: { similar: number; trust: number; long: TagsSay | null; pass: TagsSay | null; longTrust: number; passTrust: number } | null;
+  pred: { similar: number; trust: number; /** posts your looks said something about */ looked: number; long: TagsSay | null; pass: TagsSay | null; longTrust: number; passTrust: number } | null;
 }
 
 const strongest = (a: Weighed, b: Weighed) => Math.abs(b[1]) - Math.abs(a[1]);
@@ -196,7 +196,7 @@ export function explain(q: Explains, post: Post): Explained | null {
     looks: p.looks,
     quality: p.quality,
     weight,
-    tags: x.learned ? tagsSay(features(x.taste(post)), x.learned, sharesOf(x.ranked, x.taste)) : matchSay(x.taste(post), x.weights, x.implied),
+    tags: x.learned ? tagsSay(features(x.taste(post)), x.learned, q.shares ?? sharesOf(x.ranked, x.taste)) : matchSay(x.taste(post), x.weights, x.implied),
     learned: !!x.learned,
     from: x.from.get(post.id) ?? null,
     kind: q.kinds?.get(id) ?? null,
@@ -205,6 +205,7 @@ export function explain(q: Explains, post: Post): Explained | null {
       ? {
           similar: pred.twins.get(id) ?? 0,
           trust: pred.trust,
+          looked: pred.looks?.n ?? 0,
           long: say?.trust.long ? tagsSay(tags, say.long) : null,
           pass: say?.trust.pass ? tagsSay(tags, say.pass) : null,
           longTrust: say?.trust.long ?? 0,

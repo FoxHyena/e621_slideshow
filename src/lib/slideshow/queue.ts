@@ -1,5 +1,6 @@
 import type { Team } from "../recommend/pred/interleave";
 import type { Kind, Why } from "@/lib/recommend/pred/why";
+import type { Shares } from "../recommend/weights";
 import { isAbort, type Lane } from "../e621/client";
 import { mediaKind, type Post } from "../e621/types";
 import { blacklistedBy, type BlacklistRule, type MatchContext } from "../query/blacklist";
@@ -57,6 +58,8 @@ export interface SlideQueue {
    */
   reached?(index: number, screen?: number): void;
   remove(id: PostId): void;
+  /** For You's: how many of the posts found have each tag (weights.ts `sharesIn`), once ranked */
+  readonly shares?: Shares;
   /** Pred mode's For You: why a post is here when it isn't for its tags, and which ones those are */
   why?: (p: Post) => Why | null;
   kinds?: ReadonlyMap<number, Kind>;

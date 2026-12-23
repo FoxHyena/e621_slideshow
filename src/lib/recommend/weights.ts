@@ -1,6 +1,7 @@
 import type { Post, TagCategoryName } from "../e621/types";
-import { NOBODY, NOT_ARTISTS } from "../feed/format";
+import { NOBODY, NOT_ARTISTS, TAG_ORDER } from "../feed/format";
 import { NO_OVERRIDES } from "./empty";
+import { features } from "./learn";
 import type { Profile } from "./profile";
 
 /** A tag must be on at least this many favorites to count. One odd favorite is not a taste. */
@@ -262,36 +263,49 @@ export function exceptPinned(implied: Implied, pinned: readonly string[]): Impli
   return (t) => implied(t).filter((b) => !pinned.includes(b));
 }
 
-/**
- * A tag whose e621 count isn't known is damped as one on SITE_HALF of the site would be: halved. Tags
- * are looked up only when MIN_SUPPORT favorites carry them, so an unknown one is a rare favorite tag
- * whose breadth can't be told, neither a sure signature nor a sure everyday tag.
- */
-const UNKNOWN_BREADTH = 0.5;
+/** How many of a ranking's posts have each tag, 0 to 1. */
+export type Shares = ReadonlyMap<string, number>;
+/** A tag on fewer of them than this moves a post by nearly its whole weight: not worth keeping with a saved list. */
+const COMMON = 0.05;
+/** …and no more tags than this, the commonest: they are kept in localStorage. */
+const SHARES_MAX = 300;
+/** Enough of the posts to tell. */
+const SAMPLED = 1000;
+
+/** The tags many of a ranking's posts have. Rounded, so a saved list says the same as the one it was saved from. */
+export function sharesIn(posts: readonly Post[]): Shares {
+  const step = Math.max(1, Math.ceil(posts.length / SAMPLED));
+  const n = Math.ceil(posts.length / step);
+  const of = new Map<string, number>();
+  for (let i = 0; i < posts.length; i += step) for (const t of new Set(features(posts[i]))) of.set(t, (of.get(t) ?? 0) + 1);
+  const common = [...of].filter(([, k]) => k / n >= COMMON).sort((a, b) => b[1] - a[1]);
+  return new Map(common.slice(0, SHARES_MAX).map(([t, k]) => [t, Math.round((100 * k) / n) / 100]));
+}
 
 /**
- * The learned weights as reasons (the marked tags, Post info's "For you because"): each scaled by how
- * specific the tag is on e621, the site-breadth damping `computeWeights` gives tag match (SITE_HALF).
- * The learned ranking compares the favorites against a sample of all of e621, so the everyday tags
- * of someone's favorites (male/male, male, mammal) weighed most there and named almost every card
- * (before model.ts TELLING),
- * though nearly every post For You searched carries them too. Owner, 2026-12-07, on a card marked
- * "male/male" and "male": "really generic tags... confusing why they showed up versus others". The
- * ranking itself is unchanged; only which of its tags are named. A pin is named as it weighs.
+ * The learned weights as reasons (the marked tags, Post info's "For you because"): what each did to put a post above
+ * the others found, so less for a tag most of them have too (dev mode's "Raised by" is the same sum). Owner, 2026-12-22: "the
+ * most influential tags that got it in front of the user". Before, a tag counted by how rare it is on e621, which put a rare
+ * tag that did less first. A pin is named as it weighs.
  */
-export function reasonWeights(
-  learned: ReadonlyMap<string, number>,
-  globalCounts: Readonly<Record<string, number>>,
-  nSite: number,
-  pinned: readonly string[] = [],
-  siteHalf = SITE_HALF,
-): Map<string, number> {
+export function reasonWeights(learned: ReadonlyMap<string, number>, share: (tag: string) => number, pinned: readonly string[] = []): Map<string, number> {
   const out = new Map<string, number>();
   for (const [tag, w] of learned) {
-    if (w <= 0) continue;
-    const count = globalCounts[tag];
-    const breadth = pinned.includes(tag) ? 1 : count && nSite > 0 ? 1 / (1 + count / nSite / siteHalf) : UNKNOWN_BREADTH;
-    out.set(tag, w * breadth);
+    // (one they all have still got it found: named last, not never)
+    const did = pinned.includes(tag) ? w : w * Math.max(0.01, 1 - share(tag));
+    if (did > 0) out.set(tag, did);
+  }
+  return out;
+}
+
+/** The first of `ranked` that make `n` tags in a card's row, with any before them that the row leaves out (the artist, who is in the bar). */
+export function firstShown(post: Pick<Post, "tags">, ranked: readonly string[], n: number): string[] {
+  const inRow = new Set(TAG_ORDER.flatMap((c) => post.tags[c] ?? []));
+  const out: string[] = [];
+  for (const t of ranked) {
+    if (n <= 0) break;
+    out.push(t);
+    if (inRow.has(t)) n--;
   }
   return out;
 }
@@ -301,6 +315,7 @@ export function reasonWeights(
  * info's "For you because you fav otter and cozy a lot", and the marked tags on a For You card).
  * The weights are the ones that ranked it: the learned ones when there are, else tag match, where a
  * tag another one implies counts for nothing (`impliedWithin`) and so isn't a reason either.
+ * `n`: how many a card shows (`firstShown`): an artist among the strongest is named too, and takes none of their places.
  */
 export function pickedFor(
   post: Pick<Post, "tags">,
@@ -318,15 +333,14 @@ export function pickedFor(
   const tags = Object.values(post.tags)
     .flat()
     .filter((t): t is string => !!t);
-  const ranked = tags.filter((t) => (weights.get(t) ?? 0) > 0).sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0));
+  const ranked = tags.filter((t) => (weights.get(t) ?? 0) > 0 && !notTaste(t)).sort((a, b) => (weights.get(b) ?? 0) - (weights.get(a) ?? 0));
   if (held === "weighted") {
     const out = impliedWithin(tags, weights, implied);
-    return ranked.filter((t) => !out.has(t)).slice(0, n);
+    return firstShown(post, ranked.filter((t) => !out.has(t)), n);
   }
   const named: string[] = [];
   for (const t of ranked) {
-    if (named.length >= n) break;
     if (!named.some((m) => m !== t && implied(m).includes(t))) named.push(t);
   }
-  return named;
+  return firstShown(post, named, n);
 }

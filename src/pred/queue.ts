@@ -114,7 +114,8 @@ export class PredQueue extends RecommendedQueue {
     const of = new Map(found.map((r) => [r.post, r]));
     const fresh = found.filter((r) => !this.isOld(r.post));
     this.popular = quality * popularShare(fresh.map((r) => r.post), this.began);
-    const mine = this.arrange(found, of, quality, taste, this.o.looks);
+    const mine = this.arrange(found, quality, taste, this.o.looks);
+    this.taste1 = taste;
     this.parts = mine.parts;
     this.level = mine.level;
     this.kinds.clear();
@@ -124,7 +125,7 @@ export class PredQueue extends RecommendedQueue {
       return mine.posts.map((p) => of.get(p)!);
     }
     const idOf = (p: Post) => e6Number(p.id);
-    const blind = this.o.against === "looks" ? this.arrange(found, of, quality, taste, null) : null;
+    const blind = this.o.against === "looks" ? this.arrange(found, quality, taste, null) : null;
     // (or today's own order, of what today's would have found)
     const other = blind?.posts ?? rankAll(fresh.filter((r) => r.score > 0), quality, taste).map((r) => r.post);
     const draft = teamDraft(mine.posts.map(idOf), other.map(idOf), this.o.coin, blind ? LOOKS : FOR_YOU, !!blind);
@@ -143,14 +144,10 @@ export class PredQueue extends RecommendedQueue {
   }
 
   /** Pred mode's order of these, with what `looks` taught or without; why each is there, and what it was ranked by. */
-  private arrange(found: Ranked[], of: ReadonlyMap<Post, Ranked>, quality: number, taste: (r: Ranked) => number, looks: LooksFit | null) {
+  private arrange(found: Ranked[], quality: number, taste: (r: Ranked) => number, looks: LooksFit | null) {
     // each lane by its own: what is good for its age this week says nothing of what was in 2019, and the best of each should come first
-    const lane = (of1: Ranked[], quality: number) => {
-      const parts = blendParts(of1.map((r) => r.post), (p) => taste(of.get(p)!), this.twins, { ...BLEND, twins: BLEND.twins * (this.o.trust ?? 1), quality }, looksSay(looks));
-      return of1.map((r, i) => ({ r, p: parts[i] })).sort((a, b) => b.p.value - a.p.value || byRank(a.r, b.r));
-    };
-    const fresh = lane(found.filter((r) => !this.isOld(r.post)), this.popular);
-    const old = lane(found.filter((r) => this.isOld(r.post)), quality * POPULAR.older);
+    const fresh = this.lane(found.filter((r) => !this.isOld(r.post)), this.popular, taste, looks);
+    const old = this.lane(found.filter((r) => this.isOld(r.post)), quality * POPULAR.older, taste, looks);
     const order = weave(fresh, old, oldShare(old.length));
     // (an older post stands where it was put: at the value of the new one before it, while there are new ones)
     const level = new Map<number, number>();
@@ -172,8 +169,29 @@ export class PredQueue extends RecommendedQueue {
     }
     return { posts: out, kinds, level, parts: new Map(order.map((x) => [e6Number(x.r.post.id), x.p])) };
   }
+  private lane(rows: Ranked[], quality: number, taste: (r: Ranked) => number, looks: LooksFit | null) {
+    const of = new Map(rows.map((r) => [r.post, r]));
+    const parts = blendParts(rows.map((r) => r.post), (p) => taste(of.get(p)!), this.twins, { ...BLEND, twins: BLEND.twins * (this.o.trust ?? 1), quality }, looksSay(looks));
+    return rows.map((r, i) => ({ r, p: parts[i] })).sort((a, b) => b.p.value - a.p.value || byRank(a.r, b.r));
+  }
   private isOld(p: Post): boolean {
-    return OLD.test(this.foundBy(p) ?? "");
+    return OLD.test(this.foundBy(p) ?? "") || this.oldHead.has(e6Number(p.id));
+  }
+  /** Those of an earlier list's (`follow`) from before anything new here. */
+  private oldHead = new Set<number>();
+  private taste1: (r: Ranked) => number = (r) => r.score;
+
+  /** An earlier list's posts that this ranking left out (you've seen them) have no score in it. Dev mode asks: scored among the rest. */
+  private scoreHead() {
+    const bare = new Set(this.ranked.filter((r) => !this.parts.has(e6Number(r.post.id))));
+    if (!bare.size) return;
+    const all = [...this.parts];
+    for (const old of [false, true]) {
+      const rows = this.ranked.filter((r) => this.isOld(r.post) === old);
+      if (!rows.some((r) => bare.has(r))) continue;
+      for (const { r, p } of this.lane(rows, old ? this.weight * POPULAR.older : this.popular, this.taste1, this.o.looks)) if (bare.has(r)) all.push([e6Number(r.post.id), p]);
+    }
+    this.parts = new Map(all.sort((a, b) => b[1].value - a[1].value));
   }
 
   /** Whose each post is, while the two rankings are compared. */
@@ -197,6 +215,7 @@ export class PredQueue extends RecommendedQueue {
   override inside(id?: PostId): Inside {
     const older = id !== undefined && !super.matchFor(id) && this.after.find((q) => q.matchFor(id));
     if (older) return older.inside(id);
+    this.scoreHead();
     const today = super.inside();
     return { ...today, quality: this.popular, pred: { plain: today.quality, parts: this.parts, twins: this.twins, trust: this.o.trust ?? 1, looks: this.o.looks, old: { quality: today.quality * POPULAR.older, has: (p) => this.isOld(p) } } };
   }
@@ -223,6 +242,10 @@ export class PredQueue extends RecommendedQueue {
     const idOf = (p: Post) => e6Number(p.id);
     const first = new Set(posts.map(idOf));
     const was = new Map(this.ranked.map((r) => [idOf(r.post), r]));
+    const dates = this.ranked.filter((r) => !this.isOld(r.post)).map((r) => Date.parse(r.post.created_at)).filter(Number.isFinite);
+    // (with nothing new found there is nothing to be older than)
+    const since = dates.length ? Math.min(...dates) : -Infinity;
+    for (const p of posts) if (!was.has(idOf(p)) && Date.parse(p.created_at) < since) this.oldHead.add(idOf(p));
     const rest = this.ranked.filter((r) => !first.has(idOf(r.post)) && !isDone(kept, idOf(r.post)));
     const of = new Map(rest.map((r) => [r.post, r]));
     // (the artist limit goes on across the join; while comparing, the places are the draft's)

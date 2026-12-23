@@ -346,6 +346,31 @@ describe("a newer ranking going on from the list on show", () => {
     expect(ids(q).filter((id) => id >= 100 && id < 104)).toHaveLength(4);
     expect(q.kinds.get(1)).toBe("twins");
   });
+  it("scores what it kept for dev mode, each among its own, though this ranking left those out", async () => {
+    const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
+    const seen = [1, 2].map((id) => ({ ...post(id), created_at: id === 1 ? day(1) : day(900) }));
+    const k = { ...emptyKept("e"), seen: { 1: [NOW, 2, 1], 2: [NOW, 2, 1] } } as ReturnType<typeof emptyKept>;
+    const next = await ranked([...list(1, 2), ...list(100, 30, () => ({ created_at: day(3) }))], {}, k);
+    expect(ids(next)).not.toContain(1);
+    const share = next.inside().quality;
+    next.follow({ posts: seen, kinds: new Map() });
+    const x = next.inside();
+    expect([1, 2].map((id) => x.pred!.parts.has(id))).toEqual([true, true]);
+    expect(x.ranked.slice(0, 2).map((r) => x.pred!.old.has(r.post))).toEqual([false, true]);
+    expect(x.pred!.parts.size).toBe(x.ranked.length);
+    const values = [...x.pred!.parts.values()].map((p) => p.value);
+    expect(values).toEqual([...values].sort((a, b) => b - a));
+    // the same each time it's asked, and an old one among them doesn't make this week's count as old
+    expect(next.inside().pred!.parts).toBe(x.pred!.parts);
+    next.reweigh(2);
+    expect(next.inside().quality).toBe(2 * share);
+    // with nothing new to go by, none of them is called old
+    const none = await ranked([], {}, k);
+    none.follow({ posts: seen, kinds: new Map() });
+    const y = none.inside();
+    expect(y.ranked.map((r) => y.pred!.old.has(r.post))).toEqual([false, false]);
+    expect([...y.pred!.parts.values()].every((p) => Number.isFinite(p.value))).toBe(true);
+  });
   it("while comparing, what was already near is nobody's pick, and every other post is one side's", async () => {
     const was = await ranked(list(1, 40));
     was.reached(3, 2);

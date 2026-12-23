@@ -4,7 +4,7 @@ import { buildRecommendedQuery } from "../query/build";
 import type { SearchSettings } from "../settings";
 import { acceptPost, type PostFilter, type QueueStats, type SearchProgress, type SlideQueue } from "../slideshow/queue";
 import { learnedScore } from "./learn";
-import { searchPlan, type Implied, type Overrides } from "./weights";
+import { searchPlan, sharesIn, type Implied, type Overrides, type Shares } from "./weights";
 import { QUALITY_WEIGHT, rankAll, scorePost, type Ranked } from "./rank";
 import type { Parts } from "./pred/blend";
 import type { LooksFit } from "./pred/model";
@@ -195,6 +195,13 @@ export class RecommendedQueue implements SlideQueue {
     const ready = () => this.complete || !!this.error || this.disposed;
     if (ready()) return Promise.resolve();
     return new Promise((resolve) => this.waiters.push({ ready, resolve }));
+  }
+
+  private common?: Shares;
+  /** …as first ranked: the marks they decide stay as they are. */
+  get shares(): Shares | undefined {
+    if (this.complete) this.common ??= sharesIn(this.ranked.map((r) => this.taste(r.post)));
+    return this.common;
   }
 
   matchFor(id: PostId): { score: number; reasons: string[] } | undefined {

@@ -16,7 +16,7 @@ import { DEFAULT_TAG_LIMIT, olderWindow, recommendedWindow } from "@/lib/query/b
 import { QUALITY_WEIGHT } from "@/lib/recommend/rank";
 import { IdListQueue } from "@/lib/recommend/restore";
 import { recQueries, RecommendedQueue, SEARCH_TIERS, searchTiers } from "@/lib/recommend/stream";
-import { isName, NO_OVERRIDES } from "@/lib/recommend/weights";
+import { isName, NO_OVERRIDES, type Shares } from "@/lib/recommend/weights";
 import { DEFAULT_SEARCH, type SearchSettings } from "@/lib/settings";
 import type { SlideQueue } from "@/lib/slideshow/queue";
 import { storage, type RankedList } from "@/lib/storage";
@@ -123,12 +123,14 @@ export const rankedAtOf = (q: SlideQueue): number | null =>
 
 const POPULAR: FeedSpec = { kind: "search", tags: "order:rank", filters: DEFAULT_FILTERS };
 
-/** A card's marked tags (rec.ts `reasonTags`), one array per post while `reasons` hold, so a memoized card doesn't redraw. */
-function markerFor(reasons: Reasons): (post: Post) => string[] {
-  const seen = new WeakMap<Post, string[]>();
+/** A card's marked tags (rec.ts `reasonTags`), one array per post, so a memoized card doesn't redraw: again only once the list's shares are known (a search that failed and went on). */
+function markerFor(q: SlideQueue | undefined, reasons: (shares?: Shares) => Reasons): (post: Post) => string[] {
+  let made: { shares?: Shares; by: Reasons; seen: WeakMap<Post, string[]> } | undefined;
   return (post) => {
-    let m = seen.get(post);
-    if (!m) seen.set(post, (m = reasonTags(post, reasons)));
+    const shares = q?.shares;
+    if (!made || made.shares !== shares) made = { shares, by: reasons(shares), seen: new WeakMap() };
+    let m = made.seen.get(post);
+    if (!m) made.seen.set(post, (m = reasonTags(post, made.by)));
     return m;
   };
 }
@@ -316,7 +318,9 @@ export function ForYouScreen() {
         keyOf(c),
         (onChange, rules) => {
           const args = [fetch, { media: applied.media, rules, ctx }, onChange, saved.at] as const;
-          return c.pred && pred ? pred.replay(saved, { muted: new Set(r.overrides.muted), fresh: c.begin }, ...args) : new IdListQueue(saved.ids, ...args);
+          const list = c.pred && pred ? pred.replay(saved, { muted: new Set(r.overrides.muted), fresh: c.begin }, ...args) : new IdListQueue(saved.ids, ...args);
+          list.shares = saved.shares && new Map(saved.shares);
+          return list;
         },
         { keep: true },
       );
@@ -369,7 +373,8 @@ export function ForYouScreen() {
   // (in Pred mode, only the tags that did count most: src/lib/recommend/pred/why.ts)
   const why = (feed?.queue as SlideQueue | undefined)?.why;
   const marks = useMemo(() => {
-    const mark = markerFor(reasonsOf(choice?.pred ? mine : r));
+    const by = choice?.pred ? mine : r;
+    const mark = markerFor(feed?.queue, (shares) => reasonsOf(by, shares));
     return why ? (p: Post) => why(p)?.tags ?? mark(p) : mark;
   }, [feed, r.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   // Post info's "For you because" names what the card marks (player/sheets.tsx)
@@ -417,7 +422,7 @@ export function ForYouScreen() {
     if (at === null) return;
     const { kinds, teams } = q as SlideQueue;
     const ids = q.posts.slice(0, RANKED_MAX).map((p) => e6Number(p.id));
-    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, opened: choice.opened, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) }) });
+    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, shares: [...(q.shares ?? [])], ...(choice.pred && { pred: true, opened: choice.opened, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) }) });
   }, [done, q, choice, name, qw, left, moved, predEpoch]);
   // What a new visit began with is the one to go on with after a reload, until the next is ready.
   useEffect(() => {
@@ -490,8 +495,8 @@ export function ForYouScreen() {
     if (again) rec.resync();
     if (!ids) setChoice(next);
     else {
-      const { kinds, teams } = q as SlideQueue;
-      const restore: RankedList = { key: choice.filterKey, inputs: choice.inputs, ids, at: at ?? opened, qw: choice.restore ? choice.restore.qw : (q as RecommendedQueue).weight, pred: true, opened, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) };
+      const { kinds, teams, shares } = q as SlideQueue;
+      const restore: RankedList = { key: choice.filterKey, inputs: choice.inputs, ids, at: at ?? opened, qw: choice.restore ? choice.restore.qw : (q as RecommendedQueue).weight, pred: true, opened, ...(shares && { shares: [...shares] }), by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) };
       setChoice({ ...choice, nonce: nextNonce(), restore, opened, begin: true });
     }
     setRefresh(ids && again ? { ...next, wait: true, auto: true } : null);
@@ -542,7 +547,9 @@ export function ForYouScreen() {
   // again by itself. New favorites wait for the next visit: they come all the time, and every ranking asks e621 for a lot.
   const own = !!pred && !!choice?.pred;
   const tuned = own && canRank && !predWait && !r.syncing && (otherWeight || tunedSince(choice.inputs, inputs));
-  const askSelf = visible && (tuned || (!!pred && !!choice?.early && canRank && !ranking)) && (!refresh || (nextFailed && refresh.inputs !== inputs));
+  // (dev mode is for the scores, and a list played back has none)
+  const unscored = dev === true && own && !!choice.restore && canRank && !predWait;
+  const askSelf = visible && (tuned || unscored || (!!pred && !!choice?.early && canRank && !ranking)) && (!refresh || (nextFailed && refresh.inputs !== inputs));
   const rerankNow = useRef(rerank);
   const reopenNow = useRef(reopen);
   useEffect(() => {

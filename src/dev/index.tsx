@@ -9,7 +9,7 @@ import type { SlideQueue } from "@/lib/slideshow/queue";
 import { features } from "@/lib/recommend/learn";
 import { copyText } from "@/screens/actions";
 import { setDev } from "@/state/dev";
-import { predStore, useKept } from "@/state/pred";
+import { predStore, useKept, useNoted } from "@/state/pred";
 import { getRec, learnedOf, type RecState } from "@/state/rec";
 import { useStore } from "@/state/store";
 import type { Taste } from "@/pred/taste";
@@ -89,6 +89,14 @@ function TagRows({ tags, learned }: { tags: TagsSay; learned: boolean }) {
   );
 }
 
+/** What looking time says of its tags. This post's own look is another row. */
+const looksWords = (p: NonNullable<Explained["pred"]>) =>
+  p.long || p.pass
+    ? `How its tags do with what you stop at and scroll past, from ${num(p.looked)} posts. Trusted ${pct(p.longTrust)} for likes, ${pct(p.passTrust)} for passes`
+    : p.looked
+      ? `No say yet. From ${num(p.looked)} posts you looked at, it can\u2019t tell yet which tags make you stop`
+      : "No say yet. It learns which tags make you stop, and has no looks to go by";
+
 function lookWords({ look, said, limit, times }: Seen): string {
   const part = look.m === "video" && look.part !== undefined;
   const long = part ? pct(look.part!) : look.ms === undefined ? null : `${(look.ms / 1000).toFixed(1)} s`;
@@ -122,7 +130,7 @@ function Breakdown({ post, x, tags, look }: { post: Post; x: Explained | null; t
                   {x.pred.trust > 0 ? `${num(x.pred.similar)} of them have it. Trusted ${pct(x.pred.trust)}` : "Not trusted yet, so they don\u2019t count"}
                 </Row>
                 <Row part="looks" name="Looking time" v={x.looks}>
-                  {x.pred.long || x.pred.pass ? `Trusted ${pct(x.pred.longTrust)} for likes, ${pct(x.pred.passTrust)} for passes` : "Hasn\u2019t learned enough to count"}
+                  {looksWords(x.pred)}
                 </Row>
               </>
             )}
@@ -142,7 +150,7 @@ function Breakdown({ post, x, tags, look }: { post: Post; x: Explained | null; t
           </Row>
         )}
         {x?.from && <Row name="Found by">{FROM[x.from] ?? x.from}</Row>}
-        <Row name="Your look">{look ? lookWords(look) : "None kept"}</Row>
+        <Row name="This post">{look ? lookWords(look) : "You haven\u2019t looked at it, or not long enough to keep"}</Row>
       </dl>
       <button type="button" className="btn-tonal" data-size="compact" onClick={() => void copyText(JSON.stringify(bare(post, x, tags, look), null, 1), "Copied the breakdown")} data-testid="dev-copy">
         <Copy aria-hidden className="state-icon" />
@@ -181,8 +189,9 @@ function Note({ post, as, q }: { post: Post; as: "card" | "info"; q: SlideQueue 
   const pred = useStore(predStore, (s) => s.pred);
   const looks = useKept(pred?.log, (k) => k?.looks);
   const [open, setOpen] = useState(false);
+  useNoted(post.id, open);
   const x = explain(q, post);
-  const tags = x?.tags ?? tagsSay(features(post), weightsNow(), sharesOf(q.posts));
+  const tags = x?.tags ?? tagsSay(features(post), weightsNow(), q.shares ?? sharesOf(q.posts));
   const all = () => <Breakdown post={post} x={x} tags={tags} look={looks ? seen(looks, e6Number(post.id)) : null} />;
   if (as === "info")
     return (
@@ -231,7 +240,7 @@ export function DevPanel({ here, onRank }: { here: { q: SlideQueue }; onRank: ()
   const o = useMemo(() => overview(here.q), [here]);
   const copy = () =>
     copyText(
-      JSON.stringify({ overview: o && { ...o, up: o.up.map(short), down: o.down.map(short), pred: o.pred && { ...o.pred, looks: o.pred.looks && { n: o.pred.looks.n, nos: o.pred.looks.nos, sure: o.pred.looks.sure } } }, posts: q.posts.slice(0, COPY_POSTS).map((p) => { const x = explain(q, p); return bare(p, x, x?.tags ?? tagsSay(features(p), weightsNow(), sharesOf(q.posts)), null); }) }),
+      JSON.stringify({ overview: o && { ...o, up: o.up.map(short), down: o.down.map(short), pred: o.pred && { ...o.pred, looks: o.pred.looks && { n: o.pred.looks.n, nos: o.pred.looks.nos, sure: o.pred.looks.sure } } }, posts: q.posts.slice(0, COPY_POSTS).map((p) => { const x = explain(q, p); return bare(p, x, x?.tags ?? tagsSay(features(p), weightsNow(), q.shares ?? sharesOf(q.posts)), null); }) }),
       `Copied the first ${Math.min(COPY_POSTS, q.posts.length)} posts`,
     );
   return (

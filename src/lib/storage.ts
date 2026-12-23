@@ -100,6 +100,8 @@ export interface RankedList {
   /** (Pred mode's, while two rankings are compared) whose pick each post is */
   teams?: Partial<Record<Team, number[]>>;
   pred?: boolean;
+  /** how many of the posts found had each tag, for the marked tags (weights.ts `sharesIn`) */
+  shares?: [tag: string, share: number][];
   /** (Pred mode's) when the visit it was opened for began: its place in the list is kept under this */
   opened?: number;
 }
@@ -294,7 +296,7 @@ export const storage = {
       Array.isArray(r.ids) &&
       r.ids.every((id) => Number.isInteger(id) && id > 0) &&
       typeof r.at === "number"
-      ? { ...r, qw: qualityWeightOf(r.qw) }
+      ? { ...r, qw: qualityWeightOf(r.qw), shares: Array.isArray(r.shares) && r.shares.every((s) => Array.isArray(s) && Number.isFinite(s[1])) ? r.shares : undefined }
       : null;
   },
   saveRanked: (username: string, r: RankedList | null) => write(`ranked:${username}`, r),
