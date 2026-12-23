@@ -34,7 +34,7 @@ Here: <http://localhost:3640>. On a phone on the same Wi-Fi: <http://192.168.1.2
 4. On one you don't want: ⋯ → **Not interested**.
 5. Tune → turn on **Compare with For You**, and use it for a few days. Later, once it has learned something: **Does looking time help?**
 
-The first night feels much like For You. It asks for a tap on Update ranking before anything it learned shows.
+The first night feels much like For You. What it learned shows from the next visit (30 minutes later, or ⋯ › Refresh).
 
 ## Decided without you
 The eight choices are in [QUESTIONS.md](QUESTIONS.md). The one to look at first: twins failed once and got a second try, instead of being cut.

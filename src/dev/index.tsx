@@ -94,7 +94,8 @@ function lookWords({ look, said, limit, times }: Seen): string {
   const long = part ? pct(look.part!) : look.ms === undefined ? null : `${(look.ms / 1000).toFixed(1)} s`;
   const from = part ? pct(limit) : `${(limit / 1000).toFixed(1)} s`;
   const took = said === "long" ? "Counts as liking it" : said === "pass" ? "Counts as passing on it" : "Says nothing either way";
-  return `${long ? `${long} ` : "Seen "}${WHERE[look.s]}${times > 1 ? `, ${num(times)} looks` : ""}. ${took}${long ? ` (a long look is ${from} here)` : ""}${look.did?.length ? `. You did: ${look.did.join(", ")}` : ""}`;
+  const left = look.away ? ". You left the page open on it, and that time isn\u2019t counted" : "";
+  return `${long ? `${long} ` : "Seen "}${WHERE[look.s]}${times > 1 ? `, ${num(times)} looks` : ""}. ${took}${long ? ` (a long look is ${from} here)` : ""}${look.did?.length ? `. You did: ${look.did.join(", ")}` : ""}${left}`;
 }
 
 /** All of it. `x` null: a list played back after a reload, which kept its order and nothing else. */
@@ -127,7 +128,7 @@ function Breakdown({ post, x, tags, look }: { post: Post; x: Explained | null; t
             )}
           </>
         ) : (
-          <Row name="Score">Not kept through a reload. Rank again to see it</Row>
+          <Row name="Score">Not kept: it was ranked in an earlier list</Row>
         )}
         <TagRows tags={tags} learned={x?.learned ?? true} />
         {x?.pred?.long && x.pred.long.up.length > 0 && (
@@ -202,7 +203,7 @@ function Note({ post, as, q }: { post: Post; as: "card" | "info"; q: SlideQueue 
               <Bar x={x} />
             </>
           ) : (
-            "No score after a reload"
+            noScore(q)
           )}
           <ChevronDown aria-hidden />
         </span>
@@ -217,6 +218,9 @@ function Note({ post, as, q }: { post: Post; as: "card" | "info"; q: SlideQueue 
     </div>
   );
 }
+
+/** Kept from before this ranking: on its own after a reload, or above what this one adds. */
+const noScore = (q: SlideQueue) => ("inside" in q || predStore.get().pred ? "From an earlier list, no score" : "No score after a reload");
 
 const COPY_POSTS = 50;
 

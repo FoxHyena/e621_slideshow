@@ -339,6 +339,13 @@ export class RecommendedQueue implements SlideQueue {
     return rankAll(found, quality, taste);
   }
 
+  /** A post of an earlier list, as a row of this one. */
+  protected rowOf(post: Post): Ranked {
+    const r = scorePost(this.taste(post), this.weights, this.implied);
+    this.matches.set(post.id, r);
+    return { post, ...r };
+  }
+
   /** The search that found it first. */
   protected foundBy(post: Post): string | undefined {
     return this.from.get(post.id);

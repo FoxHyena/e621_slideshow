@@ -24,7 +24,9 @@ visible, whether anything covers it, and input. It emits a row when the post cha
 - **Who says what's in front.** Feed: `FeedView`'s existing `noteHere` effect already works out the middle card. Grid:
   every tile fully in view, "seen" only. Viewer, comic reader and Play: their current post. Post page: its post.
   The topmost surface wins: viewer over Play over page over feed. A surface that unmounts says null.
-- **Runs** while visible, uncovered (no sheet, no route on top) and, on a still picture, for 30 s after the last input.
+- **Runs** while visible and uncovered (no sheet, no route on top). With no input it counts at most 30 s on a still picture, 60 s on one that moves, or a video played twice.
+- **A page left open isn't a look.** After 2 minutes with no input (or the page hidden after the 30 or 60 s above: a phone locking itself) none of the time since the last input counts, and the row says `away`. Such a row is never a
+  pass, and doesn't move how long a long look is. What came before or after still counts, and so does anything you did there. Someone who looks on that long without a touch isn't told from someone who left: it says nothing, not something wrong.
 - **Under 300 ms** nothing is recorded. **Play** records no time at all, only what was done.
 - A look of one post split by a sheet or a hidden page is one row: it closes when another post comes in front.
 - **Video:** watched seconds over length, capped at 2.
@@ -75,7 +77,11 @@ favorites' features and the comparison sample, both without what `isExcludedFeat
    there's a list to show, so a `PredQueue` can be ranked and still have more to come. Each older stretch of weeks is a `PredQueue` of its own inside the first. No line marks where they begin: old and new are mixed from the start.
 6. **Reasons** (`why.ts`): a post is marked as brought by twins, as a try, or by what you stop at, when that added most to its value. No mark means its tags.
 
-**When it's ready.** `Choice` carries `pred`, so the switch moves nothing until Update ranking. With it on, `canRank` waits for the chunk and the log, at most
+**Visits.** `Choice.opened` says when the visit began. Its rankings share one view and one reading place (`viewKey`, `anchorKey`). On a new one (`sameVisit`: 30 minutes since the last look; or For You out of sight that long) the saved ids less
+what's done (`unseen`, at least 10 of them, at most a week old) are played back, and a ranking is made beside them. It takes over with `PredQueue.follow(head)`: the head is every post up to two screens past the furthest reached; the rest is
+the new ranking, less the head and what has been seen since it began. Tune's changes rank again the same way (`tunedSince`). New favorites wait for the next visit, so a night of hearts doesn't mean a night of searches.
+
+**When it's ready.** `Choice` carries `pred`, so the switch moves nothing until Update ranking (the only time Pred mode shows it). With it on, `canRank` waits for the chunk and the log, at most
 3 s; after that it ranks as today. The staleness inputs name `pred` only when it's on, so a ranking saved before isn't stale.
 
 **A reload.** `RankedList` also keeps each pick's source, saved again after a removal. A Pred ranking is restored in its order (it waits up to 12 s for the chunk), by an `IdListQueue` that leaves

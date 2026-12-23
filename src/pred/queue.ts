@@ -1,5 +1,5 @@
 /** Pred mode's For You: today's search and filters, less what you've seen or said no to (docs/pred-mode/ENGINEERING.md "Ranking"). */
-import type { Post } from "@/lib/e621/types";
+import { allTags, type Post } from "@/lib/e621/types";
 import { e6Number, type PostId } from "@/lib/ib/ids";
 import { Hidden } from "@/lib/recommend/pred/hidden";
 import { isDone, type Kept } from "@/lib/recommend/pred/memory";
@@ -63,6 +63,15 @@ export interface PredOptions {
   /** posts shown in the lists before this one */
   shown?: ReadonlySet<PostId>;
 }
+
+/** The part of a list its reader has come near, to go on from with a newer ranking: what is on show stays where it is. */
+export interface Head {
+  posts: Post[];
+  kinds: ReadonlyMap<number, Kind>;
+  teams?: ReadonlyMap<number, Team>;
+}
+/** The first place past the furthest seen that may change: two screens on. */
+const past = (index: number, screen: number) => index + 1 + 2 * Math.max(NEAR_MIN, screen);
 
 /** The fewest posts a screen counts for: a tall picture can fill one alone, and pictures ahead are being fetched. */
 const NEAR_MIN = 3;
@@ -195,7 +204,48 @@ export class PredQueue extends RecommendedQueue {
   private near = STRETCH;
 
   reached(index: number, screen = NEAR_MIN) {
-    this.near = Math.max(this.near, index + 1 + 2 * Math.max(NEAR_MIN, screen));
+    this.come = Math.max(this.come, past(index, screen));
+    this.near = Math.max(this.near, this.come);
+  }
+  /** …without the STRETCH */
+  private come = 0;
+
+  head(): Head {
+    return { posts: this.posts.slice(0, this.come), kinds: this.kinds, teams: this.teams };
+  }
+
+  /**
+   * Go on from an earlier list: what its reader has come near stays as it was, at the front, and this ranking follows, without those
+   * and without what they've seen since it began.
+   */
+  follow({ posts, kinds, teams }: Head) {
+    const kept = this.o.kept();
+    const idOf = (p: Post) => e6Number(p.id);
+    const first = new Set(posts.map(idOf));
+    const was = new Map(this.ranked.map((r) => [idOf(r.post), r]));
+    const rest = this.ranked.filter((r) => !first.has(idOf(r.post)) && !isDone(kept, idOf(r.post)));
+    const of = new Map(rest.map((r) => [r.post, r]));
+    // (the artist limit goes on across the join; while comparing, the places are the draft's)
+    const next = this.o.coin
+      ? rest
+      : mix([...of.keys()], { pinned: this.o.pinned, tries: [...of.keys()].filter((p) => this.kinds.get(idOf(p)) === "try"), before: posts.slice(-STRETCH) }).posts.map((p) => of.get(p)!);
+    this.ranked = [...posts.map((post) => ({ ...(was.get(idOf(post)) ?? this.rowOf(post)), post })), ...next];
+    for (const id of first) {
+      const [k, t] = [kinds.get(id), teams?.get(id)];
+      if (k) this.kinds.set(id, k);
+      else this.kinds.delete(id);
+      if (t) this.teams?.set(id, t);
+      else this.teams?.delete(id);
+    }
+    this.come = posts.length;
+    this.near = Math.max(STRETCH, posts.length);
+    this.moved++;
+    this.changed();
+  }
+
+  /** All of it, by id. */
+  every(): readonly number[] {
+    return this.posts.map((p) => e6Number(p.id));
   }
 
   /** Tonight's mood moves what's far below the reader, and nothing else. True when it did. Not while comparing: the places are the draft's. */
@@ -333,18 +383,28 @@ export class PredQueue extends RecommendedQueue {
   }
 }
 
+/** How a kept ranking is played back. */
+export interface Replay {
+  /** tags muted in Tune, some maybe since it was ranked */
+  muted: ReadonlySet<string>;
+  /** for a new visit: what you've favorited since stays out, too */
+  fresh?: boolean;
+}
+
 /** A Pred ranking played back from its ids after a reload: in its order, without what was said no to since, or is `young` by now. */
 export class PredListQueue extends IdListQueue {
   private hidden = new Hidden<Post>((p) => p.id);
   readonly why: (p: Post) => Why | null;
 
-  constructor(kept: () => Kept, looks: LooksFit | null, { ids, by, teams }: Pick<RankedList, "ids" | "by" | "teams">, ...[fetch, ...rest]: ReplayArgs) {
+  constructor(kept: () => Kept, looks: LooksFit | null, { ids, by, teams }: Pick<RankedList, "ids" | "by" | "teams">, { muted, fresh }: Replay, ...[fetch, ...rest]: ReplayArgs) {
+    const all = ids.filter((id) => !kept().no[id]);
     super(
-      ids.filter((id) => !kept().no[id]),
+      all,
       // (a "no" said since, in another list or tab, counts for what is still to come)
-      async (...a) => (await fetch(...a)).filter((p) => !isExcluded(p) && !kept().no[e6Number(p.id)]),
+      async (...a) => (await fetch(...a)).filter((p) => !isExcluded(p) && !kept().no[e6Number(p.id)] && !(fresh && p.stats.is_favorited) && !allTags(p).some((t) => muted.has(t))),
       ...rest,
     );
+    this.all = all;
     this.kinds = new Map(by);
     if (teams) this.teams = new Map((Object.entries(teams) as [Team, number[]][]).flatMap(([t, ids]) => ids.map((id) => [id, t] as const)));
     this.rules = rest[0].rules;
@@ -353,6 +413,19 @@ export class PredListQueue extends IdListQueue {
   }
   readonly kinds: ReadonlyMap<number, Kind>;
   readonly teams?: ReadonlyMap<number, Team>;
+  private all: readonly number[];
+  private come = 0;
+
+  reached(index: number, screen = NEAR_MIN) {
+    this.come = Math.max(this.come, past(index, screen));
+  }
+  head(): Head {
+    return { posts: this.posts.slice(0, this.come), kinds: this.kinds, teams: this.teams };
+  }
+  /** All of it, by id, loaded or not. */
+  every(): readonly number[] {
+    return this.all;
+  }
   private rules: BlacklistRule[];
   private ctx: ReplayArgs[1]["ctx"];
 

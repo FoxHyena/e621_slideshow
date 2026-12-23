@@ -52,19 +52,48 @@ const firstRanked = (page: Page) => expect(page.getByTestId("post-card").first()
 const cardIds = (page: Page) => page.getByTestId("post-card").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-post-id"))));
 /** Pred mode has its own fit, made in the worker. */
 const learned = (page: Page) => expect.poll(async () => Object.keys(await stored(page)).some((k) => k.startsWith("predTaste")), { timeout: 15_000 }).toBe(true);
-/** The first visit ranks before there is a fit of its own: Update ranking brings Pred mode's list. */
+/** The first visit ranks before there is a fit of its own: Pred mode's list takes its place by itself. */
 async function predList(page: Page) {
   await running(page);
   await learned(page);
-  const update = page.getByTestId("update-ranking");
-  await expect
-    .poll(async () => {
-      if (await update.isVisible()) await update.click();
-      return page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester") ?? "{}").pred ?? false);
-    }, { timeout: 15_000 })
-    .toBe(true);
-  await expect(update).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester") ?? "{}").pred ?? false), { timeout: 20_000 }).toBe(true);
+  await expect(page.getByTestId("update-ranking")).toHaveCount(0);
   await firstRanked(page);
+}
+const ranked = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!) as { ids: number[]; at: number; opened: number });
+/** Close the app and come back `min` minutes later (from a page of the site without the app, so nothing is written meanwhile). */
+async function later(page: Page, min: number) {
+  await leave(page);
+  await page.waitForTimeout(300);
+  await page.goto("/version.json");
+  await page.evaluate(
+    (ms) =>
+      new Promise<void>((resolve) => {
+        const r = JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!);
+        localStorage.setItem("e6ss:v1:ranked:tester", JSON.stringify({ ...r, at: r.at - ms, opened: r.opened - ms }));
+        const open = indexedDB.open("e6ss", 1);
+        open.onsuccess = () => {
+          const tx = open.result.transaction("kv", "readwrite");
+          const c = tx.objectStore("kv").openCursor();
+          c.onsuccess = () => {
+            if (!c.result) return;
+            const v = c.result.value;
+            if (/^pred/.test(String(c.result.key)) && Array.isArray(v?.looks)) c.result.update({ ...v, looks: v.looks.map((l: { at: number }) => ({ ...l, at: l.at - ms })) });
+            c.result.continue();
+          };
+          tx.oncomplete = () => (open.result.close(), resolve());
+        };
+      }),
+    min * 60_000,
+  );
+  await page.goto("/for-you");
+}
+/** Look at the first `n` of the list, one by one. */
+async function lookAt(page: Page, ids: number[]) {
+  for (const id of ids) {
+    await page.locator(`[data-testid="post-card"][data-post-id="${id}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(1200);
+  }
 }
 /** 300 looks as a past week would have left them: scarf held them, hat didn't. A reload reads them. */
 async function pastLooks(page: Page) {
@@ -156,8 +185,94 @@ test("looks are kept, a seen post isn't in the next ranking, and a reload keeps 
   await expect.poll(async () => (await cardIds(page))[0]).toBe(first);
   await page.getByTestId("for-you-more").click();
   await page.getByTestId("for-you-refresh").click();
-  await page.getByTestId("update-ranking").click({ timeout: 15_000 });
   await expect.poll(async () => (await cardIds(page)).includes(first)).toBe(false);
+  await expect(page.getByTestId("update-ranking")).toHaveCount(0);
+});
+
+test("a new visit begins at the top with posts you haven't seen, and the next ranking comes in below them without a button", async ({ page }) => {
+  test.setTimeout(60_000);
+  const mock = await setup(page);
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  const old = (await ranked(page)).ids;
+  await lookAt(page, old.slice(0, 5));
+  mock.setPosts([...mock.posts.map((p) => ({ id: p.id, tags: ["pawpads", "toebeans", "solo"], artist: `artist_${p.id}` })), ...Array.from({ length: 5 }, (_, i) => ({ id: 3000 + i, tags: ["pawpads", "toebeans", "solo"], artist: `new_${i}`, favs: 900 }))]);
+  mock.searchDelay = (t) => (/order:score/.test(t) ? 1500 : 0);
+  await later(page, 45);
+  await firstRanked(page);
+  // at once, before the new ranking is in
+  await expect(page.getByTestId("for-you-status")).toHaveText("Finding new posts…");
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(10);
+  const top = await cardIds(page);
+  expect(top[0]).toBe(old.find((id) => !old.slice(0, 5).includes(id)));
+  expect(top.filter((id) => old.slice(0, 4).includes(id))).toEqual([]);
+  // I read on while it's made: the post in front stays where it is
+  await lookAt(page, top.slice(0, 2));
+  const place = () => page.locator(`[data-testid="post-card"][data-post-id="${top[1]}"]`).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const was = await place();
+  await expect.poll(async () => (await ranked(page)).ids.includes(3000), { timeout: 20_000 }).toBe(true);
+  await page.waitForTimeout(500);
+  expect(Math.abs((await place()) - was)).toBeLessThanOrEqual(2);
+  await expect(page.getByTestId("update-ranking")).toHaveCount(0);
+  const now = (await ranked(page)).ids;
+  expect(now.slice(0, 3)).toEqual(top.slice(0, 3));
+  expect(new Set(now).size).toBe(now.length);
+  // a reload goes on with it, at the same post
+  await leave(page);
+  await page.reload();
+  await firstRanked(page);
+  expect((await ranked(page)).ids.slice(0, 5)).toEqual(now.slice(0, 5));
+  await expect(page.locator(`[data-testid="post-card"][data-post-id="${top[1]}"]`)).toBeInViewport();
+});
+
+test("the app left open: back after half an hour is a new visit, back sooner isn't", async ({ page }) => {
+  await setup(page);
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  const old = (await ranked(page)).ids;
+  await lookAt(page, old.slice(0, 4));
+  /** Put the app away, and open it again `min` minutes later. */
+  const away = (min: number) =>
+    page.evaluate((ms) => {
+      const say = (state: string) => {
+        Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+      const now = Date.now;
+      say("hidden");
+      Date.now = () => now() + ms;
+      say("visible");
+    }, min * 60_000);
+  const opened = async () => (await ranked(page)).opened;
+  const first = await opened();
+  const y = await page.evaluate(() => window.scrollY);
+  await away(10);
+  await page.waitForTimeout(500);
+  expect(await opened()).toBe(first);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - y)).toBeLessThan(3);
+  await away(45);
+  await expect.poll(opened).toBeGreaterThan(first);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(10);
+  expect((await cardIds(page)).filter((id) => old.slice(0, 3).includes(id))).toEqual([]);
+  await expect(page.getByTestId("update-ranking")).toHaveCount(0);
+});
+
+test("a new visit whose ranking fails keeps what it began with, and says so", async ({ page }) => {
+  const mock = await setup(page);
+  await page.goto("/for-you");
+  await firstRanked(page);
+  await predList(page);
+  const old = (await ranked(page)).ids;
+  await lookAt(page, old.slice(0, 3));
+  mock.searchFails = (t) => /order:score/.test(t);
+  await later(page, 45);
+  await firstRanked(page);
+  await expect(page.getByTestId("for-you-status")).toContainText("Couldn't find new posts", { timeout: 30_000 });
+  expect((await cardIds(page)).length).toBeGreaterThan(0);
+  expect(await cardIds(page)).not.toContain(old[0]);
+  await expect(page.getByTestId("update-ranking")).toHaveCount(0);
 });
 
 test("Not interested takes the post out, Undo puts it back in its place, and it stays out after a reload", async ({ page }) => {
@@ -268,6 +383,7 @@ test("a sign-out deletes it all, Clear asks first, and no request ever carries i
 });
 
 test("people with your taste bring posts your tags wouldn't, through your own filters, and only once a week", async ({ page }) => {
+  test.setTimeout(60_000);
   const mock = await setup(page);
   const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
   // …and a dozen newer ones too well known to find anyone by: that my twins have them too is what earns them a say
@@ -292,12 +408,14 @@ test("people with your taste bring posts your tags wouldn't, through your own fi
   await page.getByTestId("for-you-refresh").click();
   await expect.poll(() => mock.searches.some((s) => /date:>=7_days_ago.* id:[\d,]+$/.test(s.tags)), { timeout: 15_000 }).toBe(true);
   expect(mock.searches.filter((s) => / id:/.test(s.tags)).every((s) => !s.tags.includes("5003"))).toBe(true);
-  await page.getByTestId("update-ranking").click({ timeout: 15_000 });
   // none of its tags are mine: twins brought it
-  await expect.poll(async () => (await cardIds(page)).includes(5001)).toBe(true);
-  expect(await cardIds(page)).not.toContain(5003);
+  await expect.poll(async () => (await ranked(page)).ids.includes(5001), { timeout: 15_000 }).toBe(true);
+  expect((await ranked(page)).ids).not.toContain(5003);
   // what brought it is said, on a list played back after a reload too
   const says = async () => {
+    // (it's below what was on screen when it came: the feed draws only what's near)
+    const { ids } = await ranked(page);
+    for (const id of ids.slice(0, ids.indexOf(5001) + 1)) await page.locator(`[data-testid="post-card"][data-post-id="${id}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.locator('[data-testid="post-card"][data-post-id="5001"]').getByTestId("card-image").click();
     await page.getByTestId("viewer-pic").waitFor();
     await page.keyboard.press("i");
@@ -373,10 +491,9 @@ test("its own fit is made in a worker, and long looks move the next ranking", as
   await looksLearned(page);
   await page.getByTestId("for-you-more").click();
   await page.getByTestId("for-you-refresh").click();
-  await page.getByTestId("update-ranking").click({ timeout: 15_000 });
+  // (what I'd come near stays above it)
+  await expect.poll(async () => (await ranked(page)).ids.slice(10, 20).every((id) => id % 2 === 1), { timeout: 15_000 }).toBe(true);
   await expect(page.getByTestId("update-ranking")).toHaveCount(0);
-  const top = (await cardIds(page)).slice(0, 4);
-  expect(top.every((id) => id % 2 === 1)).toBe(true);
 });
 
 test("what you stop at tonight moves only what's far below", async ({ page }) => {
@@ -414,21 +531,21 @@ test("compare: half the picks are plain For You's, counted by whose they were, a
   await page.getByTestId("pred-compare").click();
   await expect(page.getByTestId("pred-score")).toHaveText("Counts start with the next ranking.");
   await page.goBack();
-  await expect(page.getByTestId("update-ranking")).toContainText("Tune changed");
-  await page.getByTestId("update-ranking").click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!).teams?.today.length ?? 0), { timeout: 15_000 }).toBeGreaterThan(10);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!) as { ids: number[]; teams: { today: number[] } });
-  for (let i = 0; i < 6; i++) {
-    await page.locator(`[data-testid="post-card"][data-post-id="${saved.ids[i]}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!) as { ids: number[]; teams: { today: number[]; pred: number[] } });
+  // (what I'd come near before the comparison began is nobody's pick)
+  const both = [...saved.teams.today, ...saved.teams.pred];
+  const it = saved.ids.findIndex((id) => both.includes(id)) + 4;
+  expect(both).not.toContain(saved.ids[0]);
+  for (const id of saved.ids.slice(0, it + 1)) {
+    await page.locator(`[data-testid="post-card"][data-post-id="${id}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(500);
   }
-  await page.locator(`[data-testid="post-card"][data-post-id="${saved.ids[6]}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await page.waitForTimeout(500);
-  await page.locator(`[data-testid="post-card"][data-post-id="${saved.ids[6]}"]`).getByTestId("card-fav").click();
+  await page.locator(`[data-testid="post-card"][data-post-id="${saved.ids[it]}"]`).getByTestId("card-fav").click();
   await page.waitForTimeout(300);
   await page.getByTestId("open-tune").click();
   const score = page.getByTestId("pred-score");
-  const theirs = saved.teams.today.includes(saved.ids[6]);
+  const theirs = saved.teams.today.includes(saved.ids[it]);
   await expect(score).toHaveText(theirs ? /favorited 0 of \d posts from Pred mode, and 1 of \d from plain For You\. Too early to tell\./ : /favorited 1 of \d posts from Pred mode, and 0 of \d from plain For You\. Too early to tell\./, { timeout: 10_000 });
 });
 
@@ -451,12 +568,12 @@ test("compare: with your looks against without them, once they teach something, 
   await looksLearned(page);
   await expect(score).toHaveText("Counts start with the next ranking.");
   await page.goto("/for-you");
-  await page.getByTestId("update-ranking").click({ timeout: 15_000 });
   type Saved = { ids: number[]; teams?: { looks?: number[]; blind?: number[] } };
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("e6ss:v1:ranked:tester")!)) as Promise<Saved>;
   await expect.poll(async () => (await saved()).teams?.looks?.length ?? 0, { timeout: 15_000 }).toBeGreaterThan(5);
   const { ids, teams } = await saved();
-  expect(teams!.blind).toHaveLength(teams!.looks!.length);
+  // (picked in pairs; those I'd come near already stay where they were, as nobody's)
+  expect(Math.abs(teams!.blind!.length - teams!.looks!.length)).toBeLessThan(8);
   // a reload keeps whose each is
   await page.reload();
   await firstRanked(page);

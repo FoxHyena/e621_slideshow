@@ -100,6 +100,8 @@ export interface RankedList {
   /** (Pred mode's, while two rankings are compared) whose pick each post is */
   teams?: Partial<Record<Team, number[]>>;
   pred?: boolean;
+  /** (Pred mode's) when the visit it was opened for began: its place in the list is kept under this */
+  opened?: number;
 }
 
 /** Following's "new since" threshold for a session (UX §5), so a reload shows the same dots. */

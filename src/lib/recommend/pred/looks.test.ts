@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLUNG_MS, GridSeen, IDLE_MS, LookClock, SKIP_MS, TILE_MS, longLimits, saysOf, type Front, type Look } from "./looks";
+import { AWAY_MS, FLUNG_MS, GridSeen, IDLE_MS, LookClock, SKIP_MS, TILE_MS, longLimits, saysOf, type Front, type Look } from "./looks";
 
 const pic = (id: number, more: Partial<Front> = {}): Front => ({ id, s: "feed", m: "image", ...more });
 function clock() {
@@ -38,19 +38,81 @@ describe("the look clock", () => {
     c.front(null, 6000);
     expect(out[0].ms).toBe(1000);
   });
-  it("stops on a still picture nobody touches, and carries on with the next input", () => {
+  it("stops on a still picture nobody touches for a while, and carries on with the next input", () => {
     const { c, out } = clock();
     c.front(pic(1), 0);
-    c.touched(600_000);
-    c.front(null, 602_000);
-    expect(out[0].ms).toBe(IDLE_MS + 2000);
+    c.touched(90_000);
+    c.front(null, 92_000);
+    expect(out[0]).toMatchObject({ ms: IDLE_MS + 2000 });
+    expect(out[0].away).toBeUndefined();
   });
   it("lets a video run without input, by its length, replays capped", () => {
     const { c, out } = clock();
     c.front(pic(1, { m: "video", length: 60 }), 0);
     c.front(pic(2, { m: "video", length: 10 }), 45_000);
-    c.front(null, 345_000);
-    expect(out.map((l) => l.part)).toEqual([0.75, 2]);
+    c.front(pic(3, { m: "video", length: 200 }), 145_000);
+    c.front(null, 395_000);
+    expect(out.map((l) => [l.part, l.away])).toEqual([
+      [0.75, undefined],
+      [2, undefined],
+      [1.25, undefined],
+    ]);
+  });
+  it("a page left open says nothing of the post it was left on, whatever kind it is", () => {
+    for (const m of ["image", "gif", "video"] as const) {
+      const { c, out } = clock();
+      c.front(pic(1, { m, length: m === "video" ? 10 : undefined }), 0);
+      c.touched(1000);
+      // (what else changes on screen meanwhile isn't someone there)
+      c.setCovered(false, 20_000);
+      c.setVisible(true, 40_000);
+      c.touched(1000 + AWAY_MS);
+      c.front(null, 1500 + AWAY_MS);
+      expect(out).toHaveLength(1);
+      expect(out[0]).toMatchObject({ ms: 1500, away: true });
+      expect(saysOf(out[0], longLimits([]))).toBeNull();
+    }
+  });
+  it("…also when the phone locks itself, long before that; not when you go", () => {
+    const left = clock();
+    left.c.front(pic(1), 0);
+    left.c.setVisible(false, IDLE_MS + 500);
+    left.c.soFar(IDLE_MS + 500);
+    // (nobody looked at it at all, so it wasn't seen either)
+    expect(left.out).toEqual([]);
+    const went = clock();
+    went.c.front(pic(1), 0);
+    went.c.setVisible(false, 12_000);
+    went.c.soFar(12_000);
+    expect(went.out[0].ms).toBe(12_000);
+    expect(saysOf(went.out[0], longLimits([]))).toBe("long");
+  });
+  it("what you did there, or how long you looked before and after, still counts", () => {
+    const { c, out } = clock();
+    c.front(pic(1), 0);
+    c.touched(5000);
+    c.did("fav", 900_000);
+    c.front(pic(2), 901_000);
+    c.touched(909_000);
+    c.touched(909_000 + 2 * AWAY_MS);
+    c.front(null, 910_000 + 2 * AWAY_MS);
+    expect(out.map((l) => [l.ms, l.away, saysOf(l, longLimits([]))])).toEqual([
+      [6000, true, "long"],
+      [9000, true, "long"],
+    ]);
+  });
+  it("takes back time already counted, once nobody turns out to have been there", () => {
+    const { c, out } = clock();
+    c.front(pic(1), 0);
+    c.soFar(10_000);
+    c.touched(AWAY_MS);
+    c.front(null, AWAY_MS);
+    expect(out.map((l) => l.ms)).toEqual([10_000, 0]);
+  });
+  it("a look the page was left open on doesn't move how long is long", () => {
+    const own = (away?: true): Look[] => Array.from({ length: 40 }, (_, i) => ({ id: i, at: i, s: "feed", m: "image", ms: 100, ...(away && { away }) }));
+    expect(longLimits(own())(own()[0])).toBe(100);
+    expect(longLimits(own(true))(own()[0])).toBe(6000);
   });
   it("a fling is not a look, unless you did something", () => {
     const { c, out } = clock();

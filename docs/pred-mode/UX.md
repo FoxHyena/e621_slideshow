@@ -14,7 +14,7 @@ favorites, and what else they favorited."
 Without Remember the row's line ends "That goes when you close this tab." While it is on, an unset Date chip says "New and older" in place of "Last 7 days". Turning it off stops the noting; what it kept stays until Clear or sign-out.
 It belongs to who turned it on: a sign-out, or signing in as someone else, turns it off.
 
-Turning it on or off: For You offers **Update ranking · Pred mode on** (or off); nothing moves until it's tapped.
+Turning it on or off: For You offers **Update ranking · Pred mode on** (or off); nothing moves until it's tapped. That is the only time: with Pred mode on, a visit begins with new posts, and a change in Tune is taken below what you've come near ("Finding new posts…").
 Signed out, or on a share link's sign-in: no row, as with the rest of Tune.
 
 ## Settings › For You, while it's on or has kept anything
@@ -25,7 +25,7 @@ Signed out, or on a share link's sign-in: no row, as with the rest of Tune.
 
 Clear asks first: "Clear what Pred mode learned? Posts you've seen or hidden can show up again. Your favorites stay." The question takes
 the row's place, whole, over **Keep it** and **Clear it**, so a double tap on Clear never lands on its yes. Keep it (or Escape) puts the focus back on Clear. Then the toast "Cleared", the focus on the
-count above it, and For You offers Update ranking. Storage unavailable: "This browser won't keep it, so it starts fresh each visit."
+count above it, and For You ranks again by itself. Storage unavailable: "This browser won't keep it, so it starts fresh each visit."
 No time, rate or per-day figure anywhere.
 
 ## In For You

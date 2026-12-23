@@ -31,6 +31,7 @@ import { underRow } from "@/shell/rowMenu";
 import { Sheet, SheetClose } from "@/shell/Sheet";
 import { DevSlot } from "@/state/dev";
 import { getPrefs } from "@/state/prefs";
+import { predStore } from "@/state/pred";
 import { getRec, reasonsOf, reasonTags, shownMarksOf, shownListOf } from "@/state/rec";
 import type { Why as PredWhy } from "@/lib/recommend/pred/why";
 import { getSession } from "@/state/session";
@@ -288,7 +289,7 @@ export function PlayerInfoSheet({ post, base }: { post: Post; base: Entry }) {
     if (action === "pin") {
       if (getRec().store.get().overrides.pinned.includes(tag)) return void toast(named(`${tag.replaceAll("_", " ")} is already pinned`, tag.replaceAll("_", " ")));
       getRec().togglePin(tag);
-      return void toast(named(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`, tag.replaceAll("_", " ")));
+      return void toast(named(`Pinned ${tag.replaceAll("_", " ")}. ${predStore.get().pred ? "It counts from the next ranking." : "Update ranking to use it."}`, tag.replaceAll("_", " ")));
     }
     // an Inkbunny feed opened with Inkbunny off turns it on first, with its toast (UX §13); if it can't, nothing more happens
     if (site === "ib" && !(await ensureInkbunnyOn())) return;

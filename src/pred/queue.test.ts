@@ -109,7 +109,7 @@ describe("Pred mode's queue", () => {
     const kept = { ...emptyKept("e"), no: { 1: { at: NOW, feats: [] } } };
     const filter = { media: { image: true, gif: true, video: true }, rules: [], ctx: {} } as never;
     let now: Kept = kept;
-    const q = new PredListQueue(() => now, null, { ids: [1, 2, 3, 4] }, async () => [post(1), post(2, ["fox", "young"], { rating: "e" }), post(3), post(4)], filter);
+    const q = new PredListQueue(() => now, null, { ids: [1, 2, 3, 4] }, { muted: new Set() }, async () => [post(1), post(2, ["fox", "young"], { rating: "e" }), post(3), post(4)], filter);
     // said in another tab before this batch came
     now = { ...kept, no: { ...kept.no, 4: { at: NOW, feats: [] } } };
     await q.ensure(0);
@@ -307,6 +307,83 @@ describe("older posts mixed in", () => {
   });
 });
 
+describe("a newer ranking going on from the list on show", () => {
+  const list = (from: number, n: number, over: (i: number) => object = () => ({})) => Array.from({ length: n }, (_, i) => post(from + i, ["fox"], { tags: { general: ["fox"], artist: [`a${from + i}`] }, ...over(i) }));
+  const ranked = async (found: ReturnType<typeof post>[], how: Partial<PredOptions> = {}, k = emptyKept("e")) => {
+    const q = make({ found }).pred(k, how);
+    await q.ensure();
+    return q;
+  };
+
+  it("keeps what you've come near, in its order, and puts the rest after it without repeats", async () => {
+    const was = await ranked(list(1, 40));
+    const shown = ids(was);
+    was.reached(5, 2);
+    const next = await ranked(list(20, 60));
+    const alone = ids(next);
+    next.follow(was.head());
+    // the sixth and two screens (of three at least) after it
+    expect(ids(next).slice(0, 12)).toEqual(shown.slice(0, 12));
+    expect(new Set(ids(next)).size).toBe(ids(next).length);
+    expect(ids(next).slice(12)).toEqual(alone.filter((id) => !shown.slice(0, 12).includes(id)));
+    // and it is still a list of its own: a post leaves it, comes back, and what's near stays put
+    next.dismiss(e6Id(shown[1]));
+    expect(ids(next)[1]).toBe(shown[2]);
+    next.undismiss(e6Id(shown[1]));
+    expect(ids(next)[1]).toBe(shown[1]);
+    expect(next.matchFor(e6Id(shown[0]))).toBeDefined();
+  });
+  it("leaves out what you've seen since it began, and holds an artist to the limit across the join", async () => {
+    let kept = emptyKept("e");
+    const same = (i: number) => ({ tags: { general: ["fox"], artist: [i < 4 ? "one" : `x${i}`] } });
+    const next = make({ found: list(100, 30, same) });
+    const q = new PredQueue({ kept: () => kept, votes: [], looks: null, pinned: new Set() }, ...next.args);
+    await q.ensure();
+    kept = { ...kept, seen: { 110: [NOW, 1, 1] } };
+    q.follow({ posts: list(1, 2, () => ({ tags: { general: ["fox"], artist: ["one"] } })), kinds: new Map([[1, "twins"]]) });
+    expect(ids(q)).not.toContain(110);
+    expect(ids(q).slice(2, 19).filter((id) => id < 104)).toEqual([]);
+    expect(ids(q).filter((id) => id >= 100 && id < 104)).toHaveLength(4);
+    expect(q.kinds.get(1)).toBe("twins");
+  });
+  it("while comparing, what was already near is nobody's pick, and every other post is one side's", async () => {
+    const was = await ranked(list(1, 40));
+    was.reached(3, 2);
+    const next = await ranked(list(1, 60), { coin: (r) => r % 2 === 0 });
+    const head = ids(was).slice(0, 10);
+    next.follow(was.head());
+    expect(ids(next).slice(0, 10)).toEqual(head);
+    expect(head.some((id) => next.teams!.has(id))).toBe(false);
+    expect(ids(next).slice(10).every((id) => next.teams!.has(id))).toBe(true);
+    const by = ids(next).slice(10, 30).map((id) => next.teams!.get(id));
+    expect(Math.abs(by.filter((t) => t === "today").length - 10)).toBeLessThanOrEqual(5);
+  });
+  it("from nothing seen yet, is the newer one whole", async () => {
+    const [was, next] = [await ranked(list(1, 10)), await ranked(list(50, 10))];
+    const alone = ids(next);
+    next.follow(was.head());
+    expect(ids(next)).toEqual(alone);
+  });
+  it("a kept list hands over the same way, and leaves out what was muted or favorited since", async () => {
+    const all = [post(1), post(2, ["fox", "hat"]), post(3, ["fox"], { stats: { ...post(3).stats, is_favorited: true } }), post(4), post(5)];
+    const { args } = make();
+    const open = async (fresh: boolean) => {
+      const q = new PredListQueue(() => emptyKept("e"), null, { ids: [1, 2, 3, 4, 5], by: [[4, "try"]] }, { muted: new Set(["hat"]), fresh }, async () => all, args[3]);
+      await q.ensure(0);
+      return q;
+    };
+    expect(ids(await open(false))).toEqual([1, 3, 4, 5]);
+    const q = await open(true);
+    expect(ids(q)).toEqual([1, 4, 5]);
+    expect(q.every()).toEqual([1, 2, 3, 4, 5]);
+    q.reached(0, 1);
+    const next = await ranked(list(50, 10));
+    next.follow(q.head());
+    expect(ids(next).slice(0, 3)).toEqual([1, 4, 5]);
+    expect(next.kinds.get(4)).toBe("try");
+  });
+});
+
 describe("tonight's mood in the list, and the comparison", () => {
   const found = Array.from({ length: 60 }, (_, i) => post(i + 1, ["fox"], { tags: { general: ["fox", i % 2 ? "scarf" : "hat"], artist: [`a${i}`] } }));
   const scarf = moodOf(Array.from({ length: 12 }, (_, i) => ({ feats: ["scarf"], said: i % 3 ? ("long" as const) : null, fav: false })));
@@ -384,7 +461,7 @@ describe("tonight's mood in the list, and the comparison", () => {
 
     // and a reload knows whose each was
     const saved = { looks: of("looks"), blind: of("blind") };
-    const back = new PredListQueue(() => emptyKept("e"), looks, { ids: ids(q), teams: saved }, async () => found, m.args[3]);
+    const back = new PredListQueue(() => emptyKept("e"), looks, { ids: ids(q), teams: saved }, { muted: new Set() }, async () => found, m.args[3]);
     expect([...back.teams!].sort()).toEqual([...q.teams!].sort());
   });
 });

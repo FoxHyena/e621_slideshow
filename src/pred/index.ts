@@ -8,7 +8,10 @@ import { e6Number } from "@/lib/ib/ids";
 import { features } from "@/lib/recommend/learn";
 import { looksSay } from "@/lib/recommend/pred/model";
 import { OLD_DEEP, OLD_ENOUGH, OLD_PAGES, oldQueries, topArtists } from "@/lib/recommend/pred/old";
+import { isDone } from "@/lib/recommend/pred/memory";
 import { isExcluded } from "@/lib/recommend/pred/young";
+import type { SlideQueue } from "@/lib/slideshow/queue";
+import { VISIT_MS } from "@/state/pred";
 import { getRec, shownTeamOf } from "@/state/rec";
 import { openTonight } from "./tonight";
 import { openTwins, sayOf, twinApi } from "./twinSync";
@@ -18,12 +21,14 @@ import type { Overrides } from "@/lib/recommend/weights";
 import type { SearchSettings } from "@/lib/settings";
 import type { RankedList } from "@/lib/storage";
 import type { Credentials } from "@/lib/e621/client";
-import { PredListQueue, PredQueue, type PredOptions, type QueueArgs, type ReplayArgs } from "./queue";
+import { PredListQueue, PredQueue, type Replay, type PredOptions, type QueueArgs, type ReplayArgs } from "./queue";
 
 /** In no other chunk: a test looks for it to prove that nothing of this was fetched with the switch off. */
 export const PRED_MARK = "pred-mode-chunk";
 
 const TWINS_CHECK_MS = 30 * 60_000;
+/** Unseen posts a new visit needs to begin with; with fewer, it waits for its own ranking. */
+const BEGIN_MIN = 10;
 
 /** what the search for older posts to mix in is made from (old.ts) */
 export interface OldFrom {
@@ -45,7 +50,15 @@ export interface Pred {
   /** a new ranking, from the arguments today's queue takes */
   rank(how: Pick<PredOptions, "pinned" | "older"> & { compare?: boolean | "looks"; old?: OldFrom }, ...args: QueueArgs): PredQueue;
   /** a saved one, from the arguments the restored list takes */
-  replay(saved: Pick<RankedList, "ids" | "by" | "teams">, ...rest: ReplayArgs): PredListQueue;
+  replay(saved: Pick<RankedList, "ids" | "by" | "teams">, how: Replay, ...rest: ReplayArgs): PredListQueue;
+  /** whether this is still the visit its last look was in (then you go on where you were) */
+  sameVisit(now?: number): boolean;
+  /** a ranking's posts you haven't seen, in its order: what a new visit begins with while the next is made. Null: too few to begin with */
+  unseen(ids: readonly number[]): number[] | null;
+  /** `next` takes over from `was` below what its reader has come near */
+  goOn(was: SlideQueue, next: SlideQueue): void;
+  /** the ids of a list: all of one of its own, loaded or not */
+  idsOf(q: SlideQueue): readonly number[];
   /** "Not interested": out of the list, remembered, and undone by the function it answers */
   notInterested(post: Post): () => void;
   stop(): Promise<void>;
@@ -107,7 +120,17 @@ export async function startPred({ name, id, creds, remember }: Account, wanted: 
       const coin = compare ? (round: number) => (flips[round] ??= Math.random() < 0.5) : undefined;
       return list(new PredQueue({ ...how, old, coin, against: compare === "looks" ? compare : undefined, kept: log.store.get, ...byTwins(), looks: taste.store.get()?.looks ?? null }, ...args));
     },
-    replay: (saved, ...rest) => list(new PredListQueue(log.store.get, taste.store.get()?.looks ?? null, saved, ...rest)),
+    replay: (saved, how, ...rest) => list(new PredListQueue(log.store.get, taste.store.get()?.looks ?? null, saved, how, ...rest)),
+    sameVisit: (now = Date.now()) => now - (log.store.get().looks.at(-1)?.at ?? 0) < VISIT_MS,
+    unseen(ids) {
+      const kept = log.store.get();
+      const left = ids.filter((id) => !isDone(kept, id));
+      return left.length < BEGIN_MIN ? null : left;
+    },
+    goOn(was, next) {
+      if (next instanceof PredQueue && (was instanceof PredQueue || was instanceof PredListQueue)) next.follow(was.head());
+    },
+    idsOf: (q) => (q instanceof PredQueue || q instanceof PredListQueue ? q.every() : q.posts.map((p) => e6Number(p.id))),
     notInterested(post) {
       log.no(post);
       if (!isExcluded(post)) tonight.no(e6Number(post.id), features(post));

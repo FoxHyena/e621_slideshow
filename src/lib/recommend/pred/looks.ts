@@ -20,6 +20,8 @@ export interface Look {
   /** a video: seconds watched over its length, at most VIDEO_MAX */
   part?: number;
   did?: Did[];
+  /** the page was left open on it for a while: that time isn't in `ms`, so a short look doesn't mean passing on it */
+  away?: true;
   /** its place in the list */
   n?: number;
   /** what put it there: whose pick it was while two rankings are compared, a twin, a try, or none of For You's */
@@ -39,8 +41,10 @@ export interface Front {
 
 /** Less than this in front of you wasn't seen: a fling. */
 export const FLUNG_MS = 300;
-/** A still picture with no input for this long: you've put the phone down. */
+/** With no input, a still picture counts this long at most; one that moves by itself, longer (`handsOff`). */
 export const IDLE_MS = 30_000;
+/** No input for this long, and nobody was there: none of that time counts. Someone looking on hands-off does something sooner. */
+export const AWAY_MS = 120_000;
 export const VIDEO_MAX = 2;
 /** Next pressed in Play this soon: skipped. Later, it's just moving on. */
 export const SKIP_MS = 2500;
@@ -51,7 +55,15 @@ interface Open extends Front {
   at: number;
   ms: number;
   did: Did[];
+  /** of `ms`, what was counted since the last input: taken back if nobody turns out to have been there */
+  quiet: number;
+  away: boolean;
+  /** told so far already: what is taken back since has to be told too */
+  told: boolean;
 }
+
+/** How long this can be looked at without touching anything. */
+const handsOff = (f: Front) => (f.m === "image" ? IDLE_MS : Math.max(2 * IDLE_MS, f.m === "video" ? VIDEO_MAX * 1000 * (f.length ?? 0) : 0));
 
 /** Times one post at a time: whatever is in front, while the page is visible and nothing covers it. */
 export class LookClock {
@@ -79,7 +91,7 @@ export class LookClock {
     }
     this.close(now);
     if (!f) return;
-    this.open = { ...f, at: now, ms: 0, did: [] };
+    this.open = { ...f, at: now, ms: 0, did: [], quiet: 0, away: false, told: false };
     this.input = now;
     this.start(now);
   }
@@ -97,18 +109,25 @@ export class LookClock {
   touched(now: number) {
     this.settle(now);
     this.input = now;
+    if (this.open) this.open.quiet = 0;
     this.start(now);
   }
 
+  /** (A phone nobody touches locks itself: hidden after so long with no input is that, not someone going on.) */
   setVisible(on: boolean, now: number) {
-    this.settle(now);
+    if (on === this.visible) return;
+    this.settle(now, !on);
+    if (this.open) this.open.quiet = 0;
     this.visible = on;
     if (on) this.input = now;
     this.start(now);
   }
 
   setCovered(on: boolean, now: number) {
+    // (said again at every change on screen, which isn't someone being there)
+    if (on === this.covered) return;
     this.settle(now);
+    if (this.open) this.open.quiet = 0;
     this.covered = on;
     if (!on) this.input = now;
     this.start(now);
@@ -124,7 +143,7 @@ export class LookClock {
 
   /** The look so far, which may be all there is (the page is going): told again, longer, if it goes on (memory.ts keeps the last). */
   soFar(now: number) {
-    this.settle(now);
+    this.settle(now, true);
     this.tell(this.open);
     this.start(now);
   }
@@ -134,11 +153,13 @@ export class LookClock {
     const timed = o.s !== "play" && o.s !== "grid";
     // Play turns by itself: only what you did there says anything
     if (o.s === "play" && o.did.length === 0) return;
-    if (timed && o.ms < FLUNG_MS && o.did.length === 0) return;
+    if (timed && o.ms < FLUNG_MS && o.did.length === 0 && !o.told) return;
+    o.told = true;
     const l: Look = { id: o.id, at: o.at, s: o.s, m: o.m };
     if (timed) l.ms = Math.round(o.ms);
     if (timed && o.m === "video" && o.length) l.part = Math.min(VIDEO_MAX, Math.round((o.ms / 1000 / o.length) * 100) / 100);
     if (o.did.length) l.did = [...o.did];
+    if (o.away) l.away = true;
     if (o.n !== undefined) l.n = o.n;
     if (o.by) l.by = o.by;
     this.emit(l);
@@ -148,13 +169,21 @@ export class LookClock {
     if (this.since === null && this.open && this.visible && !this.covered) this.since = now;
   }
 
-  /** Add what has passed since the clock last ran, no further than a still picture's idle limit. */
-  private settle(now: number) {
+  /** Add what has passed since the clock last ran, as far as someone was there for it. `leaving`: the page is going out of sight. */
+  private settle(now: number, leaving = false) {
     const o = this.open;
     if (this.since === null) return;
     if (o) {
-      const until = o.m === "video" || o.m === "gif" ? now : Math.min(now, this.input + IDLE_MS);
-      o.ms += Math.max(0, until - this.since);
+      const most = handsOff(o);
+      if (now - this.input >= (leaving ? most : Math.max(AWAY_MS, most))) {
+        o.ms -= o.quiet;
+        o.quiet = 0;
+        o.away = true;
+      } else {
+        const add = Math.max(0, Math.min(now, this.input + most) - this.since);
+        o.ms += add;
+        o.quiet += add;
+      }
     }
     this.since = null;
   }
@@ -198,7 +227,8 @@ export function longLimits(looks: readonly Look[]): (l: Look) => number {
   const by = new Map<string, number[]>();
   for (const l of looks) {
     const x = lengthOf(l);
-    if (x === null) continue;
+    // (one the page was left open on says how long they looked at least, not how long)
+    if (x === null || l.away) continue;
     const k = kindOf(l);
     const xs = by.get(k);
     if (xs) xs.push(x);
@@ -227,5 +257,5 @@ export function saysOf(l: Look, limit: (l: Look) => number): Said {
   if (x === null) return null;
   // (at the limit counts: videos stop at VIDEO_MAX, so someone who replays most of them has it as their limit)
   if (x >= limit(l)) return "long";
-  return l.s === "feed" && x < limit(l) * PASS_AT ? "pass" : null;
+  return l.s === "feed" && !l.away && x < limit(l) * PASS_AT ? "pass" : null;
 }

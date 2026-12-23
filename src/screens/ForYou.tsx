@@ -23,15 +23,15 @@ import { storage, type RankedList } from "@/lib/storage";
 import { ChipsRow, FilterSheet, type ChipId } from "@/feed/Chips";
 import { PullToRefresh } from "@/feed/PullToRefresh";
 import { getNav, openSheetName } from "@/nav/history";
-import { isLocked, setLockedY, whenUnlocked } from "@/nav/scroll";
+import { isLocked, setLockedY, startAtTop, whenUnlocked } from "@/nav/scroll";
 import { useScreen } from "@/shell/context";
 import { TitleRow } from "@/shell/TitleRow";
 import { Dropdown } from "@/shell/Dropdown";
 import { SheetAction } from "@/shell/Sheet";
 import { getFeeds, type Feed, type FeedSpec } from "@/state/feeds";
 import { getPrefs } from "@/state/prefs";
-import { needPred, predStore, useKept, useTaste } from "@/state/pred";
-import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, setShownList, settling, staleOf, staleWords, weightsOf, type Reasons, type RecState } from "@/state/rec";
+import { needPred, predStore, useKept, useTaste, VISIT_MS } from "@/state/pred";
+import { getRec, impliedOf, inputsOf, learnedOf, reasonsOf, reasonTags, setShownMarks, setShownList, settling, staleOf, staleWords, tunedSince, weightsOf, type Reasons, type RecState } from "@/state/rec";
 import { getSession } from "@/state/session";
 import { DevList, DevTop, setDev, useDev } from "@/state/dev";
 import { shallow, useStore } from "@/state/store";
@@ -68,6 +68,12 @@ interface Choice {
   restore: RankedList | null;
   /** Pred mode's (docs/pred-mode): decided when it's made, so the switch moves nothing until Update ranking */
   pred: boolean;
+  /** Pred mode's: when this visit began. Its rankings take over from one another in place, so they share a view and a reading place */
+  opened?: number;
+  /** `restore` is what a new visit begins with: unseen posts of an earlier ranking, while the next is made */
+  begin?: boolean;
+  /** the switch was on, but this is a list made without: its code or first fit wasn't there yet, now or when it was saved */
+  early?: boolean;
 }
 
 /** A ranking made beside the list on show, to take its place. */
@@ -79,7 +85,7 @@ interface Rerank extends Choice {
 }
 
 /** The feed key of a ranking: how For You finds it in the registry again. */
-const keyOf = (c: Choice): string => JSON.stringify(c.restore ? ["for-you:saved", c.filterKey, c.restore.at] : ["for-you", c.filterKey, c.inputs, c.nonce]);
+const keyOf = (c: Choice): string => JSON.stringify(c.restore ? ["for-you:saved", c.filterKey, c.restore.at, ...(c.begin ? [c.opened] : [])] : ["for-you", c.filterKey, c.inputs, c.nonce]);
 
 /** How long a ranking waits for the favorites check, and for what new ones teach once it's in, before it goes without. */
 const CHECK_MS = 8_000;
@@ -97,6 +103,8 @@ const byTeam = (ids: number[], teams: NonNullable<SlideQueue["teams"]>): RankedL
 };
 /** …and longer for the ranking it saved: played back without it, that list has no reasons and "Not interested" can't reach it. */
 const PRED_SAVED_MS = 12_000;
+/** A visit in Pred mode doesn't begin with a ranking older than this: its week is over. */
+const BEGIN_MS = 7 * 24 * 3600_000;
 /** The rankings of other filters kept, so a chip undone brings its list back. */
 const PAST_KEPT = 2;
 /** Within this much of the top, a ranking asked for swaps in by itself. */
@@ -274,12 +282,22 @@ export function ForYouScreen() {
       return !!f && ((f instanceof RecommendedQueue ? f.complete : f.exhausted) || (!!c.restore && f.posts.length > 0)) && !f.error && recent(rankedAtOf(f));
     };
     const saved = storage.loadRanked(name);
-    const fresh = saved && saved.key === filterKey && recent(saved.at) ? saved : null;
+    // Pred mode's goes on while the visit does, however old; a new visit begins with what's unseen of it, at the top, and a new ranking beside it
+    const theirs = pred && saved?.pred && saved.key === filterKey ? saved : null;
+    // eslint-disable-next-line react-hooks/purity -- as above
+    const today = Date.now();
+    // (a reload can come before a look was kept: what was ranked or opened just now is this visit's, too)
+    const goesOn = !!theirs && (choice !== null || pred!.sameVisit(today) || today - Math.max(theirs.at, theirs.opened ?? 0) < VISIT_MS);
+    const unseen = theirs && !goesOn && today - theirs.at < BEGIN_MS ? pred!.unseen(theirs.ids) : null;
+    const begin = unseen && { ...theirs!, ids: unseen, opened: today };
+    const fresh = theirs ? (goesOn ? theirs : begin) : saved && saved.key === filterKey && recent(saved.at) ? saved : null;
     const kept = past.find((c) => c.filterKey === filterKey && finished(c));
     if (kept || fresh || choice || !holdFirst) {
-      setChoice(kept ?? { filterKey, inputs: fresh ? fresh.inputs : inputs, nonce: nextNonce(), restore: fresh, pred: fresh ? !!fresh.pred && !!pred : !!pred });
+      const as = fresh ? !!fresh.pred && !!pred : !!pred;
+      setChoice(kept ?? { filterKey, inputs: fresh ? fresh.inputs : inputs, nonce: nextNonce(), restore: fresh, pred: as, ...(as && { opened: fresh?.opened ?? today, begin: !!begin }), early: predOn && !as });
       setPast([...(choice && finished(choice) ? [choice] : []), ...past.filter((c) => c.filterKey !== filterKey)].slice(0, PAST_KEPT));
-      setRefresh(null);
+      // (begun with an earlier one, or gone on with one that's a while old: the next is made beside it)
+      setRefresh(!kept && theirs && fresh && (begin || !recent(theirs.at)) ? { filterKey, inputs, nonce: nextNonce(), restore: null, pred: true, opened: fresh.opened ?? today, wait: true, auto: true } : null);
     }
   }
   // ranking again starts once the favorites are checked, with what the profile holds by then (there is a list to look at: it can wait longer)
@@ -298,7 +316,7 @@ export function ForYouScreen() {
         keyOf(c),
         (onChange, rules) => {
           const args = [fetch, { media: applied.media, rules, ctx }, onChange, saved.at] as const;
-          return c.pred && pred ? pred.replay(saved, ...args) : new IdListQueue(saved.ids, ...args);
+          return c.pred && pred ? pred.replay(saved, { muted: new Set(r.overrides.muted), fresh: c.begin }, ...args) : new IdListQueue(saved.ids, ...args);
         },
         { keep: true },
       );
@@ -399,8 +417,17 @@ export function ForYouScreen() {
     if (at === null) return;
     const { kinds, teams } = q as SlideQueue;
     const ids = q.posts.slice(0, RANKED_MAX).map((p) => e6Number(p.id));
-    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) }) });
+    storage.saveRanked(name, { key: choice.filterKey, inputs: choice.inputs, ids, at, qw: q.weight, ...(choice.pred && { pred: true, opened: choice.opened, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) }) });
   }, [done, q, choice, name, qw, left, moved, predEpoch]);
+  // What a new visit began with is the one to go on with after a reload, until the next is ready.
+  useEffect(() => {
+    if (choice?.begin && choice.restore && name && getSession().store.get().remember) storage.saveRanked(name, choice.restore);
+  }, [choice, name]);
+  // …and it begins at the top, whatever place the tab or a reload had kept.
+  const began = choice?.begin ? choice.opened : undefined;
+  useLayoutEffect(() => {
+    if (began) startAtTop(entry.key);
+  }, [began]); // eslint-disable-line react-hooks/exhaustive-deps
   // For You's feeds are never evicted (a ranking is costly to redo): drop the ones left behind (new
   // filters, a swap, a dropped refresh), stopping any still fetching, so the same key would make a
   // new ranking instead of handing back a stopped one.
@@ -420,7 +447,8 @@ export function ForYouScreen() {
   useEffect(() => {
     if (!restoreFailed || !choice?.restore || !name) return;
     storage.saveRanked(name, null);
-    setChoice({ ...choice, inputs: inputsRef.current, nonce: nextNonce(), restore: null, pred: !!pred });
+    setChoice({ ...choice, inputs: inputsRef.current, nonce: nextNonce(), restore: null, begin: false, pred: !!pred });
+    if (choice.pred) setRefresh(null);
   }, [restoreFailed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextReady = !!next && (next.queue as RecommendedQueue).complete && !next.queue.error;
@@ -442,14 +470,32 @@ export function ForYouScreen() {
   const at = q ? rankedAtOf(q) : null;
 
   const swap = () => {
-    if (refresh) setChoice({ filterKey: refresh.filterKey, inputs: refresh.inputs, nonce: refresh.nonce, restore: null, pred: refresh.pred });
+    if (refresh) setChoice({ filterKey: refresh.filterKey, inputs: refresh.inputs, nonce: refresh.nonce, restore: null, pred: refresh.pred, opened: refresh.opened });
     setRefresh(null);
   };
+  /** Both Pred mode's: the new one takes over below what you've come near, and nothing on show moves. */
+  const inPlace = !!pred && !!choice?.pred && !!refresh?.pred && refresh.opened === choice.opened;
   /** Rank again beside the list on show, with any favorites given since the last sync. */
   const rerank = (auto: boolean) => {
     if (!choice) return;
     if (!auto || rec.behind()) rec.resync();
-    setRefresh({ filterKey: choice.filterKey, inputs: inputsRef.current, nonce: nextNonce(), restore: null, pred: !!pred, wait: true, auto });
+    setRefresh({ filterKey: choice.filterKey, inputs: inputsRef.current, nonce: nextNonce(), restore: null, pred: !!pred, ...(pred && { opened: (choice.pred && choice.opened) || Date.now() }), wait: true, auto });
+  };
+  /** Pred mode: a new visit, at the top, with what you haven't seen of this list, and the next ranking beside it (`again`). */
+  const reopen = (again: boolean) => {
+    if (!choice || !pred || !q) return;
+    const ids = pred.unseen(pred.idsOf(q));
+    const opened = Date.now();
+    const next = { filterKey: choice.filterKey, inputs: inputsRef.current, nonce: nextNonce(), restore: null, pred: true, opened };
+    if (again) rec.resync();
+    if (!ids) setChoice(next);
+    else {
+      const { kinds, teams } = q as SlideQueue;
+      const restore: RankedList = { key: choice.filterKey, inputs: choice.inputs, ids, at: at ?? opened, qw: choice.restore ? choice.restore.qw : (q as RecommendedQueue).weight, pred: true, opened, by: ids.flatMap((id) => (kinds?.has(id) ? [[id, kinds.get(id)!]] : [])), ...(teams && { teams: byTeam(ids, teams) }) };
+      setChoice({ ...choice, nonce: nextNonce(), restore, opened, begin: true });
+    }
+    setRefresh(ids && again ? { ...next, wait: true, auto: true } : null);
+    startAtTop(entry.key);
   };
   const update = () => {
     if (nextReady) swap();
@@ -467,13 +513,20 @@ export function ForYouScreen() {
     swapNow.current = swap;
   });
   const due = nextReady && !!refresh?.auto && visible;
+  const joinNow = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    joinNow.current = inPlace && q && next ? () => pred.goOn(q, next.queue) : null;
+  });
   useEffect(() => {
     if (!due) return;
     let on = true;
     void (async () => {
       while (isLocked()) await whenUnlocked();
       if (!on) return;
-      if (window.scrollY <= NEAR_TOP) swapNow.current();
+      if (joinNow.current) {
+        joinNow.current();
+        swapNow.current();
+      } else if (window.scrollY <= NEAR_TOP) swapNow.current();
       else setRefresh((x) => x && { ...x, auto: false });
     })();
     return () => {
@@ -485,17 +538,55 @@ export function ForYouScreen() {
   useEffect(() => {
     if (visible && canRank && rec.behind() === "added") rec.resync();
   }, [visible, canRank, rec]);
+  // Pred mode has no Update ranking: a change in Tune, or its own code and fit coming in after a first list made without them, ranks
+  // again by itself. New favorites wait for the next visit: they come all the time, and every ranking asks e621 for a lot.
+  const own = !!pred && !!choice?.pred;
+  const tuned = own && canRank && !predWait && !r.syncing && (otherWeight || tunedSince(choice.inputs, inputs));
+  const askSelf = visible && (tuned || (!!pred && !!choice?.early && canRank && !ranking)) && (!refresh || (nextFailed && refresh.inputs !== inputs));
+  const rerankNow = useRef(rerank);
+  const reopenNow = useRef(reopen);
+  useEffect(() => {
+    rerankNow.current = rerank;
+    reopenNow.current = reopen;
+  });
+  useEffect(() => {
+    if (askSelf) rerankNow.current(true);
+  }, [askSelf]);
+  // Back after long enough away, the app left open: a new visit, too. Not under the player or a sheet: something there is being looked at.
+  const gone = useRef(0);
+  useEffect(() => {
+    if (!visible || !own) return;
+    const back = () => {
+      const away = gone.current ? Date.now() - gone.current : 0;
+      gone.current = 0;
+      // (on another screen all that time, but looking at posts there: still the same visit)
+      if (away >= VISIT_MS && !isLocked() && !predStore.get().pred?.sameVisit()) reopenNow.current(true);
+    };
+    const seen = () => {
+      if (document.visibilityState === "visible") back();
+      else gone.current ||= Date.now();
+    };
+    seen();
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      document.removeEventListener("visibilitychange", seen);
+      gone.current ||= Date.now();
+    };
+  }, [visible, own]);
   const again = !!refresh && !nextReady && !nextFailed;
   const busy = ranking || again;
   const doRefresh = async () => {
     await getNav().back();
-    rerank(false);
+    if (pred) reopen(true);
+    else rerank(false);
   };
 
   // Pull to refresh (UX §5): ranks again only once the ranking is 10 minutes old; the old list
   // stays until the Update ranking pill swaps the new one in. ⋯ › Refresh always ranks again.
   const pull = () => {
     if (!choice || busy) return;
+    // (Pred mode's always brings something: the next unseen ones at once, and a new ranking when this one has aged)
+    if (pred) return reopen(!choice.pred || outdated || !!rec.behind() || at === null || Date.now() - at >= FRESH_MS);
     if (!outdated && !rec.behind() && at !== null && Date.now() - at < FRESH_MS) {
       const m = Math.max(1, Math.round((Date.now() - at) / 60_000));
       toast(`Already fresh, ranked ${m} min ago`);
@@ -506,9 +597,11 @@ export function ForYouScreen() {
   const subtitle = !signedIn
     ? null
     : nextFailed
-      ? `Couldn't rank again: ${next!.queue.error}`
+      ? `Couldn't ${own ? "find new posts" : "rank again"}: ${next!.queue.error}`
       : again
-        ? "Ranking again…"
+        ? own
+          ? "Finding new posts…"
+          : "Ranking again…"
         : ranking
         ? "Ranking…"
         : at !== null
@@ -520,7 +613,7 @@ export function ForYouScreen() {
     if (action !== "pin") return onFeedTag(tag, action);
     if (rec.store.get().overrides.pinned.includes(tag)) return void toast(named(`${tag.replaceAll("_", " ")} is already pinned`, tag.replaceAll("_", " ")));
     rec.togglePin(tag);
-    toast(named(`Pinned ${tag.replaceAll("_", " ")}. Update ranking to use it.`, tag.replaceAll("_", " ")));
+    toast(named(`Pinned ${tag.replaceAll("_", " ")}. ${own ? "It counts from the next ranking." : "Update ranking to use it."}`, tag.replaceAll("_", " ")));
   };
 
   return (
@@ -569,7 +662,7 @@ export function ForYouScreen() {
       ) : (
         <>
           <ChipsRow filters={draft} chips={CHIPS} onChange={change} dateAny={dateAny} />
-          {(nextReady ? !refresh?.auto : stale && !again) && !ranking && (
+          {!own && (nextReady ? !refresh?.auto : stale && !again) && !ranking && (
             <div className="top-pill-row">
               <button type="button" className="top-pill" onClick={update} data-testid="update-ranking">
                 <ArrowUp aria-hidden /> Update ranking
@@ -578,7 +671,7 @@ export function ForYouScreen() {
             </div>
           )}
           <DevTop onRank={() => rerank(true)} />
-          <Body r={r} ready={ready} feed={feed} planEmpty={plan.length === 0} anyAge={!!choice?.pred && recommendedWindow(applied.date) !== applied.date} grid={grid} route={route} onTag={onTag} marks={marks} />
+          <Body r={r} ready={ready} feed={feed} planEmpty={plan.length === 0} anyAge={!!choice?.pred && recommendedWindow(applied.date) !== applied.date} viewKey={own && choice.opened ? `for-you:pred:${choice.filterKey}:${choice.opened}` : undefined} grid={grid} route={route} onTag={onTag} marks={marks} />
           {!ranking && <PlayFab feed={feed} route={route} />}
           <FilterSheet
             sheet={sheet}
@@ -622,6 +715,7 @@ function Body({
   feed,
   planEmpty,
   anyAge,
+  viewKey,
   grid,
   route,
   onTag,
@@ -634,6 +728,8 @@ function Body({
   planEmpty: boolean;
   /** Pred mode with no Date set: it looked for posts of any age */
   anyAge: boolean;
+  /** Pred mode's visit: its rankings take over from one another in one view, with one reading place */
+  viewKey?: string;
   grid: boolean;
   route: Route;
   onTag: (tag: string, action: TagAction) => void;
@@ -707,7 +803,8 @@ function Body({
       feed={feed}
       grid={grid}
       route={route}
-      anchorKey={`for-you:${feed.key}`}
+      viewKey={viewKey}
+      anchorKey={viewKey ?? `for-you:${feed.key}`}
       empty={quietEmpty("Nothing new for you", anyAge ? "You\u2019ve seen what it found. Check back later." : "Nothing in this date window yet. A wider Date finds more.", { screen: true, testId: "for-you-empty" })}
       onTag={onTag}
       recommended

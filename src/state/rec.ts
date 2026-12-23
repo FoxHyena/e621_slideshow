@@ -241,6 +241,12 @@ export function staleOf(was: string, now: string): Stale | "quiet" | null {
   return "quiet";
 }
 
+/** Whether what differs is Tune's: pins, mutes or its settings, and not only the favorites. */
+export function tunedSince(was: string, now: string): boolean {
+  const [a, b] = [parseInputs(was), parseInputs(now)];
+  return !!a && !!b && JSON.stringify([a.overrides.pinned, a.overrides.muted, a.overrides.noArtists, a.tune]) !== JSON.stringify([b.overrides.pinned, b.overrides.muted, b.overrides.noArtists, b.tune]);
+}
+
 /** The pill's few words for a `Stale` ("3 new favorites"). */
 export function staleWords(s: Stale): string {
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

@@ -34,8 +34,19 @@ export function devTap(now = Date.now()): void {
   toast(on ? "Dev mode is on. Open For You." : "Dev mode is off");
 }
 
+/** The notes couldn't be fetched: this page is from before an update, or offline. Said once, over the list. */
+const NoNotes = () => (
+  <section className="dev-top" data-testid="dev-failed">
+    <button type="button" className="dev-head" onClick={() => location.reload()}>
+      <span className="dev-line">
+        <b>Dev mode</b>
+        <span className="dev-sum">Didn’t load. Tap to reload the page</span>
+      </span>
+    </button>
+  </section>
+);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each part keeps its own props
-const part = <K extends "DevNote" | "DevPanel">(name: K) => lazy(() => import("@/dev").then((m) => ({ default: m[name] as ComponentType<any> }), () => ({ default: (() => null) as ComponentType<any> })));
+const part = <K extends "DevNote" | "DevPanel">(name: K) => lazy(() => import("@/dev").then((m) => ({ default: m[name] as ComponentType<any> }), () => ({ default: (name === "DevPanel" ? NoNotes : () => null) as ComponentType<any> })));
 const DevNote = part("DevNote");
 const DevPanel = part("DevPanel");
 

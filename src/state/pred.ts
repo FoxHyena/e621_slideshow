@@ -80,6 +80,9 @@ const NOTHING = createStore<Kept | null>(null);
 /** A part of what Pred mode has kept; `select` gets null while there is no log. */
 export const useKept = <T,>(log: { store: Store<Kept> } | null | undefined, select: (k: Kept | null) => T): T => useStore((log?.store ?? NOTHING) as Store<Kept | null>, select);
 
+/** Away from it for this long, a visit is over: the next one begins at the top, with posts you haven't seen. */
+export const VISIT_MS = 30 * 60_000;
+
 const NO_TASTE = createStore<Taste | null>(null);
 /** Pred mode's own profile and fit, once there is one. */
 export const useTaste = (pred: Pred | null): Taste | null => useStore(pred?.taste.store ?? NO_TASTE, (t) => t);

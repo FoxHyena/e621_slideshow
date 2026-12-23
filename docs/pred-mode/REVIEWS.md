@@ -184,3 +184,15 @@ By a reviewer who hadn't seen the work. Plain For You, Tune's settings for the o
 4. **Fixed:** docs that told of the old divider, and tests that would have passed with no older posts at all.
 5. **No change:** the search's progress counts all six pages an older search may take, then jumps when it needs two.
 6. **No change:** a pinned artist you never favorited isn't searched for older posts. For You's own search does ask for them.
+
+## Every opening starts new, and pages left open, 2026-12-22
+By a reviewer who hadn't seen the work. Rerank loops, feed keys and disposal, sign-out, Remember off and the reading place were found sound.
+
+1. **Fixed:** a post the page was left open on, and nobody looked at, was kept as seen, so it never came back. Under 0.3 s of real looking it is no look at all now.
+2. **Fixed:** half an hour on other screens (an artist, a post) counted as being away, though you were looking at posts there. It goes by the last look too.
+3. **Fixed:** a reload before the first look was kept began a new visit. What was opened or ranked in the last 30 minutes goes on.
+4. **Fixed:** a failed replay dropped plain For You's ranking under way; the pin message in the player promised too much.
+5. **Not so:** posts carried over can't come again with the older stretches: those leave out everything in the list.
+6. **Tested, no change:** while comparing, what you'd come near before the comparison is nobody's pick. The rest stays within a few posts of even.
+7. **No change:** 40 seconds on a still picture and then straight to another app looks the same as a phone locking itself, so it says nothing. A favorite or a tap there still counts.
+8. **Found on the way:** a list saved before Pred mode had loaded kept the old button after a reload. It ranks again by itself.

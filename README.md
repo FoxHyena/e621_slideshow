@@ -158,6 +158,7 @@ An opt-in for For You (**Tune**, or **Settings › For You**; off until you turn
 - **Not interested** (a post's ⋯) hides it and shows less like it. **Post info** says why a post is there. When the list runs
   out, more older posts follow.
 - **Compare with For You** (in Tune) weaves both rankings together and counts which one's posts you favorite more.
+- **Every visit starts new:** after 30 minutes away it begins at the top with posts you haven't seen, and the next ranking comes in below what's on screen. There is no **Update ranking**. A page left open isn't counted as looking.
 - **Does looking time help?** (in Tune) does the same for Pred mode with and without what it learned from how long you look.
 - **Dev mode**, for working on the ranking: tap the app's mark in Settings seven times, and For You shows how it scored each post ([DEV.md](docs/pred-mode/DEV.md)).
 

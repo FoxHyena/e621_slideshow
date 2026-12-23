@@ -93,6 +93,23 @@ test("the grid's badges, Post info, hiding it from the panel and showing it agai
   await expect(page.getByTestId("dev-top")).toBeVisible();
 });
 
+test("when its notes can't be fetched (the page is from before an update) it says so, once, and a tap reloads", async ({ page }) => {
+  await setup(page, { dev: true, pred: false });
+  let gone = true;
+  await page.route(/\.js(\?|$)/, async (route) => {
+    if (!gone) return route.fallback();
+    const res = await route.fetch();
+    return (await res.text()).includes("dev-top-open") ? route.fulfill({ status: 404, body: "" }) : route.fulfill({ response: res });
+  });
+  await page.goto("/for-you");
+  await ready(page);
+  await expect(page.getByTestId("dev-failed")).toHaveCount(1);
+  await expect(page.getByTestId("dev-failed")).toContainText("Didn\u2019t load");
+  gone = false;
+  await page.getByTestId("dev-failed").getByRole("button").click();
+  await expect(page.getByTestId("dev-note").first()).toBeVisible({ timeout: 15_000 });
+});
+
 test("after a reload it says the scores weren't kept, and Rank again brings them back", async ({ page }) => {
   await setup(page, { dev: true, pred: false });
   await page.goto("/for-you");

@@ -17,6 +17,9 @@ Most important first. Each can be changed in one place.
 - **One post in 20 is a try**, from the first 500 and never in the first 20. One in ten, and tries near the top, cost too much (LAB.md F).
 - **Looks count only once they've shown they foretell something** about each other, so leaving the phone on or scrolling at random can't spoil the feed (LAB.md C).
 - **Good older posts are mixed in, three in ten** (2026-12-22, LAB.md Y), and more follow when the week runs out, up to six stretches back to six months, unless Date was set by hand.
+- **A visit ends after 30 minutes away** (2026-12-22). It is also how long a ranking counted as fresh. Shorter would lose your place over a coffee; longer would show last night's list.
+- **New favorites don't rank again within a visit** (2026-12-22). Every ranking is dozens of requests to e621. Refresh takes them at once.
+- **Unattended time counts for nothing, not for a pass** (2026-12-22, owner's question). It costs some real hands-off looks over 2 minutes; a favorite or a tap there still counts.
 - **Where the browser keeps nothing** (no IndexedDB, or Remember off) it works from memory for the visit, without twins.
 - **The scoreboard waits for 100 posts each and 20 to 1 evidence.** Looked at after every favorite, it should name a wrong winner less than
   about 1 time in 20: roughly, because favorites come in clusters and the rule treats each as its own.

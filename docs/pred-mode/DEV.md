@@ -22,7 +22,8 @@ It works on plain For You and on Pred mode. It changes no ranking and asks e621 
 - Score = fit + popularity × its weight (Tune's slider; in Pred mode a quarter of it when every post found but the older ones mixed in is from the last week, else half; half for those older ones, which are scored among themselves) + similar people (at most 0.5) ± looking time (at most 0.5). The last two are multiplied by how far they're trusted.
 - A place that differs from "by score alone" was moved by the artist limit, a try, tonight's mood, or a comparison.
 - While **Compare** or **Does looking time help?** is on, the score is Pred mode's own, also on the other side's picks.
-- After a reload the list comes back in its order without its scores: **Rank again**.
+- After a reload the list comes back in its order without its scores: **Rank again**. In Pred mode a visit begins that way too, for the seconds until its ranking is in.
+- **Didn't load:** the page is from before an update, and the notes' file is gone. A tap reloads it.
 
 ## Where it is
 `src/state/dev.tsx` (the switch and the doors, in the first load), `src/dev/` (the notes, fetched once it's on; `explain.ts` is the arithmetic), `inside()` on the two queues (what a ranking was made of).

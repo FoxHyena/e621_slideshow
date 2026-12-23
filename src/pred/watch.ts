@@ -7,8 +7,8 @@ import { getNav } from "@/nav/history";
 import { inFront, listen, type InFront, type Layer } from "@/state/pred";
 
 const SURFACE: Record<Layer, Surface> = { feed: "feed", page: "page", viewer: "viewer", auto: "play", play: "play" };
-/** Input that says someone is there. */
-const INPUT = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchmove"] as const;
+/** Input that says someone is there. (Not `scroll`: a list changing above the view fires it too.) */
+const INPUT = ["pointerdown", "pointermove", "keydown", "wheel", "touchmove"] as const;
 
 /** `emit`: a look has ended, or is told so far. `hidden`: the page was hidden, maybe for good, all of it told. `back`: it can be seen again. */
 export function watch(emit: (l: Look, post: Post) => void, hidden: () => void, back: () => void, now: () => number = Date.now): () => void {
