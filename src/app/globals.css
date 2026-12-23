@@ -5304,6 +5304,146 @@ img[data-pic-in] {
   }
 }
 
+/* How Pred mode picks (DESIGN.md "Tune", "How Pred mode picks (the card)"): the same path. A colour is one reason, all the way down:
+   taste blue, people green, looks cream, popular pink */
+.tg-card [data-of="taste"] {
+  background: var(--color-link);
+}
+.tg-card [data-of="people"],
+.pp-people .who i[data-on],
+.pp-people .b i {
+  background: var(--color-score);
+}
+.tg-card [data-of="looks"] {
+  background: var(--color-goo-aged);
+}
+.tg-card [data-of="popular"] {
+  background: var(--color-heart);
+}
+.pp-did > div,
+.pp-people > div {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  color: var(--color-muted);
+  letter-spacing: var(--ls-footnote);
+  white-space: nowrap;
+}
+.pp-did > div {
+  grid-template-columns: minmax(136px, auto) minmax(40px, 1fr);
+}
+.pp-people > div {
+  grid-template-columns: minmax(56px, auto) auto minmax(20px, 1fr);
+}
+/* for grows right of the middle line, against left of it */
+.pp-did .b {
+  position: relative;
+  height: 100%;
+}
+.pp-did .b::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: var(--color-outline);
+}
+.pp-did .b i {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 2px);
+  height: 8px;
+  max-width: calc(50% - 2px);
+  border-radius: 3px 999px 999px 3px;
+}
+.pp-did .b[data-against] i {
+  right: calc(50% + 1px);
+  left: auto;
+  border-radius: 999px 3px 3px 999px;
+}
+.pp-people .who {
+  display: inline-flex;
+  gap: 3px;
+}
+.pp-people .who i {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--color-well);
+}
+.pp-people .b {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-well);
+}
+.pp-people .b i {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+}
+.pp-order .mx {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.pp-order .mx i {
+  min-width: 0;
+  flex: 1 1 0;
+  border-radius: 3px;
+  transition: flex-grow 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pp-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-top: 4px;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  color: var(--color-muted);
+  letter-spacing: var(--ls-footnote);
+}
+.pp-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pp-key span[data-none] {
+  opacity: 0.45;
+}
+.pp-key i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.pp-slots {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  gap: 3px;
+}
+.pp-slots i {
+  aspect-ratio: 1;
+  border-radius: 2px;
+}
+.tg-card [data-slot="new"] {
+  background: var(--color-link);
+}
+.tg-card [data-slot="old"] {
+  background: color-mix(in srgb, var(--color-link) 35%, var(--color-well));
+}
+.tg-card [data-slot="try"] {
+  background: var(--color-well);
+  box-shadow: inset 0 0 0 1.5px var(--color-fg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-order .mx i {
+    transition: none;
+  }
+}
+
 /* Following (UX §5): New on a card, the caught-up divider, a folded run, the Play count */
 .feed-tile[data-new]::after {
   content: "";

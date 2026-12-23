@@ -5,8 +5,8 @@
  * 2026-11-27: "Lock it"). Five stops joined by goo, from the favorites to the feed. Each stop names
  * the control on Tune that changes it, and the numbers are the person's own.
  */
-import { ArrowDownWideNarrow, Heart, Search, Sparkle, Tag, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowDownWideNarrow, Heart, Search, Sparkle, Tag } from "lucide-react";
+import { useEffect, useState } from "react";
 import { searchPosts, type Credentials } from "@/lib/e621/client";
 import type { Post } from "@/lib/e621/types";
 import { dateMetatag, type DateFilter } from "@/lib/query/date";
@@ -17,6 +17,7 @@ import { getSession } from "@/state/session";
 import type { SearchSettings } from "@/lib/settings";
 import { e6Number } from "@/lib/ib/ids";
 import { WaitImg } from "@/feed/picWait";
+import { PictureCard, Stop } from "./pictureParts";
 
 /** A tag's weight against the strongest tag's, in fifths, rounded up; a pinned tag has five, a muted one none. */
 export function pipsOf(weight: number, max: number, pinned: boolean): number {
@@ -80,27 +81,6 @@ export function windowWords(date: DateFilter): { span: string; whose: string } {
 }
 
 /**
- * "Hide" is kept per device (DESIGN.md "Tune"), under storage.ts's prefix. Kept here rather than in
- * storage.ts, which is in the first load; this screen loads later.
- */
-const HIDDEN_KEY = "e6ss:v1:tunePictureHidden";
-function loadHidden(): boolean {
-  try {
-    return localStorage.getItem(HIDDEN_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-function saveHidden(hidden: boolean): void {
-  try {
-    if (hidden) localStorage.setItem(HIDDEN_KEY, "true");
-    else localStorage.removeItem(HIDDEN_KEY);
-  } catch {
-    // full or off: just not kept
-  }
-}
-
-/**
  * The newest favorites' thumbs, asked once per account and newest favorite while signed in. In memory
  * only, and forgotten on sign-out. A failed ask is forgotten too, so the next visit asks again.
  */
@@ -153,48 +133,6 @@ export interface TagShare {
   mine: number;
   site: number;
   pips: number;
-}
-
-function Stop({
-  k,
-  Icon,
-  title,
-  note,
-  last,
-  children,
-  text,
-}: {
-  k: number;
-  Icon: LucideIcon;
-  title: string;
-  note: string;
-  last?: boolean;
-  children?: ReactNode;
-  text?: ReactNode;
-}) {
-  return (
-    <li data-testid="tg-stop">
-      <span className="tg-goo" aria-hidden style={{ "--i": k } as CSSProperties} data-last={last || undefined}>
-        <i className="n" />
-        {!last && (
-          <>
-            <i className="t" />
-            <i className="d" data-testid="tg-drop" />
-            <i className="n2" />
-          </>
-        )}
-      </span>
-      <span className="tg-glyph" aria-hidden>
-        <Icon strokeWidth={2.4} />
-      </span>
-      <div className="tg-head">
-        <h3>{title}</h3>
-        <span>{note}</span>
-      </div>
-      {children && <div className="tg-mini">{children}</div>}
-      {text && <p>{text}</p>}
-    </li>
-  );
 }
 
 function TagBars({ t }: { t: TagShare }) {
@@ -254,100 +192,75 @@ export function TunePicture({
   /** Taste or popular: popular's parts against taste's one */
   qw: number;
 }) {
-  const [hidden, setHidden] = useState(loadHidden);
-  const toggle = () => {
-    setHidden(!hidden);
-    saveHidden(!hidden);
-  };
   const thumbs = useNewestFavorites(profile, creds, search, blacklist);
   const { span, whose } = windowWords(date);
   return (
-    <section className="panel-card tg-card" aria-labelledby="tg-title" data-fold={hidden || undefined} data-testid="tune-picture">
-      <div className="tg-top">
-        <h2 id="tg-title">How For You picks</h2>
-        <button type="button" aria-expanded={!hidden} aria-controls={hidden ? undefined : "tg-path"} onClick={toggle} data-testid="tune-picture-fold">
-          {hidden ? "Show" : "Hide"}
-        </button>
-      </div>
-      {!hidden && (
-        <>
-          <svg width="0" height="0" className="tg-filter" aria-hidden focusable="false">
-            <defs>
-              <filter id="tg-goo" x="-20%" y="-20%" width="140%" height="150%" colorInterpolationFilters="sRGB">
-                <feGaussianBlur in="SourceGraphic" stdDeviation={2.4} />
-                <feColorMatrix mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" />
-              </filter>
-            </defs>
-          </svg>
-          <ol className="tg-path" id="tg-path">
-            <Stop k={0} Icon={Heart} title="Your favorites" note={`${profile.favIds.length.toLocaleString("en")} read`}>
-              <div className="tg-thumbs" data-testid="tg-thumbs">
-                {Array.from({ length: THUMBS }, (_, k) => {
-                  const p = thumbs?.[k];
-                  return p ? (
-                    <span key={String(p.id)} className="tg-thumb">
-                      <WaitImg src={p.files.preview.jpg ?? undefined} />
-                    </span>
-                  ) : (
-                    <i key={`e${k}`} />
-                  );
-                })}
-              </div>
-            </Stop>
-            <Stop
-              k={1}
-              Icon={Tag}
-              title="Your tags"
-              note="Pin · Mute"
-              text={<>A tag weighs more the further your share is above e621&rsquo;s. Pin puts one on top.</>}
-            >
-              {shown.length > 0 && (
-                <div className="tg-tags">
-                  {shown.map((t) => (
-                    <TagBars key={t.tag} t={t} />
-                  ))}
-                </div>
-              )}
-            </Stop>
-            <Stop
-              k={2}
-              Icon={Search}
-              title="The search"
-              note={`Breadth · ${breadth} ${breadth === 1 ? "tag" : "tags"}`}
-              text={
-                <span data-testid="tg-search-text">
-                  It looks through {span} for your top {breadth === 1 ? "tag" : `${breadth} tags`}, and adds {whose} most popular.{search.pred && recommendedWindow(date) !== date && " Pred mode mixes in older posts too."}
-                </span>
-              }
-            >
-              <div className="tg-squares">
-                {SQUARES.map((on, k) => (
-                  <i key={k} data-on={on || undefined} />
-                ))}
-              </div>
-            </Stop>
-            <Stop
-              k={3}
-              Icon={ArrowDownWideNarrow}
-              title="The order"
-              note="Taste or popular"
-              text="Taste is how well its tags match yours. Popular is its favorites for its age."
-            >
-              <div className="tg-mix" data-only={qw === 0 || undefined} data-testid="tg-mix">
-                <div className="mx">
-                  <i className="a" />
-                  <i className="b" style={{ flexGrow: qw }} data-testid="tg-mix-popular" />
-                </div>
-                <div className="ml">
-                  <span>Taste</span>
-                  <span>Popular</span>
-                </div>
-              </div>
-            </Stop>
-            <Stop k={4} Icon={Sparkle} title="For You" note="Best first" text="Posts you favorited or muted stay out." last />
-          </ol>
-        </>
-      )}
-    </section>
+    <PictureCard title="How For You picks" testId="tune-picture" hiddenKey="tunePictureHidden">
+      <Stop k={0} Icon={Heart} title="Your favorites" note={`${profile.favIds.length.toLocaleString("en")} read`}>
+        <div className="tg-thumbs" data-testid="tg-thumbs">
+          {Array.from({ length: THUMBS }, (_, k) => {
+            const p = thumbs?.[k];
+            return p ? (
+              <span key={String(p.id)} className="tg-thumb">
+                <WaitImg src={p.files.preview.jpg ?? undefined} />
+              </span>
+            ) : (
+              <i key={`e${k}`} />
+            );
+          })}
+        </div>
+      </Stop>
+      <Stop
+        k={1}
+        Icon={Tag}
+        title="Your tags"
+        note="Pin · Mute"
+        text={<>A tag weighs more the further your share is above e621&rsquo;s. Pin puts one on top.</>}
+      >
+        {shown.length > 0 && (
+          <div className="tg-tags">
+            {shown.map((t) => (
+              <TagBars key={t.tag} t={t} />
+            ))}
+          </div>
+        )}
+      </Stop>
+      <Stop
+        k={2}
+        Icon={Search}
+        title="The search"
+        note={`Breadth · ${breadth} ${breadth === 1 ? "tag" : "tags"}`}
+        text={
+          <span data-testid="tg-search-text">
+            It looks through {span} for your top {breadth === 1 ? "tag" : `${breadth} tags`}, and adds {whose} most popular.{search.pred && recommendedWindow(date) !== date && " Pred mode mixes in older posts too."}
+          </span>
+        }
+      >
+        <div className="tg-squares">
+          {SQUARES.map((on, k) => (
+            <i key={k} data-on={on || undefined} />
+          ))}
+        </div>
+      </Stop>
+      <Stop
+        k={3}
+        Icon={ArrowDownWideNarrow}
+        title="The order"
+        note="Taste or popular"
+        text="Taste is how well its tags match yours. Popular is its favorites for its age."
+      >
+        <div className="tg-mix" data-only={qw === 0 || undefined} data-testid="tg-mix">
+          <div className="mx">
+            <i className="a" />
+            <i className="b" style={{ flexGrow: qw }} data-testid="tg-mix-popular" />
+          </div>
+          <div className="ml">
+            <span>Taste</span>
+            <span>Popular</span>
+          </div>
+        </div>
+      </Stop>
+      <Stop k={4} Icon={Sparkle} title="For You" note="Best first" text="Posts you favorited or muted stay out." last />
+    </PictureCard>
   );
 }
